@@ -99,7 +99,7 @@ export function LogoMark({ size = 32, onDark }: { size?: number; onDark?: boolea
       />
       <path d="M40 21.5v21" stroke="#000" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.5 4.2" />
       <path d="M26 22.5c.9 5.2 3.8 8.6 9 9.5-5.2.9-8.1 4.3-9 9.5-.9-5.2-3.8-8.6-9-9.5 5.2-.9 8.1-4.3 9-9.5Z" fill="#000" />
-      <circle cx="46.5" cy="32" r="3" fill="#00D9C5" stroke="#000" strokeWidth="1.5" />
+      <circle cx="44.5" cy="32" r="2.6" fill="#00D9C5" stroke="#000" strokeWidth="1.5" />
     </svg>
   );
 }

@@ -1,0 +1,72 @@
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '../src/lib/auth';
+import { LikesProvider } from '../src/lib/likes';
+import { colors, fonts } from '../src/lib/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function Root() {
+  const { ready } = useAuth();
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+  const done = ready && fontsLoaded;
+  useEffect(() => {
+    if (done) SplashScreen.hideAsync().catch(() => {});
+  }, [done]);
+  if (!done) return null;
+
+  return (
+    <>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17 },
+          headerTintColor: colors.black,
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: colors.white },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="event/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="checkout/[id]" options={{ presentation: 'modal', title: 'Get tickets' }} />
+        <Stack.Screen
+          name="order/[id]"
+          options={{ title: 'Your tickets', headerStyle: { backgroundColor: colors.black }, headerTintColor: colors.white, contentStyle: { backgroundColor: colors.black } }}
+        />
+        <Stack.Screen name="login" options={{ presentation: 'modal', title: '' }} />
+        <Stack.Screen name="organizer/index" options={{ title: 'Organizer tools' }} />
+        <Stack.Screen name="organizer/scan/[id]" options={{ headerShown: false }} />
+      </Stack>
+    </>
+  );
+}
+
+export default function Layout() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <LikesProvider>
+          <Root />
+        </LikesProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}

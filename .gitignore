@@ -7,3 +7,9 @@ cdk.out
 *.log
 .DS_Store
 coverage
+.expo
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+play-service-account*.json
