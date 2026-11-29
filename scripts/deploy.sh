@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Starticks deploy. Safe to re-run: each step is idempotent.
 #
-#   AWS_REGION=<your project Region> scripts/deploy.sh --domain yourdomain.com
-#   AWS_REGION=<your project Region> scripts/deploy.sh                 # no domain: *.cloudfront.net URLs
+#   scripts/deploy.sh                 # uses deploy.config (starticks.com, eu-west-1)
+#   scripts/deploy.sh --no-domain     # skip the domain: *.cloudfront.net URLs (useful before DNS moves)
+#   scripts/deploy.sh --domain other.com   /   AWS_REGION=... scripts/deploy.sh   (overrides)
 #
 # With a domain the flow is:
 #   1. Route 53 hosted zone  →  prints 4 nameservers to paste into Namecheap (Custom DNS)
@@ -12,15 +13,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DOMAIN=""
+ENV_REGION="${AWS_REGION:-}"
+# shellcheck disable=SC1091
+[[ -f deploy.config ]] && source deploy.config
+AWS_REGION="${ENV_REGION:-${AWS_REGION:-}}"
+DOMAIN="${STARTICKS_DOMAIN:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --domain) DOMAIN="${2,,}"; shift 2 ;;
+    --domain) DOMAIN="$(tr 'A-Z' 'a-z' <<<"$2")"; shift 2 ;;
+    --no-domain) DOMAIN=""; shift ;;
     *) echo "Unknown option $1"; exit 1 ;;
   esac
 done
 
-: "${AWS_REGION:?Set AWS_REGION to your project's selected Region (AWS Settings > View all projects > Overview > Additional Info > Region)}"
+: "${AWS_REGION:?Set AWS_REGION to the project selected Region (AWS Settings > View all projects > Overview > Additional Info > Region)}"
 export AWS_REGION CDK_DEFAULT_REGION="$AWS_REGION"
 export CDK_DEFAULT_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 echo "▶ Account $CDK_DEFAULT_ACCOUNT · Region $AWS_REGION ${DOMAIN:+· Domain $DOMAIN}"
@@ -65,6 +71,8 @@ NS="$(out "$AWS_REGION" Starticks-Dns NameServers)"
 want="$(tr ',' '\n' <<<"$NS" | sed 's/\.$//' | tr 'A-Z' 'a-z' | sort)"
 have="$(curl -s "https://dns.google/resolve?name=$DOMAIN&type=NS" | grep -o '"data":"[^"]*"' | cut -d'"' -f4 | sed 's/\.$//' | tr 'A-Z' 'a-z' | sort || true)"
 if [[ "$want" != "$have" ]]; then
+  ns_list="$(printf '%s\n' "$want" | sed 's/^/     /')"
+  seen_list="$(printf '%s\n' "${have:-(nothing yet)}" | sed 's/^/     /')"
   cat <<EOF
 
 ────────────────────────────────────────────────────────────────────
@@ -72,12 +80,12 @@ if [[ "$want" != "$have" ]]; then
    Domain List → $DOMAIN → Manage → Nameservers → choose "Custom DNS"
    and enter these four values exactly (then click the green ✓):
 
-$(tr ',' '\n' <<<"$NS" | sed 's/\.$//; s/^/     /')
+$ns_list
 
- Before switching: if you have email on this domain (MX/TXT records in
- Namecheap), recreate them in Route 53 first or mail will stop.
+ Before switching: copy any records from Namecheap → Advanced DNS (MX/TXT
+ for email, verification records) into the Route 53 zone, or they stop working.
  Then re-run this same command. Currently the internet sees:
-$(sed 's/^/     /' <<<"${have:-  (nothing yet)}")
+$seen_list
 ────────────────────────────────────────────────────────────────────
 EOF
   exit 0

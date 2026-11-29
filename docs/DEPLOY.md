@@ -1,4 +1,6 @@
-# Deploying Starticks to AWS (with your Namecheap domain)
+# Deploying Starticks to AWS (starticks.com · eu-west-1)
+
+Settings live in [`deploy.config`](../deploy.config): domain `starticks.com`, Region `eu-west-1` (Ireland).
 
 Everything runs in **your project's selected Region**. Confirm it in **AWS Settings → View all projects →
 Overview → Additional Info → Region**. The one exception is the TLS certificate, which CloudFront requires in `us-east-1`
@@ -24,13 +26,17 @@ media bucket and hosted zone are **retained** even if a stack is deleted.
 ## 1. Move DNS from Namecheap to Route 53
 
 ```bash
-AWS_REGION=<your-region> scripts/deploy.sh --domain yourdomain.com
+scripts/deploy.sh
 ```
 
 The first run builds and tests everything, bootstraps CDK in your Region, and creates the hosted zone. It then **stops** and
 prints four nameservers (like `ns-123.awsdns-45.com`).
 
-In **Namecheap → Domain List → your domain → Manage → Nameservers**, choose **Custom DNS** and enter the four values.
+**First, write down your existing records:** Namecheap → Domain List → starticks.com → Manage → **Advanced DNS**.
+Anything besides Namecheap's default parking records (especially **MX** and **TXT** records for email, or verification records for Google/Stripe)
+must be added to the new Route 53 zone (AWS Console → Route 53 → Hosted zones → starticks.com → Create record) before you switch.
+
+Then in **Namecheap → Domain List → starticks.com → Manage → Nameservers**, choose **Custom DNS** and enter the four values.
 Save with the green ✓.
 
 > ⚠️ **Email on this domain?** If you use Namecheap email forwarding, Google Workspace, Zoho and so on, recreate those MX and TXT
@@ -44,17 +50,17 @@ Propagation is usually under an hour and can take up to 48 hours.
 Run the **same command again**. It checks a public resolver to confirm the nameservers now point at Route 53, then:
 
 1. requests the certificate in `us-east-1`, validated automatically through Route 53 DNS (a few minutes)
-2. deploys the app and points `yourdomain.com`, `www.yourdomain.com` (redirects to the apex) and `organizer.yourdomain.com` at CloudFront
+2. deploys the app and points `starticks.com`, `www.starticks.com` (redirects to the apex) and `organizer.starticks.com` at CloudFront
 
 You end up with:
 
-- Customer app: `https://yourdomain.com`
-- Organizer app: `https://organizer.yourdomain.com`
-- API: `https://yourdomain.com/api/...`, also served same-origin on the organizer host
+- Customer app: `https://starticks.com`
+- Organizer app: `https://organizer.starticks.com`
+- API: `https://starticks.com/api/...`, also served same-origin on the organizer host
 
 ### Trying it before DNS moves
 
-`AWS_REGION=<your-region> scripts/deploy.sh` (no `--domain`) deploys the app on `*.cloudfront.net` URLs. Adding the domain later
+`scripts/deploy.sh --no-domain` deploys the app on `*.cloudfront.net` URLs. Adding the domain later
 updates the same stack in place.
 
 ## 3. Deploys from GitHub (optional, no stored AWS keys)
@@ -63,8 +69,7 @@ updates the same stack in place.
 pnpm --filter @starticks/infra exec cdk deploy Starticks-GithubDeploy -c githubRepo=kindybah/starticks
 ```
 
-In the GitHub repo, go to **Settings → Environments → `production`** and add these variables: `AWS_DEPLOY_ROLE_ARN` (the stack output),
-`AWS_REGION` and `STARTICKS_DOMAIN`. Then run the **Deploy** workflow. The role trusts only the `main` branch of that repo.
+In the GitHub repo, go to **Settings → Environments → `production`** and add the variable `AWS_DEPLOY_ROLE_ARN` (the stack output). Then run the **Deploy** workflow. The role trusts only the `main` branch of that repo.
 
 ## Region note
 

@@ -31,8 +31,8 @@ pnpm typecheck && pnpm test && pnpm build
 ## Architecture
 
 ```
-yourdomain.com ───────┐                          ┌ /*        → S3: customer SPA
-organizer.yourdomain ─┴→ CloudFront (per site) ──┼ /api/*    → API Gateway (HTTP) → Lambda (Node 22, arm64) → DynamoDB
+starticks.com ───────┐                          ┌ /*        → S3: customer SPA
+organizer.starticks ─┴→ CloudFront (per site) ──┼ /api/*    → API Gateway (HTTP) → Lambda (Node 22, arm64) → DynamoDB
                                                  └ /media/*  → S3: uploaded cover images (presigned POST, 5 MB max)
 ```
 
@@ -44,7 +44,7 @@ organizer.yourdomain ─┴→ CloudFront (per site) ──┼ /api/*    → API
 
 ## Deploy
 
-See **[docs/DEPLOY.md](docs/DEPLOY.md)**. In short: `AWS_REGION=<your-region> scripts/deploy.sh --domain yourdomain.com`.
+See **[docs/DEPLOY.md](docs/DEPLOY.md)**. In short: `scripts/deploy.sh` (reads `deploy.config`: starticks.com, eu-west-1).
 Paste the printed nameservers into Namecheap, then run it again.
 
 ## Status and next steps

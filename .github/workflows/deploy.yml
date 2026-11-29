@@ -21,6 +21,6 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-      - run: scripts/deploy.sh ${{ vars.STARTICKS_DOMAIN && format('--domain {0}', vars.STARTICKS_DOMAIN) || '' }}
-        env: { AWS_REGION: '${{ vars.AWS_REGION }}' }
+          aws-region: eu-west-1
+      # Domain and Region come from deploy.config (starticks.com, eu-west-1).
+      - run: scripts/deploy.sh
