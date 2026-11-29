@@ -47,9 +47,16 @@ pnpm test
 
 # CDK bootstrap in the project Region only (nothing is bootstrapped in us-east-1).
 if ! aws cloudformation describe-stacks --stack-name CDKToolkit >/dev/null 2>&1; then
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "::error::CDKToolkit stack not found in $AWS_REGION. Create it from infra/bootstrap/cdk-bootstrap.yaml (docs/DEPLOY.md)."
+    exit 1
+  fi
   echo "▶ Bootstrapping CDK in $AWS_REGION"
   $CDK bootstrap "aws://$CDK_DEFAULT_ACCOUNT/$AWS_REGION"
 fi
+
+# Notes for the GitHub Actions run page (no-op locally).
+summary() { if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; fi; }
 
 if [[ -z "$DOMAIN" ]]; then
   build "" ""
@@ -88,6 +95,11 @@ $ns_list
 $seen_list
 ────────────────────────────────────────────────────────────────────
 EOF
+  summary "## ⏸ Action needed in Namecheap" "" \
+    "Domain List → **$DOMAIN** → Manage → Nameservers → **Custom DNS**. Enter these four, then save with the green ✓:" "" \
+    '```' "$want" '```' "" \
+    "Then re-run this workflow (Actions → Deploy → Run workflow). Propagation is usually under an hour."
+  echo "::notice title=Namecheap::Set Custom DNS nameservers for $DOMAIN (see the run summary), then re-run this workflow."
   exit 0
 fi
 echo "▶ Nameservers point at Route 53 ✓"
@@ -99,3 +111,4 @@ CERT_ARN="$(out us-east-1 Starticks-Cert CertificateArn)"
 # ---- 4. App ----
 $CDK deploy Starticks-App -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" -c certificateArn="$CERT_ARN" --require-approval never
 echo; echo "✅ Customer app:  https://$DOMAIN"; echo "✅ Organizer app: https://organizer.$DOMAIN"
+summary "## ✅ Deployed" "" "- Customer app: https://$DOMAIN" "- Organizer app: https://organizer.$DOMAIN"

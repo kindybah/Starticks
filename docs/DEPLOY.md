@@ -17,13 +17,51 @@ Overview → Additional Info → Region**. The one exception is the TLS certific
 Data is kept safe by default. The DynamoDB table has deletion protection and point-in-time recovery. The table,
 media bucket and hosted zone are **retained** even if a stack is deleted.
 
-## Prerequisites (on your computer)
+## Deploy from GitHub Actions (recommended: no AWS keys anywhere)
+
+GitHub proves its identity to AWS with OIDC. AWS trusts only the **`production` environment of `kindybah/Starticks`**.
+All one-time setup happens in the browser.
+
+### A. One-time AWS setup (AWS Console, Region **Europe (Ireland) eu-west-1**)
+
+Download both templates from the repo first: `infra/bootstrap/cdk-bootstrap.yaml` and `infra/bootstrap/github-deploy-role.yaml`.
+Open a file on GitHub → **Download raw file**.
+
+1. **CloudFormation → Create stack → With new resources → Upload a template file** → `cdk-bootstrap.yaml`.
+   Stack name: **`CDKToolkit`** (exactly). Keep all parameters as they are. Tick the IAM acknowledgement → **Submit**.
+   This is the standard CDK bootstrap: an S3 bucket and ECR repo for build artifacts, plus the deploy roles.
+2. Same steps with `github-deploy-role.yaml`. Stack name: **`Starticks-GithubDeploy`**. Parameters: keep `kindybah/Starticks`.
+   Set `CreateOidcProvider` to `false` only if *IAM → Identity providers* already lists `token.actions.githubusercontent.com`.
+   Tick the acknowledgement → **Submit**.
+3. When it shows **CREATE_COMPLETE**, open the **Outputs** tab and copy **DeployRoleArn**
+   (`arn:aws:iam::<account>:role/starticks-github-deploy`).
+
+### B. One-time GitHub setup
+
+4. Repo → **Settings → Environments → New environment** → name it **`production`**.
+   - **Deployment branches and tags**: choose *Selected branches* and add `main`.
+   - Optional: **Required reviewers** → you. Each deploy then waits for your click.
+   - **Environment variables → Add variable**: `AWS_DEPLOY_ROLE_ARN` = the ARN from step 3.
+
+### C. Deploy
+
+5. **Actions → Deploy → Run workflow** (after setup, every push to `main` also deploys).
+   - **First run:** creates the Route 53 zone, then finishes with "⏸ Action needed in Namecheap". The run's **Summary** page lists four nameservers.
+   - In **Namecheap → Domain List → starticks.com → Manage → Nameservers → Custom DNS**, enter the four values and save with the green ✓.
+     Namecheap's two default parking records don't need copying.
+   - Wait about 30–60 minutes, then **Run workflow again**. It confirms DNS points at AWS, creates the certificate, and deploys the app.
+     The summary shows **✅ Deployed** with both links.
+
+
+## Alternative: deploy from your computer
+
+### Prerequisites
 
 - Node 22, pnpm 10 (`corepack enable`), AWS CLI v2
 - AWS credentials for your project in the terminal, e.g. `aws configure sso` or `aws login`. Check with `aws sts get-caller-identity`.
 - Check your plan: `aws freetier get-account-plan-state`. If something is refused, check the supported-services list for your plan.
 
-## 1. Move DNS from Namecheap to Route 53
+### 1. Move DNS from Namecheap to Route 53
 
 ```bash
 scripts/deploy.sh
@@ -45,7 +83,7 @@ Save with the green ✓.
 
 Propagation is usually under an hour and can take up to 48 hours.
 
-## 2. Certificate and app
+### 2. Certificate and app
 
 Run the **same command again**. It checks a public resolver to confirm the nameservers now point at Route 53, then:
 
@@ -58,24 +96,16 @@ You end up with:
 - Organizer app: `https://organizer.starticks.com`
 - API: `https://starticks.com/api/...`, also served same-origin on the organizer host
 
-### Trying it before DNS moves
+#### Trying it before DNS moves
 
 `scripts/deploy.sh --no-domain` deploys the app on `*.cloudfront.net` URLs. Adding the domain later
 updates the same stack in place.
-
-## 3. Deploys from GitHub (optional, no stored AWS keys)
-
-```bash
-pnpm --filter @starticks/infra exec cdk deploy Starticks-GithubDeploy -c githubRepo=kindybah/starticks
-```
-
-In the GitHub repo, go to **Settings → Environments → `production`** and add the variable `AWS_DEPLOY_ROLE_ARN` (the stack output). Then run the **Deploy** workflow. The role trusts only the `main` branch of that repo.
 
 ## Region note
 
 The CloudFront certificate must be in `us-east-1`. Your project guidance only explicitly lists WAF and CloudWatch Logs as allowed there,
 and I couldn't confirm ACM against the managed SCP from the build sandbox. If `Starticks-Cert` fails with *AccessDenied*, the app
-still works on its `*.cloudfront.net` URLs (deploy without `--domain`). Check the
+still works on its `*.cloudfront.net` URLs (deploy with `--no-domain`, or tell Claude to switch the workflow to that). Check the
 [project SCP documentation](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html), or activate
 advanced features in AWS Settings. Nothing else is created in `us-east-1`: the certificate stack uses CLI credentials, so there is no
 CDK bootstrap bucket or Lambda there.

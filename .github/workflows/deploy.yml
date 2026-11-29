@@ -1,18 +1,27 @@
 name: Deploy
-# Manual for now; switch to `push: branches: [main]` once the first deploy has succeeded.
+# Deploys starticks.com (eu-west-1) on every push to main, or manually from the Actions tab.
+# Setup (one time): docs/DEPLOY.md → "Deploy from GitHub Actions".
 on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 permissions:
-  id-token: write # OIDC: no long-lived AWS keys stored in GitHub
+  id-token: write # OIDC: GitHub proves who it is to AWS; no AWS keys are stored here
   contents: read
 
-concurrency: { group: deploy, cancel-in-progress: false }
+concurrency: { group: deploy-production, cancel-in-progress: false }
 
 jobs:
   deploy:
+    # Skips (instead of failing) until the AWS role ARN has been added to the production environment.
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      url: https://starticks.com
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

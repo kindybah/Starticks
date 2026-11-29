@@ -3,14 +3,12 @@ import { App } from 'aws-cdk-lib';
 import { AppStack } from '../lib/app-stack';
 import { CertStack } from '../lib/cert-stack';
 import { DnsStack } from '../lib/dns-stack';
-import { GithubDeployStack } from '../lib/github-stack';
 
 /**
  * Context (pass with -c key=value; scripts/deploy.sh does this for you):
  *   domain          apex domain, e.g. starticks.com            (optional: omit to use *.cloudfront.net URLs)
  *   hostedZoneId    from the Starticks-Dns stack output        (required with domain, for Cert and App)
  *   certificateArn  from the Starticks-Cert stack output       (required with domain, for App)
- *   githubRepo      owner/name allowed to deploy via OIDC       (Starticks-GithubDeploy only)
  *
  * Everything Regional lives in the project's selected Region (CDK_DEFAULT_REGION / AWS_REGION).
  * Only the CloudFront certificate is created in us-east-1, because CloudFront requires that.
@@ -44,5 +42,4 @@ new AppStack(app, 'Starticks-App', {
   domain: domain && hostedZoneId && certificateArn ? { name: domain, hostedZoneId, certificateArn } : undefined,
 });
 
-const githubRepo = ctx('githubRepo');
-if (githubRepo) new GithubDeployStack(app, 'Starticks-GithubDeploy', { env: { account, region }, githubRepo, tags });
+// The GitHub Actions deploy role is plain CloudFormation: infra/bootstrap/github-deploy-role.yaml
