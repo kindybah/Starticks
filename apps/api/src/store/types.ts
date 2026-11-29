@@ -1,4 +1,4 @@
-import type { EventRecord, Order, Ticket } from '@starticks/shared';
+import type { EventRecord, Order, SiteSettings, Ticket, TicketTemplate, UserRole } from '@starticks/shared';
 
 export interface StoredUser {
   id: string;
@@ -6,7 +6,17 @@ export interface StoredUser {
   email: string;
   passwordHash: string;
   organizerName?: string;
+  role?: UserRole;
+  suspended?: boolean;
+  isDemo?: boolean;
   createdAt: string;
+}
+
+export interface UserPatch {
+  role?: UserRole;
+  suspended?: boolean;
+  /** null removes the organizer profile. */
+  organizerName?: string | null;
 }
 
 /** An event as stored: `version` gives optimistic locking between organizer edits and ticket sales. */
@@ -45,6 +55,27 @@ export interface Store {
 
   setLike(userId: string, eventId: string, liked: boolean): Promise<void>;
   listLikes(userId: string): Promise<string[]>;
+
+  // ----- Admin / CMS (full-table reads are fine at MVP scale; see README "next steps") -----
+  updateUser(id: string, patch: UserPatch): Promise<void>;
+  deleteUser(id: string): Promise<void>;
+  listUsers(): Promise<StoredUser[]>;
+  listAllEvents(): Promise<StoredEvent[]>;
+  listAllOrders(): Promise<Order[]>;
+  deleteOrder(order: Order): Promise<void>; // removes the order and its tickets
+
+  getSiteSettings(): Promise<SiteSettings | null>;
+  putSiteSettings(s: SiteSettings): Promise<void>;
+
+  listTemplates(organizerId: string): Promise<TicketTemplate[]>;
+  getTemplate(id: string): Promise<TicketTemplate | null>;
+  putTemplate(t: TicketTemplate): Promise<void>;
+  deleteTemplate(id: string): Promise<void>;
+
+  /** Small key/value records (e.g. the demo-seed marker). */
+  getMeta<T>(key: string): Promise<T | null>;
+  putMeta<T>(key: string, value: T): Promise<void>;
+  deleteMeta(key: string): Promise<void>;
 }
 
 export interface UploadTarget {

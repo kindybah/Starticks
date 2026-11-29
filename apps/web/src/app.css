@@ -315,41 +315,41 @@
 .hero {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(1200px 500px at 85% 10%, #7b5cff 0%, transparent 60%),
-    radial-gradient(900px 500px at 10% 110%, #c13dd6 0%, transparent 55%), linear-gradient(135deg, #1b1340 0%, #2c1a78 55%, #4326d9 100%);
+  isolation: isolate;
+  background: #000;
   color: #fff;
 }
-.hero__glow {
+.hero__backdrop {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
-  background-size: 24px 24px;
-  mask-image: linear-gradient(to bottom, black, transparent 85%);
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+/* Keeps the headline AA-readable over the artwork on every screen size. */
+.hero__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.92) 0%, rgb(0 0 0 / 0.72) 38%, rgb(0 0 0 / 0.15) 70%, transparent 100%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.55) 0%, transparent 35%);
+}
+@media (max-width: 860px) {
+  .hero__scrim {
+    background: linear-gradient(180deg, rgb(0 0 0 / 0.85) 0%, rgb(0 0 0 / 0.7) 60%, rgb(0 0 0 / 0.4) 100%);
+  }
 }
 .hero__inner {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 48px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  padding-top: 72px;
-  padding-bottom: 80px;
-}
-.hero__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: var(--r-pill);
-  background: rgb(255 255 255 / 0.12);
-  border: 1px solid rgb(255 255 255 / 0.18);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--c-star);
+  min-height: 560px;
+  padding-top: 88px;
+  padding-bottom: 120px;
 }
 .hero h1 {
-  margin-top: 20px;
+  margin-top: 0;
   font-size: clamp(36px, 5.2vw, 60px);
   line-height: 1.05;
   letter-spacing: -0.035em;
@@ -370,7 +370,7 @@
 }
 .hero__search .searchbar {
   border-color: transparent;
-  box-shadow: 0 12px 32px rgb(10 5 40 / 0.35);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
 }
 .hero__quick {
   display: flex;
@@ -388,90 +388,11 @@
   text-decoration-color: rgb(255 255 255 / 0.35);
   text-underline-offset: 4px;
 }
-.hero__art {
-  position: relative;
-  height: 340px;
-}
-.hero__ticket {
-  position: absolute;
-  right: 6%;
-  top: 30px;
-  width: 300px;
-  height: 260px;
-  padding: 28px;
-  border-radius: 24px;
-  background: linear-gradient(160deg, #ffffff 0%, #f1edff 100%);
-  color: var(--c-ink);
-  box-shadow: 0 30px 60px rgb(10 5 40 / 0.45);
-  transform: rotate(-6deg);
-  display: flex;
-  flex-direction: column;
-  -webkit-mask: radial-gradient(circle 16px at 0 62%, transparent 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 16px at 100% 62%, transparent 98%, #000) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle 16px at 0 62%, transparent 98%, #000) left / 51% 100% no-repeat,
-    radial-gradient(circle 16px at 100% 62%, transparent 98%, #000) right / 51% 100% no-repeat;
-}
-.hero__ticket--back {
-  right: 22%;
-  top: 70px;
-  transform: rotate(8deg);
-  background: linear-gradient(160deg, #ffc53d, #ff8a4c);
-  box-shadow: 0 20px 40px rgb(10 5 40 / 0.35);
-  justify-content: flex-end;
-}
-.hero__ticket--back span {
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  font-size: var(--fs-sm);
-  color: rgb(23 20 43 / 0.7);
-}
-.hero__ticket-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.hero__ticket-tag {
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  background: var(--c-ink);
-  color: var(--c-star);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.1em;
-}
-.hero__ticket-title {
-  margin-top: 20px;
-  font-size: var(--fs-xl);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.hero__ticket-meta {
-  display: flex;
-  justify-content: space-between;
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 2px dashed var(--c-line-strong);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: var(--c-ink-2);
-}
-.hero__ticket-bar {
-  height: 28px;
-  margin-top: 12px;
-  border-radius: 4px;
-  background: repeating-linear-gradient(90deg, var(--c-ink) 0 2px, transparent 2px 5px, var(--c-ink) 5px 6px, transparent 6px 9px);
-  opacity: 0.85;
-}
 @media (max-width: 960px) {
   .hero__inner {
     grid-template-columns: 1fr;
     padding-top: 48px;
     padding-bottom: 56px;
-  }
-  .hero__art {
-    display: none;
   }
 }
 @media (max-width: 640px) {
@@ -530,7 +451,7 @@
 .cat:hover .cat__icon {
   transform: translateY(-3px);
   border-color: var(--c-brand);
-  box-shadow: 0 8px 20px rgb(91 61 245 / 0.18);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.12);
 }
 .cat__label {
   font-size: var(--fs-sm);
@@ -790,7 +711,7 @@
   margin: 32px 0 64px;
   padding: 48px;
   border-radius: var(--r-xl);
-  background: linear-gradient(120deg, var(--c-ink) 0%, #2c1a78 100%);
+  background: linear-gradient(120deg, #000 0%, #1d1d22 60%, #00897b 140%);
   color: #fff;
   overflow: hidden;
   position: relative;
@@ -803,7 +724,7 @@
   width: 280px;
   height: 280px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 197 61 / 0.35), transparent 70%);
+  background: radial-gradient(circle, rgb(255 195 44 / 0.35), transparent 70%);
 }
 .promo h2 {
   margin: 8px 0 12px;
@@ -987,7 +908,7 @@
 .ev-hero__backdrop {
   position: absolute;
   inset: -40px;
-  background: linear-gradient(135deg, #2c1a78, #5b3df5 60%, #c13dd6);
+  background: radial-gradient(600px 300px at 90% 0%, rgb(0 217 197 / 0.35), transparent 60%), radial-gradient(500px 280px at 0% 100%, rgb(255 195 44 / 0.25), transparent 60%), #000;
   background-size: cover;
   background-position: center;
   filter: blur(36px) saturate(1.2);

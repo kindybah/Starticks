@@ -5,29 +5,36 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  /* Color */
-  --c-ink: #17142b;
-  --c-ink-2: #46425e;
-  --c-ink-3: #6f6a86;
-  --c-line: #e6e3ef;
-  --c-line-strong: #cfcadd;
+  /* Color: brand palette black #000000 · white #FFFFFF · yellow #FFC32C · teal #00D9C5.
+     Yellow/teal are fills and accents (too light for text on white); --c-brand-ink is the
+     accessible teal for small text on light surfaces (AA 4.9:1). */
+  --c-ink: #000000;
+  --c-ink-2: #3d3d42;
+  --c-ink-3: #6b6b73;
+  --c-line: #e7e7ea;
+  --c-line-strong: #cfcfd5;
   --c-surface: #ffffff;
-  --c-surface-2: #f7f6fb;
-  --c-surface-3: #efedf6;
-  --c-brand: #5b3df5;
-  --c-brand-hover: #4a2ce0;
-  --c-brand-press: #3d22c4;
-  --c-brand-soft: #efebff;
-  --c-brand-ink: #3a20b8;
-  --c-star: #ffc53d;
+  --c-surface-2: #f6f6f7;
+  --c-surface-3: #ededf0;
+  --c-brand: #000000;
+  --c-brand-hover: #26262b;
+  --c-brand-press: #3a3a40;
+  --c-brand-soft: #e0faf7;
+  --c-brand-ink: #00796d;
+  --c-yellow: #ffc32c;
+  --c-yellow-hover: #f2b200;
+  --c-yellow-soft: #fff4d6;
+  --c-teal: #00d9c5;
+  --c-teal-soft: #e0faf7;
+  --c-star: #ffc32c;
   --c-like: #e8456b;
-  --c-success: #0f8a4a;
-  --c-success-soft: #e3f6ec;
-  --c-warning: #a35f00;
-  --c-warning-soft: #fff3dc;
-  --c-danger: #cf2e3a;
+  --c-success: #0a7f4f;
+  --c-success-soft: #e2f6ec;
+  --c-warning: #8a5a00;
+  --c-warning-soft: #fff4d6;
+  --c-danger: #c62a37;
   --c-danger-soft: #fde8ea;
-  --c-overlay: rgb(23 20 43 / 0.55);
+  --c-overlay: rgb(0 0 0 / 0.6);
 
   /* Type */
   --font: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -49,7 +56,7 @@
   --sh-sm: 0 1px 2px rgb(23 20 43 / 0.06), 0 1px 3px rgb(23 20 43 / 0.08);
   --sh-md: 0 4px 12px rgb(23 20 43 / 0.08), 0 2px 4px rgb(23 20 43 / 0.04);
   --sh-lg: 0 18px 40px rgb(23 20 43 / 0.16), 0 4px 10px rgb(23 20 43 / 0.06);
-  --focus: 0 0 0 3px rgb(91 61 245 / 0.35);
+  --focus: 0 0 0 3px rgb(0 217 197 / 0.55);
 
   --container: 1240px;
   --header-h: 72px;
@@ -202,6 +209,13 @@ button {
 }
 .btn--primary:hover:not(:disabled) {
   background: var(--c-brand-hover);
+}
+.btn--accent {
+  background: var(--c-yellow);
+  color: #000;
+}
+.btn--accent:hover:not(:disabled) {
+  background: var(--c-yellow-hover);
 }
 .btn--secondary {
   background: var(--c-surface);
@@ -390,7 +404,7 @@ select.input {
 .cover {
   position: relative;
   overflow: hidden;
-  background: var(--cover-bg, linear-gradient(135deg, #5b3df5, #c13dd6));
+  background: var(--cover-bg, linear-gradient(135deg, #000000, #1d1d22));
   aspect-ratio: var(--ratio, 2 / 1);
 }
 .cover img {
@@ -433,7 +447,7 @@ select.input {
   color: var(--c-ink);
 }
 .tab[aria-selected='true'] {
-  color: var(--c-brand-ink);
+  color: var(--c-ink);
 }
 .tab[aria-selected='true']::after {
   content: '';
@@ -443,7 +457,7 @@ select.input {
   bottom: -1px;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--c-brand);
+  background: var(--c-teal);
 }
 .tab__count {
   margin-left: 6px;
@@ -678,7 +692,7 @@ select.input {
   vertical-align: middle;
 }
 .table tr:hover td {
-  background: #fbfaff;
+  background: #fafafa;
 }
 
 /* ---------- Progress ---------- */
@@ -692,7 +706,7 @@ select.input {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--c-brand);
+  background: var(--c-teal);
 }
 
 /* ---------- Avatar ---------- */

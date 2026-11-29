@@ -1,4 +1,15 @@
 import type {
+  AdminEventPatch,
+  AdminEventRow,
+  AdminOrder,
+  AdminStats,
+  AdminUser,
+  AdminUserPatch,
+  DemoSeedResult,
+  SiteSettings,
+  SiteSettingsInput,
+  TicketTemplate,
+  TicketTemplateInput,
   Attendee,
   EventInput,
   OrderInput,
@@ -35,7 +46,14 @@ export interface CheckInResult {
 }
 
 /** Typed client for the Starticks API. All requests go to same-origin /api (proxied by Vite in dev, CloudFront in prod). */
-export function createClient(opts: { tokenKey: string; base?: string; onUnauthorized?: () => void }) {
+export function createClient(opts: {
+  tokenKey: string;
+  /** API root. Same-origin "/api" on the web; an absolute URL (https://starticks.com/api) in the mobile app. */
+  base?: string;
+  onUnauthorized?: () => void;
+  /** Called whenever the session token changes, so non-browser hosts (React Native) can persist it securely. */
+  onTokenChange?: (token: string | null) => void;
+}) {
   const base = opts.base ?? '/api';
   const read = () => {
     try {
@@ -73,6 +91,7 @@ export function createClient(opts: { tokenKey: string; base?: string; onUnauthor
 
   function setToken(t: string | null) {
     token = t;
+    opts.onTokenChange?.(t);
     try {
       if (t) localStorage.setItem(opts.tokenKey, t);
       else localStorage.removeItem(opts.tokenKey);
@@ -110,7 +129,28 @@ export function createClient(opts: { tokenKey: string; base?: string; onUnauthor
     createOrder: (b: OrderInput) => request<OrderWithEvent>('POST', '/orders', b),
     orders: () => request<OrderWithEvent[]>('GET', '/me/orders'),
 
+    site: () => request<{ settings: SiteSettings; featured: PublicEvent[] }>('GET', '/site'),
+    ticketTemplate: (eventId: string) => request<TicketTemplate>('GET', `/events/${eventId}/ticket-template`),
+
+    admin: {
+      stats: () => request<AdminStats>('GET', '/admin/stats'),
+      users: (q?: string) => request<AdminUser[]>('GET', `/admin/users${qs({ q })}`),
+      updateUser: (id: string, patch: AdminUserPatch) => request<AdminUser>('PATCH', `/admin/users/${id}`, patch),
+      events: (q: { status?: string; q?: string } = {}) => request<AdminEventRow[]>('GET', `/admin/events${qs(q)}`),
+      updateEvent: (id: string, patch: AdminEventPatch) => request<AdminEventRow>('PATCH', `/admin/events/${id}`, patch),
+      deleteEvent: (id: string) => request<{ deleted: boolean }>('DELETE', `/admin/events/${id}`),
+      orders: (limit = 100) => request<AdminOrder[]>('GET', `/admin/orders${qs({ limit })}`),
+      site: () => request<SiteSettings>('GET', '/admin/site'),
+      saveSite: (s: SiteSettingsInput) => request<SiteSettings>('PUT', '/admin/site', s),
+      seedDemo: (force = false) => request<DemoSeedResult>('POST', '/admin/demo/seed', { force }),
+      removeDemo: () => request<{ users: number; events: number; orders: number }>('DELETE', '/admin/demo'),
+    },
+
     organizer: {
+      templates: () => request<{ builtin: TicketTemplate[]; custom: TicketTemplate[] }>('GET', '/organizer/templates'),
+      createTemplate: (b: TicketTemplateInput) => request<TicketTemplate>('POST', '/organizer/templates', b),
+      updateTemplate: (id: string, b: TicketTemplateInput) => request<TicketTemplate>('PUT', `/organizer/templates/${id}`, b),
+      deleteTemplate: (id: string) => request<{ deleted: boolean }>('DELETE', `/organizer/templates/${id}`),
       events: () => request<PublicEvent[]>('GET', '/organizer/events'),
       event: (id: string) => request<PublicEvent>('GET', `/organizer/events/${id}`),
       create: (b: EventInput) => request<PublicEvent>('POST', '/organizer/events', b),
@@ -130,7 +170,8 @@ export function createClient(opts: { tokenKey: string; base?: string; onUnauthor
         const res = await fetch(target.url, { method: 'POST', body: form });
         if (!res.ok) throw new ApiError(res.status, 'Upload failed. Use a JPG, PNG or WebP under 5 MB.');
         // The API may return a site-relative path (/media/...); store an absolute URL on the event.
-        return new URL(target.publicUrl, window.location.origin).href;
+        const origin = typeof window !== 'undefined' && window.location ? window.location.origin : base.replace(/\/api$/, '');
+        return new URL(target.publicUrl, origin).href;
       },
     },
   };

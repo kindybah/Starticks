@@ -1,5 +1,5 @@
-import type { CategoryId, Order, Ticket } from '@starticks/shared';
-import { serviceFee, slugify } from '@starticks/shared';
+import type { CategoryId, DemoSeedResult, Order, Ticket, TicketTemplate } from '@starticks/shared';
+import { BUILTIN_TEMPLATES, serviceFee, slugify } from '@starticks/shared';
 import { hashPassword } from './auth';
 import { newId, newTicketCode } from './ids';
 import type { Store, StoredEvent } from './store/types';
@@ -35,24 +35,79 @@ const EVENTS: SeedEvent[] = [
   { title: 'Intro to TypeScript (Online Workshop)', summary: 'A hands-on, beginner-friendly workshop. Live Q&A and a recording for all attendees.', category: 'tech', cover: 'photo-1498050108023-c5249f4df085', inDays: 1, hour: 17, hours: 2, tiers: [['Free', 0, 1000], ['Supporter', 1000, 200]], tags: ['online', 'coding'] },
 ];
 
-export const DEMO = {
-  attendee: { email: 'demo@starticks.dev', password: 'starticks-demo' },
-  organizer: { email: 'organizer@starticks.dev', password: 'starticks-demo' },
-};
+/** Demo accounts. Passwords are never in code for production: the seed receives one from Secrets Manager. */
+export const DEMO_ACCOUNTS = {
+  admin: { email: 'demo-admin@starticks.com', name: 'Demo Admin' },
+  organizer: { email: 'demo-organizer@starticks.com', name: 'Riley Organizer', organizerName: 'Pulse Collective' },
+  attendee: { email: 'demo@starticks.com', name: 'Demo Attendee' },
+} as const;
 
-/** Demo data for local development only — never run against production. */
-export async function seed(store: Store, now = new Date()) {
+/** Local development only. */
+export const DEV_DEMO_PASSWORD = 'starticks-demo';
+
+const MARKER = 'demo-seed';
+export const DEMO_SEED_VERSION = 2;
+
+interface Marker {
+  version: number;
+  at: string;
+  users: number;
+  events: number;
+  orders: number;
+}
+
+const accounts = (): DemoSeedResult['accounts'] => [
+  { role: 'admin', email: DEMO_ACCOUNTS.admin.email },
+  { role: 'organizer', email: DEMO_ACCOUNTS.organizer.email },
+  { role: 'attendee', email: DEMO_ACCOUNTS.attendee.email },
+];
+
+/**
+ * Creates demo accounts, events, orders and a custom ticket template, all flagged `isDemo`.
+ * Idempotent: a marker record makes repeat calls no-ops unless `force` (which removes old demo data first).
+ */
+export async function seedDemo(store: Store, opts: { password: string; now?: Date; force?: boolean }): Promise<DemoSeedResult> {
+  const now = opts.now ?? new Date();
+  const existing = await store.getMeta<Marker>(MARKER);
+  if (existing && !opts.force) {
+    return { seeded: false, users: existing.users, events: existing.events, orders: existing.orders, accounts: accounts() };
+  }
+  if (existing || opts.force) await removeDemo(store);
+
   const ts = now.toISOString();
-  const organizerId = newId();
-  const attendeeId = newId();
-  const passwordHash = await hashPassword(DEMO.organizer.password);
-  await store.createUser({ id: organizerId, name: 'Riley Organizer', email: DEMO.organizer.email, passwordHash, organizerName: 'Pulse Collective', createdAt: ts });
-  await store.createUser({ id: attendeeId, name: 'Demo Attendee', email: DEMO.attendee.email, passwordHash, createdAt: ts });
+  const passwordHash = await hashPassword(opts.password);
+  const ensureUser = async (u: { email: string; name: string; organizerName?: string; role?: 'admin' }) => {
+    const found = await store.getUserByEmail(u.email);
+    if (found) {
+      // A real person may have registered this address; never take it over.
+      if (!found.isDemo) throw new Error(`${u.email} belongs to a real account; not seeding over it`);
+      return found.id;
+    }
+    const id = newId();
+    await store.createUser({ id, name: u.name, email: u.email, passwordHash, organizerName: u.organizerName, role: u.role ?? 'user', isDemo: true, createdAt: ts });
+    return id;
+  };
+  await ensureUser({ ...DEMO_ACCOUNTS.admin, role: 'admin' });
+  const organizerId = await ensureUser(DEMO_ACCOUNTS.organizer);
+  const attendeeId = await ensureUser(DEMO_ACCOUNTS.attendee);
+  const organizerName = DEMO_ACCOUNTS.organizer.organizerName;
+
+  const template: TicketTemplate = {
+    ...BUILTIN_TEMPLATES[1]!,
+    id: newId(),
+    builtin: undefined,
+    organizerId,
+    name: 'Pulse Collective · Night Pass',
+    colors: { background: '#000000', text: '#FFFFFF', accent: '#00D9C5', muted: '#9CA3AF' },
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  await store.putTemplate(template);
 
   const day = 86_400_000;
   const base = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const events: StoredEvent[] = [];
-  for (const s of EVENTS) {
+  for (const [i, s] of EVENTS.entries()) {
     // Seed hours are Chicago local time (UTC-6 in the winter season).
     const start = new Date(base + s.inDays * day + (s.hour + 6) * 3_600_000);
     const e: StoredEvent = {
@@ -60,7 +115,7 @@ export async function seed(store: Store, now = new Date()) {
       slug: slugify(s.title),
       title: s.title,
       summary: s.summary,
-      description: `${s.summary}\n\nWhat to expect\n• Doors open 30 minutes before start\n• Accessible venue with step-free access\n• Bring your ticket QR code on your phone\n\nQuestions? Message the organizer from this page.`,
+      description: `${s.summary}\n\nWhat to expect\n• Doors open 30 minutes before start\n• Accessible venue with step-free access\n• Bring your ticket QR code on your phone\n\nThis is a demo event for testing Starticks. Tickets are not real.`,
       category: s.category,
       tags: s.tags,
       coverUrl: img(s.cover),
@@ -72,9 +127,12 @@ export async function seed(store: Store, now = new Date()) {
       onlineUrl: s.city ? undefined : 'https://example.com/live',
       currency: 'USD',
       refundPolicy: '7_days',
+      ticketTemplateId: i % 3 === 0 ? template.id : BUILTIN_TEMPLATES[i % BUILTIN_TEMPLATES.length]!.id,
       organizerId,
-      organizerName: 'Pulse Collective',
+      organizerName,
       status: 'published',
+      featured: i < 4,
+      isDemo: true,
       tiers: s.tiers.map(([name, price, capacity], position) => ({ id: newId(), name, description: '', price, capacity, maxPerOrder: 10, sold: 0, position })),
       createdAt: new Date(now.getTime() - (30 - s.inDays) * day).toISOString(),
       updatedAt: ts,
@@ -84,8 +142,9 @@ export async function seed(store: Store, now = new Date()) {
     events.push(e);
   }
 
-  // A spread of past sales so the organizer dashboard has a realistic curve.
+  // A spread of past sales so the organizer and admin dashboards have realistic curves.
   let n = 0;
+  let orderCount = 0;
   for (const e of events) {
     const orders = 3 + (n++ % 6);
     for (let k = 0; k < orders; k++) {
@@ -94,20 +153,46 @@ export async function seed(store: Store, now = new Date()) {
       const quantity = 1 + (k % 3);
       if (tier.sold + quantity > tier.capacity) continue;
       const orderId = newId();
-      const buyerName = ['Jordan Lee', 'Sam Patel', 'Alex Kim', 'Taylor Brooks', 'Morgan Diaz', 'Casey Nguyen'][k % 6]!;
-      const buyerEmail = `${buyerName.split(' ')[0]!.toLowerCase()}@example.com`;
+      const mine = k === 0 && n <= 4; // a few orders belong to the demo attendee, so "My tickets" isn't empty
+      const buyerName = mine ? DEMO_ACCOUNTS.attendee.name : ['Jordan Lee', 'Sam Patel', 'Alex Kim', 'Taylor Brooks', 'Morgan Diaz', 'Casey Nguyen'][k % 6]!;
+      const buyerEmail = mine ? DEMO_ACCOUNTS.attendee.email : `${buyerName.split(' ')[0]!.toLowerCase()}@example.com`;
       const tickets: Ticket[] = Array.from({ length: quantity }, () => ({
         code: newTicketCode(), orderId, eventId: e.id, tierId: tier.id, tierName: tier.name, holderName: buyerName, holderEmail: buyerEmail, price: tier.price,
       }));
       const subtotal = tier.price * quantity;
       const fees = serviceFee(tier.price) * quantity;
       const order: Order = {
-        id: orderId, eventId: e.id, userId: k === 0 && n < 4 ? attendeeId : newId(), buyerName, buyerEmail, currency: 'USD',
+        id: orderId, eventId: e.id, userId: mine ? attendeeId : newId(), buyerName, buyerEmail, currency: 'USD',
         subtotal, fees, total: subtotal + fees, status: 'paid', tickets,
         createdAt: new Date(now.getTime() - ((k * 5 + n * 3) % 28) * day - k * 3_600_000).toISOString(),
       };
       await store.createOrder(order, cur, [{ tierId: tier.id, quantity }]);
+      orderCount++;
     }
   }
-  return { organizerId, attendeeId, events };
+
+  const marker: Marker = { version: DEMO_SEED_VERSION, at: ts, users: 3, events: events.length, orders: orderCount };
+  await store.putMeta(MARKER, marker);
+  return { seeded: true, users: 3, events: events.length, orders: orderCount, accounts: accounts() };
+}
+
+/** Deletes every demo-flagged event (with its orders and tickets), demo templates and demo users. Real data is untouched. */
+export async function removeDemo(store: Store) {
+  const events = (await store.listAllEvents()).filter((e) => e.isDemo);
+  const demoEventIds = new Set(events.map((e) => e.id));
+  let orders = 0;
+  for (const o of await store.listAllOrders()) {
+    if (demoEventIds.has(o.eventId)) {
+      await store.deleteOrder(o);
+      orders++;
+    }
+  }
+  for (const e of events) await store.deleteEvent(e.id);
+  const users = (await store.listUsers()).filter((u) => u.isDemo);
+  for (const u of users) {
+    for (const t of await store.listTemplates(u.id)) await store.deleteTemplate(t.id);
+    await store.deleteUser(u.id);
+  }
+  await store.deleteMeta(MARKER);
+  return { users: users.length, events: events.length, orders };
 }

@@ -5,11 +5,13 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  ScanCommand,
+  type ScanCommandInput,
   TransactWriteCommand,
   UpdateCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Order, Ticket } from '@starticks/shared';
+import type { Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
@@ -17,6 +19,7 @@ import {
   type Store,
   type StoredEvent,
   type StoredUser,
+  type UserPatch,
 } from './types';
 
 /**
@@ -29,6 +32,11 @@ import {
  *  order         ORDER#id           META          USERORDERS#uid / createdAt      EVENTORDERS#eid / createdAt
  *  ticket        TICKET#code        TICKET                                        EVENTTICKETS#eid / code
  *  like          USER#uid           LIKE#eid
+ *  template      TEMPLATE#id        META                                          ORGTPL#orgId / updatedAt
+ *  site settings SITE               SETTINGS
+ *  meta record   META#key           META
+ *
+ *  Admin listings (all users / events / orders) use a filtered Scan on `type`; fine at MVP scale.
  */
 export class DynamoStore implements Store {
   private db: DynamoDBDocumentClient;
@@ -42,6 +50,24 @@ export class DynamoStore implements Store {
     do {
       const r = await this.db.send(new QueryCommand({ TableName: this.table, ...input, ExclusiveStartKey }));
       out.push(...((r.Items ?? []) as T[]));
+      ExclusiveStartKey = r.LastEvaluatedKey;
+    } while (ExclusiveStartKey);
+    return out;
+  }
+
+  private async scanType<T>(type: string): Promise<T[]> {
+    const out: T[] = [];
+    let ExclusiveStartKey: Record<string, unknown> | undefined;
+    do {
+      const input: ScanCommandInput = {
+        TableName: this.table,
+        FilterExpression: '#t = :t',
+        ExpressionAttributeNames: { '#t': 'type' },
+        ExpressionAttributeValues: { ':t': type },
+        ExclusiveStartKey,
+      };
+      const r = await this.db.send(new ScanCommand(input));
+      out.push(...((r.Items ?? []).map((i) => DynamoStore.strip<T>(i)!)));
       ExclusiveStartKey = r.LastEvaluatedKey;
     } while (ExclusiveStartKey);
     return out;
@@ -278,5 +304,103 @@ export class DynamoStore implements Store {
       ExpressionAttributeValues: { ':pk': `USER#${userId}`, ':like': 'LIKE#' },
     });
     return items.map((i) => i.eventId);
+  }
+
+  async updateUser(id: string, patch: UserPatch) {
+    const sets: string[] = [];
+    const removes: string[] = [];
+    const values: Record<string, unknown> = {};
+    if (patch.role !== undefined) {
+      sets.push('#role = :role');
+      values[':role'] = patch.role;
+    }
+    if (patch.suspended !== undefined) {
+      sets.push('suspended = :s');
+      values[':s'] = patch.suspended;
+    }
+    if (patch.organizerName === null) removes.push('organizerName');
+    else if (patch.organizerName !== undefined) {
+      sets.push('organizerName = :o');
+      values[':o'] = patch.organizerName;
+    }
+    if (!sets.length && !removes.length) return;
+    await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: { PK: `USER#${id}`, SK: 'PROFILE' },
+        UpdateExpression: [sets.length ? `SET ${sets.join(', ')}` : '', removes.length ? `REMOVE ${removes.join(', ')}` : ''].join(' ').trim(),
+        ConditionExpression: 'attribute_exists(PK)',
+        ExpressionAttributeNames: patch.role !== undefined ? { '#role': 'role' } : undefined,
+        ExpressionAttributeValues: Object.keys(values).length ? values : undefined,
+      }),
+    );
+  }
+  async deleteUser(id: string) {
+    const u = await this.getUser(id);
+    if (!u) return;
+    const likes = await this.queryAll<{ SK: string }>({
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :like)',
+      ExpressionAttributeValues: { ':pk': `USER#${id}`, ':like': 'LIKE#' },
+    });
+    for (const l of likes) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `USER#${id}`, SK: l.SK } }));
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `EMAIL#${u.email}`, SK: 'EMAIL' } }));
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `USER#${id}`, SK: 'PROFILE' } }));
+  }
+  async listUsers() {
+    return this.scanType<StoredUser>('user');
+  }
+  async listAllEvents() {
+    return this.scanType<StoredEvent>('event');
+  }
+  async listAllOrders() {
+    return this.scanType<Order>('order');
+  }
+  async deleteOrder(order: Order) {
+    for (const t of order.tickets) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `TICKET#${t.code}`, SK: 'TICKET' } }));
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `ORDER#${order.id}`, SK: 'META' } }));
+  }
+
+  async getSiteSettings() {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: 'SITE', SK: 'SETTINGS' } }));
+    return DynamoStore.strip<SiteSettings>(r.Item);
+  }
+  async putSiteSettings(settings: SiteSettings) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { PK: 'SITE', SK: 'SETTINGS', type: 'site', ...settings } }));
+  }
+
+  async listTemplates(organizerId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': `ORGTPL#${organizerId}` },
+      ScanIndexForward: false,
+    });
+    return items.map((i) => DynamoStore.strip<TicketTemplate>(i)!);
+  }
+  async getTemplate(id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `TEMPLATE#${id}`, SK: 'META' } }));
+    return DynamoStore.strip<TicketTemplate>(r.Item);
+  }
+  async putTemplate(t: TicketTemplate) {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: { PK: `TEMPLATE#${t.id}`, SK: 'META', type: 'template', GSI2PK: `ORGTPL#${t.organizerId}`, GSI2SK: t.updatedAt, ...t },
+      }),
+    );
+  }
+  async deleteTemplate(id: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `TEMPLATE#${id}`, SK: 'META' } }));
+  }
+
+  async getMeta<T>(key: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `META#${key}`, SK: 'META' } }));
+    return (r.Item?.value as T | undefined) ?? null;
+  }
+  async putMeta<T>(key: string, value: T) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { PK: `META#${key}`, SK: 'META', type: 'meta', value } }));
+  }
+  async deleteMeta(key: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `META#${key}`, SK: 'META' } }));
   }
 }

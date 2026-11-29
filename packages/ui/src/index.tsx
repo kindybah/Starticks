@@ -83,35 +83,48 @@ export function Icon({ name, size = 20, className, style, filled }: { name: Icon
 }
 
 /* ---------------------------------------------------------------- Brand */
-export function LogoMark({ size = 32 }: { size?: number }) {
+/**
+ * Starticks mark: black squircle, yellow ticket with notches and a perforation, a black four-point
+ * spark (the "star") and a teal check-in light on the stub. Drawn on a 64-unit grid so it stays
+ * crisp from a 16px favicon to a 1024px app icon.
+ */
+export function LogoMark({ size = 32, onDark }: { size?: number; onDark?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style={{ flex: 'none' }}>
-      <defs>
-        <linearGradient id="st-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6d4dff" />
-          <stop offset="1" stopColor="#4326d9" />
-        </linearGradient>
-      </defs>
-      {/* Ticket stub with notches */}
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ flex: 'none' }}>
+      <rect width="64" height="64" rx="16" fill="#000" />
+      {onDark && <rect x="0.5" y="0.5" width="63" height="63" rx="15.5" fill="none" stroke="rgb(255 255 255 / 0.22)" />}
       <path
-        d="M6 4h20a3 3 0 0 1 3 3v5.2a3.8 3.8 0 0 0 0 7.6V25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-5.2a3.8 3.8 0 0 0 0-7.6V7a3 3 0 0 1 3-3Z"
-        fill="url(#st-g)"
+        d="M17 18h30a5 5 0 0 1 5 5v5a4 4 0 0 0 0 8v5a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5v-5a4 4 0 0 0 0-8v-5a5 5 0 0 1 5-5Z"
+        fill="#FFC32C"
       />
-      {/* Star */}
-      <path d="m16 9.2 1.9 4.1 4.5.5-3.3 3 .9 4.4L16 19l-4 2.2.9-4.4-3.3-3 4.5-.5L16 9.2Z" fill="#ffc53d" />
+      <path d="M40 21.5v21" stroke="#000" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.5 4.2" />
+      <path d="M26 22.5c.9 5.2 3.8 8.6 9 9.5-5.2.9-8.1 4.3-9 9.5-.9-5.2-3.8-8.6-9-9.5 5.2-.9 8.1-4.3 9-9.5Z" fill="#000" />
+      <circle cx="46.5" cy="32" r="3" fill="#00D9C5" stroke="#000" strokeWidth="1.5" />
     </svg>
   );
 }
 
-export function Logo({ product, size = 32 }: { product?: string; size?: number }) {
+/** Full lockup. `onDark` switches the wordmark to white for dark backgrounds. */
+export function Logo({ product, size = 32, onDark }: { product?: string; size?: number; onDark?: boolean }) {
   return (
-    <span className="row" style={{ gap: 10 }}>
-      <LogoMark size={size} />
-      <span style={{ fontWeight: 800, fontSize: size * 0.66, letterSpacing: '-0.03em', color: 'var(--c-ink)' }}>
+    <span className="row" style={{ gap: size * 0.3 }}>
+      <LogoMark size={size} onDark={onDark} />
+      <span
+        style={{
+          fontWeight: 800,
+          fontSize: size * 0.7,
+          letterSpacing: '-0.045em',
+          lineHeight: 1,
+          color: onDark ? '#fff' : 'var(--c-ink)',
+        }}
+      >
         starticks
       </span>
       {product && (
-        <span className="badge badge--brand" style={{ marginLeft: 2 }}>
+        <span
+          className="badge"
+          style={{ marginLeft: 2, background: 'var(--c-yellow)', color: '#000', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10 }}
+        >
           {product}
         </span>
       )}
@@ -120,7 +133,7 @@ export function Logo({ product, size = 32 }: { product?: string; size?: number }
 }
 
 /* ---------------------------------------------------------------- Button */
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', opts: { block?: boolean; icon?: boolean } = {}) {
   return cx('btn', `btn--${variant}`, size !== 'md' && `btn--${size}`, opts.block && 'btn--block', opts.icon && 'btn--icon');
@@ -208,13 +221,13 @@ export function Badge({ tone, dot, children }: { tone?: 'brand' | 'success' | 'w
 }
 
 const GRADIENTS = [
-  ['#5b3df5', '#c13dd6'],
-  ['#ff7a59', '#ffc53d'],
-  ['#0ea5a4', '#5b3df5'],
-  ['#e8456b', '#ff9a5a'],
-  ['#2563eb', '#22d3ee'],
-  ['#17142b', '#5b3df5'],
-  ['#16a34a', '#a3e635'],
+  ['#000000', '#2b2b31'],
+  ['#ffc32c', '#ff9f1c'],
+  ['#00d9c5', '#00897b'],
+  ['#000000', '#00a896'],
+  ['#1d1d22', '#ffc32c'],
+  ['#00bfae', '#ffc32c'],
+  ['#111114', '#3a3a42'],
 ] as const;
 function hash(s: string) {
   let h = 0;

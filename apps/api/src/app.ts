@@ -3,6 +3,14 @@ import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { z, type ZodType } from 'zod';
 import {
+  AdminEventPatch,
+  AdminUserPatch,
+  BUILTIN_TEMPLATES,
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_TEMPLATE_ID,
+  SiteSettingsInput,
+  TicketTemplateInput,
+  findBuiltinTemplate,
   BecomeOrganizerInput,
   CATEGORIES,
   CheckInInput,
@@ -13,7 +21,13 @@ import {
   SignupInput,
   serviceFee,
   slugify,
+  type AdminEventRow,
+  type AdminOrder,
+  type AdminStats,
+  type AdminUser,
   type Attendee,
+  type SiteSettings,
+  type TicketTemplate,
   type EventRecord,
   type Order,
   type OrderWithEvent,
@@ -25,6 +39,7 @@ import {
 } from '@starticks/shared';
 import { hashPassword, verifyPassword, type Tokens } from './auth';
 import { newId, newTicketCode } from './ids';
+import { removeDemo, seedDemo } from './seed';
 import { MemoryMedia } from './media';
 import {
   ALLOWED_IMAGE_TYPES,
@@ -63,7 +78,16 @@ async function body(c: Context): Promise<unknown> {
 }
 
 export function toUser(u: StoredUser): User {
-  return { id: u.id, name: u.name, email: u.email, organizerName: u.organizerName, createdAt: u.createdAt };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    organizerName: u.organizerName,
+    role: u.role ?? 'user',
+    suspended: u.suspended || undefined,
+    isDemo: u.isDemo || undefined,
+    createdAt: u.createdAt,
+  };
 }
 
 export function toPublic(e: StoredEvent): PublicEvent {
@@ -149,11 +173,13 @@ export interface AppDeps {
   tokens: Tokens;
   media: Media;
   now?: () => Date;
+  /** Resolves the demo-account password (Secrets Manager in production). Demo seeding is disabled without it. */
+  demoPassword?: () => Promise<string>;
 }
 
 type Env = { Variables: { user: StoredUser | null } };
 
-export function createApp({ store, tokens, media, now = () => new Date() }: AppDeps) {
+export function createApp({ store, tokens, media, now = () => new Date(), demoPassword }: AppDeps) {
   const app = new Hono<Env>().basePath('/api');
 
   app.use(secureHeaders());
@@ -162,7 +188,9 @@ export function createApp({ store, tokens, media, now = () => new Date() }: AppD
   app.use(async (c, next) => {
     const h = c.req.header('authorization');
     const userId = h?.startsWith('Bearer ') ? await tokens.verify(h.slice(7)) : null;
-    c.set('user', userId ? await store.getUser(userId) : null);
+    const user = userId ? await store.getUser(userId) : null;
+    // Suspended accounts are treated as logged out everywhere, including existing sessions.
+    c.set('user', user && !user.suspended ? user : null);
     await next();
   });
 
@@ -174,6 +202,11 @@ export function createApp({ store, tokens, media, now = () => new Date() }: AppD
   const requireOrganizer = (c: Context<Env>) => {
     const u = requireUser(c);
     if (!u.organizerName) throw new ApiError(403, 'Set up an organizer profile first');
+    return u;
+  };
+  const requireAdmin = (c: Context<Env>) => {
+    const u = requireUser(c);
+    if (u.role !== 'admin') throw new ApiError(403, 'Admins only');
     return u;
   };
   const ownedEvent = async (c: Context<Env>, id: string) => {
@@ -222,6 +255,7 @@ export function createApp({ store, tokens, media, now = () => new Date() }: AppD
     // Same message either way so the endpoint doesn't reveal which emails are registered.
     if (!user || !(await verifyPassword(input.password, user.passwordHash)))
       throw new ApiError(401, 'Email or password is incorrect');
+    if (user.suspended) throw new ApiError(403, 'This account is suspended. Contact support@starticks.com.');
     return c.json({ token: await tokens.sign(user.id), user: toUser(user) });
   });
 
@@ -374,6 +408,7 @@ export function createApp({ store, tokens, media, now = () => new Date() }: AppD
   app.post('/organizer/events', async (c) => {
     const u = requireOrganizer(c);
     const input = parse(EventInput, await body(c));
+    await assertTemplateUsable(input.ticketTemplateId, u.id);
     const ts = now().toISOString();
     const id = newId();
     const e: StoredEvent = {
@@ -413,6 +448,7 @@ export function createApp({ store, tokens, media, now = () => new Date() }: AppD
 
   app.put('/organizer/events/:id', async (c) => {
     const input = parse(EventInput, await body(c));
+    await assertTemplateUsable(input.ticketTemplateId, requireOrganizer(c).id);
     const e = await mutate(c, (cur) => {
       const sold = cur.tiers.some((t) => t.sold > 0);
       if (sold && input.currency !== cur.currency) throw new ApiError(400, "Currency can't change after tickets are sold");
@@ -544,6 +580,245 @@ export function createApp({ store, tokens, media, now = () => new Date() }: AppD
       return c.body(f.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': f.type, 'cache-control': 'public, max-age=3600' });
     });
   }
+
+  // ---------- CMS: public site content ----------
+  const siteSettings = async (): Promise<SiteSettings> => (await store.getSiteSettings()) ?? DEFAULT_SITE_SETTINGS;
+
+  app.get('/site', async (c) => {
+    const settings = await siteSettings();
+    const upcoming = filterEvents(await store.listPublishedEvents(), { limit: 60 }, now());
+    const byId = new Map(upcoming.map((e) => [e.id, e]));
+    // Pinned order from the CMS first, then any events admins flagged as featured.
+    const pinned = settings.featuredEventIds.map((id) => byId.get(id)).filter((e): e is StoredEvent => !!e);
+    const flagged = upcoming.filter((e) => e.featured && !settings.featuredEventIds.includes(e.id));
+    return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic) });
+  });
+
+  // ---------- Ticket templates (print studio) ----------
+  const resolveTemplate = async (id: string | undefined, organizerId: string): Promise<TicketTemplate> => {
+    const builtin = findBuiltinTemplate(id ?? DEFAULT_TEMPLATE_ID);
+    if (builtin) return builtin;
+    const custom = id ? await store.getTemplate(id) : null;
+    return custom && custom.organizerId === organizerId ? custom : findBuiltinTemplate(DEFAULT_TEMPLATE_ID)!;
+  };
+  const assertTemplateUsable = async (id: string | undefined, organizerId: string) => {
+    if (!id || findBuiltinTemplate(id)) return;
+    const t = await store.getTemplate(id);
+    if (!t || t.organizerId !== organizerId) throw new ApiError(400, 'Choose a ticket template from your studio', { ticketTemplateId: 'Unknown template' });
+  };
+
+  /** The template a ticket holder's printable ticket uses (public: templates hold no private data). */
+  app.get('/events/:id/ticket-template', async (c) => {
+    const e = await store.getEvent(c.req.param('id'));
+    if (!e) throw new ApiError(404, 'Event not found');
+    return c.json(await resolveTemplate(e.ticketTemplateId, e.organizerId));
+  });
+
+  app.get('/organizer/templates', async (c) => {
+    const u = requireOrganizer(c);
+    return c.json({ builtin: BUILTIN_TEMPLATES, custom: await store.listTemplates(u.id) });
+  });
+  app.post('/organizer/templates', async (c) => {
+    const u = requireOrganizer(c);
+    const input = parse(TicketTemplateInput, await body(c));
+    if ((await store.listTemplates(u.id)).length >= 50) throw new ApiError(400, 'You can keep up to 50 templates');
+    const ts = now().toISOString();
+    const t: TicketTemplate = { ...input, id: newId(), organizerId: u.id, createdAt: ts, updatedAt: ts };
+    await store.putTemplate(t);
+    return c.json(t, 201);
+  });
+  const ownedTemplate = async (c: Context<Env>, id: string) => {
+    const u = requireOrganizer(c);
+    const t = await store.getTemplate(id);
+    if (!t || t.organizerId !== u.id) throw new ApiError(404, 'Template not found');
+    return { u, t };
+  };
+  app.put('/organizer/templates/:id', async (c) => {
+    const { t } = await ownedTemplate(c, c.req.param('id'));
+    const input = parse(TicketTemplateInput, await body(c));
+    const next: TicketTemplate = { ...t, ...input, updatedAt: now().toISOString() };
+    await store.putTemplate(next);
+    return c.json(next);
+  });
+  app.delete('/organizer/templates/:id', async (c) => {
+    const { u, t } = await ownedTemplate(c, c.req.param('id'));
+    const inUse = (await store.listOrganizerEvents(u.id)).filter((e) => e.ticketTemplateId === t.id);
+    if (inUse.length) throw new ApiError(409, `Used by ${inUse.length} event(s): ${inUse.map((e) => e.title).slice(0, 3).join(', ')}. Pick another template for them first.`);
+    await store.deleteTemplate(t.id);
+    return c.json({ deleted: true });
+  });
+
+  // ---------- Admin ----------
+  app.get('/admin/stats', async (c) => {
+    requireAdmin(c);
+    const [users, events, orders] = await Promise.all([store.listUsers(), store.listAllEvents(), store.listAllOrders()]);
+    const day = 86_400_000;
+    const today = Date.UTC(now().getUTCFullYear(), now().getUTCMonth(), now().getUTCDate());
+    const series = new Map<string, { sales: number; orders: number; signups: number }>();
+    for (let i = 29; i >= 0; i--) series.set(new Date(today - i * day).toISOString().slice(0, 10), { sales: 0, orders: 0, signups: 0 });
+    for (const o of orders) {
+      const d = series.get(o.createdAt.slice(0, 10));
+      if (d) {
+        d.sales += o.subtotal;
+        d.orders++;
+      }
+    }
+    for (const u of users) {
+      const d = series.get(u.createdAt.slice(0, 10));
+      if (d) d.signups++;
+    }
+    const grossByOrg = new Map<string, number>();
+    const eventOrg = new Map(events.map((e) => [e.id, e.organizerId]));
+    for (const o of orders) {
+      const org = eventOrg.get(o.eventId);
+      if (org) grossByOrg.set(org, (grossByOrg.get(org) ?? 0) + o.subtotal);
+    }
+    const nowMs = now().getTime();
+    const stats: AdminStats = {
+      users: users.length,
+      organizers: users.filter((u) => u.organizerName).length,
+      admins: users.filter((u) => u.role === 'admin').length,
+      suspended: users.filter((u) => u.suspended).length,
+      events: {
+        total: events.length,
+        published: events.filter((e) => e.status === 'published').length,
+        draft: events.filter((e) => e.status === 'draft').length,
+        cancelled: events.filter((e) => e.status === 'cancelled').length,
+        upcoming: events.filter((e) => e.status === 'published' && Date.parse(e.endsAt) >= nowMs).length,
+      },
+      orders: orders.length,
+      ticketsSold: orders.reduce((n, o) => n + o.tickets.length, 0),
+      grossSales: orders.reduce((n, o) => n + o.subtotal, 0),
+      feeRevenue: orders.reduce((n, o) => n + o.fees, 0),
+      currency: 'USD',
+      demo: { users: users.filter((u) => u.isDemo).length, events: events.filter((e) => e.isDemo).length },
+      series: [...series].map(([date, v]) => ({ date, ...v })),
+      topOrganizers: users
+        .filter((u) => u.organizerName)
+        .map((u) => ({ id: u.id, name: u.organizerName!, events: events.filter((e) => e.organizerId === u.id).length, gross: grossByOrg.get(u.id) ?? 0 }))
+        .sort((a, b) => b.gross - a.gross)
+        .slice(0, 5),
+    };
+    return c.json(stats);
+  });
+
+  app.get('/admin/users', async (c) => {
+    requireAdmin(c);
+    const q = c.req.query('q')?.trim().toLowerCase();
+    const [users, events] = await Promise.all([store.listUsers(), store.listAllEvents()]);
+    const counts = new Map<string, number>();
+    for (const e of events) counts.set(e.organizerId, (counts.get(e.organizerId) ?? 0) + 1);
+    const rows: AdminUser[] = users
+      .filter((u) => !q || [u.name, u.email, u.organizerName].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((u) => ({ ...toUser(u), eventsCount: counts.get(u.id) ?? 0 }));
+    return c.json(rows);
+  });
+
+  app.patch('/admin/users/:id', async (c) => {
+    const me = requireAdmin(c);
+    const id = c.req.param('id');
+    const patch = parse(AdminUserPatch, await body(c));
+    if (id === me.id && (patch.role === 'user' || patch.suspended)) throw new ApiError(400, "You can't remove your own admin access or suspend yourself");
+    const target = await store.getUser(id);
+    if (!target) throw new ApiError(404, 'User not found');
+    await store.updateUser(id, patch);
+    return c.json(toUser((await store.getUser(id))!));
+  });
+
+  const adminRow = async (e: StoredEvent): Promise<AdminEventRow> => {
+    const orders = await store.listEventOrders(e.id);
+    return {
+      id: e.id,
+      slug: e.slug,
+      title: e.title,
+      organizerId: e.organizerId,
+      organizerName: e.organizerName,
+      status: e.status,
+      featured: !!e.featured,
+      isDemo: !!e.isDemo,
+      startsAt: e.startsAt,
+      city: e.venue?.city,
+      coverUrl: e.coverUrl,
+      sold: e.tiers.reduce((n, t) => n + t.sold, 0),
+      capacity: e.tiers.reduce((n, t) => n + t.capacity, 0),
+      gross: orders.reduce((n, o) => n + o.subtotal, 0),
+      currency: e.currency,
+    };
+  };
+
+  app.get('/admin/events', async (c) => {
+    requireAdmin(c);
+    const status = c.req.query('status');
+    const q = c.req.query('q')?.trim().toLowerCase();
+    const events = (await store.listAllEvents())
+      .filter((e) => !status || e.status === status)
+      .filter((e) => !q || [e.title, e.organizerName, e.venue?.city].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+    return c.json(await Promise.all(events.map(adminRow)));
+  });
+
+  app.patch('/admin/events/:id', async (c) => {
+    requireAdmin(c);
+    const patch = parse(AdminEventPatch, await body(c));
+    for (let attempt = 0; ; attempt++) {
+      const e = await store.getEvent(c.req.param('id'));
+      if (!e) throw new ApiError(404, 'Event not found');
+      const next: StoredEvent = { ...e, ...patch, version: e.version + 1, updatedAt: now().toISOString() };
+      try {
+        await store.replaceEvent(next);
+        return c.json(await adminRow(next));
+      } catch (err) {
+        if (err instanceof ConflictError && attempt < 3) continue;
+        throw err;
+      }
+    }
+  });
+
+  app.delete('/admin/events/:id', async (c) => {
+    requireAdmin(c);
+    const e = await store.getEvent(c.req.param('id'));
+    if (!e) throw new ApiError(404, 'Event not found');
+    if (e.tiers.some((t) => t.sold > 0)) throw new ApiError(409, 'This event has sales. Cancel it instead so ticket holders keep their records.');
+    await store.deleteEvent(e.id);
+    return c.json({ deleted: true });
+  });
+
+  app.get('/admin/orders', async (c) => {
+    requireAdmin(c);
+    const limit = Math.min(Number(c.req.query('limit') ?? 100) || 100, 500);
+    const [orders, events] = await Promise.all([store.listAllOrders(), store.listAllEvents()]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const rows: AdminOrder[] = orders
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit)
+      .map((o) => ({ ...o, eventTitle: byId.get(o.eventId)?.title ?? '(deleted event)', organizerName: byId.get(o.eventId)?.organizerName ?? '' }));
+    return c.json(rows);
+  });
+
+  app.get('/admin/site', async (c) => {
+    requireAdmin(c);
+    return c.json(await siteSettings());
+  });
+  app.put('/admin/site', async (c) => {
+    const me = requireAdmin(c);
+    const input = parse(SiteSettingsInput, await body(c));
+    const settings: SiteSettings = { ...input, updatedAt: now().toISOString(), updatedBy: me.email };
+    await store.putSiteSettings(settings);
+    return c.json(settings);
+  });
+
+  app.post('/admin/demo/seed', async (c) => {
+    requireAdmin(c);
+    if (!demoPassword) throw new ApiError(400, 'Demo seeding is not configured on this server');
+    const force = (await c.req.json().catch(() => ({})))?.force === true;
+    return c.json(await seedDemo(store, { password: await demoPassword(), now: now(), force }));
+  });
+  app.delete('/admin/demo', async (c) => {
+    const me = requireAdmin(c);
+    if (me.isDemo) throw new ApiError(400, 'Sign in with a real admin account to remove demo data (this would delete the account you are using).');
+    return c.json(await removeDemo(store));
+  });
 
   return app;
 }

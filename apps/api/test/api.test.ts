@@ -140,3 +140,94 @@ describe('events and orders', () => {
     expect((await call('GET', `/organizer/events/${ev.id}/attendees`, { token: org })).json).toHaveLength(2);
   });
 });
+
+describe('admin, CMS, templates and demo data', () => {
+  const makeApp = () => {
+    const store = new MemoryStore();
+    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), demoPassword: async () => 'demo-pass-123' });
+    return store;
+  };
+  const loginAs = async (email: string, password = 'demo-pass-123') => (await call('POST', '/auth/login', { body: { email, password } })).json.token as string;
+
+  it('seeds demo data once, flags it, and removes only demo data', async () => {
+    const store = makeApp();
+    const { seedDemo } = await import('../src/seed');
+    const first = await seedDemo(store, { password: 'demo-pass-123' });
+    expect(first.seeded).toBe(true);
+    expect((await seedDemo(store, { password: 'demo-pass-123' })).seeded).toBe(false);
+
+    const admin = await loginAs('demo-admin@starticks.com');
+    const stats = (await call('GET', '/admin/stats', { token: admin })).json;
+    expect(stats.demo.events).toBe(first.events);
+    expect(stats.admins).toBe(1);
+
+    // A real organizer's event survives demo removal.
+    const realOrg = await signup('real@example.com', 'Real Co');
+    await call('POST', '/organizer/events', { token: realOrg, body: eventBody() });
+    // Demo admins can't delete the demo data they're signed in as; promote a real admin first.
+    expect((await call('DELETE', '/admin/demo', { token: admin })).status).toBe(400);
+    const realId = (await call('GET', '/me', { token: realOrg })).json.id;
+    expect((await call('PATCH', `/admin/users/${realId}`, { token: admin, body: { role: 'admin' } })).json.role).toBe('admin');
+    const removed = (await call('DELETE', '/admin/demo', { token: realOrg })).json;
+    expect(removed.events).toBe(first.events);
+    const left = (await call('GET', '/admin/events', { token: realOrg })).json;
+    expect(left).toHaveLength(1);
+    expect(left[0].isDemo).toBe(false);
+  });
+
+  it('protects admin routes and lets admins suspend users', async () => {
+    const store = makeApp();
+    const { seedDemo } = await import('../src/seed');
+    await seedDemo(store, { password: 'demo-pass-123' });
+    const user = await signup('u@example.com');
+    expect((await call('GET', '/admin/stats', { token: user })).status).toBe(403);
+    const admin = await loginAs('demo-admin@starticks.com');
+    const adminId = (await call('GET', '/me', { token: admin })).json.id;
+    expect((await call('PATCH', `/admin/users/${adminId}`, { token: admin, body: { suspended: true } })).status).toBe(400);
+
+    const uid = (await call('GET', '/me', { token: user })).json.id;
+    await call('PATCH', `/admin/users/${uid}`, { token: admin, body: { suspended: true } });
+    expect((await call('GET', '/me', { token: user })).status).toBe(401);
+    expect((await call('POST', '/auth/login', { body: { email: 'u@example.com', password: 'password123' } })).status).toBe(403);
+  });
+
+  it('serves CMS settings and featured events', async () => {
+    const store = makeApp();
+    const { seedDemo } = await import('../src/seed');
+    await seedDemo(store, { password: 'demo-pass-123' });
+    const admin = await loginAs('demo-admin@starticks.com');
+    const site = (await call('GET', '/site')).json;
+    expect(site.settings.hero.title).toMatch(/nights/);
+    expect(site.featured.length).toBeGreaterThan(0);
+    const put = await call('PUT', '/admin/site', {
+      token: admin,
+      body: { hero: { title: 'Live music tonight', accent: 'tonight', subtitle: '' }, announcement: { enabled: true, text: 'Launch week!', tone: 'promo' } },
+    });
+    expect(put.status).toBe(200);
+    expect((await call('GET', '/site')).json.settings.announcement.text).toBe('Launch week!');
+  });
+
+  it('manages ticket templates and resolves them for events', async () => {
+    makeApp();
+    const org = await signup('org@example.com', 'Org Co');
+    const other = await signup('other@example.com', 'Other Co');
+    const list = (await call('GET', '/organizer/templates', { token: org })).json;
+    expect(list.builtin.length).toBeGreaterThanOrEqual(6);
+    const tpl = {
+      name: 'Mine', layout: 'classic', size: 'ticket', font: 'jakarta',
+      colors: { background: '#000000', text: '#FFFFFF', accent: '#FFC32C', muted: '#999999' },
+      fields: { venue: true, date: true, price: true, holder: true, tier: true, orderId: true, organizer: true, terms: false },
+    };
+    const created = await call('POST', '/organizer/templates', { token: org, body: tpl });
+    expect(created.status).toBe(201);
+    expect((await call('POST', '/organizer/templates', { token: org, body: { ...tpl, colors: { ...tpl.colors, accent: 'yellow' } } })).status).toBe(400);
+
+    // Another organizer can't attach or edit it.
+    expect((await call('POST', '/organizer/events', { token: other, body: { ...eventBody(), ticketTemplateId: created.json.id } })).status).toBe(400);
+    expect((await call('PUT', `/organizer/templates/${created.json.id}`, { token: other, body: tpl })).status).toBe(404);
+
+    const ev = (await call('POST', '/organizer/events', { token: org, body: { ...eventBody(), ticketTemplateId: created.json.id } })).json;
+    expect((await call('GET', `/events/${ev.id}/ticket-template`)).json.name).toBe('Mine');
+    expect((await call('DELETE', `/organizer/templates/${created.json.id}`, { token: org })).status).toBe(409);
+  });
+});

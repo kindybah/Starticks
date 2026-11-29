@@ -1,0 +1,159 @@
+import { z } from 'zod';
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour like #FFC32C');
+
+export const TICKET_LAYOUTS = ['classic', 'stub', 'minimal', 'festival', 'thermal', 'badge'] as const;
+export const TICKET_SIZES = ['ticket', 'a4', 'letter', 'thermal-80mm', 'badge-4x3'] as const;
+export const TICKET_FONTS = ['jakarta', 'serif', 'mono', 'condensed'] as const;
+
+export type TicketLayout = (typeof TICKET_LAYOUTS)[number];
+export type TicketSize = (typeof TICKET_SIZES)[number];
+export type TicketFont = (typeof TICKET_FONTS)[number];
+
+/** Physical sizes used by the print studio's @page rules and previews. */
+export const TICKET_SIZE_SPECS: Record<TicketSize, { label: string; widthMm: number; heightMm: number; perPage: number; pageCss: string }> = {
+  ticket: { label: 'Event ticket · 8 × 3 in', widthMm: 203.2, heightMm: 76.2, perPage: 1, pageCss: '8in 3in' },
+  a4: { label: 'A4 sheet · 3 tickets per page', widthMm: 190, heightMm: 88, perPage: 3, pageCss: 'A4' },
+  letter: { label: 'US Letter · 3 tickets per page', widthMm: 196, heightMm: 84, perPage: 3, pageCss: 'letter' },
+  'thermal-80mm': { label: 'Thermal receipt · 80 mm', widthMm: 72, heightMm: 120, perPage: 1, pageCss: '80mm 130mm' },
+  'badge-4x3': { label: 'Lanyard badge · 4 × 3 in', widthMm: 101.6, heightMm: 76.2, perPage: 1, pageCss: '4in 3in' },
+};
+
+export const TicketFields = z.object({
+  venue: z.boolean().default(true),
+  date: z.boolean().default(true),
+  price: z.boolean().default(true),
+  holder: z.boolean().default(true),
+  tier: z.boolean().default(true),
+  orderId: z.boolean().default(true),
+  organizer: z.boolean().default(true),
+  terms: z.boolean().default(false),
+});
+export type TicketFields = z.infer<typeof TicketFields>;
+
+export const TicketTemplateInput = z.object({
+  name: z.string().trim().min(1, 'Name your template').max(60),
+  layout: z.enum(TICKET_LAYOUTS),
+  size: z.enum(TICKET_SIZES),
+  font: z.enum(TICKET_FONTS).default('jakarta'),
+  colors: z.object({ background: hex, text: hex, accent: hex, muted: hex }),
+  logoUrl: z.string().url().or(z.literal('')).default(''),
+  backgroundImageUrl: z.string().url().or(z.literal('')).default(''),
+  qrPosition: z.enum(['right', 'left']).default('right'),
+  fields: TicketFields,
+  terms: z.string().trim().max(400).default(''),
+});
+export type TicketTemplateInput = z.infer<typeof TicketTemplateInput>;
+
+export interface TicketTemplate extends TicketTemplateInput {
+  /** "builtin:<layout>" for presets, otherwise a generated id. */
+  id: string;
+  organizerId?: string;
+  builtin?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const ALL_FIELDS: TicketFields = { venue: true, date: true, price: true, holder: true, tier: true, orderId: true, organizer: true, terms: false };
+const T0 = '2026-01-01T00:00:00.000Z';
+const preset = (id: string, t: TicketTemplateInput): TicketTemplate => ({ ...t, id: `builtin:${id}`, builtin: true, createdAt: T0, updatedAt: T0 });
+
+/** Professionally designed starting points; organizers can duplicate and customise any of them. */
+export const BUILTIN_TEMPLATES: TicketTemplate[] = [
+  preset('classic', {
+    name: 'Classic Night',
+    layout: 'classic',
+    size: 'ticket',
+    font: 'jakarta',
+    colors: { background: '#000000', text: '#FFFFFF', accent: '#FFC32C', muted: '#A1A1AA' },
+    logoUrl: '',
+    backgroundImageUrl: '',
+    qrPosition: 'right',
+    fields: ALL_FIELDS,
+    terms: '',
+  }),
+  preset('festival', {
+    name: 'Festival Pass',
+    layout: 'festival',
+    size: 'ticket',
+    font: 'condensed',
+    colors: { background: '#00D9C5', text: '#000000', accent: '#FFC32C', muted: '#0B4D47' },
+    logoUrl: '',
+    backgroundImageUrl: '',
+    qrPosition: 'right',
+    fields: ALL_FIELDS,
+    terms: '',
+  }),
+  preset('minimal', {
+    name: 'Minimal',
+    layout: 'minimal',
+    size: 'ticket',
+    font: 'jakarta',
+    colors: { background: '#FFFFFF', text: '#000000', accent: '#00D9C5', muted: '#6B6B73' },
+    logoUrl: '',
+    backgroundImageUrl: '',
+    qrPosition: 'right',
+    fields: { ...ALL_FIELDS, organizer: false },
+    terms: '',
+  }),
+  preset('stub', {
+    name: 'Perforated Stub',
+    layout: 'stub',
+    size: 'a4',
+    font: 'serif',
+    colors: { background: '#FFF8E6', text: '#1A1A1A', accent: '#000000', muted: '#7A6A45' },
+    logoUrl: '',
+    backgroundImageUrl: '',
+    qrPosition: 'right',
+    fields: { ...ALL_FIELDS, terms: true },
+    terms: 'Non-transferable. Valid for one entry. Keep this stub for re-entry.',
+  }),
+  preset('thermal', {
+    name: 'Box Office Receipt',
+    layout: 'thermal',
+    size: 'thermal-80mm',
+    font: 'mono',
+    colors: { background: '#FFFFFF', text: '#000000', accent: '#000000', muted: '#555555' },
+    logoUrl: '',
+    backgroundImageUrl: '',
+    qrPosition: 'right',
+    fields: { ...ALL_FIELDS, terms: true },
+    terms: 'Present this ticket at the entrance.',
+  }),
+  preset('badge', {
+    name: 'Lanyard Badge',
+    layout: 'badge',
+    size: 'badge-4x3',
+    font: 'jakarta',
+    colors: { background: '#FFFFFF', text: '#000000', accent: '#FFC32C', muted: '#6B6B73' },
+    logoUrl: '',
+    backgroundImageUrl: '',
+    qrPosition: 'right',
+    fields: { ...ALL_FIELDS, price: false, orderId: false },
+    terms: '',
+  }),
+];
+
+export const DEFAULT_TEMPLATE_ID = 'builtin:classic';
+
+export function findBuiltinTemplate(id: string | undefined): TicketTemplate | undefined {
+  return BUILTIN_TEMPLATES.find((t) => t.id === id);
+}
+
+/** Everything a ticket face renders; shared by the organizer print studio, the web app and the mobile app. */
+export interface PrintableTicket {
+  code: string;
+  orderId: string;
+  holderName: string;
+  tierName: string;
+  price: number;
+  currency: string;
+  eventTitle: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  venue?: string;
+  city?: string;
+  online?: boolean;
+  organizerName: string;
+}

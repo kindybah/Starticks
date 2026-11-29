@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { HeroBackdrop } from '../components/HeroBackdrop';
 import { Link } from 'react-router-dom';
 import { CATEGORIES } from '@starticks/shared';
-import { EmptyState, Icon, LogoMark, Select, buttonClass, useAsync } from '@starticks/ui';
+import { EmptyState, Icon, Select, buttonClass, useAsync } from '@starticks/ui';
 import { api, ORGANIZER_URL } from '../api';
 import { EventGrid } from '../components/EventCard';
 import { SearchBar } from '../components/Header';
@@ -46,12 +47,10 @@ export function Home() {
   return (
     <>
       <section className="hero">
-        <div className="hero__glow" aria-hidden="true" />
+        <HeroBackdrop />
+        <div className="hero__scrim" aria-hidden="true" />
         <div className="container hero__inner">
           <div className="hero__copy">
-            <span className="hero__eyebrow">
-              <Icon name="spark" size={16} /> Live experiences, one tap away
-            </span>
             <h1>
               Find the nights you’ll <span className="hero__accent">talk about</span> for years.
             </h1>
@@ -65,23 +64,6 @@ export function Home() {
               <Link to="/search?price=free">Free</Link>
               <Link to="/search?category=music">Live music</Link>
               <Link to="/search?format=online">Online</Link>
-            </div>
-          </div>
-          <div className="hero__art" aria-hidden="true">
-            <div className="hero__ticket hero__ticket--back">
-              <span>ADMIT ONE</span>
-            </div>
-            <div className="hero__ticket">
-              <div className="hero__ticket-top">
-                <LogoMark size={40} />
-                <span className="hero__ticket-tag">VIP</span>
-              </div>
-              <div className="hero__ticket-title">Your next favorite night</div>
-              <div className="hero__ticket-meta">
-                <span>SAT · 8:00 PM</span>
-                <span>ROW A</span>
-              </div>
-              <div className="hero__ticket-bar" />
             </div>
           </div>
         </div>

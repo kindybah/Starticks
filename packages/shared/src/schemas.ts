@@ -20,11 +20,17 @@ export type LoginInput = z.infer<typeof LoginInput>;
 
 export const BecomeOrganizerInput = z.object({ organizerName: z.string().trim().min(2).max(80) });
 
+export type UserRole = 'user' | 'admin';
+
 export interface User {
   id: string;
   name: string;
   email: string;
   organizerName?: string;
+  role: UserRole;
+  suspended?: boolean;
+  /** Created by the demo seed; removable from the admin CMS. */
+  isDemo?: boolean;
   createdAt: string;
 }
 
@@ -70,6 +76,8 @@ export const EventInput = z
     onlineUrl: z.string().url().or(z.literal('')).optional(),
     currency: z.string().length(3).default('USD'),
     refundPolicy: z.enum(['none', '1_day', '7_days', '30_days']).default('7_days'),
+    /** Ticket print template: a built-in id ("builtin:classic") or one of the organizer's custom template ids. */
+    ticketTemplateId: z.string().max(60).optional(),
     tiers: z.array(TicketTierInput).min(1, 'Add at least one ticket type').max(10),
   })
   .refine((e) => Date.parse(e.endsAt) > Date.parse(e.startsAt), {
@@ -91,6 +99,9 @@ export interface EventRecord extends Omit<EventInput, 'tiers'> {
   organizerName: string;
   status: EventStatus;
   tiers: TicketTier[];
+  /** Highlighted on the home page; set by admins. */
+  featured?: boolean;
+  isDemo?: boolean;
   createdAt: string;
   updatedAt: string;
 }
