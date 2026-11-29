@@ -133,7 +133,7 @@ export class AppStack extends Stack {
       memorySize: 512,
       timeout: Duration.minutes(5),
       logGroup: new LogGroup(this, 'SeedLogs', { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
-      environment: { TABLE_NAME: table.tableName, DEMO_SECRET_ARN: demoSecret.secretArn, JWT_SECRET_ARN: jwtSecret.secretArn, MEDIA_BUCKET: media.bucketName },
+      environment: { TABLE_NAME: table.tableName, DEMO_SECRET_ARN: demoSecret.secretArn },
     });
     table.grantReadWriteData(seedFn);
     demoSecret.grantRead(seedFn);

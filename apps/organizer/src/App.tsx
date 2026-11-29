@@ -10,6 +10,9 @@ import { Attendees } from './pages/Attendees';
 import { Orders } from './pages/Orders';
 import { CheckIn } from './pages/CheckIn';
 import { NotFound } from './pages/NotFound';
+import { Studio } from './pages/Studio';
+import { TemplateEditor } from './pages/TemplateEditor';
+import { PrintTickets } from './pages/PrintTickets';
 
 export function App() {
   const { user, loading } = useAuth();
@@ -33,6 +36,10 @@ export function App() {
         <Route path="events/new" element={<Builder />} />
         <Route path="events/:id/edit" element={<Builder />} />
         <Route path="events/:id/attendees" element={<Attendees />} />
+        <Route path="events/:id/print" element={<PrintTickets />} />
+        <Route path="studio" element={<Studio />} />
+        <Route path="studio/new" element={<TemplateEditor />} />
+        <Route path="studio/:id" element={<TemplateEditor />} />
         <Route path="orders" element={<Orders />} />
         <Route path="check-in" element={<CheckIn />} />
         <Route path="login" element={<Navigate to="/" replace />} />

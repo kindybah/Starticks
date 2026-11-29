@@ -1,4 +1,4 @@
-import { EventInput, type CategoryId, type PublicEvent } from '@starticks/shared';
+import { DEFAULT_TEMPLATE_ID, EventInput, type CategoryId, type PublicEvent } from '@starticks/shared';
 
 export type StepId = 'basics' | 'when' | 'details' | 'tickets' | 'publish';
 export const STEPS: { id: StepId; label: string; hint: string }[] = [
@@ -37,6 +37,8 @@ export interface Draft {
   currency: string;
   refundPolicy: 'none' | '1_day' | '7_days' | '30_days';
   tiers: TierDraft[];
+  /** Print-studio design used for this event's tickets. */
+  ticketTemplateId: string;
 }
 
 export const TIMEZONES = [
@@ -126,6 +128,7 @@ export function emptyDraft(): Draft {
     currency: 'USD',
     refundPolicy: '7_days',
     tiers: [newTier()],
+    ticketTemplateId: DEFAULT_TEMPLATE_ID,
   };
 }
 
@@ -145,6 +148,7 @@ export function fromEvent(e: PublicEvent): Draft {
     onlineUrl: e.onlineUrl ?? '',
     currency: e.currency,
     refundPolicy: e.refundPolicy,
+    ticketTemplateId: e.ticketTemplateId ?? DEFAULT_TEMPLATE_ID,
     tiers: [...e.tiers]
       .sort((a, b) => a.position - b.position)
       .map((t) =>
@@ -184,6 +188,7 @@ export function toPayload(d: Draft) {
     onlineUrl: d.format === 'online' ? d.onlineUrl.trim() : undefined,
     currency: d.currency,
     refundPolicy: d.refundPolicy,
+    ticketTemplateId: d.ticketTemplateId || undefined,
     tiers: d.tiers.map((t) => ({
       id: t.id,
       name: t.name,
@@ -229,7 +234,7 @@ export function stepOf(key: string): StepId {
   if (/^(title|summary|category|tags)/.test(key)) return 'basics';
   if (/^(startsAt|endsAt|timezone|format|venue|onlineUrl)/.test(key)) return 'when';
   if (/^(coverUrl|description)/.test(key)) return 'details';
-  if (/^tiers/.test(key)) return 'tickets';
+  if (/^(tiers|ticketTemplateId)/.test(key)) return 'tickets';
   return 'publish';
 }
 

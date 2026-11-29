@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PrintTicketsButton } from '../components/PrintTickets';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { formatCardDate, formatDateRange, formatMoney, type OrderWithEvent } from '@starticks/shared';
@@ -57,6 +58,7 @@ function OrderCard({ order, defaultOpen }: { order: OrderWithEvent; defaultOpen?
                 <Icon name="external" size={16} /> Join online
               </a>
             )}
+            <PrintTicketsButton order={order} />
             <Button size="sm" variant="secondary" icon="calendar" onClick={() => downloadIcs(e)}>
               Add to calendar
             </Button>

@@ -7,8 +7,9 @@ import { CUSTOMER_URL } from '../api';
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/events', label: 'Events', icon: 'calendar' },
-  { to: '/orders', label: 'Orders', icon: 'ticket' },
+  { to: '/orders', label: 'Orders', icon: 'list' },
   { to: '/check-in', label: 'Check-in', icon: 'qr' },
+  { to: '/studio', label: 'Print studio', icon: 'ticket' },
 ];
 
 interface Header {

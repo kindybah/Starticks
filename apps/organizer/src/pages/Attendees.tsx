@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { Alert, Badge, Button, EmptyState, PageSpinner, Tabs, buttonClass, useAsync, useToast } from '@starticks/ui';
+import { Alert, Badge, Button, EmptyState, Icon, PageSpinner, Tabs, buttonClass, useAsync, useToast } from '@starticks/ui';
 import { formatDateRange, type Attendee } from '@starticks/shared';
 import { api } from '../api';
 import { usePageHeader } from '../components/Shell';
@@ -97,6 +97,9 @@ export function Attendees() {
         <Button variant="secondary" icon="download" onClick={exportCsv} disabled={!attendees.length}>
           Export CSV
         </Button>
+        <Link to={`/events/${event!.id}/print`} className={buttonClass('primary')}>
+          <Icon name="ticket" size={18} /> Print tickets
+        </Link>
       </div>
 
       {rows.length === 0 ? (

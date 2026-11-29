@@ -68,6 +68,7 @@ export function EventsPage() {
   const menu = (e: PublicEvent): MenuItem[] => [
     { label: 'Edit', icon: 'edit', onClick: () => nav(`/events/${e.id}/edit`) },
     { label: 'Manage attendees', icon: 'users', onClick: () => nav(`/events/${e.id}/attendees`) },
+    { label: 'Print tickets', icon: 'ticket', onClick: () => nav(`/events/${e.id}/print`) },
     { label: 'View on site', icon: 'external', href: CUSTOMER_URL + eventPath(e), disabled: e.status !== 'published' },
     e.status === 'published'
       ? { label: 'Unpublish', icon: 'eye', onClick: () => togglePublish(e) }

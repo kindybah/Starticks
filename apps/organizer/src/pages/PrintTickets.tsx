@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import { Link, useParams } from 'react-router-dom';
+import { ApiError } from '@starticks/client';
+import { Alert, Badge, Button, EmptyState, Icon, PageSpinner, Select, buttonClass, useToast } from '@starticks/ui';
+import { formatDateRange, type Attendee, type EventInput, type PrintableTicket, type PublicEvent, type TicketTemplate } from '@starticks/shared';
+import { ticketPrintCss } from '@starticks/ui/ticket';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { usePageHeader } from '../components/Shell';
+import { SearchBox } from '../components/bits';
+import { fromEvent, toPayload } from './builder-model';
+import { LAYOUT_META, SIZE_SHORT, sampleTicket, specFor, toPrintable, useTemplates } from '../studio/lib';
+import { PrintTicket, TicketPreview } from '../studio/TicketPreview';
+
+const ROOT_ID = 'ticket-print-root';
+const PREVIEW_LIMIT = 6;
+
+export function PrintTickets() {
+  const { id } = useParams();
+  const toast = useToast();
+  const { user } = useAuth();
+  const tpl = useTemplates();
+  const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [attendees, setAttendees] = useState<Attendee[] | null>(null);
+  const [error, setError] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [tier, setTier] = useState('all');
+  const [status, setStatus] = useState<'all' | 'in' | 'out'>('all');
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [printing, setPrinting] = useState<PrintableTicket[] | null>(null);
+  const [savingDefault, setSavingDefault] = useState(false);
+  usePageHeader({ title: 'Print tickets', back: { to: id ? `/events/${id}/attendees` : '/events', label: 'Attendees' }, hideCreate: true });
+
+  useEffect(() => {
+    if (!id) return;
+    Promise.all([api.organizer.event(id), api.organizer.attendees(id)]).then(
+      ([e, a]) => {
+        setEvent(e);
+        setAttendees(a);
+        setTemplateId(e.ticketTemplateId ?? 'builtin:classic');
+        setPicked(new Set(a.map((x) => x.code)));
+      },
+      (e: Error) => setError(e.message),
+    );
+  }, [id]);
+
+  const template: TicketTemplate = tpl.find(templateId);
+  const spec = specFor(template);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return (attendees ?? []).filter(
+      (a) =>
+        (tier === 'all' || a.tierId === tier) &&
+        (status === 'all' || (status === 'in' ? !!a.checkedInAt : !a.checkedInAt)) &&
+        (!needle || `${a.holderName} ${a.holderEmail} ${a.code}`.toLowerCase().includes(needle)),
+    );
+  }, [attendees, tier, status, q]);
+
+  // After the print dialog closes, drop the print sheet.
+  useEffect(() => {
+    const done = () => setPrinting(null);
+    window.addEventListener('afterprint', done);
+    return () => window.removeEventListener('afterprint', done);
+  }, []);
+
+  if (error) return <Alert tone="error">{error}</Alert>;
+  if (!event || !attendees || tpl.loading) return <PageSpinner />;
+
+  const selected = attendees.filter((a) => picked.has(a.code));
+  const tickets = selected.map((a) => toPrintable(a, event));
+  const allFilteredOn = filtered.length > 0 && filtered.every((a) => picked.has(a.code));
+
+  const toggle = (code: string) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(code)) n.delete(code);
+      else n.add(code);
+      return n;
+    });
+  const toggleFiltered = () =>
+    setPicked((s) => {
+      const n = new Set(s);
+      for (const a of filtered) {
+        if (allFilteredOn) n.delete(a.code);
+        else n.add(a.code);
+      }
+      return n;
+    });
+
+  function print(list: PrintableTicket[]) {
+    // Render the sheet synchronously so the print dialog captures it.
+    flushSync(() => setPrinting(list));
+    window.print();
+  }
+
+  async function makeDefault() {
+    if (!event) return;
+    setSavingDefault(true);
+    try {
+      const e = await api.organizer.update(event.id, { ...toPayload(fromEvent(event)), ticketTemplateId: template.id } as EventInput);
+      setEvent(e);
+      toast(`“${template.name}” is now this event’s ticket design`);
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'Could not update the event', 'error');
+    } finally {
+      setSavingDefault(false);
+    }
+  }
+
+  const pages: PrintableTicket[][] = [];
+  for (const [i, t] of (printing ?? []).entries()) {
+    if (i % spec.perPage === 0) pages.push([]);
+    pages[pages.length - 1]!.push(t);
+  }
+
+  return (
+    <div className="printpage">
+      <section className="card printhead">
+        <div style={{ minWidth: 0 }}>
+          <h1 className="h3 truncate">{event.title}</h1>
+          <p className="muted text-sm">{formatDateRange(event.startsAt, event.endsAt, event.timezone)}</p>
+        </div>
+        <div className="printhead__actions">
+          <Button variant="secondary" icon="eye" onClick={() => print([sampleTicket(user?.organizerName), sampleTicket(user?.organizerName, 1), sampleTicket(user?.organizerName, 2)].slice(0, spec.perPage))}>
+            Print sample
+          </Button>
+          <Button icon="download" disabled={!tickets.length} onClick={() => print(tickets)}>
+            Print {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
+          </Button>
+        </div>
+      </section>
+
+      <div className="printgrid">
+        <div className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
+          <section className="card panel">
+            <header>
+              <h2>Design</h2>
+              <p className="muted">
+                {LAYOUT_META[template.layout].label} · {SIZE_SHORT[template.size]}
+              </p>
+            </header>
+            <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
+              <Select aria-label="Ticket template" value={template.id} onChange={(e) => setTemplateId(e.target.value)}>
+                <optgroup label="Presets">
+                  {tpl.builtin.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+                {tpl.custom.length > 0 && (
+                  <optgroup label="My templates">
+                    {tpl.custom.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </Select>
+              <div className="row" style={{ flexWrap: 'wrap', '--gap': '8px' } as React.CSSProperties}>
+                {event.ticketTemplateId === template.id || (!event.ticketTemplateId && template.id === 'builtin:classic') ? (
+                  <Badge tone="success" dot>
+                    Event’s ticket design
+                  </Badge>
+                ) : (
+                  <Button size="sm" variant="secondary" loading={savingDefault} onClick={makeDefault}>
+                    Use for this event
+                  </Button>
+                )}
+                <Link to="/studio" className={buttonClass('ghost', 'sm')}>
+                  <Icon name="edit" size={16} /> Open studio
+                </Link>
+              </div>
+              <Alert tone="info">
+                <Icon name="download" size={18} />
+                <span>
+                  Tip: choose <strong>Save as PDF</strong> as the destination in the print dialog to get a PDF. Set margins to “Default” and turn on “Background graphics”.
+                </span>
+              </Alert>
+            </div>
+          </section>
+
+          <section className="card panel">
+            <header>
+              <h2>Tickets to print</h2>
+              <p className="muted">
+                {selected.length} of {attendees.length} selected
+              </p>
+            </header>
+            {attendees.length === 0 ? (
+              <EmptyState icon="ticket" title="No tickets sold yet" body="Use “Print sample” to test your printer and design." />
+            ) : (
+              <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
+                <div className="printfilters">
+                  <SearchBox value={q} onChange={setQ} placeholder="Search name, email or code" />
+                  <Select aria-label="Ticket type" value={tier} onChange={(e) => setTier(e.target.value)}>
+                    <option value="all">All ticket types</option>
+                    {event.tiers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select aria-label="Check-in status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+                    <option value="all">Any status</option>
+                    <option value="out">Not checked in</option>
+                    <option value="in">Checked in</option>
+                  </Select>
+                </div>
+                <div className="table-wrap printtable">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 40 }}>
+                          <input type="checkbox" aria-label="Select all shown" checked={allFilteredOn} onChange={toggleFiltered} />
+                        </th>
+                        <th>Attendee</th>
+                        <th>Ticket</th>
+                        <th>Ticket ID</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map((a) => (
+                        <tr key={a.code} onClick={() => toggle(a.code)} style={{ cursor: 'pointer' }}>
+                          <td onClick={(e) => e.stopPropagation()}>
+                            <input type="checkbox" aria-label={`Select ${a.holderName}`} checked={picked.has(a.code)} onChange={() => toggle(a.code)} />
+                          </td>
+                          <td>
+                            <strong>{a.holderName}</strong>
+                            <div className="text-xs muted">{a.holderEmail}</div>
+                          </td>
+                          <td>
+                            {a.tierName}
+                            {a.checkedInAt && (
+                              <div>
+                                <Badge tone="success">Checked in</Badge>
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <span className="code">{a.code}</span>
+                          </td>
+                        </tr>
+                      ))}
+                      {filtered.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 24 }}>
+                            No tickets match these filters.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <section className="card panel printpreview">
+          <header>
+            <h2>Preview</h2>
+            <p className="muted">
+              {tickets.length
+                ? `Showing ${Math.min(PREVIEW_LIMIT, tickets.length)} of ${tickets.length} · ${spec.perPage > 1 ? `${spec.perPage} per page, ${Math.ceil(tickets.length / spec.perPage)} page(s)` : `one per page`}`
+                : 'Select tickets to preview them'}
+            </p>
+          </header>
+          <div className="printpreview__sheet">
+            {(tickets.length ? tickets.slice(0, PREVIEW_LIMIT) : [sampleTicket(user?.organizerName)]).map((t) => (
+              <TicketPreview key={t.code} template={template} ticket={t} maxHeight={260} />
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {createPortal(
+        <div id={ROOT_ID}>
+          <style>{ticketPrintCss(spec, ROOT_ID)}</style>
+          {pages.map((page, i) => (
+            <div key={i} className="tp-page">
+              {page.map((t) => (
+                <div key={t.code} className="tp-cut">
+                  <PrintTicket template={template} ticket={t} />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}

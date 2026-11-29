@@ -7,6 +7,9 @@ import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { usePageHeader } from '../components/Shell';
 import { emojiFor, StatusBadge } from '../components/bits';
+import { TemplatePicker } from '../studio/TemplatePicker';
+import { sampleTicket, useTemplates } from '../studio/lib';
+import type { PrintableTicket } from '@starticks/shared';
 import {
   STEPS,
   TIMEZONES,
@@ -40,6 +43,7 @@ export function Builder() {
   const [busy, setBusy] = useState<'save' | 'publish' | null>(null);
   const [published, setPublished] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
+  const templates = useTemplates();
   usePageHeader({ title: id || event ? 'Edit event' : 'Create event', back: { to: '/events', label: 'Events' }, hideCreate: true });
 
   useEffect(() => {
@@ -308,6 +312,18 @@ export function Builder() {
               </Button>
             )}
             <p className="text-xs muted">Prices in {draft.currency}. Attendees pay a small service fee on paid tickets; you keep the full ticket price.</p>
+          </Panel>
+        )}
+
+        {step === 'tickets' && (
+          <Panel title="Ticket design" sub="How printed and downloadable tickets look. Every design includes a scannable QR code and the ticket ID.">
+            {issues.ticketTemplateId && <Alert tone="error">{issues.ticketTemplateId}</Alert>}
+            <TemplatePicker
+              templates={templates.all}
+              value={draft.ticketTemplateId}
+              onChange={(ticketTemplateId) => update({ ticketTemplateId })}
+              ticket={draftTicket(draft, user?.organizerName)}
+            />
           </Panel>
         )}
 
@@ -598,4 +614,25 @@ function PublishStep({ draft, issues, event, published, onGo }: { draft: Draft; 
       )}
     </Panel>
   );
+}
+
+/** Sample ticket built from the event being edited, so design previews show the real title, date and venue. */
+function draftTicket(d: Draft, organizerName?: string): PrintableTicket {
+  const base = sampleTicket(organizerName);
+  const tier = d.tiers[0];
+  const start = wallToIso(d.start, d.timezone);
+  const end = wallToIso(d.end, d.timezone);
+  return {
+    ...base,
+    eventTitle: d.title.trim() || base.eventTitle,
+    startsAt: start || base.startsAt,
+    endsAt: end || base.endsAt,
+    timezone: d.timezone,
+    venue: d.format === 'online' ? undefined : d.venue.name || base.venue,
+    city: d.format === 'online' ? undefined : d.venue.city || base.city,
+    online: d.format === 'online',
+    tierName: tier?.name || base.tierName,
+    price: tier ? (tier.free ? 0 : Math.round((Number(tier.price) || 0) * 100)) : base.price,
+    currency: d.currency,
+  };
 }
