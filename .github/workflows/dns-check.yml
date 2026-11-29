@@ -1,0 +1,34 @@
+name: DNS check
+# Shows who is answering DNS for the domain (Namecheap vs Route 53) and what the main hostnames resolve to.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dns-check.yml']
+
+permissions: { contents: read }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look up starticks.com
+        run: |
+          set +e
+          D=starticks.com
+          ns="$(dig +short NS "$D" @8.8.8.8 | sort)"
+          if grep -qi awsdns <<<"$ns"; then verdict="✅ Route 53 (AWS) is managing DNS"
+          elif grep -qi registrar-servers <<<"$ns"; then verdict="⏳ Namecheap is still managing DNS (BasicDNS)"
+          else verdict="❓ Other / unknown DNS provider"; fi
+          {
+            echo "## $verdict"
+            echo; echo "**Nameservers for $D** (public resolver 8.8.8.8):"; echo '```'; echo "${ns:-(none)}"; echo '```'
+            echo "**Registry delegation** (.com TLD servers):"; echo '```'
+            dig +norec NS "$D" @a.gtld-servers.net | awk '/AUTHORITY SECTION/{f=1;next} f&&NF{print} /^$/{f=0}'
+            echo '```'
+            for h in "$D" "www.$D" "organizer.$D"; do
+              echo "**$h** → \`$(dig +short "$h" @8.8.8.8 | tr '\n' ' ')\`"; echo
+            done
+            echo "**MX:** \`$(dig +short MX "$D" @8.8.8.8 | tr '\n' ' ')\`"; echo
+            echo "**TXT:** \`$(dig +short TXT "$D" @8.8.8.8 | tr '\n' ' ')\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
