@@ -15,14 +15,21 @@ concurrency: { group: deploy-production, cancel-in-progress: false }
 
 jobs:
   deploy:
-    # Skips (instead of failing) until the AWS role ARN has been added to the production environment.
-    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     environment:
       name: production
       url: https://starticks.com
     timeout-minutes: 45
     steps:
+      # Environment variables only exist inside the job, so the setup check lives here (not in a job-level `if`).
+      - name: Check AWS role is configured
+        env: { ROLE: '${{ vars.AWS_DEPLOY_ROLE_ARN }}' }
+        run: |
+          if [[ -z "$ROLE" ]]; then
+            echo "::error::Add AWS_DEPLOY_ROLE_ARN under Settings → Environments → production → Environment variables (docs/DEPLOY.md)."
+            exit 1
+          fi
+          echo "Using $ROLE"
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
