@@ -30,6 +30,17 @@ jobs:
             exit 1
           fi
           echo "Using $ROLE"
+      # Prints the identity claims AWS will see (not the token). The role's trust policy must match `sub` exactly.
+      - name: Show OIDC identity claims
+        run: |
+          tok="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)"
+          python3 - "$tok" <<'PY'
+          import base64, json, sys
+          p = sys.argv[1].split('.')[1]; p += '=' * (-len(p) % 4)
+          c = json.loads(base64.urlsafe_b64decode(p))
+          for k in ('sub', 'aud', 'iss', 'repository', 'environment', 'ref'):
+              print(f'{k:12} {c.get(k)}')
+          PY
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
