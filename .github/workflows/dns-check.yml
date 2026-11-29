@@ -26,13 +26,13 @@ jobs:
             echo "**Registry delegation** (.com TLD servers):"; echo '```'
             dig +norec NS "$D" @a.gtld-servers.net | awk '/AUTHORITY SECTION/{f=1;next} f&&NF{print} /^$/{f=0}'
             echo '```'
-            for h in "$D" "www.$D" "organizer.$D"; do
+            for h in "$D" "www.$D" "organizer.$D" "admin.$D"; do
               echo "**$h** → \`$(dig +short "$h" @8.8.8.8 | tr '\n' ' ')\`"; echo
             done
             echo "**MX:** \`$(dig +short MX "$D" @8.8.8.8 | tr '\n' ' ')\`"; echo
             echo "**TXT:** \`$(dig +short TXT "$D" @8.8.8.8 | tr '\n' ' ')\`"; echo
             echo "**Live HTTPS checks:**"; echo '```'
-            for u in "https://$D" "https://www.$D" "https://organizer.$D" "https://$D/api/health" "https://organizer.$D/api/health" "https://$D/api/events?limit=1"; do
+            for u in "https://$D" "https://www.$D" "https://organizer.$D" "https://admin.$D" "https://admin.$D/api/health" "https://$D/api/site" "https://$D/api/health" "https://organizer.$D/api/health" "https://$D/api/events?limit=1"; do
               printf '%-42s %s\n' "$u" "$(curl -s -o /dev/null -m 20 -w '%{http_code} → %{redirect_url}' "$u")"
             done
             echo; echo "api/health body: $(curl -s -m 20 "https://$D/api/health")"
