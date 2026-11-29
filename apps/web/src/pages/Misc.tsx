@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, Logo, PageSpinner, buttonClass, useAsync } from '@starticks/ui';
 import { api } from '../api';
@@ -16,18 +16,24 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const next = safeNext(params.get('next'));
-  if (user) return <Navigate to={next} replace />;
+  // While a new account is confirming its email, stay on this page instead of redirecting.
+  const [verifying, setVerifying] = useState(false);
+  if (user && !verifying) return <Navigate to={next} replace />;
   return (
     <div className="auth-page">
       <div className="auth-card card card--raised">
         <div style={{ marginBottom: 24 }}>
           <Logo size={32} />
         </div>
-        <h1 className="auth-card__title">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="text-sm muted" style={{ marginBottom: 24 }}>
-          {mode === 'login' ? 'Log in to see your tickets and liked events.' : 'Get tickets, save events and never miss a night out.'}
-        </p>
-        <AuthForm key={mode} initialMode={mode} onDone={() => navigate(next, { replace: true })} />
+        {!verifying && (
+          <>
+            <h1 className="auth-card__title">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+            <p className="text-sm muted" style={{ marginBottom: 24 }}>
+              {mode === 'login' ? 'Log in to see your tickets and liked events.' : 'Get tickets, save events and never miss a night out.'}
+            </p>
+          </>
+        )}
+        <AuthForm key={mode} initialMode={mode} onSignedUp={() => setVerifying(true)} onDone={() => navigate(next, { replace: true })} />
       </div>
     </div>
   );

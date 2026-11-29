@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { PageSpinner } from '@starticks/ui';
 import { useAuth } from './auth';
 import { Shell } from './components/Shell';
-import { AuthPage, OrganizerSetup } from './pages/Auth';
+import { AuthPage, OrganizerSetup, VerifyEmailPage, verifyDeferred } from './pages/Auth';
 import { Dashboard } from './pages/Dashboard';
 import { EventsPage } from './pages/Events';
 import { Builder } from './pages/Builder';
@@ -16,6 +17,7 @@ import { PrintTickets } from './pages/PrintTickets';
 
 export function App() {
   const { user, loading } = useAuth();
+  const [, rerender] = useState(0);
   if (loading) return <PageSpinner />;
 
   if (!user)
@@ -25,6 +27,8 @@ export function App() {
         <Route path="*" element={<AuthPage mode="login" />} />
       </Routes>
     );
+
+  if (user.emailVerified === false && !verifyDeferred(user.id)) return <VerifyEmailPage onLater={() => rerender((n) => n + 1)} />;
 
   if (!user.organizerName) return <OrganizerSetup />;
 

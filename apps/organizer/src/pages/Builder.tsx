@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Cover, Field, Icon, Input, PageSpinner, Select, S
 import { CATEGORIES, eventPath, formatCardDate, priceLabel, type EventInput, type PublicEvent } from '@starticks/shared';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
+import { isUnverified } from '../lib';
 import { usePageHeader } from '../components/Shell';
 import { emojiFor, StatusBadge } from '../components/bits';
 import { TemplatePicker } from '../studio/TemplatePicker';
@@ -31,7 +32,7 @@ const gap = (g: number) => ({ '--gap': `${g}px` }) as CSSProperties;
 export function Builder() {
   const { id } = useParams();
   const toast = useToast();
-  const { user } = useAuth();
+  const { user, requireVerified } = useAuth();
   const [draft, setDraft] = useState<Draft | null>(id ? null : emptyDraft());
   const [saved, setSaved] = useState<string>(id ? '' : JSON.stringify(emptyDraft()));
   const [event, setEvent] = useState<PublicEvent | null>(null);
@@ -136,13 +137,26 @@ export function Builder() {
     setBusy('publish');
     const e = await save();
     if (e) {
-      try {
+      const attempt = async () => {
         const p = e.status === 'published' ? e : await api.organizer.publish(e.id);
         setEvent(p);
         setPublished(true);
         go('publish');
+      };
+      try {
+        await attempt();
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Couldn’t publish.');
+        if (isUnverified(err)) {
+          // Confirm the email in the dialog, then publish again; the draft is already saved.
+          setBusy(null);
+          await requireVerified('Confirm your email to publish events.');
+          setBusy('publish');
+          try {
+            await attempt();
+          } catch (err2) {
+            setError(err2 instanceof ApiError ? err2.message : 'Couldn’t publish.');
+          }
+        } else setError(err instanceof ApiError ? err.message : 'Couldn’t publish.');
       }
     }
     setBusy(null);

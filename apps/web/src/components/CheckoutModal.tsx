@@ -14,6 +14,8 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { downloadIcs, remaining } from '../lib';
 import { AuthForm } from './AuthForm';
+import { VerifyEmailCard } from '@starticks/ui/notifications';
+import { isUnverified, resendCooldown } from '../lib';
 
 const HOLD_SECONDS = 10 * 60;
 const MAX_TOTAL = 10;
@@ -35,7 +37,9 @@ function useCountdown(active: boolean) {
 type Step = 'tickets' | 'details' | 'done';
 
 export function CheckoutModal({ event, open, onClose, onPurchased }: { event: PublicEvent; open: boolean; onClose: () => void; onPurchased?: () => void }) {
-  const { user } = useAuth();
+  const { user, verifyEmail, resendCode, logout, refresh } = useAuth();
+  // A code is emailed at sign-up; only allow "resend" once the 60 s cooldown since then has passed.
+  const verifyCooldown = user ? resendCooldown(user.createdAt) : 0;
   const [step, setStep] = useState<Step>('tickets');
   const [qty, setQty] = useState<Record<string, number>>({});
   const [name, setName] = useState('');
@@ -94,6 +98,11 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       setStep('done');
       onPurchased?.();
     } catch (err) {
+      if (isUnverified(err)) {
+        // The session thought the email was confirmed; reload the user so the verify step shows.
+        await refresh();
+        return;
+      }
       if (err instanceof ApiError) {
         const fieldIssues = Object.fromEntries(Object.entries(err.issues).map(([k, v]) => [k.replace(/^buyer\./, ''), v]));
         setIssues(fieldIssues);
@@ -229,6 +238,19 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
               <p className="text-sm muted">Log in or create an account to keep your tickets in one place.</p>
               <AuthForm onDone={() => {}} />
             </div>
+          ) : user.emailVerified === false ? (
+            <VerifyEmailCard
+              email={user.email}
+              title="Confirm your email to continue"
+              reason="Your tickets will be sent here."
+              initialCooldown={verifyCooldown}
+              onVerify={async (code) => {
+                await verifyEmail(code);
+              }}
+              onResend={resendCode}
+              onChangeEmail={logout}
+              changeLabel="Use a different account"
+            />
           ) : (
             <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={place} noValidate>
               <p className="text-sm muted">

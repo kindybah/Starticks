@@ -37,8 +37,10 @@ out() { aws cloudformation describe-stacks --region "$1" --stack-name "$2" --que
 build() {
   echo "▶ Building (customer=$1, organizer=$2)"
   pnpm --filter @starticks/api build
-  VITE_ORGANIZER_URL="$2" pnpm --filter @starticks/web build
-  VITE_CUSTOMER_URL="$1" pnpm --filter @starticks/organizer build
+  # Admin lives next to the organizer host (organizer.X → admin.X); empty when deploying without a domain.
+  local admin="${2/organizer./admin.}"
+  VITE_ORGANIZER_URL="$2" VITE_ADMIN_URL="$admin" pnpm --filter @starticks/web build
+  VITE_CUSTOMER_URL="$1" VITE_ADMIN_URL="$admin" pnpm --filter @starticks/organizer build
   VITE_CUSTOMER_URL="$1" VITE_ORGANIZER_URL="$2" pnpm --filter @starticks/admin build
 }
 

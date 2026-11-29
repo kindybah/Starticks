@@ -6,7 +6,8 @@ import { eventPath, formatCardDate, formatMoney, type PublicEvent } from '@start
 import { api, CUSTOMER_URL } from '../api';
 import { usePageHeader } from '../components/Shell';
 import { ActionMenu, SearchBox, StatusBadge, Thumb, type MenuItem } from '../components/bits';
-import { capacity, gross, sold } from '../lib';
+import { capacity, gross, isUnverified, sold } from '../lib';
+import { useAuth } from '../auth';
 
 type Tab = 'upcoming' | 'drafts' | 'past';
 
@@ -34,9 +35,10 @@ export function EventsPage() {
 
   const rows = groups[tab].filter((e) => !q || `${e.title} ${e.venue?.city ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
+  const { requireVerified } = useAuth();
   const replace = (e: PublicEvent) => list.setData((list.data ?? []).map((x) => (x.id === e.id ? e : x)));
 
-  async function togglePublish(e: PublicEvent) {
+  async function togglePublish(e: PublicEvent, retried = false) {
     try {
       if (e.status === 'published') {
         replace(await api.organizer.unpublish(e.id));
@@ -46,6 +48,11 @@ export function EventsPage() {
         toast('Event published. It’s live!');
       }
     } catch (err) {
+      if (isUnverified(err) && !retried) {
+        // Confirm the email in place, then publish again.
+        await requireVerified('Confirm your email to publish events.');
+        return togglePublish(e, true);
+      }
       toast(err instanceof ApiError ? err.message : 'Something went wrong', 'error');
     }
   }

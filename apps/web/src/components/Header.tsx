@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-
 import { Avatar, Button, Icon, Logo, buttonClass } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
 import { useAuth } from '../auth';
+import { HeaderBell } from './HeaderBell';
 
 export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boolean; autoFocus?: boolean; onSubmitted?: () => void }) {
   const [params] = useSearchParams();
@@ -151,9 +152,11 @@ export function Header() {
               </Link>
             </>
           )}
+          {user && <HeaderBell />}
           <UserMenu />
         </div>
         <div className="header__mobile">
+          {user && <HeaderBell />}
           <Button variant="ghost" icon="search" aria-label="Search" onClick={() => setMobileSearch((v) => !v)} />
           <Button variant="ghost" icon={drawer ? 'x' : 'menu'} aria-label="Menu" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)} />
         </div>

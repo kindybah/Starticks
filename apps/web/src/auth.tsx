@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
 import { Modal } from '@starticks/ui';
+import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { api } from './api';
+import { resendCooldown } from './lib';
 import { AuthForm } from './components/AuthForm';
 
 interface AuthState {
@@ -15,6 +17,11 @@ interface AuthState {
   requireAuth: (reason?: string) => Promise<User>;
   likes: Set<string>;
   toggleLike: (eventId: string) => Promise<void>;
+  /** Confirms the emailed 6-digit code and updates the user. Throws ApiError on a wrong/expired code. */
+  verifyEmail: (code: string) => Promise<User>;
+  resendCode: () => Promise<void>;
+  /** Resolves with a verified user, opening the verify-email dialog first if needed (never resolves if dismissed). */
+  requireVerified: (reason?: string) => Promise<User>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -30,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(!api.token);
   const [likes, setLikes] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<{ reason?: string; resolve: (u: User) => void } | null>(null);
+  const [verify, setVerify] = useState<{ reason?: string; resolve: (u: User) => void } | null>(null);
 
   const refresh = useCallback(async () => {
     if (!api.token) {
@@ -83,6 +91,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const verifyEmail = useCallback(async (code: string) => {
+    const u = await api.verifyEmail(code);
+    setUser(u);
+    return u;
+  }, []);
+
+  const resendCode = useCallback(async () => {
+    await api.resendCode();
+  }, []);
+
+  const requireVerified = useCallback(
+    async (reason?: string) => {
+      const u = await requireAuth(reason);
+      if (u.emailVerified !== false) return u;
+      return new Promise<User>((resolve) => setVerify({ reason, resolve }));
+    },
+    [requireAuth],
+  );
+
   const toggleLike = useCallback(
     async (eventId: string) => {
       await requireAuth('Log in to save events you like.');
@@ -109,8 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ user, ready, login, signup, logout, refresh, requireAuth, likes, toggleLike }),
-    [user, ready, login, signup, logout, refresh, requireAuth, likes, toggleLike],
+    () => ({ user, ready, login, signup, logout, refresh, requireAuth, likes, toggleLike, verifyEmail, resendCode, requireVerified }),
+    [user, ready, login, signup, logout, refresh, requireAuth, likes, toggleLike, verifyEmail, resendCode, requireVerified],
   );
 
   return (
@@ -124,6 +151,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               modal.resolve(u);
               setModal(null);
             }}
+          />
+        )}
+      </Modal>
+      <Modal open={!!verify && !!user} onClose={() => setVerify(null)} title="Confirm your email" width={460}>
+        {verify && user && (
+          <VerifyEmailCard
+            email={user.email}
+            reason={verify.reason}
+            initialCooldown={resendCooldown(user.createdAt)}
+            onVerify={async (code) => {
+              const u = await verifyEmail(code);
+              // Let the success state show for a beat before closing.
+              setTimeout(() => {
+                verify.resolve(u);
+                setVerify(null);
+              }, 900);
+            }}
+            onResend={resendCode}
           />
         )}
       </Modal>

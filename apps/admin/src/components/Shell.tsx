@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Badge, Icon, Logo, type IconName } from '@starticks/ui';
 import { CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
+import { AdminBell } from './AdminBell';
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Overview', icon: 'home' },
@@ -88,6 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <a className="btn btn--secondary btn--sm topbar__site" href={CUSTOMER_URL} target="_blank" rel="noreferrer">
             <Icon name="external" size={16} /> View site
           </a>
+          <AdminBell />
           <div className="acct" ref={menuRef}>
             <button className="acct__btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
               <Avatar name={user!.name} size={34} />

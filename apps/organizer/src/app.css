@@ -1896,3 +1896,71 @@ code {
 .printfilters .searchbox {
   min-width: 0;
 }
+
+/* ---------- Email verification banner ---------- */
+.verify-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 32px;
+  background: var(--c-yellow-soft);
+  border-bottom: 1px solid #f5dc9a;
+  color: #4a3500;
+  font-size: var(--fs-sm);
+}
+.verify-banner__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #000;
+  color: var(--c-yellow);
+}
+.verify-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+.verify-banner__cta {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: #000;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.verify-banner__cta:hover {
+  background: #26262b;
+}
+.verify-banner__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.verify-banner__close:hover {
+  background: rgb(0 0 0 / 0.08);
+}
+@media (max-width: 720px) {
+  .verify-banner {
+    flex-wrap: wrap;
+    padding: 8px 16px;
+  }
+  .verify-banner__text {
+    flex-basis: calc(100% - 76px);
+  }
+  .verify-banner__cta {
+    margin-left: 36px;
+  }
+}

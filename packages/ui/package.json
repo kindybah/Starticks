@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.tsx",
     "./styles.css": "./src/styles.css",
-    "./ticket": "./src/ticket.tsx"
+    "./ticket": "./src/ticket.tsx",
+    "./notifications": "./src/notifications.tsx"
   },
   "scripts": {
     "typecheck": "tsc -p ."
