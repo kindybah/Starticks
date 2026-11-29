@@ -5,8 +5,8 @@ import type { Construct } from 'constructs';
 
 /**
  * CloudFront only accepts ACM certificates from us-east-1, so this single resource lives there.
- * CliCredentialsStackSynthesizer means no CDK bootstrap (no S3 bucket, roles or Lambda) in us-east-1:
- * the stack has no assets and its template is sent inline.
+ * scripts/deploy.sh synthesizes this stack and deploys it with `aws cloudformation deploy` (template
+ * inline, ~1 KB), so no CDK bootstrap (no S3 bucket, roles or Lambda) is needed in us-east-1.
  * DNS validation records are written into the Route 53 zone automatically. Validation only
  * completes once Namecheap points at the Route 53 nameservers.
  */

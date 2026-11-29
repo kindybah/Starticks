@@ -105,8 +105,13 @@ fi
 echo "▶ Nameservers point at Route 53 ✓"
 
 # ---- 3. Certificate (us-east-1 is required by CloudFront) ----
-$CDK deploy Starticks-Cert -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" --require-approval never
+# CDK generates the template; plain CloudFormation deploys it with the template inline (it's tiny), so
+# nothing (no CDK bootstrap bucket, roles or Lambda) has to exist in us-east-1.
+$CDK synth Starticks-Cert -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" -q
+aws cloudformation deploy --region us-east-1 --stack-name Starticks-Cert \
+  --template-file infra/cdk.out/Starticks-Cert.template.json --tags project=starticks --no-fail-on-empty-changeset
 CERT_ARN="$(out us-east-1 Starticks-Cert CertificateArn)"
+[[ -n "$CERT_ARN" && "$CERT_ARN" != "None" ]] || { echo "::error::Certificate stack has no CertificateArn output"; exit 1; }
 
 # ---- 4. App ----
 $CDK deploy Starticks-App -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" -c certificateArn="$CERT_ARN" --require-approval never
