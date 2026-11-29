@@ -171,6 +171,14 @@ export async function seedDemo(store: Store, opts: { password: string; now?: Dat
     }
   }
 
+  // A few notifications so the bell isn't empty when testing with the demo accounts.
+  const recent = (mins: number) => new Date(now.getTime() - mins * 60_000).toISOString();
+  const first = events[0]!;
+  await store.putNotification({ id: newId(), userId: attendeeId, kind: 'order_confirmed', title: 'Order confirmed', body: `Your tickets for ${first.title} are ready.`, link: '/tickets', app: 'web', createdAt: recent(90) });
+  await store.putNotification({ id: newId(), userId: attendeeId, kind: 'account_verified', title: 'Welcome to Starticks', body: 'Your account is ready. Find your next night out.', link: '/search', app: 'web', createdAt: recent(600), readAt: recent(590) });
+  await store.putNotification({ id: newId(), userId: organizerId, kind: 'new_sale', title: 'New sale 🎉', body: `Jordan Lee bought 2 tickets for ${first.title}.`, link: `/events/${first.id}/attendees`, app: 'organizer', createdAt: recent(25) });
+  await store.putNotification({ id: newId(), userId: organizerId, kind: 'event_published', title: 'Your event is live', body: `${events[1]!.title} is now on sale.`, link: `/events/${events[1]!.id}/edit`, app: 'organizer', createdAt: recent(300) });
+
   const marker: Marker = { version: DEMO_SEED_VERSION, at: ts, users: 3, events: events.length, orders: orderCount };
   await store.putMeta(MARKER, marker);
   return { seeded: true, users: 3, events: events.length, orders: orderCount, accounts: accounts() };

@@ -1,4 +1,4 @@
-import type { EventRecord, Order, SiteSettings, Ticket, TicketTemplate, UserRole } from '@starticks/shared';
+import type { AppNotification, EventRecord, Order, SiteSettings, Ticket, TicketTemplate, UserRole } from '@starticks/shared';
 
 export interface StoredUser {
   id: string;
@@ -7,6 +7,7 @@ export interface StoredUser {
   passwordHash: string;
   organizerName?: string;
   role?: UserRole;
+  emailVerified?: boolean;
   suspended?: boolean;
   isDemo?: boolean;
   createdAt: string;
@@ -14,6 +15,7 @@ export interface StoredUser {
 
 export interface UserPatch {
   role?: UserRole;
+  emailVerified?: boolean;
   suspended?: boolean;
   /** null removes the organizer profile. */
   organizerName?: string | null;
@@ -71,6 +73,11 @@ export interface Store {
   getTemplate(id: string): Promise<TicketTemplate | null>;
   putTemplate(t: TicketTemplate): Promise<void>;
   deleteTemplate(id: string): Promise<void>;
+
+  putNotification(n: AppNotification): Promise<void>;
+  /** Newest first. */
+  listNotifications(userId: string, limit: number): Promise<AppNotification[]>;
+  markNotificationsRead(userId: string, ids: string[] | 'all', at: string): Promise<void>;
 
   /** Small key/value records (e.g. the demo-seed marker). */
   getMeta<T>(key: string): Promise<T | null>;

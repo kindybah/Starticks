@@ -117,12 +117,16 @@ export class AppStack extends Stack {
         MEDIA_BUCKET: media.bucketName,
         MEDIA_BASE_URL: domain ? `https://${domain.name}` : '',
         DEMO_SECRET_ARN: demoSecret.secretArn,
+        RESEND_SECRET_ID: 'starticks/resend-api-key',
+        PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
         NODE_OPTIONS: '--enable-source-maps',
       },
     });
     table.grantReadWriteData(fn);
     jwtSecret.grantRead(fn);
     demoSecret.grantRead(fn);
+    // Send-only Resend key, created outside CDK (its value comes from Resend) and stored as starticks/resend-api-key.
+    Secret.fromSecretNameV2(this, 'ResendKey', 'starticks/resend-api-key').grantRead(fn);
 
     // One-time demo seed on deploy (idempotent: a marker record makes re-runs no-ops).
     const seedFn = new Function(this, 'SeedFn', {

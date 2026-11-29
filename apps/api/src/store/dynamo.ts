@@ -11,7 +11,7 @@ import {
   UpdateCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
+import type { AppNotification, Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
@@ -35,6 +35,7 @@ import {
  *  template      TEMPLATE#id        META                                          ORGTPL#orgId / updatedAt
  *  site settings SITE               SETTINGS
  *  meta record   META#key           META
+ *  notification  USER#uid           NOTIF#createdAt#id
  *
  *  Admin listings (all users / events / orders) use a filtered Scan on `type`; fine at MVP scale.
  */
@@ -314,6 +315,10 @@ export class DynamoStore implements Store {
       sets.push('#role = :role');
       values[':role'] = patch.role;
     }
+    if (patch.emailVerified !== undefined) {
+      sets.push('emailVerified = :ev');
+      values[':ev'] = patch.emailVerified;
+    }
     if (patch.suspended !== undefined) {
       sets.push('suspended = :s');
       values[':s'] = patch.suspended;
@@ -338,11 +343,14 @@ export class DynamoStore implements Store {
   async deleteUser(id: string) {
     const u = await this.getUser(id);
     if (!u) return;
-    const likes = await this.queryAll<{ SK: string }>({
-      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :like)',
-      ExpressionAttributeValues: { ':pk': `USER#${id}`, ':like': 'LIKE#' },
-    });
-    for (const l of likes) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `USER#${id}`, SK: l.SK } }));
+    // Likes and notifications live under the user's partition; remove them with the account.
+    for (const prefix of ['LIKE#', 'NOTIF#']) {
+      const rows = await this.queryAll<{ SK: string }>({
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :p)',
+        ExpressionAttributeValues: { ':pk': `USER#${id}`, ':p': prefix },
+      });
+      for (const r of rows) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `USER#${id}`, SK: r.SK } }));
+    }
     await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `EMAIL#${u.email}`, SK: 'EMAIL' } }));
     await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `USER#${id}`, SK: 'PROFILE' } }));
   }
@@ -402,5 +410,35 @@ export class DynamoStore implements Store {
   }
   async deleteMeta(key: string) {
     await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `META#${key}`, SK: 'META' } }));
+  }
+
+  async putNotification(n: AppNotification) {
+    await this.db.send(
+      new PutCommand({ TableName: this.table, Item: { PK: `USER#${n.userId}`, SK: `NOTIF#${n.createdAt}#${n.id}`, type: 'notification', ...n } }),
+    );
+  }
+  async listNotifications(userId: string, limit: number) {
+    const r = await this.db.send(
+      new QueryCommand({
+        TableName: this.table,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :n)',
+        ExpressionAttributeValues: { ':pk': `USER#${userId}`, ':n': 'NOTIF#' },
+        ScanIndexForward: false,
+        Limit: limit,
+      }),
+    );
+    return (r.Items ?? []).map((i) => DynamoStore.strip<AppNotification>(i)!);
+  }
+  async markNotificationsRead(userId: string, ids: string[] | 'all', at: string) {
+    const unread = (await this.listNotifications(userId, 200)).filter((n) => !n.readAt && (ids === 'all' || ids.includes(n.id)));
+    for (const n of unread)
+      await this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { PK: `USER#${userId}`, SK: `NOTIF#${n.createdAt}#${n.id}` },
+          UpdateExpression: 'SET readAt = :at',
+          ExpressionAttributeValues: { ':at': at },
+        }),
+      );
   }
 }

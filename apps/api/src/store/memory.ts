@@ -1,4 +1,4 @@
-import type { Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
+import type { AppNotification, Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
@@ -22,6 +22,7 @@ export class MemoryStore implements Store {
   private templates = new Map<string, TicketTemplate>();
   private site: SiteSettings | null = null;
   private meta = new Map<string, unknown>();
+  private notifications: AppNotification[] = [];
 
   async createUser(u: StoredUser) {
     if (this.emails.has(u.email)) throw new ConflictError('Email already registered');
@@ -120,6 +121,7 @@ export class MemoryStore implements Store {
     const u = this.users.get(id);
     if (!u) return;
     if (patch.role !== undefined) u.role = patch.role;
+    if (patch.emailVerified !== undefined) u.emailVerified = patch.emailVerified;
     if (patch.suspended !== undefined) u.suspended = patch.suspended;
     if (patch.organizerName === null) delete u.organizerName;
     else if (patch.organizerName !== undefined) u.organizerName = patch.organizerName;
@@ -130,6 +132,7 @@ export class MemoryStore implements Store {
     this.users.delete(id);
     this.emails.delete(u.email);
     this.likes.delete(id);
+    this.notifications = this.notifications.filter((n) => n.userId !== id);
   }
   async listUsers() {
     return [...this.users.values()].map(clone);
@@ -177,5 +180,20 @@ export class MemoryStore implements Store {
   }
   async deleteMeta(key: string) {
     this.meta.delete(key);
+  }
+
+  async putNotification(n: AppNotification) {
+    this.notifications.push(clone(n));
+  }
+  async listNotifications(userId: string, limit: number) {
+    return this.notifications
+      .filter((n) => n.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+      .slice(0, limit)
+      .map(clone);
+  }
+  async markNotificationsRead(userId: string, ids: string[] | 'all', at: string) {
+    for (const n of this.notifications)
+      if (n.userId === userId && !n.readAt && (ids === 'all' || ids.includes(n.id))) n.readAt = at;
   }
 }

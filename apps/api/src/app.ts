@@ -12,6 +12,10 @@ import {
   TicketTemplateInput,
   findBuiltinTemplate,
   BecomeOrganizerInput,
+  MarkReadInput,
+  VerifyEmailInput,
+  type AppNotification,
+  type NotificationKind,
   CATEGORIES,
   CheckInInput,
   EventInput,
@@ -37,7 +41,18 @@ import {
   type TicketTier,
   type User,
 } from '@starticks/shared';
+import { createHash, randomInt } from 'node:crypto';
+import QRCode from 'qrcode';
 import { hashPassword, verifyPassword, type Tokens } from './auth';
+import {
+  eventCancelledEmail,
+  orderConfirmationEmail,
+  verificationEmail,
+  welcomeEmail,
+  type EmailContext,
+  type EmailMessage,
+  type Mailer,
+} from './email';
 import { newId, newTicketCode } from './ids';
 import { removeDemo, seedDemo } from './seed';
 import { MemoryMedia } from './media';
@@ -53,7 +68,7 @@ import {
 } from './store/types';
 
 export class ApiError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409 | 413, message: string, public issues?: Record<string, string>) {
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string, public issues?: Record<string, string>) {
     super(message);
   }
 }
@@ -84,6 +99,7 @@ export function toUser(u: StoredUser): User {
     email: u.email,
     organizerName: u.organizerName,
     role: u.role ?? 'user',
+    emailVerified: u.emailVerified !== false,
     suspended: u.suspended || undefined,
     isDemo: u.isDemo || undefined,
     createdAt: u.createdAt,
@@ -175,11 +191,22 @@ export interface AppDeps {
   now?: () => Date;
   /** Resolves the demo-account password (Secrets Manager in production). Demo seeding is disabled without it. */
   demoPassword?: () => Promise<string>;
+  /** Transactional email (Resend in production, in-memory locally). Emails are skipped when absent. */
+  mailer?: Mailer;
+  emailContext?: EmailContext;
 }
 
 type Env = { Variables: { user: StoredUser | null } };
 
-export function createApp({ store, tokens, media, now = () => new Date(), demoPassword }: AppDeps) {
+export function createApp({
+  store,
+  tokens,
+  media,
+  now = () => new Date(),
+  demoPassword,
+  mailer,
+  emailContext = { site: 'https://starticks.com', api: 'https://starticks.com/api' },
+}: AppDeps) {
   const app = new Hono<Env>().basePath('/api');
 
   app.use(secureHeaders());
@@ -216,6 +243,49 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
     return { u, e };
   };
 
+
+  // ---------- Email + notifications helpers ----------
+  /** Email is best-effort: a provider hiccup must never fail the purchase or sign-up that triggered it. */
+  const sendEmail = async (to: string, msg: Omit<EmailMessage, 'to'>) => {
+    if (!mailer) return;
+    try {
+      await mailer.send({ ...msg, to });
+    } catch (err) {
+      console.error('email failed', msg.tag, err instanceof Error ? err.message : err);
+    }
+  };
+  const notify = async (userId: string, kind: NotificationKind, title: string, body: string, link?: string, appName: AppNotification['app'] = 'web') => {
+    try {
+      await store.putNotification({ id: newId(), userId, kind, title, body, link, app: appName, createdAt: now().toISOString() });
+    } catch (err) {
+      console.error('notification failed', kind, err);
+    }
+  };
+
+  // ---------- Email verification (6-digit code) ----------
+  interface OtpState { hash: string; expiresAt: number; attempts: number; sentAt: number; day: string; sentToday: number }
+  const OTP_TTL = 10 * 60_000;
+  const otpKey = (userId: string) => `otp#${userId}`;
+  const otpHash = (userId: string, code: string) => createHash('sha256').update(`${userId}:${code}`).digest('hex');
+  const issueCode = async (u: StoredUser, opts: { enforceLimits: boolean }) => {
+    const t = now().getTime();
+    const day = now().toISOString().slice(0, 10);
+    const prev = await store.getMeta<OtpState>(otpKey(u.id));
+    const sentToday = prev && prev.day === day ? prev.sentToday : 0;
+    if (opts.enforceLimits && prev) {
+      if (t - prev.sentAt < 60_000) throw new ApiError(429, 'Please wait a minute before requesting another code');
+      if (sentToday >= 5) throw new ApiError(429, 'Too many codes today. Try again tomorrow or contact support@starticks.com');
+    }
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await store.putMeta<OtpState>(otpKey(u.id), { hash: otpHash(u.id, code), expiresAt: t + OTP_TTL, attempts: 0, sentAt: t, day, sentToday: sentToday + 1 });
+    await sendEmail(u.email, verificationEmail(emailContext, u.name, code));
+  };
+  /** Buying tickets and publishing events need a confirmed email (accounts from before verification count as confirmed). */
+  const requireVerified = (u: StoredUser) => {
+    if (u.emailVerified === false)
+      throw new ApiError(403, 'Confirm your email first: enter the 6-digit code we sent you.', { email: 'unverified' });
+  };
+
   app.onError((err, c) => {
     if (err instanceof ApiError) return c.json({ error: err.message, issues: err.issues }, err.status);
     if (err instanceof ConflictError) return c.json({ error: err.message }, 409);
@@ -237,6 +307,7 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
       email: input.email,
       passwordHash: await hashPassword(input.password),
       organizerName: input.organizerName,
+      emailVerified: false,
       createdAt: now().toISOString(),
     };
     try {
@@ -246,7 +317,55 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
         throw new ApiError(409, 'An account with this email already exists. Log in instead.', { email: 'Already registered' });
       throw e;
     }
+    await issueCode(user, { enforceLimits: false });
     return c.json({ token: await tokens.sign(user.id), user: toUser(user) }, 201);
+  });
+
+  app.post('/auth/verify-email', async (c) => {
+    const u = requireUser(c);
+    if (u.emailVerified !== false) return c.json(toUser(u));
+    const { code } = parse(VerifyEmailInput, await body(c));
+    const st = await store.getMeta<OtpState>(otpKey(u.id));
+    if (!st || now().getTime() > st.expiresAt) throw new ApiError(400, 'That code has expired. Request a new one.', { code: 'Expired' });
+    if (st.attempts >= 5) throw new ApiError(429, 'Too many attempts. Request a new code.', { code: 'Too many attempts' });
+    if (st.hash !== otpHash(u.id, code)) {
+      await store.putMeta<OtpState>(otpKey(u.id), { ...st, attempts: st.attempts + 1 });
+      throw new ApiError(400, 'That code isn’t right. Check the latest email and try again.', { code: 'Incorrect code' });
+    }
+    await store.updateUser(u.id, { emailVerified: true });
+    await store.deleteMeta(otpKey(u.id));
+    await notify(u.id, 'account_verified', 'Email confirmed', 'Your account is ready. Find your next night out.', '/search');
+    await sendEmail(u.email, welcomeEmail(emailContext, u.name));
+    return c.json(toUser({ ...u, emailVerified: true }));
+  });
+
+  app.post('/auth/resend-code', async (c) => {
+    const u = requireUser(c);
+    if (u.emailVerified !== false) throw new ApiError(400, 'Your email is already confirmed');
+    await issueCode(u, { enforceLimits: true });
+    return c.json({ sent: true });
+  });
+
+  // ---------- In-app notifications ----------
+  app.get('/me/notifications', async (c) => {
+    const u = requireUser(c);
+    const limit = Math.min(Number(c.req.query('limit') ?? 30) || 30, 100);
+    const items = await store.listNotifications(u.id, Math.max(limit, 100));
+    return c.json({ items: items.slice(0, limit), unread: items.filter((n) => !n.readAt).length });
+  });
+  app.post('/me/notifications/read', async (c) => {
+    const u = requireUser(c);
+    const { ids } = parse(MarkReadInput, await c.req.json().catch(() => ({})));
+    await store.markNotificationsRead(u.id, ids?.length ? ids : 'all', now().toISOString());
+    return c.json({ ok: true });
+  });
+
+  /** QR image for ticket emails (mail clients can't run scripts). Encodes only the code it's given; no lookup. */
+  app.get('/qr.png', async (c) => {
+    const d = (c.req.query('d') ?? '').toUpperCase();
+    if (!/^[A-Z0-9]{4,40}$/.test(d)) throw new ApiError(400, 'Invalid code');
+    const png = await QRCode.toBuffer(d, { margin: 1, width: 240, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#FFFFFF' } });
+    return c.body(new Uint8Array(png), 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=31536000, immutable' });
   });
 
   app.post('/auth/login', async (c) => {
@@ -354,6 +473,7 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
 
   app.post('/orders', async (c) => {
     const u = requireUser(c);
+    requireVerified(u);
     const input = parse(OrderInput, await body(c));
     const qty = new Map<string, number>();
     for (const i of input.items) qty.set(i.tierId, (qty.get(i.tierId) ?? 0) + i.quantity);
@@ -410,6 +530,10 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
         throw err;
       }
       const [full] = await withEvent([order]);
+      const n = order.tickets.length;
+      await notify(u.id, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
+      await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${input.buyer.name} bought ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
+      await sendEmail(input.buyer.email, orderConfirmationEmail(emailContext, order, e));
       return c.json(full, 201);
     }
   });
@@ -478,10 +602,12 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
   });
 
   app.post('/organizer/events/:id/publish', async (c) => {
+    requireVerified(requireOrganizer(c));
     const e = await mutate(c, (cur) => {
       if (!cur.coverUrl) throw new ApiError(400, 'Add a cover image before publishing — events with images sell far better');
       return { ...cur, status: 'published' };
     });
+    await notify(e.organizerId, 'event_published', 'Your event is live', `${e.title} is now on sale on Starticks.`, `/events/${e.id}/edit`, 'organizer');
     return c.json(toPublic(e));
   });
 
@@ -570,6 +696,8 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
       return c.json({ error: 'Already checked in', ticket: t, event: { id: e.id, title: e.title } }, 409);
     try {
       const ticket = await store.checkIn(code, now().toISOString());
+      const order = (await store.listEventOrders(e.id)).find((o) => o.id === ticket.orderId);
+      if (order) await notify(order.userId, 'ticket_checked_in', 'Checked in ✓', `Enjoy ${e.title}! ${ticket.holderName}'s ${ticket.tierName} ticket was scanned.`, '/tickets');
       return c.json({ ticket, event: { id: e.id, title: e.title } });
     } catch (err) {
       if (err instanceof ConflictError)
@@ -743,6 +871,8 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
     const target = await store.getUser(id);
     if (!target) throw new ApiError(404, 'User not found');
     await store.updateUser(id, patch);
+    if (patch.role === 'admin' && target.role !== 'admin')
+      await notify(id, 'admin_granted', 'You’re now an admin', 'You can manage Starticks at admin.starticks.com.', 'https://admin.starticks.com', 'admin');
     return c.json(toUser((await store.getUser(id))!));
   });
 
@@ -787,6 +917,15 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
       const next: StoredEvent = { ...e, ...patch, version: e.version + 1, updatedAt: now().toISOString() };
       try {
         await store.replaceEvent(next);
+        if (patch.status === 'cancelled' && e.status !== 'cancelled') {
+          // Tell every ticket holder once (one notification + email per buyer).
+          const buyers = new Map<string, { email: string; name: string }>();
+          for (const o of await store.listEventOrders(e.id)) buyers.set(o.userId, { email: o.buyerEmail, name: o.buyerName });
+          for (const [userId, b] of buyers) {
+            await notify(userId, 'event_cancelled', 'Event cancelled', `${e.title} has been cancelled. The organizer will contact you about refunds.`, '/tickets');
+            await sendEmail(b.email, eventCancelledEmail(emailContext, b.name, e));
+          }
+        }
         return c.json(await adminRow(next));
       } catch (err) {
         if (err instanceof ConflictError && attempt < 3) continue;

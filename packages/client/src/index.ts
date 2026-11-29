@@ -6,6 +6,7 @@ import type {
   AdminUser,
   AdminUserPatch,
   DemoSeedResult,
+  NotificationList,
   SiteSettings,
   SiteSettingsInput,
   TicketTemplate,
@@ -116,6 +117,12 @@ export function createClient(opts: {
       request<AuthResult>('POST', '/auth/signup', b),
     login: (b: { email: string; password: string }) => request<AuthResult>('POST', '/auth/login', b),
     me: () => request<User>('GET', '/me'),
+    /** Confirms the 6-digit code emailed at sign-up; returns the updated user. */
+    verifyEmail: (code: string) => request<User>('POST', '/auth/verify-email', { code }),
+    resendCode: () => request<{ sent: boolean }>('POST', '/auth/resend-code'),
+    notifications: (limit = 30) => request<NotificationList>('GET', `/me/notifications${qs({ limit })}`),
+    /** Marks the given notifications read, or all of them when `ids` is omitted. */
+    markNotificationsRead: (ids?: string[]) => request<{ ok: boolean }>('POST', '/me/notifications/read', ids ? { ids } : {}),
     becomeOrganizer: (organizerName: string) => request<User>('POST', '/me/organizer', { organizerName }),
     /** Permanently deletes the signed-in account (password confirmation required). */
     deleteAccount: async (password: string) => {

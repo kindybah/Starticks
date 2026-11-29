@@ -28,6 +28,8 @@ export interface User {
   email: string;
   organizerName?: string;
   role: UserRole;
+  /** false only for new sign-ups that haven't entered their email code yet (older accounts count as verified). */
+  emailVerified?: boolean;
   suspended?: boolean;
   /** Created by the demo seed; removable from the admin CMS. */
   isDemo?: boolean;

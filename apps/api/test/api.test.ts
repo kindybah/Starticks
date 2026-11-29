@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { Tokens } from '../src/auth';
+import { MemoryMailer } from '../src/email';
 import { MemoryMedia } from '../src/media';
 import { MemoryStore } from '../src/store/memory';
 
 type App = ReturnType<typeof createApp>;
 let app: App;
+let mailer: MemoryMailer;
 
 async function call(method: string, path: string, opts: { token?: string; body?: unknown } = {}) {
   const res = await app.request(`/api${path}`, {
@@ -19,10 +21,16 @@ async function call(method: string, path: string, opts: { token?: string; body?:
   return { status: res.status, json: (await res.json()) as any };
 }
 
-async function signup(email: string, organizerName?: string) {
+/** Latest verification code emailed to `email` (the subject starts with it). */
+const lastCode = (email: string) => [...mailer.sent].reverse().find((m) => m.to === email && m.tag === 'verify_email')!.subject.slice(0, 6);
+
+/** Signs up and confirms the email with the code from the (in-memory) inbox, like a real user. */
+async function signup(email: string, organizerName?: string, opts: { verify?: boolean } = { verify: true }) {
   const r = await call('POST', '/auth/signup', { body: { name: 'Test User', email, password: 'password123', organizerName } });
   expect(r.status).toBe(201);
-  return r.json.token as string;
+  const token = r.json.token as string;
+  if (opts.verify !== false) expect((await call('POST', '/auth/verify-email', { token, body: { code: lastCode(email.toLowerCase()) } })).status).toBe(200);
+  return token;
 }
 
 const future = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
@@ -39,7 +47,8 @@ const eventBody = (capacity = 2) => ({
 });
 
 beforeEach(() => {
-  app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost') });
+  mailer = new MemoryMailer();
+  app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer });
 });
 
 describe('auth', () => {
@@ -144,7 +153,8 @@ describe('events and orders', () => {
 describe('admin, CMS, templates and demo data', () => {
   const makeApp = () => {
     const store = new MemoryStore();
-    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), demoPassword: async () => 'demo-pass-123' });
+    mailer = new MemoryMailer();
+    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), demoPassword: async () => 'demo-pass-123', mailer });
     return store;
   };
   const loginAs = async (email: string, password = 'demo-pass-123') => (await call('POST', '/auth/login', { body: { email, password } })).json.token as string;
@@ -235,7 +245,8 @@ describe('admin, CMS, templates and demo data', () => {
 describe('account deletion', () => {
   it('requires the password, frees the email, and protects live events and the last admin', async () => {
     const store = new MemoryStore();
-    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost') });
+    mailer = new MemoryMailer();
+    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer });
     const t = await signup('bye@example.com');
     expect((await call('DELETE', '/me', { token: t, body: { password: 'wrong' } })).status).toBe(401);
     expect((await call('DELETE', '/me', { token: t, body: { password: 'password123' } })).status).toBe(200);
@@ -253,5 +264,60 @@ describe('account deletion', () => {
     const orgId = (await call('GET', '/me', { token: org })).json.id;
     await store.updateUser(orgId, { role: 'admin' });
     expect((await call('DELETE', '/me', { token: org, body: { password: 'password123' } })).json.error).toMatch(/only admin/);
+  });
+});
+
+
+describe('email verification, notifications and emails', () => {
+  it('requires the emailed code before buying, with attempt limits and resend cooldown', async () => {
+    const org = await signup('org@example.com', 'Org Co');
+    const { json: ev } = await call('POST', '/organizer/events', { token: org, body: eventBody(5) });
+    await call('POST', `/organizer/events/${ev.id}/publish`, { token: org });
+
+    const t = await signup('new@example.com', undefined, { verify: false });
+    expect((await call('GET', '/me', { token: t })).json.emailVerified).toBe(false);
+    const buy = () => call('POST', '/orders', { token: t, body: { eventId: ev.id, items: [{ tierId: ev.tiers[0].id, quantity: 1 }], buyer: { name: 'New Person', email: 'new@example.com' } } });
+    expect((await buy()).status).toBe(403);
+
+    const code = lastCode('new@example.com');
+    const wrong = code === '000000' ? '111111' : '000000';
+    expect((await call('POST', '/auth/verify-email', { token: t, body: { code: wrong } })).status).toBe(400);
+    expect((await call('POST', '/auth/resend-code', { token: t })).status).toBe(429); // 60 s cooldown
+    expect((await call('POST', '/auth/verify-email', { token: t, body: { code } })).json.emailVerified).toBe(true);
+    expect(mailer.sent.some((m) => m.to === 'new@example.com' && m.tag === 'welcome')).toBe(true);
+
+    const order = await buy();
+    expect(order.status).toBe(201);
+    const confirmation = mailer.sent.find((m) => m.tag === 'order_confirmation')!;
+    expect(confirmation.to).toBe('new@example.com');
+    expect(confirmation.html).toContain(`/qr.png?d=${order.json.tickets[0].code}`);
+    expect(confirmation.html).toContain('228 Park Avenue S');
+  });
+
+  it('notifies buyers and organizers, and marks notifications read', async () => {
+    const org = await signup('org@example.com', 'Org Co');
+    const buyer = await signup('buyer@example.com');
+    const { json: ev } = await call('POST', '/organizer/events', { token: org, body: eventBody(5) });
+    await call('POST', `/organizer/events/${ev.id}/publish`, { token: org });
+    const { json: order } = await call('POST', '/orders', { token: buyer, body: { eventId: ev.id, items: [{ tierId: ev.tiers[0].id, quantity: 1 }], buyer: { name: 'Buyer One', email: 'buyer@example.com' } } });
+    await call('POST', '/organizer/checkin', { token: org, body: { code: order.tickets[0].code } });
+
+    const mine = (await call('GET', '/me/notifications', { token: buyer })).json;
+    expect(mine.items.map((n: any) => n.kind)).toEqual(expect.arrayContaining(['account_verified', 'order_confirmed', 'ticket_checked_in']));
+    expect(mine.unread).toBe(mine.items.length);
+    const orgs = (await call('GET', '/me/notifications', { token: org })).json;
+    expect(orgs.items.map((n: any) => n.kind)).toEqual(expect.arrayContaining(['event_published', 'new_sale']));
+
+    await call('POST', '/me/notifications/read', { token: buyer, body: { ids: [mine.items[0].id] } });
+    expect((await call('GET', '/me/notifications', { token: buyer })).json.unread).toBe(mine.items.length - 1);
+    await call('POST', '/me/notifications/read', { token: buyer });
+    expect((await call('GET', '/me/notifications', { token: buyer })).json.unread).toBe(0);
+  });
+
+  it('serves QR images only for valid codes', async () => {
+    const ok = await app.request('/api/qr.png?d=ABCD2345EF');
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('content-type')).toBe('image/png');
+    expect((await app.request('/api/qr.png?d=<script>')).status).toBe(400);
   });
 });

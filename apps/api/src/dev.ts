@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { Tokens } from './auth';
+import { MemoryMailer } from './email';
 import { MemoryMedia } from './media';
 import { DEMO_ACCOUNTS, DEV_DEMO_PASSWORD, seedDemo } from './seed';
 import { MemoryStore } from './store/memory';
@@ -14,6 +15,9 @@ const app = createApp({
   tokens: new Tokens(process.env.JWT_SECRET ?? 'dev-only-secret-change-me-0123456789abcdef'),
   media: new MemoryMedia(`http://localhost:${port}`),
   demoPassword: async () => DEV_DEMO_PASSWORD,
+  // Local: emails (incl. verification codes) are printed to this console instead of being sent.
+  mailer: new MemoryMailer(true),
+  emailContext: { site: `http://localhost:${port}`, api: `http://localhost:${port}/api` },
 });
 
 serve({ fetch: app.fetch, port }, () => {
