@@ -6,9 +6,12 @@ interface AuthState {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (input: { name: string; email: string; password: string }) => Promise<void>;
+  /** Resolves with the new user (emailVerified is false until the emailed code is entered). */
+  signup: (input: { name: string; email: string; password: string }) => Promise<User>;
   logout: () => void;
   refresh: () => Promise<void>;
+  /** Replaces the cached user, e.g. after verifying the email. */
+  updateUser: (u: User) => void;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -49,7 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const r = await api.signup(input);
         api.setToken(r.token);
         setUser(r.user);
+        return r.user;
       },
+      updateUser: (u) => setUser(u),
       logout: () => {
         api.setToken(null);
         setUser(null);

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatCardDate, type OrderWithEvent } from '@starticks/shared';
 import { AuthForm } from '../../src/components/AuthForm';
 import { whereText } from '../../src/components/EventCard';
+import { VerifyBanner } from '../../src/components/VerifyEmail';
 import { Badge, Button, Chip, Cover, EmptyState, ErrorState, Ionicons, Skeleton, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
@@ -93,6 +94,7 @@ export default function Tickets() {
           <Text variant="h1" accessibilityRole="header">
             Tickets
           </Text>
+          <VerifyBanner />
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Chip label="Upcoming" active={tab === 'upcoming'} onPress={() => setTab('upcoming')} />
             <Chip label="Past" active={tab === 'past'} onPress={() => setTab('past')} />

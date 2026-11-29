@@ -1,12 +1,14 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError } from '@starticks/client';
 import { useAuth } from '../lib/auth';
+import { markCodeSent } from './VerifyEmail';
 import { colors, space } from '../lib/theme';
 import { Button, Field, Notice, Text } from './ui';
 
 /** Login / sign-up form used by the Account tab, the login sheet and inline in checkout. */
-export function AuthForm({ onDone, compact }: { onDone?: () => void; compact?: boolean }) {
+export function AuthForm({ onDone, compact, verifyInline }: { onDone?: () => void; compact?: boolean; verifyInline?: boolean }) {
   const { login, signup } = useAuth();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
@@ -21,9 +23,16 @@ export function AuthForm({ onDone, compact }: { onDone?: () => void; compact?: b
     setError(undefined);
     setIssues({});
     try {
-      if (mode === 'login') await login(email.trim(), password);
-      else await signup({ name: name.trim(), email: email.trim(), password });
-      onDone?.();
+      if (mode === 'login') {
+        await login(email.trim(), password);
+        onDone?.();
+      } else {
+        const u = await signup({ name: name.trim(), email: email.trim(), password });
+        if (u.emailVerified === false) markCodeSent();
+        onDone?.();
+        // New accounts confirm their email with the code we just sent (checkout shows it inline instead).
+        if (u.emailVerified === false && !verifyInline) router.push('/verify-email');
+      }
     } catch (e) {
       if (e instanceof ApiError) {
         setIssues(e.issues);

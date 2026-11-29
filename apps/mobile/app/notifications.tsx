@@ -1,0 +1,159 @@
+import { router, Stack, useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback } from 'react';
+import { FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { AppNotification, NotificationKind } from '@starticks/shared';
+import { EmptyState, ErrorState, Ionicons, Skeleton, Text, type IconName } from '../src/components/ui';
+import { api } from '../src/lib/api';
+import { useAuth } from '../src/lib/auth';
+import { useAsync } from '../src/lib/hooks';
+import { useNotifications } from '../src/lib/notifications';
+import { colors, space } from '../src/lib/theme';
+
+const KIND: Record<NotificationKind, { icon: IconName; bg: string; fg: string }> = {
+  account_verified: { icon: 'shield-checkmark', bg: colors.tealSoft, fg: colors.tealInk },
+  order_confirmed: { icon: 'ticket', bg: colors.yellow, fg: colors.black },
+  ticket_checked_in: { icon: 'checkmark-circle', bg: colors.successSoft, fg: colors.success },
+  new_sale: { icon: 'cash', bg: colors.yellow, fg: colors.black },
+  event_published: { icon: 'megaphone', bg: colors.tealSoft, fg: colors.tealInk },
+  event_cancelled: { icon: 'close-circle', bg: colors.dangerSoft, fg: colors.danger },
+  admin_granted: { icon: 'key', bg: colors.black, fg: colors.yellow },
+};
+
+export function timeAgo(iso: string, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (s < 60) return 'Just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** Where a notification's link goes inside the app (web/organizer paths map to native screens). */
+function open(n: AppNotification) {
+  const link = n.link ?? '';
+  if (/^https?:\/\//.test(link)) return void WebBrowser.openBrowserAsync(link);
+  if (n.app === 'organizer') return router.push('/organizer');
+  if (link.startsWith('/tickets')) return router.push('/tickets');
+  if (link.startsWith('/search')) return router.push('/search');
+  if (link.startsWith('/e/')) return router.push(`/event/${link.slice(link.lastIndexOf('-') + 1)}`);
+}
+
+function Row({ n, onPress }: { n: AppNotification; onPress: () => void }) {
+  const k = KIND[n.kind] ?? KIND.order_confirmed;
+  const unread = !n.readAt;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${unread ? 'Unread. ' : ''}${n.title}. ${n.body}. ${timeAgo(n.createdAt)}`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        gap: space(3),
+        paddingVertical: space(4),
+        paddingHorizontal: space(5),
+        backgroundColor: pressed ? colors.surface2 : unread ? '#FFFCF2' : colors.white,
+      })}
+    >
+      <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={k.icon} size={20} color={k.fg} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+          <Text variant="bodyBold" style={{ flex: 1 }} numberOfLines={1}>
+            {n.title}
+          </Text>
+          <Text variant="caption" color={colors.ink3}>
+            {timeAgo(n.createdAt)}
+          </Text>
+        </View>
+        <Text variant="small" color={colors.ink2}>
+          {n.body}
+        </Text>
+      </View>
+      <View style={{ width: 10, alignItems: 'center', paddingTop: 6 }}>
+        {unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal }} accessibilityElementsHidden /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export default function Notifications() {
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { setUnread } = useNotifications();
+  const res = useAsync(async () => {
+    const r = await api.notifications(50);
+    setUnread(r.unread);
+    return r;
+  }, [user?.id]);
+  useFocusEffect(useCallback(() => void res.refresh(), [])); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const items = res.data?.items ?? [];
+  const unread = res.data?.unread ?? 0;
+
+  const markAll = async () => {
+    if (!res.data) return;
+    res.setData({ items: items.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })), unread: 0 });
+    setUnread(0);
+    await api.markNotificationsRead().catch(() => res.refresh());
+  };
+  const tap = (n: AppNotification) => {
+    if (!n.readAt && res.data) {
+      res.setData({ items: items.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)), unread: Math.max(0, unread - 1) });
+      setUnread(Math.max(0, unread - 1));
+      api.markNotificationsRead([n.id]).catch(() => {});
+    }
+    open(n);
+  };
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: 'Notifications',
+          headerRight: () =>
+            unread > 0 ? (
+              <Pressable onPress={markAll} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: space(2), paddingVertical: space(1) }}>
+                <Text variant="smallBold" color={colors.tealInk}>
+                  Mark all read
+                </Text>
+              </Pressable>
+            ) : null,
+        }}
+      />
+      {!user ? (
+        <EmptyState icon="notifications-outline" title="Log in to see notifications" body="Order updates, check-ins and event news appear here." />
+      ) : res.loading && !res.data ? (
+        <View style={{ padding: space(5), gap: space(5) }}>
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: space(3) }}>
+              <Skeleton h={42} w={42} r={21} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <Skeleton h={14} w="55%" />
+                <Skeleton h={12} />
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : res.error && !res.data ? (
+        <ErrorState message={res.error.message} onRetry={res.reload} />
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(n) => n.id}
+          renderItem={({ item }) => <Row n={item} onPress={() => tap(item)} />}
+          ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: colors.line, marginLeft: space(5) + 42 + space(3) }} />}
+          refreshControl={<RefreshControl refreshing={res.refreshing} onRefresh={res.refresh} tintColor={colors.black} />}
+          contentContainerStyle={{ paddingBottom: insets.bottom + space(6), flexGrow: 1 }}
+          ListEmptyComponent={<EmptyState icon="notifications-outline" title="You’re all caught up" body="Order updates, check-ins and event news will show up here." />}
+          style={{ backgroundColor: colors.white }}
+        />
+      )}
+    </>
+  );
+}

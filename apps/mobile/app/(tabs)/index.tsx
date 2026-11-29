@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CATEGORIES, type PublicEvent } from '@starticks/shared';
 import { EventCard, EventCardSkeleton } from '../../src/components/EventCard';
 import { Logo } from '../../src/components/Logo';
+import { NotificationBell } from '../../src/components/NotificationBell';
 import { Chip, EmptyState, ErrorState, Ionicons, SectionHeader, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
@@ -41,6 +42,8 @@ function HeroHeader() {
       <LinearGradient colors={['transparent', 'rgba(255,195,44,0.18)']} start={{ x: 0.5, y: 0.5 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', inset: 0 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Logo onDark size={28} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+        {user ? <NotificationBell /> : null}
         <Pressable onPress={() => router.push(user ? '/account' : '/login')} accessibilityRole="button" accessibilityLabel={user ? 'Account' : 'Log in'} hitSlop={8}>
           {user ? (
             <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
@@ -52,6 +55,7 @@ function HeroHeader() {
             </Text>
           )}
         </Pressable>
+        </View>
       </View>
       {announcement?.enabled && announcement.text ? (
         <View style={{ marginTop: space(4), backgroundColor: announcement.tone === 'warning' ? colors.yellow : 'rgba(255,255,255,0.12)', borderRadius: radius.md, padding: 10 }}>

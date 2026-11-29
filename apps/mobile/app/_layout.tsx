@@ -13,6 +13,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { LikesProvider } from '../src/lib/likes';
+import { NotificationsProvider } from '../src/lib/notifications';
 import { colors, fonts } from '../src/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -53,6 +54,8 @@ function Root() {
         />
         <Stack.Screen name="login" options={{ presentation: 'modal', title: '' }} />
         <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
+        <Stack.Screen name="verify-email" options={{ presentation: 'modal', title: 'Confirm email' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="organizer/index" options={{ title: 'Organizer tools' }} />
         <Stack.Screen name="organizer/scan/[id]" options={{ headerShown: false }} />
       </Stack>
@@ -65,7 +68,9 @@ export default function Layout() {
     <SafeAreaProvider>
       <AuthProvider>
         <LikesProvider>
-          <Root />
+          <NotificationsProvider>
+            <Root />
+          </NotificationsProvider>
         </LikesProvider>
       </AuthProvider>
     </SafeAreaProvider>

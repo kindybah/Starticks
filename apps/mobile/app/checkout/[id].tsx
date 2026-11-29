@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@starticks/client';
 import { formatCardDate, formatMoney, serviceFee, type OrderWithEvent, type PublicEvent } from '@starticks/shared';
 import { AuthForm } from '../../src/components/AuthForm';
+import { VerifyEmailPanel } from '../../src/components/VerifyEmail';
 import { TicketQR } from '../../src/components/TicketQR';
 import { Button, Divider, ErrorState, Field, Ionicons, Notice, QtyStepper, Skeleton, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
@@ -59,7 +60,7 @@ function Summary({ e, qty }: { e: PublicEvent; qty: Record<string, number> }) {
 export default function Checkout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const res = useAsync(() => api.event(id!), [id]);
   const [step, setStep] = useState<'select' | 'details' | 'done'>('select');
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -117,7 +118,10 @@ export default function Checkout() {
       setOrder(o);
       setStep('done');
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && err.issues.email === 'unverified') {
+        await refresh(); // shows the code entry inline
+        setError(undefined);
+      } else if (err instanceof ApiError) {
         const fieldIssues = Object.fromEntries(Object.entries(err.issues).map(([k, v]) => [k.replace('buyer.', ''), v]));
         setIssues(fieldIssues);
         setError(err.message);
@@ -195,7 +199,12 @@ export default function Checkout() {
           (!user ? (
             <View style={{ gap: space(3) }}>
               <Notice tone="info">Log in or create an account to keep your tickets safe in the app.</Notice>
-              <AuthForm compact />
+              <AuthForm compact verifyInline />
+            </View>
+          ) : user.emailVerified === false ? (
+            <View style={{ gap: space(3) }}>
+              <Text variant="h3">Confirm your email to continue</Text>
+              <VerifyEmailPanel compact />
             </View>
           ) : (
             <View style={{ gap: space(4) }}>
@@ -241,7 +250,7 @@ export default function Checkout() {
             ) : (
               <>
                 <Button kind="secondary" size="lg" icon="chevron-back" accessibilityLabel="Back to ticket selection" onPress={() => setStep('select')} />
-                <Button title="Place order" size="lg" kind="accent" loading={busy} disabled={!user} onPress={placeOrder} style={{ minWidth: 150 }} />
+                <Button title="Place order" size="lg" kind="accent" loading={busy} disabled={!user || user.emailVerified === false} onPress={placeOrder} style={{ minWidth: 150 }} />
               </>
             )}
           </>

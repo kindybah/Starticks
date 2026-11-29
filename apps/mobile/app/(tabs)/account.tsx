@@ -5,6 +5,8 @@ import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthForm } from '../../src/components/AuthForm';
 import { LogoMark } from '../../src/components/Logo';
+import { VerifyBanner } from '../../src/components/VerifyEmail';
+import { useNotifications } from '../../src/lib/notifications';
 import { Badge, Divider, Ionicons, Text, type IconName } from '../../src/components/ui';
 import { API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
@@ -34,6 +36,7 @@ function Row({ icon, label, onPress, detail, tint }: { icon: IconName; label: st
 export default function Account() {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
+  const { unread } = useNotifications();
 
   if (!user)
     return (
@@ -55,6 +58,9 @@ export default function Account() {
       <Text variant="h1" accessibilityRole="header">
         Account
       </Text>
+      <View style={{ marginTop: space(4) }}>
+        <VerifyBanner />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(4), marginTop: space(5), padding: space(4), borderRadius: radius.lg, backgroundColor: colors.black }}>
         <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
           <Text variant="h2">{user.name.slice(0, 1).toUpperCase()}</Text>
@@ -78,6 +84,8 @@ export default function Account() {
         <Text variant="eyebrow" color={colors.ink3}>
           Your stuff
         </Text>
+        <Row icon="notifications-outline" label="Notifications" detail={unread ? `${unread} new` : undefined} onPress={() => router.push('/notifications')} />
+        <Divider />
         <Row icon="ticket-outline" label="My tickets" onPress={() => router.push('/tickets')} />
         <Divider />
         <Row icon="heart-outline" label="Liked events" onPress={() => router.push('/likes')} />
