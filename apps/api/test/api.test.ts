@@ -231,3 +231,27 @@ describe('admin, CMS, templates and demo data', () => {
     expect((await call('DELETE', `/organizer/templates/${created.json.id}`, { token: org })).status).toBe(409);
   });
 });
+
+describe('account deletion', () => {
+  it('requires the password, frees the email, and protects live events and the last admin', async () => {
+    const store = new MemoryStore();
+    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost') });
+    const t = await signup('bye@example.com');
+    expect((await call('DELETE', '/me', { token: t, body: { password: 'wrong' } })).status).toBe(401);
+    expect((await call('DELETE', '/me', { token: t, body: { password: 'password123' } })).status).toBe(200);
+    expect((await call('GET', '/me', { token: t })).status).toBe(401);
+    expect((await call('POST', '/auth/signup', { body: { name: 'Again', email: 'bye@example.com', password: 'password123' } })).status).toBe(201);
+
+    const org = await signup('org@example.com', 'Org Co');
+    const buyer = await signup('buyer@example.com');
+    const { json: ev } = await call('POST', '/organizer/events', { token: org, body: eventBody(5) });
+    await call('POST', `/organizer/events/${ev.id}/publish`, { token: org });
+    const order = await call('POST', '/orders', { token: buyer, body: { eventId: ev.id, items: [{ tierId: ev.tiers[0].id, quantity: 1 }], buyer: { name: 'Buyer', email: 'b@example.com' } } });
+    expect(order.status).toBe(201);
+    expect((await call('DELETE', '/me', { token: org, body: { password: 'password123' } })).status).toBe(409);
+
+    const orgId = (await call('GET', '/me', { token: org })).json.id;
+    await store.updateUser(orgId, { role: 'admin' });
+    expect((await call('DELETE', '/me', { token: org, body: { password: 'password123' } })).json.error).toMatch(/only admin/);
+  });
+});

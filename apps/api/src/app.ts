@@ -261,6 +261,26 @@ export function createApp({ store, tokens, media, now = () => new Date(), demoPa
 
   app.get('/me', (c) => c.json(toUser(requireUser(c))));
 
+  /**
+   * Account deletion (required by the App Store and Google Play). Removes the profile, likes and templates and
+   * frees the email. Ticket orders stay with the organizer as sales records (disclosed in the privacy policy).
+   */
+  app.delete('/me', async (c) => {
+    const u = requireUser(c);
+    const { password } = parse(z.object({ password: z.string().min(1, 'Enter your password to confirm') }), await body(c));
+    if (!(await verifyPassword(password, u.passwordHash))) throw new ApiError(401, 'Password is incorrect', { password: 'Password is incorrect' });
+    if (u.role === 'admin' && (await store.listUsers()).filter((x) => x.role === 'admin' && !x.suspended).length <= 1)
+      throw new ApiError(409, 'You are the only admin. Make someone else an admin before deleting your account.');
+    const events = await store.listOrganizerEvents(u.id);
+    const live = events.filter((e) => e.status === 'published' && Date.parse(e.endsAt) >= now().getTime() && e.tiers.some((t) => t.sold > 0));
+    if (live.length)
+      throw new ApiError(409, `You have ${live.length} upcoming event(s) with ticket sales. Cancel them or wait until they end, then delete your account.`);
+    for (const e of events) if (!e.tiers.some((t) => t.sold > 0)) await store.deleteEvent(e.id);
+    for (const t of await store.listTemplates(u.id)) await store.deleteTemplate(t.id);
+    await store.deleteUser(u.id);
+    return c.json({ deleted: true });
+  });
+
   app.post('/me/organizer', async (c) => {
     const u = requireUser(c);
     const { organizerName } = parse(BecomeOrganizerInput, await body(c));

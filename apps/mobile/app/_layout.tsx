@@ -52,6 +52,7 @@ function Root() {
           options={{ title: 'Your tickets', headerStyle: { backgroundColor: colors.black }, headerTintColor: colors.white, contentStyle: { backgroundColor: colors.black } }}
         />
         <Stack.Screen name="login" options={{ presentation: 'modal', title: '' }} />
+        <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
         <Stack.Screen name="organizer/index" options={{ title: 'Organizer tools' }} />
         <Stack.Screen name="organizer/scan/[id]" options={{ headerShown: false }} />
       </Stack>

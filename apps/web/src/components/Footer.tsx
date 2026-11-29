@@ -37,6 +37,9 @@ export function Footer() {
           <Link to="/tickets">My tickets</Link>
           <Link to="/likes">Liked events</Link>
           <Link to="/login">Log in</Link>
+          <Link to="/account/delete">Delete account</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
         </div>
       </div>
       <div className="container footer__base text-xs">

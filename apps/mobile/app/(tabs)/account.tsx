@@ -107,7 +107,13 @@ export default function Account() {
         </Text>
         <Row icon="globe-outline" label="Starticks on the web" onPress={() => WebBrowser.openBrowserAsync(SITE)} />
         <Divider />
+        <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/privacy`)} />
+        <Divider />
+        <Row icon="document-text-outline" label="Terms of service" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/terms`)} />
+        <Divider />
         <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} />
+        <Divider />
+        <Row icon="trash-outline" label="Delete account" tint={colors.danger} onPress={() => router.push('/delete-account')} />
       </View>
 
       <View style={{ alignItems: 'center', gap: 8, marginTop: space(10) }}>

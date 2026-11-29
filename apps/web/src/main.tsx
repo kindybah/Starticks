@@ -10,6 +10,7 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { EventPage } from './pages/EventPage';
 import { Home } from './pages/Home';
+import { DeleteAccount, Privacy, Terms } from './pages/Legal';
 import { AuthPage, Likes, NotFound, RequireAuth } from './pages/Misc';
 import { Search } from './pages/Search';
 import { Tickets } from './pages/Tickets';
@@ -48,6 +49,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="signup" element={<AuthPage mode="signup" />} />
               <Route path="tickets" element={<RequireAuth><Tickets /></RequireAuth>} />
               <Route path="likes" element={<RequireAuth><Likes /></RequireAuth>} />
+              <Route path="privacy" element={<Privacy />} />
+              <Route path="terms" element={<Terms />} />
+              <Route path="account/delete" element={<DeleteAccount />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

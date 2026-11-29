@@ -117,6 +117,12 @@ export function createClient(opts: {
     login: (b: { email: string; password: string }) => request<AuthResult>('POST', '/auth/login', b),
     me: () => request<User>('GET', '/me'),
     becomeOrganizer: (organizerName: string) => request<User>('POST', '/me/organizer', { organizerName }),
+    /** Permanently deletes the signed-in account (password confirmation required). */
+    deleteAccount: async (password: string) => {
+      const r = await request<{ deleted: boolean }>('DELETE', '/me', { password });
+      setToken(null);
+      return r;
+    },
 
     events: (q: Record<string, string | number | undefined> = {}) => request<EventList>('GET', `/events${qs(q)}`),
     event: (id: string) => request<{ event: PublicEvent; related: PublicEvent[] }>('GET', `/events/${id}`),
