@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HeroBackdrop } from '../components/HeroBackdrop';
 import { Link } from 'react-router-dom';
-import { CATEGORIES } from '@starticks/shared';
+import { CATEGORIES, DEFAULT_SITE_SETTINGS } from '@starticks/shared';
 import { EmptyState, Icon, Select, buttonClass, useAsync } from '@starticks/ui';
 import { api, ORGANIZER_URL } from '../api';
 import { EventGrid } from '../components/EventCard';
@@ -21,8 +21,24 @@ const FILTERS: Filter[] = [
 
 const CITY_KEY = 'starticks.city';
 
+/** Splits the CMS hero title around the accent phrase so it can be highlighted. */
+function HeroTitle({ title, accent }: { title: string; accent: string }) {
+  const i = accent ? title.indexOf(accent) : -1;
+  if (i < 0) return <h1>{title}</h1>;
+  return (
+    <h1>
+      {title.slice(0, i)}
+      <span className="hero__accent">{accent}</span>
+      {title.slice(i + accent.length)}
+    </h1>
+  );
+}
+
 export function Home() {
   const cities = useAsync(() => api.cities(), []);
+  const site = useAsync(() => api.site(), []);
+  const settings = site.data?.settings ?? DEFAULT_SITE_SETTINGS;
+  const featured = site.data?.featured ?? [];
   const [city, setCity] = useState(() => {
     try {
       return localStorage.getItem(CITY_KEY) ?? '';
@@ -51,10 +67,8 @@ export function Home() {
         <div className="hero__scrim" aria-hidden="true" />
         <div className="container hero__inner">
           <div className="hero__copy">
-            <h1>
-              Find the nights you’ll <span className="hero__accent">talk about</span> for years.
-            </h1>
-            <p className="hero__sub">Concerts, comedy, food, workshops and more. Discover what’s on near you and get your tickets in seconds.</p>
+            <HeroTitle title={settings.hero.title} accent={settings.hero.accent} />
+            {settings.hero.subtitle && <p className="hero__sub">{settings.hero.subtitle}</p>}
             <div className="hero__search">
               <SearchBar />
             </div>
@@ -71,7 +85,7 @@ export function Home() {
 
       <section className="container section">
         <div className="cats" role="list">
-          {CATEGORIES.map((c) => (
+          {CATEGORIES.filter((c) => !settings.hiddenCategories.includes(c.id)).map((c) => (
             <Link key={c.id} to={`/search?category=${c.id}`} className="cat" role="listitem">
               <span className="cat__icon" aria-hidden="true">
                 {c.icon}
@@ -81,6 +95,15 @@ export function Home() {
           ))}
         </div>
       </section>
+
+      {featured.length > 0 && (
+        <section className="container section">
+          <div className="section__head">
+            <h2 className="browse-title">Featured events</h2>
+          </div>
+          <EventGrid events={featured} count={4} />
+        </section>
+      )}
 
       <section className="container section">
         <div className="section__head">

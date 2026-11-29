@@ -5,6 +5,7 @@ import { ToastProvider } from '@starticks/ui';
 import '@starticks/ui/styles.css';
 import './app.css';
 import { AuthProvider } from './auth';
+import { Announcement } from './components/Announcement';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { EventPage } from './pages/EventPage';
@@ -23,6 +24,7 @@ function Layout() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
+      <Announcement />
       <Header />
       <main id="main" className="shell__main">
         <Outlet />

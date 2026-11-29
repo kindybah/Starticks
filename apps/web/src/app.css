@@ -1421,3 +1421,55 @@
     padding: 28px 20px;
   }
 }
+
+/* ---------- CMS announcement bar ---------- */
+.announce {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.announce--info {
+  background: #000;
+  color: #fff;
+}
+.announce--promo {
+  background: var(--c-yellow);
+  color: #000;
+}
+.announce--warning {
+  background: var(--c-teal);
+  color: #000;
+}
+.announce__inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 40px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  text-align: center;
+}
+.announce__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.announce__close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.announce__close:hover {
+  background: rgb(127 127 127 / 0.2);
+}
