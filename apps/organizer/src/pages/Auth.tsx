@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { Alert, Button, Field, Icon, Input, Logo, type IconName } from '@starticks/ui';
+import { VerifyEmailCard } from '@starticks/ui/notifications';
+import { resendCooldown } from '../lib';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 
@@ -174,6 +176,60 @@ export function OrganizerSetup() {
             Continue to dashboard
           </Button>
         </form>
+        <span />
+      </div>
+      <BrandPanel />
+    </div>
+  );
+}
+
+const SKIP_KEY = 'starticks.organizer.verifyLater';
+
+/** True when the user chose "Do this later" in this browser session. */
+export function verifyDeferred(userId: string): boolean {
+  try {
+    return sessionStorage.getItem(SKIP_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
+
+/** Shown after sign-up (and on new sessions) until the organizer confirms their email or defers it. */
+export function VerifyEmailPage({ onLater }: { onLater: () => void }) {
+  const { user, verifyEmail, resendCode, logout } = useAuth();
+  if (!user) return null;
+  return (
+    <div className="auth">
+      <div className="auth__formside">
+        <div className="auth__top">
+          <Logo product="Organizer" size={28} />
+          <span className="spacer" />
+          <Button variant="ghost" size="sm" onClick={logout}>
+            Log out
+          </Button>
+        </div>
+        <div className="auth__form">
+          <VerifyEmailCard
+            email={user.email}
+            reason="Confirm it to publish events and get sales updates."
+            initialCooldown={resendCooldown(user.createdAt)}
+            onVerify={async (code) => {
+              await verifyEmail(code);
+            }}
+            onResend={resendCode}
+            onChangeEmail={logout}
+            changeLabel="Use a different email"
+            onLater={() => {
+              try {
+                sessionStorage.setItem(SKIP_KEY, user.id);
+              } catch {
+                /* private mode: still continue */
+              }
+              onLater();
+            }}
+            laterLabel="Do this later"
+          />
+        </div>
         <span />
       </div>
       <BrandPanel />

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Avatar, Button, Icon, Logo, buttonClass, type IconName } from '@starticks/ui';
 import { useAuth } from '../auth';
 import { CUSTOMER_URL } from '../api';
+import { OrgBell, OrgVerifyBanner } from './OrgNotifications';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
@@ -34,6 +35,7 @@ export function Shell() {
   const [header, setHeader] = useState<Header>({ title: '' });
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [, rerender] = useState(0);
   const loc = useLocation();
 
   useEffect(() => {
@@ -97,6 +99,7 @@ export function Shell() {
               <h1>{header.title}</h1>
             </div>
             <span className="spacer" />
+            <OrgBell />
             {!header.hideCreate && (
               <Link to="/events/new" className={buttonClass('primary')}>
                 <Icon name="plus" size={18} />
@@ -104,6 +107,7 @@ export function Shell() {
               </Link>
             )}
           </header>
+          <OrgVerifyBanner onDismiss={() => rerender((n) => n + 1)} />
           <main className="content">
             <Outlet />
           </main>

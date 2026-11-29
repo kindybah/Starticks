@@ -8,6 +8,9 @@ import { AuthProvider } from './auth';
 import { Announcement } from './components/Announcement';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { VerifyBanner } from './components/VerifyBanner';
+import { NotificationsProvider } from './notifications';
+import { NotificationsPage } from './pages/Notifications';
 import { EventPage } from './pages/EventPage';
 import { Home } from './pages/Home';
 import { DeleteAccount, Privacy, Terms } from './pages/Legal';
@@ -27,6 +30,7 @@ function Layout() {
       </a>
       <Announcement />
       <Header />
+      <VerifyBanner />
       <main id="main" className="shell__main">
         <Outlet />
       </main>
@@ -40,6 +44,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
+          <NotificationsProvider>
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<Home />} />
@@ -49,12 +54,14 @@ createRoot(document.getElementById('root')!).render(
               <Route path="signup" element={<AuthPage mode="signup" />} />
               <Route path="tickets" element={<RequireAuth><Tickets /></RequireAuth>} />
               <Route path="likes" element={<RequireAuth><Likes /></RequireAuth>} />
+              <Route path="notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
               <Route path="privacy" element={<Privacy />} />
               <Route path="terms" element={<Terms />} />
               <Route path="account/delete" element={<DeleteAccount />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
+          </NotificationsProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

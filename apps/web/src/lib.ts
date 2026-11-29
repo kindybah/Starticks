@@ -1,3 +1,4 @@
+import { ApiError } from '@starticks/client';
 import type { PublicEvent } from '@starticks/shared';
 import { eventPath, formatMoney, priceLabel } from '@starticks/shared';
 
@@ -62,4 +63,14 @@ export function remaining(t: { capacity: number; sold: number }) {
 export function priceText(min: number, max: number, currency = 'USD'): string {
   if (min === 0 && max > 0) return `Free – ${formatMoney(max, currency)}`;
   return priceLabel(min, max, currency);
+}
+
+/** True when the API refused because the account's email isn't confirmed yet. */
+export function isUnverified(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 403 && err.issues?.email === 'unverified';
+}
+
+/** Seconds left before "resend code" is allowed, given the code was sent at sign-up time (`createdAt`). */
+export function resendCooldown(createdAt: string, now = Date.now()): number {
+  return Math.max(0, 60 - Math.floor((now - Date.parse(createdAt)) / 1000));
 }
