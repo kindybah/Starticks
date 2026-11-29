@@ -1,4 +1,4 @@
-import { CfnOutput, CliCredentialsStackSynthesizer, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, CliCredentialsStackSynthesizer, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import { Certificate, CertificateValidation } from 'aws-cdk-lib/aws-certificatemanager';
 import { HostedZone } from 'aws-cdk-lib/aws-route53';
 import type { Construct } from 'constructs';
@@ -16,9 +16,12 @@ export class CertStack extends Stack {
     const zone = HostedZone.fromHostedZoneAttributes(this, 'Zone', { hostedZoneId: props.hostedZoneId, zoneName: props.domain });
     const cert = new Certificate(this, 'SiteCert', {
       domainName: props.domain,
-      subjectAlternativeNames: [`www.${props.domain}`, `organizer.${props.domain}`],
+      subjectAlternativeNames: [`www.${props.domain}`, `organizer.${props.domain}`, `admin.${props.domain}`],
       validation: CertificateValidation.fromDns(zone),
     });
+    // Changing the hostnames replaces the certificate. Retain the old one so CloudFormation never tries to
+    // delete a certificate CloudFront is still using; unused certificates are free and can be removed later.
+    cert.applyRemovalPolicy(RemovalPolicy.RETAIN);
     new CfnOutput(this, 'CertificateArn', { value: cert.certificateArn });
   }
 }

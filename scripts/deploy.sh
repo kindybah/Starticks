@@ -39,6 +39,7 @@ build() {
   pnpm --filter @starticks/api build
   VITE_ORGANIZER_URL="$2" pnpm --filter @starticks/web build
   VITE_CUSTOMER_URL="$1" pnpm --filter @starticks/organizer build
+  VITE_CUSTOMER_URL="$1" VITE_ORGANIZER_URL="$2" pnpm --filter @starticks/admin build
 }
 
 echo "▶ Installing and testing"
@@ -115,5 +116,5 @@ CERT_ARN="$(out us-east-1 Starticks-Cert CertificateArn)"
 
 # ---- 4. App ----
 $CDK deploy Starticks-App -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" -c certificateArn="$CERT_ARN" --require-approval never
-echo; echo "✅ Customer app:  https://$DOMAIN"; echo "✅ Organizer app: https://organizer.$DOMAIN"
-summary "## ✅ Deployed" "" "- Customer app: https://$DOMAIN" "- Organizer app: https://organizer.$DOMAIN"
+echo; echo "✅ Customer app:  https://$DOMAIN"; echo "✅ Organizer app: https://organizer.$DOMAIN"; echo "✅ Admin CMS:     https://admin.$DOMAIN"
+summary "## ✅ Deployed" "" "- Customer app: https://$DOMAIN" "- Organizer app: https://organizer.$DOMAIN" "- Admin CMS: https://admin.$DOMAIN"
