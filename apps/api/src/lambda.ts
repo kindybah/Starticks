@@ -34,6 +34,7 @@ const build = async () => {
     demoPassword,
     // Send-only Resend key (restricted to starticks.com), read from Secrets Manager once and cached.
     mailer: process.env.RESEND_SECRET_ID ? new ResendMailer(once(() => secret(process.env.RESEND_SECRET_ID!))) : undefined,
+    emailVerification: process.env.EMAIL_VERIFICATION === 'on',
     emailContext: { site: process.env.PUBLIC_SITE_URL || 'https://starticks.com', api: `${process.env.PUBLIC_SITE_URL || 'https://starticks.com'}/api` },
   });
   return handle(app);

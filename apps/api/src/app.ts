@@ -194,6 +194,11 @@ export interface AppDeps {
   /** Transactional email (Resend in production, in-memory locally). Emails are skipped when absent. */
   mailer?: Mailer;
   emailContext?: EmailContext;
+  /**
+   * Require a 6-digit email code at sign-up (default true). Production keeps it off until the web and mobile
+   * apps that show the code screen are deployed, so new sign-ups are never stuck.
+   */
+  emailVerification?: boolean;
 }
 
 type Env = { Variables: { user: StoredUser | null } };
@@ -206,6 +211,7 @@ export function createApp({
   demoPassword,
   mailer,
   emailContext = { site: 'https://starticks.com', api: 'https://starticks.com/api' },
+  emailVerification = true,
 }: AppDeps) {
   const app = new Hono<Env>().basePath('/api');
 
@@ -307,7 +313,7 @@ export function createApp({
       email: input.email,
       passwordHash: await hashPassword(input.password),
       organizerName: input.organizerName,
-      emailVerified: false,
+      emailVerified: emailVerification ? false : undefined,
       createdAt: now().toISOString(),
     };
     try {
@@ -317,7 +323,8 @@ export function createApp({
         throw new ApiError(409, 'An account with this email already exists. Log in instead.', { email: 'Already registered' });
       throw e;
     }
-    await issueCode(user, { enforceLimits: false });
+    if (emailVerification) await issueCode(user, { enforceLimits: false });
+    else await sendEmail(user.email, welcomeEmail(emailContext, user.name));
     return c.json({ token: await tokens.sign(user.id), user: toUser(user) }, 201);
   });
 

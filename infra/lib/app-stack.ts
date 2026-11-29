@@ -118,6 +118,8 @@ export class AppStack extends Stack {
         MEDIA_BASE_URL: domain ? `https://${domain.name}` : '',
         DEMO_SECRET_ARN: demoSecret.secretArn,
         RESEND_SECRET_ID: 'starticks/resend-api-key',
+        // Switched on together with the web/mobile code-entry screens.
+        EMAIL_VERIFICATION: 'off',
         PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
         NODE_OPTIONS: '--enable-source-maps',
       },

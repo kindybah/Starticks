@@ -321,3 +321,13 @@ describe('email verification, notifications and emails', () => {
     expect((await app.request('/api/qr.png?d=<script>')).status).toBe(400);
   });
 });
+
+describe('email verification switch', () => {
+  it('when off, sign-ups are usable immediately and get a welcome email instead of a code', async () => {
+    mailer = new MemoryMailer();
+    app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, emailVerification: false });
+    const r = await call('POST', '/auth/signup', { body: { name: 'Quick Start', email: 'q@example.com', password: 'password123' } });
+    expect(r.json.user.emailVerified).toBe(true);
+    expect(mailer.sent.map((m) => m.tag)).toEqual(['welcome']);
+  });
+});
