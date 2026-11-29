@@ -37,7 +37,7 @@ Checks: `npx tsc --noEmit`, `npx expo export --platform android|ios|web`.
 
 ## Builds (EAS)
 
-The project is linked to EAS as `@mohbah3/starticks` (project id `9144d81c-a688-4b0a-aa42-642554d9be78`).
+The EAS project is created on the first `eas build` / `eas init` by whichever Expo account runs it (it writes `extra.eas.projectId`, `owner` and `updates.url` into app.json; commit those changes).
 
 | Profile | What it makes | Command |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ The project is linked to EAS as `@mohbah3/starticks` (project id `9144d81c-a688-
 | `production` | Play Store **AAB** / App Store build, auto-incremented version code | `eas build -p all --profile production` |
 
 > Billing: EAS builds beyond your plan's included credits are charged pay-as-you-go. Check
-> https://expo.dev/accounts/mohbah3/settings/billing before starting many builds.
+> your Expo account's billing page before starting many builds.
 
 ## Over-the-air updates (EAS Update)
 
