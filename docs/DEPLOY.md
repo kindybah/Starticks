@@ -1,5 +1,8 @@
 # Deploying Starticks to AWS (starticks.com · eu-west-1)
 
+> **Status (2026-11-29): live.** https://starticks.com · https://organizer.starticks.com. Route 53 serves the domain
+> (Namecheap uses Custom DNS). Every push to `main` deploys via GitHub Actions. *Actions → DNS check* re-checks DNS, HTTPS and the API.
+
 Settings live in [`deploy.config`](../deploy.config): domain `starticks.com`, Region `eu-west-1` (Ireland).
 
 Everything runs in **your project's selected Region**. Confirm it in **AWS Settings → View all projects →
@@ -31,7 +34,10 @@ Open a file on GitHub → **Download raw file**.
    Stack name: **`CDKToolkit`** (exactly). Keep all parameters as they are. Tick the IAM acknowledgement → **Submit**.
    This is the standard CDK bootstrap: an S3 bucket and ECR repo for build artifacts, plus the deploy roles.
 2. Same steps with `github-deploy-role.yaml`. Stack name: **`Starticks-GithubDeploy`**. Parameters: keep `kindybah/Starticks`.
-   Set `CreateOidcProvider` to `false` only if *IAM → Identity providers* already lists `token.actions.githubusercontent.com`.
+   Set `CreateOidcProvider` to `false` if *IAM → Identity providers* already lists `token.actions.githubusercontent.com`
+   (true for this project). Otherwise the stack fails and rolls back, and a stack in `ROLLBACK_COMPLETE` must be deleted and created again.
+   The role trusts GitHub's immutable-ID subject (`repo:kindybah@46904100/Starticks@1476881019:environment:production`)
+   as well as the plain form.
    Tick the acknowledgement → **Submit**.
 3. When it shows **CREATE_COMPLETE**, open the **Outputs** tab and copy **DeployRoleArn**
    (`arn:aws:iam::<account>:role/starticks-github-deploy`).
@@ -104,11 +110,13 @@ updates the same stack in place.
 ## Region note
 
 The CloudFront certificate must be in `us-east-1`. Your project guidance only explicitly lists WAF and CloudWatch Logs as allowed there,
-and I couldn't confirm ACM against the managed SCP from the build sandbox. If `Starticks-Cert` fails with *AccessDenied*, the app
+and this was confirmed working on 2026-11-29. If `Starticks-Cert` fails with *AccessDenied*, the app
 still works on its `*.cloudfront.net` URLs (deploy with `--no-domain`, or tell Claude to switch the workflow to that). Check the
 [project SCP documentation](https://docs.aws.amazon.com/accounts/latest/reference/scps-and-rcps-for-projects.html), or activate
 advanced features in AWS Settings. Nothing else is created in `us-east-1`: the certificate stack uses CLI credentials, so there is no
-CDK bootstrap bucket or Lambda there.
+CDK bootstrap bucket or Lambda there. `deploy.sh` synthesizes the certificate stack with CDK and deploys the ~1 KB template
+inline with `aws cloudformation deploy`. (`cdk deploy` would look for a bootstrap bucket in us-east-1.) The certificate was issued
+successfully, so the project policy allows ACM there.
 
 ## Before taking real money
 
