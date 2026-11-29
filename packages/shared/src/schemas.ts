@@ -1,0 +1,177 @@
+import { z } from 'zod';
+import { CATEGORY_IDS } from './categories';
+
+/** Money is always integer minor units (cents) to avoid floating point errors. */
+export const Money = z.number().int().min(0).max(10_000_000);
+
+export const SignupInput = z.object({
+  name: z.string().trim().min(2, 'Enter your name').max(80),
+  email: z.string().trim().toLowerCase().email('Enter a valid email'),
+  password: z.string().min(8, 'Use at least 8 characters').max(200),
+  organizerName: z.string().trim().min(2).max(80).optional(),
+});
+export type SignupInput = z.infer<typeof SignupInput>;
+
+export const LoginInput = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email'),
+  password: z.string().min(1, 'Enter your password'),
+});
+export type LoginInput = z.infer<typeof LoginInput>;
+
+export const BecomeOrganizerInput = z.object({ organizerName: z.string().trim().min(2).max(80) });
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  organizerName?: string;
+  createdAt: string;
+}
+
+export const Venue = z.object({
+  name: z.string().trim().min(1).max(120),
+  address: z.string().trim().max(200).default(''),
+  city: z.string().trim().min(1).max(80),
+  country: z.string().trim().max(80).default(''),
+});
+export type Venue = z.infer<typeof Venue>;
+
+export const TicketTierInput = z.object({
+  id: z.string().max(40).optional(),
+  name: z.string().trim().min(1, 'Name the ticket').max(60),
+  description: z.string().trim().max(240).default(''),
+  price: Money,
+  capacity: z.number().int().min(1, 'At least 1 ticket').max(100_000),
+  maxPerOrder: z.number().int().min(1).max(10).default(10),
+});
+export type TicketTierInput = z.infer<typeof TicketTierInput>;
+
+export interface TicketTier extends TicketTierInput {
+  id: string;
+  sold: number;
+  position: number;
+}
+
+const isoDate = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Invalid date');
+
+export const EventInput = z
+  .object({
+    title: z.string().trim().min(3, 'Give your event a title').max(120),
+    summary: z.string().trim().max(240).default(''),
+    description: z.string().trim().max(10_000).default(''),
+    category: z.enum(CATEGORY_IDS),
+    tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
+    coverUrl: z.string().url().or(z.literal('')).default(''),
+    startsAt: isoDate,
+    endsAt: isoDate,
+    timezone: z.string().max(60).default('UTC'),
+    format: z.enum(['in_person', 'online']),
+    venue: Venue.optional(),
+    onlineUrl: z.string().url().or(z.literal('')).optional(),
+    currency: z.string().length(3).default('USD'),
+    refundPolicy: z.enum(['none', '1_day', '7_days', '30_days']).default('7_days'),
+    tiers: z.array(TicketTierInput).min(1, 'Add at least one ticket type').max(10),
+  })
+  .refine((e) => Date.parse(e.endsAt) > Date.parse(e.startsAt), {
+    message: 'End must be after start',
+    path: ['endsAt'],
+  })
+  .refine((e) => e.format === 'online' || !!e.venue, {
+    message: 'Add a venue for in-person events',
+    path: ['venue'],
+  });
+export type EventInput = z.infer<typeof EventInput>;
+
+export type EventStatus = 'draft' | 'published' | 'cancelled';
+
+export interface EventRecord extends Omit<EventInput, 'tiers'> {
+  id: string;
+  slug: string;
+  organizerId: string;
+  organizerName: string;
+  status: EventStatus;
+  tiers: TicketTier[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Public projection: never exposes internal fields beyond what attendees need. */
+export type PublicEvent = EventRecord & { minPrice: number; maxPrice: number; soldOut: boolean };
+
+export const EventQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: z.enum(CATEGORY_IDS).optional(),
+  city: z.string().trim().max(80).optional(),
+  when: z.enum(['today', 'tomorrow', 'weekend', 'week', 'month']).optional(),
+  price: z.enum(['free', 'paid']).optional(),
+  format: z.enum(['in_person', 'online']).optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(24),
+});
+export type EventQuery = z.infer<typeof EventQuery>;
+
+export const OrderInput = z.object({
+  eventId: z.string().min(1),
+  items: z
+    .array(z.object({ tierId: z.string().min(1), quantity: z.number().int().min(1).max(10) }))
+    .min(1)
+    .max(10),
+  buyer: z.object({
+    name: z.string().trim().min(2, 'Enter the attendee name').max(80),
+    email: z.string().trim().toLowerCase().email('Enter a valid email'),
+  }),
+});
+export type OrderInput = z.infer<typeof OrderInput>;
+
+export interface Ticket {
+  code: string;
+  orderId: string;
+  eventId: string;
+  tierId: string;
+  tierName: string;
+  holderName: string;
+  holderEmail: string;
+  price: number;
+  checkedInAt?: string;
+}
+
+export interface Order {
+  id: string;
+  eventId: string;
+  userId: string;
+  buyerName: string;
+  buyerEmail: string;
+  currency: string;
+  subtotal: number;
+  fees: number;
+  total: number;
+  status: 'paid' | 'refunded';
+  tickets: Ticket[];
+  createdAt: string;
+}
+
+export interface OrderWithEvent extends Order {
+  event: Pick<EventRecord, 'id' | 'title' | 'startsAt' | 'endsAt' | 'timezone' | 'coverUrl' | 'format' | 'venue' | 'onlineUrl' | 'organizerName'>;
+}
+
+export interface OrganizerStats {
+  grossSales: number;
+  ticketsSold: number;
+  ordersCount: number;
+  liveEvents: number;
+  draftEvents: number;
+  checkInRate: number;
+  currency: string;
+  salesByDay: { date: string; amount: number; tickets: number }[];
+  topEvents: { id: string; title: string; startsAt: string; sold: number; capacity: number; gross: number; status: EventStatus }[];
+}
+
+export interface Attendee extends Ticket {
+  orderCreatedAt: string;
+}
+
+export const CheckInInput = z.object({ code: z.string().trim().min(4).max(40), eventId: z.string().optional() });
+
+/** Service fee shown at checkout: 3.5% + $0.99 per paid ticket. Free tickets are free. */
+export function serviceFee(price: number): number {
+  return price === 0 ? 0 : Math.round(price * 0.035) + 99;
+}

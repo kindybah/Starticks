@@ -1,0 +1,65 @@
+import type { PublicEvent } from '@starticks/shared';
+import { eventPath, formatMoney, priceLabel } from '@starticks/shared';
+
+type CalEvent = Pick<PublicEvent, 'id' | 'title' | 'startsAt' | 'endsAt' | 'format' | 'venue' | 'onlineUrl'> & { summary?: string };
+
+const icsDate = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
+
+export function locationText(e: Pick<PublicEvent, 'format' | 'venue'>): string {
+  if (e.format === 'online' || !e.venue) return 'Online event';
+  return [e.venue.name, e.venue.address, e.venue.city, e.venue.country].filter(Boolean).join(', ');
+}
+
+export function shortLocation(e: Pick<PublicEvent, 'format' | 'venue'>): string {
+  if (e.format === 'online' || !e.venue) return 'Online';
+  return `${e.venue.name} · ${e.venue.city}`;
+}
+
+export function mapsUrl(e: Pick<PublicEvent, 'venue'>): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    [e.venue?.name, e.venue?.address, e.venue?.city, e.venue?.country].filter(Boolean).join(', '),
+  )}`;
+}
+
+/** Downloads an .ics file so the event lands in any calendar app. */
+export function downloadIcs(e: CalEvent) {
+  const url = `${location.origin}${eventPath({ id: e.id, slug: 'event' })}`;
+  const body = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Starticks//Events//EN',
+    'BEGIN:VEVENT',
+    `UID:${e.id}@starticks`,
+    `DTSTAMP:${icsDate(new Date().toISOString())}`,
+    `DTSTART:${icsDate(e.startsAt)}`,
+    `DTEND:${icsDate(e.endsAt)}`,
+    `SUMMARY:${esc(e.title)}`,
+    `DESCRIPTION:${esc((e.summary ? e.summary + '\n\n' : '') + url)}`,
+    `LOCATION:${esc(e.format === 'online' ? e.onlineUrl || 'Online' : locationText(e))}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
+  a.download = `${e.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export const REFUND_TEXT: Record<string, string> = {
+  none: 'No refunds. All sales are final.',
+  '1_day': 'Refunds available up to 1 day before the event.',
+  '7_days': 'Refunds available up to 7 days before the event.',
+  '30_days': 'Refunds available up to 30 days before the event.',
+};
+
+export function remaining(t: { capacity: number; sold: number }) {
+  return Math.max(0, t.capacity - t.sold);
+}
+
+/** Like shared priceLabel, but reads well when the cheapest tier is free ("Free – $10" rather than "From Free"). */
+export function priceText(min: number, max: number, currency = 'USD'): string {
+  if (min === 0 && max > 0) return `Free – ${formatMoney(max, currency)}`;
+  return priceLabel(min, max, currency);
+}

@@ -1,0 +1,24 @@
+import { CfnOutput, CliCredentialsStackSynthesizer, Stack, type StackProps } from 'aws-cdk-lib';
+import { Certificate, CertificateValidation } from 'aws-cdk-lib/aws-certificatemanager';
+import { HostedZone } from 'aws-cdk-lib/aws-route53';
+import type { Construct } from 'constructs';
+
+/**
+ * CloudFront only accepts ACM certificates from us-east-1, so this single resource lives there.
+ * CliCredentialsStackSynthesizer means no CDK bootstrap (no S3 bucket, roles or Lambda) in us-east-1:
+ * the stack has no assets and its template is sent inline.
+ * DNS validation records are written into the Route 53 zone automatically. Validation only
+ * completes once Namecheap points at the Route 53 nameservers.
+ */
+export class CertStack extends Stack {
+  constructor(scope: Construct, id: string, props: StackProps & { domain: string; hostedZoneId: string }) {
+    super(scope, id, { ...props, synthesizer: new CliCredentialsStackSynthesizer() });
+    const zone = HostedZone.fromHostedZoneAttributes(this, 'Zone', { hostedZoneId: props.hostedZoneId, zoneName: props.domain });
+    const cert = new Certificate(this, 'SiteCert', {
+      domainName: props.domain,
+      subjectAlternativeNames: [`www.${props.domain}`, `organizer.${props.domain}`],
+      validation: CertificateValidation.fromDns(zone),
+    });
+    new CfnOutput(this, 'CertificateArn', { value: cert.certificateArn });
+  }
+}

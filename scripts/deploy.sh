@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Starticks deploy. Safe to re-run: each step is idempotent.
+#
+#   AWS_REGION=<your project Region> scripts/deploy.sh --domain yourdomain.com
+#   AWS_REGION=<your project Region> scripts/deploy.sh                 # no domain: *.cloudfront.net URLs
+#
+# With a domain the flow is:
+#   1. Route 53 hosted zone  →  prints 4 nameservers to paste into Namecheap (Custom DNS)
+#   2. waits for you: re-run once Namecheap shows the new nameservers (can take up to 48h, usually <1h)
+#   3. TLS certificate (us-east-1, required by CloudFront), validated automatically via Route 53
+#   4. app: DynamoDB, Lambda API, S3 + CloudFront sites, DNS records
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DOMAIN=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --domain) DOMAIN="${2,,}"; shift 2 ;;
+    *) echo "Unknown option $1"; exit 1 ;;
+  esac
+done
+
+: "${AWS_REGION:?Set AWS_REGION to your project's selected Region (AWS Settings > View all projects > Overview > Additional Info > Region)}"
+export AWS_REGION CDK_DEFAULT_REGION="$AWS_REGION"
+export CDK_DEFAULT_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+echo "▶ Account $CDK_DEFAULT_ACCOUNT · Region $AWS_REGION ${DOMAIN:+· Domain $DOMAIN}"
+
+CDK="pnpm --filter @starticks/infra exec cdk"
+out() { aws cloudformation describe-stacks --region "$1" --stack-name "$2" --query "Stacks[0].Outputs[?OutputKey=='$3'].OutputValue" --output text 2>/dev/null || true; }
+
+build() {
+  echo "▶ Building (customer=$1, organizer=$2)"
+  pnpm --filter @starticks/api build
+  VITE_ORGANIZER_URL="$2" pnpm --filter @starticks/web build
+  VITE_CUSTOMER_URL="$1" pnpm --filter @starticks/organizer build
+}
+
+echo "▶ Installing and testing"
+pnpm install --frozen-lockfile
+pnpm test
+
+# CDK bootstrap in the project Region only (nothing is bootstrapped in us-east-1).
+if ! aws cloudformation describe-stacks --stack-name CDKToolkit >/dev/null 2>&1; then
+  echo "▶ Bootstrapping CDK in $AWS_REGION"
+  $CDK bootstrap "aws://$CDK_DEFAULT_ACCOUNT/$AWS_REGION"
+fi
+
+if [[ -z "$DOMAIN" ]]; then
+  build "" ""
+  $CDK deploy Starticks-App --require-approval never
+  WEB="$(out "$AWS_REGION" Starticks-App CustomerUrl)"; ORG="$(out "$AWS_REGION" Starticks-App OrganizerUrl)"
+  build "$WEB" "$ORG"   # second pass bakes the real cross-links into each app
+  $CDK deploy Starticks-App --require-approval never
+  echo; echo "✅ Customer app:  $WEB"; echo "✅ Organizer app: $ORG"
+  exit 0
+fi
+
+# ---- 1. Hosted zone ----
+build "https://$DOMAIN" "https://organizer.$DOMAIN"
+$CDK deploy Starticks-Dns -c domain="$DOMAIN" --require-approval never
+ZONE_ID="$(out "$AWS_REGION" Starticks-Dns HostedZoneId)"
+NS="$(out "$AWS_REGION" Starticks-Dns NameServers)"
+
+# ---- 2. Delegation check (public resolver, so we see what the internet sees) ----
+want="$(tr ',' '\n' <<<"$NS" | sed 's/\.$//' | tr 'A-Z' 'a-z' | sort)"
+have="$(curl -s "https://dns.google/resolve?name=$DOMAIN&type=NS" | grep -o '"data":"[^"]*"' | cut -d'"' -f4 | sed 's/\.$//' | tr 'A-Z' 'a-z' | sort || true)"
+if [[ "$want" != "$have" ]]; then
+  cat <<EOF
+
+────────────────────────────────────────────────────────────────────
+ ACTION NEEDED in Namecheap (one time):
+   Domain List → $DOMAIN → Manage → Nameservers → choose "Custom DNS"
+   and enter these four values exactly (then click the green ✓):
+
+$(tr ',' '\n' <<<"$NS" | sed 's/\.$//; s/^/     /')
+
+ Before switching: if you have email on this domain (MX/TXT records in
+ Namecheap), recreate them in Route 53 first or mail will stop.
+ Then re-run this same command. Currently the internet sees:
+$(sed 's/^/     /' <<<"${have:-  (nothing yet)}")
+────────────────────────────────────────────────────────────────────
+EOF
+  exit 0
+fi
+echo "▶ Nameservers point at Route 53 ✓"
+
+# ---- 3. Certificate (us-east-1 is required by CloudFront) ----
+$CDK deploy Starticks-Cert -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" --require-approval never
+CERT_ARN="$(out us-east-1 Starticks-Cert CertificateArn)"
+
+# ---- 4. App ----
+$CDK deploy Starticks-App -c domain="$DOMAIN" -c hostedZoneId="$ZONE_ID" -c certificateArn="$CERT_ARN" --require-approval never
+echo; echo "✅ Customer app:  https://$DOMAIN"; echo "✅ Organizer app: https://organizer.$DOMAIN"

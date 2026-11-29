@@ -1,0 +1,44 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { PageSpinner } from '@starticks/ui';
+import { useAuth } from './auth';
+import { Shell } from './components/Shell';
+import { AuthPage, OrganizerSetup } from './pages/Auth';
+import { Dashboard } from './pages/Dashboard';
+import { EventsPage } from './pages/Events';
+import { Builder } from './pages/Builder';
+import { Attendees } from './pages/Attendees';
+import { Orders } from './pages/Orders';
+import { CheckIn } from './pages/CheckIn';
+import { NotFound } from './pages/NotFound';
+
+export function App() {
+  const { user, loading } = useAuth();
+  if (loading) return <PageSpinner />;
+
+  if (!user)
+    return (
+      <Routes>
+        <Route path="/signup" element={<AuthPage mode="signup" />} />
+        <Route path="*" element={<AuthPage mode="login" />} />
+      </Routes>
+    );
+
+  if (!user.organizerName) return <OrganizerSetup />;
+
+  return (
+    <Routes>
+      <Route element={<Shell />}>
+        <Route index element={<Dashboard />} />
+        <Route path="events" element={<EventsPage />} />
+        <Route path="events/new" element={<Builder />} />
+        <Route path="events/:id/edit" element={<Builder />} />
+        <Route path="events/:id/attendees" element={<Attendees />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="check-in" element={<CheckIn />} />
+        <Route path="login" element={<Navigate to="/" replace />} />
+        <Route path="signup" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}

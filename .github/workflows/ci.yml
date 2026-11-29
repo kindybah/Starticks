@@ -1,0 +1,21 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: CDK synth (no domain)
+        run: pnpm --filter @starticks/infra exec cdk synth Starticks-App > /dev/null
+        env: { AWS_REGION: us-west-2, CDK_DEFAULT_ACCOUNT: '000000000000' }

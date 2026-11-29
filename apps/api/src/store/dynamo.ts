@@ -1,0 +1,282 @@
+import { DynamoDBClient, TransactionCanceledException, ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+import {
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  TransactWriteCommand,
+  UpdateCommand,
+  type QueryCommandInput,
+} from '@aws-sdk/lib-dynamodb';
+import type { Order, Ticket } from '@starticks/shared';
+import {
+  ConflictError,
+  SoldOutError,
+  type Reservation,
+  type Store,
+  type StoredEvent,
+  type StoredUser,
+} from './types';
+
+/**
+ * Single-table design. Access patterns and keys:
+ *
+ *  item          PK                 SK            GSI1PK / GSI1SK                 GSI2PK / GSI2SK
+ *  user          USER#id            PROFILE
+ *  email lock    EMAIL#email        EMAIL                (userId attr)
+ *  event         EVENT#id           META          EVENTS#<status> / startsAt      ORG#orgId / createdAt
+ *  order         ORDER#id           META          USERORDERS#uid / createdAt      EVENTORDERS#eid / createdAt
+ *  ticket        TICKET#code        TICKET                                        EVENTTICKETS#eid / code
+ *  like          USER#uid           LIKE#eid
+ */
+export class DynamoStore implements Store {
+  private db: DynamoDBDocumentClient;
+  constructor(private table: string, client = new DynamoDBClient({})) {
+    this.db = DynamoDBDocumentClient.from(client, { marshallOptions: { removeUndefinedValues: true } });
+  }
+
+  private async queryAll<T>(input: Omit<QueryCommandInput, 'TableName'>): Promise<T[]> {
+    const out: T[] = [];
+    let ExclusiveStartKey: Record<string, unknown> | undefined;
+    do {
+      const r = await this.db.send(new QueryCommand({ TableName: this.table, ...input, ExclusiveStartKey }));
+      out.push(...((r.Items ?? []) as T[]));
+      ExclusiveStartKey = r.LastEvaluatedKey;
+    } while (ExclusiveStartKey);
+    return out;
+  }
+
+  private static strip<T>(item: Record<string, unknown> | undefined): T | null {
+    if (!item) return null;
+    const { PK, SK, GSI1PK, GSI1SK, GSI2PK, GSI2SK, type, ...rest } = item;
+    return rest as T;
+  }
+
+  private eventItem(e: StoredEvent) {
+    return {
+      PK: `EVENT#${e.id}`,
+      SK: 'META',
+      type: 'event',
+      GSI1PK: `EVENTS#${e.status}`,
+      GSI1SK: e.startsAt,
+      GSI2PK: `ORG#${e.organizerId}`,
+      GSI2SK: e.createdAt,
+      ...e,
+    };
+  }
+
+  async createUser(u: StoredUser) {
+    try {
+      await this.db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.table,
+                Item: { PK: `EMAIL#${u.email}`, SK: 'EMAIL', type: 'email', userId: u.id },
+                ConditionExpression: 'attribute_not_exists(PK)',
+              },
+            },
+            { Put: { TableName: this.table, Item: { PK: `USER#${u.id}`, SK: 'PROFILE', type: 'user', ...u } } },
+          ],
+        }),
+      );
+    } catch (err) {
+      if (err instanceof TransactionCanceledException) throw new ConflictError('Email already registered');
+      throw err;
+    }
+  }
+  async getUser(id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `USER#${id}`, SK: 'PROFILE' } }));
+    return DynamoStore.strip<StoredUser>(r.Item);
+  }
+  async getUserByEmail(email: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `EMAIL#${email}`, SK: 'EMAIL' } }));
+    const userId = r.Item?.userId as string | undefined;
+    return userId ? this.getUser(userId) : null;
+  }
+  async setOrganizerName(id: string, organizerName: string) {
+    await this.db.send(
+      new UpdateCommand({
+        TableName: this.table,
+        Key: { PK: `USER#${id}`, SK: 'PROFILE' },
+        UpdateExpression: 'SET organizerName = :n',
+        ExpressionAttributeValues: { ':n': organizerName },
+      }),
+    );
+  }
+
+  async createEvent(e: StoredEvent) {
+    await this.db.send(
+      new PutCommand({ TableName: this.table, Item: this.eventItem(e), ConditionExpression: 'attribute_not_exists(PK)' }),
+    );
+  }
+  async replaceEvent(e: StoredEvent) {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: this.eventItem(e),
+          ConditionExpression: 'version = :prev',
+          ExpressionAttributeValues: { ':prev': e.version - 1 },
+        }),
+      );
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) throw new ConflictError('Event changed, retry');
+      throw err;
+    }
+  }
+  async getEvent(id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `EVENT#${id}`, SK: 'META' } }));
+    return DynamoStore.strip<StoredEvent>(r.Item);
+  }
+  async deleteEvent(id: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `EVENT#${id}`, SK: 'META' } }));
+  }
+  async listPublishedEvents() {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI1',
+      KeyConditionExpression: 'GSI1PK = :pk',
+      ExpressionAttributeValues: { ':pk': 'EVENTS#published' },
+    });
+    return items.map((i) => DynamoStore.strip<StoredEvent>(i)!);
+  }
+  async listOrganizerEvents(organizerId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': `ORG#${organizerId}` },
+      ScanIndexForward: false,
+    });
+    return items.map((i) => DynamoStore.strip<StoredEvent>(i)!);
+  }
+
+  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[]) {
+    const names: Record<string, string> = {};
+    const values: Record<string, unknown> = { ':one': 1 };
+    const sets: string[] = [];
+    const conds: string[] = [];
+    reservations.forEach((r, n) => {
+      const idx = event.tiers.findIndex((t) => t.id === r.tierId);
+      const tier = event.tiers[idx];
+      if (!tier) throw new SoldOutError('Unknown ticket type');
+      // Guard against concurrent sales (sold) and against a concurrent tier reorder (id).
+      sets.push(`tiers[${idx}].sold = tiers[${idx}].sold + :q${n}`);
+      conds.push(`tiers[${idx}].id = :id${n} AND tiers[${idx}].sold <= :max${n}`);
+      values[`:q${n}`] = r.quantity;
+      values[`:id${n}`] = r.tierId;
+      values[`:max${n}`] = tier.capacity - r.quantity;
+    });
+    try {
+      await this.db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.table,
+                Key: { PK: `EVENT#${event.id}`, SK: 'META' },
+                UpdateExpression: `SET ${sets.join(', ')}, version = version + :one`,
+                ConditionExpression: `#status = :published AND ${conds.join(' AND ')}`,
+                ExpressionAttributeNames: { ...names, '#status': 'status' },
+                ExpressionAttributeValues: { ...values, ':published': 'published' },
+              },
+            },
+            {
+              Put: {
+                TableName: this.table,
+                Item: {
+                  PK: `ORDER#${order.id}`,
+                  SK: 'META',
+                  type: 'order',
+                  GSI1PK: `USERORDERS#${order.userId}`,
+                  GSI1SK: order.createdAt,
+                  GSI2PK: `EVENTORDERS#${order.eventId}`,
+                  GSI2SK: order.createdAt,
+                  ...order,
+                },
+              },
+            },
+            ...order.tickets.map((t) => ({
+              Put: {
+                TableName: this.table,
+                Item: {
+                  PK: `TICKET#${t.code}`,
+                  SK: 'TICKET',
+                  type: 'ticket',
+                  GSI2PK: `EVENTTICKETS#${t.eventId}`,
+                  GSI2SK: t.code,
+                  ...t,
+                },
+                ConditionExpression: 'attribute_not_exists(PK)',
+              },
+            })),
+          ],
+        }),
+      );
+    } catch (err) {
+      if (err instanceof TransactionCanceledException) throw new SoldOutError('Not enough tickets left');
+      throw err;
+    }
+  }
+  async listUserOrders(userId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI1',
+      KeyConditionExpression: 'GSI1PK = :pk',
+      ExpressionAttributeValues: { ':pk': `USERORDERS#${userId}` },
+      ScanIndexForward: false,
+    });
+    return items.map((i) => DynamoStore.strip<Order>(i)!);
+  }
+  async listEventOrders(eventId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': `EVENTORDERS#${eventId}` },
+    });
+    return items.map((i) => DynamoStore.strip<Order>(i)!);
+  }
+  async listEventTickets(eventId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': `EVENTTICKETS#${eventId}` },
+    });
+    return items.map((i) => DynamoStore.strip<Ticket>(i)!);
+  }
+  async getTicket(code: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `TICKET#${code}`, SK: 'TICKET' } }));
+    return DynamoStore.strip<Ticket>(r.Item);
+  }
+  async checkIn(code: string, at: string) {
+    try {
+      const r = await this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { PK: `TICKET#${code}`, SK: 'TICKET' },
+          UpdateExpression: 'SET checkedInAt = :at',
+          ConditionExpression: 'attribute_exists(PK) AND attribute_not_exists(checkedInAt)',
+          ExpressionAttributeValues: { ':at': at },
+          ReturnValues: 'ALL_NEW',
+        }),
+      );
+      return DynamoStore.strip<Ticket>(r.Attributes)!;
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) throw new ConflictError('Already checked in');
+      throw err;
+    }
+  }
+
+  async setLike(userId: string, eventId: string, liked: boolean) {
+    const Key = { PK: `USER#${userId}`, SK: `LIKE#${eventId}` };
+    if (liked) await this.db.send(new PutCommand({ TableName: this.table, Item: { ...Key, type: 'like', eventId } }));
+    else await this.db.send(new DeleteCommand({ TableName: this.table, Key }));
+  }
+  async listLikes(userId: string) {
+    const items = await this.queryAll<{ eventId: string }>({
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :like)',
+      ExpressionAttributeValues: { ':pk': `USER#${userId}`, ':like': 'LIKE#' },
+    });
+    return items.map((i) => i.eventId);
+  }
+}

@@ -1,0 +1,59 @@
+export function formatMoney(cents: number, currency = 'USD'): string {
+  if (cents === 0) return 'Free';
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+  }).format(cents / 100);
+}
+
+export function priceLabel(min: number, max: number, currency = 'USD'): string {
+  if (max === 0) return 'Free';
+  if (min === max) return formatMoney(min, currency);
+  if (min === 0) return `Free – ${formatMoney(max, currency)}`;
+  return `From ${formatMoney(min, currency)}`;
+}
+
+const opts = (tz: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions => ({ timeZone: tz, ...o });
+
+/** "Sat, Dec 14 • 7:00 PM" — the scannable date line used on event cards. */
+export function formatCardDate(iso: string, tz = 'UTC'): string {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('en-US', opts(tz, { weekday: 'short', month: 'short', day: 'numeric' }));
+  const time = d.toLocaleTimeString('en-US', opts(tz, { hour: 'numeric', minute: '2-digit' }));
+  return `${day} • ${time}`;
+}
+
+export function formatDateRange(startIso: string, endIso: string, tz = 'UTC'): string {
+  const s = new Date(startIso);
+  const e = new Date(endIso);
+  const sameDay =
+    s.toLocaleDateString('en-US', opts(tz, {})) === e.toLocaleDateString('en-US', opts(tz, {}));
+  const date = (d: Date) =>
+    d.toLocaleDateString('en-US', opts(tz, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
+  const time = (d: Date) => d.toLocaleTimeString('en-US', opts(tz, { hour: 'numeric', minute: '2-digit' }));
+  if (sameDay) return `${date(s)} · ${time(s)} – ${time(e)}`;
+  return `${date(s)}, ${time(s)} – ${date(e)}, ${time(e)}`;
+}
+
+export function slugify(s: string): string {
+  return (
+    s
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'event'
+  );
+}
+
+export function eventPath(e: { id: string; slug: string }): string {
+  return `/e/${e.slug}-${e.id}`;
+}
+
+/** Pulls the id back out of an /e/:slug-:id path segment. */
+export function idFromEventParam(param: string): string {
+  const i = param.lastIndexOf('-');
+  return i === -1 ? param : param.slice(i + 1);
+}
