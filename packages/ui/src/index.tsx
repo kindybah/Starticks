@@ -459,3 +459,4 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
 /* ---------------------------------------------------------------- Theme */
 export { applyTheme, currentTheme, initTheme, ThemePicker, ThemeSelect, useTheme, useThemeSetting, DEFAULT_THEME, THEME_STORAGE_KEY } from './theme';
 export type { ThemeOption, ThemeSaveStatus } from './theme';
+export { I18nProvider, LanguageSwitch, applyLanguage, hasChosenLanguage, useI18n, useLanguage, useT } from './i18n';

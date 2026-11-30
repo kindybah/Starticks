@@ -10,3 +10,4 @@ export * from './support';
 export * from './ads';
 export * from './team';
 export * from './themes';
+export * from './i18n';

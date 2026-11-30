@@ -952,3 +952,9 @@ select.input {
   right: 10px;
   pointer-events: none;
 }
+
+/* Language switch (English / Français) */
+.lang-switch{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-pill);background:var(--c-surface-2);border:1px solid var(--c-line)}
+.lang-switch__opt{appearance:none;border:0;background:transparent;color:var(--c-ink-2);font:inherit;font-weight:700;font-size:var(--fs-sm);padding:8px 14px;border-radius:var(--r-pill);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.lang-switch__opt[aria-checked='true']{background:var(--c-surface);color:var(--c-ink);box-shadow:var(--sh-sm)}
+.lang-switch__opt:focus-visible{outline:none;box-shadow:var(--focus)}

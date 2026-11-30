@@ -1,6 +1,19 @@
+/**
+ * Formatting follows the app's interface language: apps call setFormatLanguage() when the language changes,
+ * so every existing formatMoney/formatCardDate/... call localises without threading a locale through.
+ */
+let LOC = 'en-US';
+let LANG: 'en' | 'fr' = 'en';
+const WORDS = { en: { free: 'Free', from: 'From' }, fr: { free: 'Gratuit', from: 'À partir de' } } as const;
+export function setFormatLanguage(lang: 'en' | 'fr') {
+  LANG = lang === 'fr' ? 'fr' : 'en';
+  LOC = LANG === 'fr' ? 'fr-FR' : 'en-US';
+}
+export const formatLocale = () => LOC;
+
 export function formatMoney(cents: number, currency = 'USD'): string {
-  if (cents === 0) return 'Free';
-  return new Intl.NumberFormat('en-US', {
+  if (cents === 0) return WORDS[LANG].free;
+  return new Intl.NumberFormat(LOC, {
     style: 'currency',
     currency,
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
@@ -8,10 +21,10 @@ export function formatMoney(cents: number, currency = 'USD'): string {
 }
 
 export function priceLabel(min: number, max: number, currency = 'USD'): string {
-  if (max === 0) return 'Free';
+  if (max === 0) return WORDS[LANG].free;
   if (min === max) return formatMoney(min, currency);
-  if (min === 0) return `Free – ${formatMoney(max, currency)}`;
-  return `From ${formatMoney(min, currency)}`;
+  if (min === 0) return `${WORDS[LANG].free} – ${formatMoney(max, currency)}`;
+  return `${WORDS[LANG].from} ${formatMoney(min, currency)}`;
 }
 
 const opts = (tz: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions => ({ timeZone: tz, ...o });
@@ -19,8 +32,8 @@ const opts = (tz: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOpt
 /** "Sat, Dec 14 • 7:00 PM" — the scannable date line used on event cards. */
 export function formatCardDate(iso: string, tz = 'UTC'): string {
   const d = new Date(iso);
-  const day = d.toLocaleDateString('en-US', opts(tz, { weekday: 'short', month: 'short', day: 'numeric' }));
-  const time = d.toLocaleTimeString('en-US', opts(tz, { hour: 'numeric', minute: '2-digit' }));
+  const day = d.toLocaleDateString(LOC, opts(tz, { weekday: 'short', month: 'short', day: 'numeric' }));
+  const time = d.toLocaleTimeString(LOC, opts(tz, { hour: 'numeric', minute: '2-digit' }));
   return `${day} • ${time}`;
 }
 
@@ -28,10 +41,10 @@ export function formatDateRange(startIso: string, endIso: string, tz = 'UTC'): s
   const s = new Date(startIso);
   const e = new Date(endIso);
   const sameDay =
-    s.toLocaleDateString('en-US', opts(tz, {})) === e.toLocaleDateString('en-US', opts(tz, {}));
+    s.toLocaleDateString(LOC, opts(tz, {})) === e.toLocaleDateString(LOC, opts(tz, {}));
   const date = (d: Date) =>
-    d.toLocaleDateString('en-US', opts(tz, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
-  const time = (d: Date) => d.toLocaleTimeString('en-US', opts(tz, { hour: 'numeric', minute: '2-digit' }));
+    d.toLocaleDateString(LOC, opts(tz, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
+  const time = (d: Date) => d.toLocaleTimeString(LOC, opts(tz, { hour: 'numeric', minute: '2-digit' }));
   if (sameDay) return `${date(s)} · ${time(s)} – ${time(e)}`;
   return `${date(s)}, ${time(s)} – ${date(e)}, ${time(e)}`;
 }
