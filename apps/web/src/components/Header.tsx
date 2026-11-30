@@ -1,9 +1,36 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Avatar, Button, Icon, Logo, buttonClass } from '@starticks/ui';
+import { Button, Icon, Logo, buttonClass } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
 import { useAuth } from '../auth';
+import { useRealtime } from '../realtime';
+import { UserAvatar } from './Community';
 import { HeaderBell } from './HeaderBell';
+
+/** Gentle nudge shown in the account menu and drawer until the profile is complete. */
+function ProfileNudge({ pct }: { pct: number }) {
+  return (
+    <Link to="/account" className="nudge" role="menuitem">
+      <span className="nudge__top">
+        <strong>Complete your profile</strong>
+        <span className="nudge__pct">{pct}%</span>
+      </span>
+      <span className="nudge__bar" aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </span>
+      <span className="text-xs muted">Add a few details so organizers know who’s coming.</span>
+    </Link>
+  );
+}
+
+function CountBadge({ n, label }: { n: number; label: string }) {
+  if (!n) return null;
+  return (
+    <span className="menu__count" aria-label={`${n} ${label}`}>
+      {n > 9 ? '9+' : n}
+    </span>
+  );
+}
 
 export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boolean; autoFocus?: boolean; onSubmitted?: () => void }) {
   const [params] = useSearchParams();
@@ -51,6 +78,7 @@ export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boole
 
 function UserMenu() {
   const { user, logout } = useAuth();
+  const { supportUnread } = useRealtime();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
@@ -71,8 +99,11 @@ function UserMenu() {
   if (!user) return null;
   return (
     <div className="menu" ref={ref}>
-      <button className="menu__trigger" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Avatar name={user.name} size={34} />
+      <button className="menu__trigger" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${user.name}`} onClick={() => setOpen(!open)}>
+        <span className="menu__avatar">
+          <UserAvatar name={user.name} src={user.avatarUrl} size={34} />
+          {(supportUnread > 0 || user.profileCompletion < 100) && <span className={`menu__dot${supportUnread > 0 ? ' menu__dot--alert' : ''}`} aria-hidden="true" />}
+        </span>
         <span className="menu__name">{user.name.split(' ')[0]}</span>
         <Icon name="chevronDown" size={16} />
       </button>
@@ -82,15 +113,31 @@ function UserMenu() {
             <strong>{user.name}</strong>
             <span className="text-xs muted">{user.email}</span>
           </div>
+          {user.profileCompletion < 100 && <ProfileNudge pct={user.profileCompletion} />}
+          <Link role="menuitem" to="/account">
+            <Icon name="user" size={18} /> Profile
+          </Link>
           <Link role="menuitem" to="/tickets">
             <Icon name="ticket" size={18} /> My tickets
           </Link>
           <Link role="menuitem" to="/likes">
             <Icon name="heart" size={18} /> Liked events
           </Link>
+          <Link role="menuitem" to="/following">
+            <Icon name="users" size={18} /> Following
+          </Link>
+          <div className="menu__sep" role="separator" />
+          <Link role="menuitem" to="/support">
+            <Icon name="message" size={18} /> Support requests
+            <CountBadge n={supportUnread} label="unread support replies" />
+          </Link>
+          <Link role="menuitem" to="/help">
+            <Icon name="help" size={18} /> Help centre
+          </Link>
           <a role="menuitem" href={ORGANIZER_URL}>
             <Icon name="chart" size={18} /> Organizer dashboard
           </a>
+          <div className="menu__sep" role="separator" />
           <button role="menuitem" onClick={logout}>
             <Icon name="logout" size={18} /> Log out
           </button>
@@ -106,6 +153,7 @@ export function Header() {
   const [mobileSearch, setMobileSearch] = useState(false);
   const { pathname, search } = useLocation();
   const { logout } = useAuth();
+  const { supportUnread } = useRealtime();
   useEffect(() => {
     setDrawer(false);
     setMobileSearch(false);
@@ -128,6 +176,9 @@ export function Header() {
           <a href={ORGANIZER_URL} className="navlink">
             Create events
           </a>
+          <NavLink to="/help" className="navlink">
+            Help
+          </NavLink>
           {user && (
             <>
               <NavLink to="/likes" className="navlink navlink--icon">
@@ -170,14 +221,17 @@ export function Header() {
         <nav className="drawer" aria-label="Mobile">
           <div className="container stack" style={{ '--gap': '4px' } as React.CSSProperties}>
             {user && (
-              <div className="row drawer__user">
-                <Avatar name={user.name} />
+              <Link to="/account" className="row drawer__user">
+                <UserAvatar name={user.name} src={user.avatarUrl} />
                 <div>
                   <strong>{user.name}</strong>
                   <div className="text-xs muted">{user.email}</div>
                 </div>
-              </div>
+                <span className="spacer" />
+                <Icon name="chevronRight" size={18} />
+              </Link>
             )}
+            {user && user.profileCompletion < 100 && <ProfileNudge pct={user.profileCompletion} />}
             <Link to="/search">
               <Icon name="search" /> Find events
             </Link>
@@ -189,6 +243,20 @@ export function Header() {
             </Link>
             <Link to="/tickets">
               <Icon name="ticket" /> Tickets
+            </Link>
+            {user && (
+              <>
+                <Link to="/following">
+                  <Icon name="users" /> Following
+                </Link>
+                <Link to="/support">
+                  <Icon name="message" /> Support requests
+                  <CountBadge n={supportUnread} label="unread support replies" />
+                </Link>
+              </>
+            )}
+            <Link to="/help">
+              <Icon name="help" /> Help centre
             </Link>
             {user ? (
               <button onClick={logout}>

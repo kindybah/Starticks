@@ -34,9 +34,17 @@ export function Footer() {
         </div>
         <div>
           <h4>Your account</h4>
+          <Link to="/account">Profile</Link>
           <Link to="/tickets">My tickets</Link>
           <Link to="/likes">Liked events</Link>
+          <Link to="/following">Following</Link>
           <Link to="/login">Log in</Link>
+        </div>
+        <div>
+          <h4>Help</h4>
+          <Link to="/help">Help centre</Link>
+          <Link to="/support/new">Contact support</Link>
+          <Link to="/support">Your requests</Link>
           <Link to="/account/delete">Delete account</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>

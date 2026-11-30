@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   CATEGORIES,
@@ -7,10 +7,12 @@ import {
   idFromEventParam,
   type PublicEvent,
 } from '@starticks/shared';
-import { Avatar, Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useToast } from '@starticks/ui';
+import { Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useToast } from '@starticks/ui';
 import { api } from '../api';
+import { useAuth } from '../auth';
 import { CheckoutModal } from '../components/CheckoutModal';
 import { EventGrid, LikeButton } from '../components/EventCard';
+import { FollowButton, OrgLogo, RatingInline, VerifiedBadge, plural, useFollow } from '../components/Community';
 import { downloadIcs, locationText, mapsUrl, priceText, REFUND_TEXT } from '../lib';
 
 function ShareButton({ event }: { event: PublicEvent }) {
@@ -38,6 +40,37 @@ function ShareButton({ event }: { event: PublicEvent }) {
         }
       }}
     />
+  );
+}
+
+/** "Organized by" card: logo, verified badge, rating, followers and a Follow button, linking to /o/:id. */
+function EventOrganizer({ organizerId, fallbackName }: { organizerId: string; fallbackName: string }) {
+  const { user } = useAuth();
+  const res = useAsync(() => api.organizerPage(organizerId), [organizerId, user?.id]);
+  const org = res.data?.organizer;
+  const initial = useMemo(() => (org ? { following: !!org.viewer?.following, followers: org.followers } : undefined), [org]);
+  const follow = useFollow(org?.id, initial);
+  const name = org?.name ?? fallbackName;
+  return (
+    <div className="ev-org card">
+      <Link to={`/o/${organizerId}`} className="ev-org__main">
+        <OrgLogo name={name} src={org?.logoUrl} size={56} />
+        <div className="ev-org__text">
+          <span className="text-xs muted">Organized by</span>
+          <strong className="ev-org__name">
+            {name}
+            {org?.verified && <VerifiedBadge compact />}
+          </strong>
+          {org && (
+            <span className="ev-org__meta text-sm">
+              <RatingInline summary={org.rating} />
+              <span className="muted">{plural(follow.followers, 'follower')}</span>
+            </span>
+          )}
+        </div>
+      </Link>
+      {org && user?.id !== org.id && <FollowButton following={follow.following} busy={follow.busy} onClick={follow.toggle} name={name} size="sm" />}
+    </div>
   );
 }
 
@@ -123,13 +156,7 @@ export function EventPage() {
           <h1 className="ev-title">{e.title}</h1>
           {e.summary && <p className="ev-summary">{e.summary}</p>}
 
-          <div className="ev-org card">
-            <Avatar name={e.organizerName} size={48} />
-            <div>
-              <div className="text-xs muted">Organized by</div>
-              <strong>{e.organizerName}</strong>
-            </div>
-          </div>
+          <EventOrganizer organizerId={e.organizerId} fallbackName={e.organizerName} />
 
           <section className="ev-section">
             <h2>Date and time</h2>

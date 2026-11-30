@@ -4,12 +4,19 @@ import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-
 import { ToastProvider } from '@starticks/ui';
 import '@starticks/ui/styles.css';
 import './app.css';
+import './community.css';
 import { AuthProvider } from './auth';
 import { Announcement } from './components/Announcement';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { VerifyBanner } from './components/VerifyBanner';
 import { NotificationsProvider } from './notifications';
+import { RealtimeProvider } from './realtime';
+import { Account } from './pages/Account';
+import { Following } from './pages/Following';
+import { HelpArticlePage, HelpHome } from './pages/Help';
+import { OrganizerPage } from './pages/Organizer';
+import { SupportList, SupportNew, SupportThreadPage } from './pages/Support';
 import { NotificationsPage } from './pages/Notifications';
 import { EventPage } from './pages/EventPage';
 import { CheckoutCancelled, CheckoutComplete } from './pages/Checkout';
@@ -47,6 +54,7 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider>
         <AuthProvider>
           <NotificationsProvider>
+          <RealtimeProvider>
           <Routes>
             <Route element={<Layout />}>
               <Route index element={<Home />} />
@@ -63,9 +71,18 @@ createRoot(document.getElementById('root')!).render(
               <Route path="privacy" element={<Privacy />} />
               <Route path="terms" element={<Terms />} />
               <Route path="account/delete" element={<DeleteAccount />} />
+              <Route path="account" element={<RequireAuth><Account /></RequireAuth>} />
+              <Route path="following" element={<RequireAuth><Following /></RequireAuth>} />
+              <Route path="o/:id" element={<OrganizerPage />} />
+              <Route path="help" element={<HelpHome />} />
+              <Route path="help/:slug" element={<HelpArticlePage />} />
+              <Route path="support" element={<RequireAuth><SupportList /></RequireAuth>} />
+              <Route path="support/new" element={<RequireAuth><SupportNew /></RequireAuth>} />
+              <Route path="support/:id" element={<RequireAuth><SupportThreadPage /></RequireAuth>} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
+          </RealtimeProvider>
           </NotificationsProvider>
         </AuthProvider>
       </ToastProvider>

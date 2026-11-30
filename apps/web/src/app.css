@@ -780,7 +780,7 @@
 }
 .footer__grid {
   display: grid;
-  grid-template-columns: 1.6fr repeat(4, 1fr);
+  grid-template-columns: 1.6fr repeat(5, 1fr);
   gap: 32px;
 }
 .footer__grid h4 {
