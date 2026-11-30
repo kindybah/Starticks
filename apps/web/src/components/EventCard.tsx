@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORIES, eventPath, formatCardDate, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
+import { CategoryIcon } from './CategoryIcon';
 import { Cover, Icon, Skeleton } from '@starticks/ui';
 import { impressions, type FeedItem } from '../ads';
 import { useAuth } from '../auth';
@@ -48,7 +49,6 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
     return () => impressions.unobserve(el);
   }, [token]);
 
-  const emoji = CATEGORIES.find((c) => c.id === event.category)?.icon;
   const free = event.maxPrice === 0;
   const low = event.tiers.reduce((s, t) => s + Math.max(0, t.capacity - t.sold), 0);
   const title = sponsored?.creative.headline || event.title;
@@ -61,7 +61,7 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
         <Link to={eventPath(event)} className="ecard__link" aria-label={event.title} />
       )}
       <div className="ecard__media">
-        <Cover src={cover} alt="" seed={event.id} emoji={emoji} />
+        <Cover src={cover} alt="" seed={event.id} emoji={<CategoryIcon id={event.category} size={64} animated />} />
         <div className="ecard__badges">
           {event.soldOut ? (
             <span className="ecard__badge ecard__badge--dark">Sold out</span>

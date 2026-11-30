@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { Link } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { CATEGORIES, profileCompletion, type ProfileInput, type User } from '@starticks/shared';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { Alert, Badge, Button, Field, Icon, Input, Textarea, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -300,7 +301,7 @@ export function Account() {
                 const on = form.interests.includes(c.id);
                 return (
                   <button key={c.id} type="button" className="chip interest" aria-pressed={on} onClick={() => toggleInterest(c.id)}>
-                    <span aria-hidden="true">{c.icon}</span>
+                    <CategoryIcon id={c.id} size={22} />
                     {c.label}
                     {on && <Icon name="check" size={14} />}
                   </button>
