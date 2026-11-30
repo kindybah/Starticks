@@ -7,3 +7,4 @@ export * from './notifications';
 export * from './finance';
 export * from './community';
 export * from './support';
+export * from './ads';
