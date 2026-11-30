@@ -6,6 +6,9 @@
     <meta name="theme-color" content="#000000" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Starticks Admin</title>
+    <script>
+      try { document.documentElement.dataset.theme = localStorage.getItem('starticks.theme') || 'light'; } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

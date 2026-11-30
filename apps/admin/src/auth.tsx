@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
+import { applyTheme } from '@starticks/ui';
 import { api } from './api';
 
 interface AuthState {
@@ -24,6 +25,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => api.setToken(null))
       .finally(() => setLoading(false));
   }, []);
+
+  const savedTheme = user?.theme;
+  useEffect(() => {
+    if (savedTheme) applyTheme(savedTheme);
+  }, [savedTheme]);
 
   const setSession = useCallback((token: string, u: User) => {
     api.setToken(token);

@@ -7,7 +7,8 @@
     ".": "./src/index.tsx",
     "./styles.css": "./src/styles.css",
     "./ticket": "./src/ticket.tsx",
-    "./notifications": "./src/notifications.tsx"
+    "./notifications": "./src/notifications.tsx",
+    "./theme-init": "./src/theme-init.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

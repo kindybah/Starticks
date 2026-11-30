@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Field, Icon, Input, Textarea, useToast } from '@s
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { UserAvatar } from '../components/Community';
+import { AppearanceSection } from '../components/Appearance';
 
 const MAX_AVATAR = 5 * 1024 * 1024;
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -331,6 +332,8 @@ export function Account() {
           </div>
         </form>
       </div>
+
+      <AppearanceSection />
 
       <div className="profile__more">
         <Link to="/following" className="profile__link card">

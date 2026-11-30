@@ -133,7 +133,7 @@ export function Logo({ product, size = 32, onDark }: { product?: string; size?: 
       {product && (
         <span
           className="badge"
-          style={{ marginLeft: 2, background: 'var(--c-yellow)', color: '#000', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10 }}
+          style={{ marginLeft: 2, background: 'var(--c-yellow)', color: 'var(--c-on-yellow)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10 }}
         >
           {product}
         </span>

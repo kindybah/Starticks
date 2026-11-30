@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@starticks/ui';
 import '@starticks/ui/styles.css';
+import '@starticks/ui/theme-init';
 import './app.css';
 import './community.css';
 import { AuthProvider } from './auth';

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
-import { Modal } from '@starticks/ui';
+import { Modal, applyTheme } from '@starticks/ui';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { api } from './api';
 import { resendCooldown } from './lib';
@@ -34,6 +34,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => api.setToken(null))
       .finally(() => setLoading(false));
   }, []);
+
+  // The account's saved theme follows the user across devices.
+  const savedTheme = user?.theme;
+  useEffect(() => {
+    if (savedTheme) applyTheme(savedTheme);
+  }, [savedTheme]);
 
   const setSession = useCallback((token: string, u: User) => {
     api.setToken(token);

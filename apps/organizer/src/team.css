@@ -6,8 +6,7 @@
 }
 .orgswitch__btn:focus-visible,
 .orgpick__item:focus-visible,
-.rolechip:focus-visible,
-.camctl:focus-visible {
+.rolechip:focus-visible {
   outline: 3px solid var(--c-teal);
   outline-offset: 2px;
 }
@@ -298,8 +297,8 @@
   cursor: default;
 }
 .rolechip--admin {
-  background: #000;
-  color: #fff;
+  background: var(--c-ink);
+  color: var(--c-surface);
 }
 .rolechip--box_office {
   background: var(--c-teal-soft);
@@ -330,8 +329,8 @@
   max-width: 260px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #000;
-  color: #fff;
+  background: var(--c-ink);
+  color: var(--c-surface);
   font-size: var(--fs-xs);
   font-weight: 500;
   line-height: 1.4;
@@ -502,7 +501,7 @@
   border-color: var(--c-ink-3);
 }
 .rolepick__card.is-on {
-  border-color: #000;
+  border-color: var(--c-ink);
   background: var(--c-yellow-soft);
   box-shadow: inset 0 0 0 1px #000;
 }
@@ -706,85 +705,7 @@
   }
 }
 
-/* ---------- Camera check-in ---------- */
-.ci {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.ci__bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: center;
-  padding: 16px 20px;
-}
-.ci__event {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.ci__event .input {
-  font-weight: 700;
-}
-.ci__counts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: 'count meter' 'count split';
-  column-gap: 18px;
-  row-gap: 8px;
-  align-items: center;
-}
-.ci__count {
-  grid-area: count;
-  display: flex;
-  flex-direction: column;
-  line-height: 1;
-}
-.ci__big {
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.ci__of {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--c-ink-3);
-}
-.ci__countlabel {
-  margin-top: 4px;
-  color: var(--c-ink-3);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.ci__meter {
-  grid-area: meter;
-  display: flex;
-  height: 10px;
-  border-radius: 99px;
-  background: var(--c-surface-3);
-  overflow: hidden;
-}
-.ci__meter span {
-  height: 100%;
-  transition: width 0.4s ease-out;
-}
-.ci__meter-online {
-  background: var(--c-teal);
-}
-.ci__meter-physical {
-  background: var(--c-yellow);
-}
-.ci__split {
-  grid-area: split;
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  color: var(--c-ink-2);
-}
+/* Dot and ticket kind tags (online / physical), used by Attendees and verification */
 .dot {
   display: inline-block;
   width: 9px;
@@ -793,347 +714,6 @@
   border-radius: 50%;
   vertical-align: 0;
 }
-.dot--online {
-  background: var(--c-teal);
-}
-.dot--physical {
-  background: var(--c-yellow);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
-}
-.ci__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 16px;
-  align-items: start;
-}
-.ci__manual,
-.ci__recent {
-  gap: 12px;
-}
-.ci .checkin__input {
-  min-height: 52px;
-  font-size: var(--fs-xl);
-}
-.ci .btn--lg {
-  --h: 52px;
-}
-@media (max-width: 1024px) {
-  .ci__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 720px) {
-  .ci__bar {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    padding: 14px 16px;
-  }
-  .ci__big {
-    font-size: 34px;
-  }
-}
-
-.cam {
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  background: #000;
-  color: #fff;
-  box-shadow: 0 0 0 0 transparent;
-  transition: box-shadow 0.2s;
-}
-.cam--ok {
-  box-shadow: 0 0 0 4px var(--c-success);
-}
-.cam--dupe {
-  box-shadow: 0 0 0 4px #e0a100;
-}
-.cam--error {
-  box-shadow: 0 0 0 4px var(--c-danger);
-}
-.cam__view {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  max-height: 62vh;
-  width: 100%;
-  background: #0b0b0c;
-}
-.cam__video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-}
-.cam--live .cam__video {
-  opacity: 1;
-}
-.cam__video--mirror {
-  transform: scaleX(-1);
-}
-.cam__frame {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(64%, 46vh);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 20px;
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.42);
-}
-.cam__corner {
-  position: absolute;
-  width: 34px;
-  height: 34px;
-  border: 5px solid var(--c-yellow);
-}
-.cam--ok .cam__corner {
-  border-color: #2bd67b;
-}
-.cam--dupe .cam__corner {
-  border-color: var(--c-yellow);
-}
-.cam--error .cam__corner {
-  border-color: #ff5a67;
-}
-.cam--busy .cam__corner {
-  border-color: #fff;
-}
-.cam__corner--tl {
-  top: 0;
-  left: 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-top-left-radius: 20px;
-}
-.cam__corner--tr {
-  top: 0;
-  right: 0;
-  border-left: 0;
-  border-bottom: 0;
-  border-top-right-radius: 20px;
-}
-.cam__corner--bl {
-  bottom: 0;
-  left: 0;
-  border-right: 0;
-  border-top: 0;
-  border-bottom-left-radius: 20px;
-}
-.cam__corner--br {
-  bottom: 0;
-  right: 0;
-  border-left: 0;
-  border-top: 0;
-  border-bottom-right-radius: 20px;
-}
-.cam__laser {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  height: 2px;
-  background: var(--c-teal);
-  box-shadow: 0 0 12px 2px rgb(0 217 197 / 0.7);
-  animation: cam-laser 2.2s ease-in-out infinite;
-}
-@keyframes cam-laser {
-  0%,
-  100% {
-    top: 12%;
-  }
-  50% {
-    top: 88%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cam__laser {
-    animation: none;
-    top: 50%;
-  }
-}
-.cam__hint {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  max-width: calc(100% - 24px);
-  padding: 6px 14px;
-  border-radius: 99px;
-  background: rgb(0 0 0 / 0.65);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cam__flash {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 28px;
-  animation: cam-flash 1.5s ease-out forwards;
-}
-.cam__flash svg {
-  width: 96px;
-  height: 96px;
-  padding: 18px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.18);
-}
-.cam__flash--ok {
-  background: rgb(10 127 79 / 0.82);
-}
-.cam__flash--dupe {
-  background: rgb(209 143 0 / 0.86);
-}
-.cam__flash--error {
-  background: rgb(198 42 55 / 0.86);
-}
-@keyframes cam-flash {
-  0% {
-    opacity: 0;
-    transform: scale(1.04);
-  }
-  8%,
-  70% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-.cam__idle {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px;
-  text-align: center;
-  background: radial-gradient(500px 300px at 50% 0%, rgb(0 217 197 / 0.16), transparent 70%), #0b0b0c;
-}
-.cam__idle p {
-  margin: 0;
-  max-width: 420px;
-}
-.cam__idle .btn {
-  margin-top: 10px;
-}
-.cam__idle--left {
-  align-items: flex-start;
-  text-align: left;
-  justify-content: center;
-  padding: 24px 28px;
-}
-.cam__idleicon {
-  width: 60px;
-  height: 60px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 4px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.1);
-}
-.cam__idleicon--go {
-  background: var(--c-yellow);
-  color: #000;
-}
-.cam__muted {
-  color: rgb(255 255 255 / 0.7);
-}
-.cam__steps {
-  margin: 4px 0;
-  padding-left: 20px;
-  color: rgb(255 255 255 / 0.85);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.cam__controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: #111113;
-}
-.cam__controls .btn--ghost {
-  color: #fff;
-}
-.cam__controls .btn--ghost:hover {
-  background: rgb(255 255 255 / 0.1);
-}
-.cam__engine {
-  color: rgb(255 255 255 / 0.55);
-  padding-left: 6px;
-}
-.camctl {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  border-radius: 99px;
-  background: none;
-  color: #fff;
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
-.camctl:hover {
-  background: rgb(255 255 255 / 0.08);
-}
-.camctl.is-on {
-  background: var(--c-yellow);
-  border-color: var(--c-yellow);
-  color: #000;
-}
-@media (max-width: 720px) {
-  .cam__view {
-    aspect-ratio: 3 / 4;
-    max-height: 58vh;
-  }
-  .cam__frame {
-    width: min(72%, 40vh);
-  }
-  .camctl span {
-    display: none;
-  }
-  .camctl {
-    width: 40px;
-    justify-content: center;
-    padding: 0;
-  }
-}
-/* Door staff on a phone: the camera is the page. */
-@media (max-width: 720px) {
-  .ci--door .ci__grid > :first-child {
-    margin: 0 -16px;
-  }
-  .ci--door .cam {
-    border-radius: 0;
-  }
-}
-
-.result__meta code {
-  opacity: 0.75;
-}
-.ci .result {
-  padding: 20px 22px;
-}
-.ci .result__title {
-  font-size: var(--fs-xl);
-}
-
-/* Ticket kind tags (online / physical) */
 .ttag {
   display: inline-flex;
   align-items: center;
@@ -1147,40 +727,11 @@
 }
 .ttag--physical {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .ttag--online {
   background: var(--c-teal-soft);
   color: var(--c-brand-ink);
-}
-.result .ttag--online {
-  background: #fff;
-}
-
-.scanrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  font-size: var(--fs-sm);
-}
-.scanrow + .scanrow {
-  border-top: 1px solid var(--c-line);
-}
-.scanrow__dot {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border-radius: 50%;
-}
-.scanrow--ok .scanrow__dot {
-  background: var(--c-success);
-}
-.scanrow--dupe .scanrow__dot {
-  background: #d18f00;
-}
-.scanrow--error .scanrow__dot {
-  background: var(--c-danger);
 }
 
 /* Attendees: status filter next to the kind tabs */
@@ -1232,14 +783,6 @@
 .scanshell__top .nb__panel {
   color: var(--c-ink);
 }
-.ci__manual .checkin__entry {
-  flex-direction: column;
-}
-@media (max-width: 1024px) and (min-width: 641px) {
-  .ci__manual .checkin__entry {
-    flex-direction: row;
-  }
-}
 .scanshell__top > * {
   min-width: 0;
 }
@@ -1261,50 +804,6 @@
 }
 .orgswitch__menu {
   color: var(--c-ink);
-}
-.cam__view {
-  overflow: hidden;
-}
-@media (min-width: 1025px) {
-  .cam__view {
-    max-height: calc(100vh - 290px);
-    min-height: 380px;
-  }
-  .ci--door .cam__view {
-    max-height: calc(100vh - 240px);
-  }
-}
-.result--idle {
-  background: var(--c-surface);
-  border-color: var(--c-line);
-  border-style: dashed;
-  color: var(--c-ink-2);
-}
-.result--idle .result__icon {
-  background: var(--c-surface-3);
-  color: var(--c-ink);
-}
-.ci .result {
-  align-items: flex-start;
-}
-@media (max-width: 1024px) {
-  .result--idle {
-    display: none;
-  }
-}
-.ci .result {
-  gap: 16px;
-}
-.ci .result__icon {
-  width: 48px;
-  height: 48px;
-}
-.ci .result__icon svg {
-  width: 28px;
-  height: 28px;
-}
-.ci .result__line {
-  font-size: var(--fs-md, 1rem);
 }
 .scanshell__mark {
   display: none;

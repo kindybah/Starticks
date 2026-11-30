@@ -11,8 +11,8 @@
   color: #fff;
 }
 .chmark--starticks {
-  background: var(--c-ink);
-  color: var(--c-yellow);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
 }
 .chmark--facebook {
   background: #1877f2;
@@ -58,14 +58,14 @@
   color: var(--c-success);
 }
 .chchip--warning {
-  border-color: #f4dc9c;
+  border-color: var(--c-warning-line);
   background: var(--c-warning-soft);
 }
 .chchip--warning .chchip__status {
   color: var(--c-warning);
 }
 .chchip--danger {
-  border-color: #f5c2c7;
+  border-color: var(--c-danger-line);
   background: var(--c-danger-soft);
 }
 .chchip--danger .chchip__status {
@@ -138,7 +138,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--c-surface);
   box-shadow: var(--sh-sm);
   transition: transform 0.15s;
 }
@@ -444,7 +444,7 @@
   padding: 8px 12px;
   border-radius: var(--r-pill);
   background: var(--c-teal);
-  color: #000;
+  color: var(--c-on-teal);
   font-size: var(--fs-xs);
   font-weight: 800;
   box-shadow: var(--sh-md);
@@ -648,7 +648,7 @@ fieldset {
 .pkg.is-on .pkg__check {
   border-color: var(--c-ink);
   background: var(--c-ink);
-  color: #fff;
+  color: var(--c-surface);
 }
 .wz-objectives {
   display: flex;
@@ -684,7 +684,7 @@ fieldset {
 }
 .wz-option.is-on .wz-option__icon {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 
 /* Packages */
@@ -880,7 +880,7 @@ fieldset {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
+  background: var(--c-surface);
   color: var(--c-brand-ink);
 }
 .audience__text {
@@ -1145,7 +1145,7 @@ fieldset {
   cursor: pointer;
 }
 .pv__tab.is-on {
-  background: #fff;
+  background: var(--c-surface);
   color: var(--c-ink);
   box-shadow: var(--sh-sm);
 }

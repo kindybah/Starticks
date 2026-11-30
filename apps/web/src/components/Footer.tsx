@@ -3,6 +3,7 @@ import { CATEGORIES } from '@starticks/shared';
 import { Logo } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
 import { openMarketingChoices, usePixelId } from './MarketingConsent';
+import { FooterTheme } from './Appearance';
 
 export function Footer() {
   const pixelId = usePixelId();
@@ -12,6 +13,7 @@ export function Footer() {
         <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
           <Logo size={28} />
           <p className="text-sm footer__muted">Find live experiences worth showing up for, and the tickets to get you in.</p>
+          <FooterTheme />
         </div>
         <div>
           <h4>Explore</h4>

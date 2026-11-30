@@ -383,6 +383,7 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
           <span className="chk-result__eyebrow">{v.eyebrow}</span>
           <strong className="chk-result__title">{title}</strong>
           {result.reason && result.verdict === 'invalid' && <span className="chk-reason">{reasonLabel(result.reason)}</span>}
+          {t && <KindTag physical={t.physical} serial={t.serial} />}
         </div>
       </div>
 
@@ -413,12 +414,6 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
           <div>
             <dt>Order</dt>
             <dd title={t.orderId}>{shortOrder(t.orderId)}</dd>
-          </div>
-          <div>
-            <dt>Type</dt>
-            <dd>
-              <KindTag physical={t.physical} serial={t.serial} />
-            </dd>
           </div>
         </dl>
       )}
@@ -550,7 +545,7 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
           <span className="sr-only">Refresh</span>
         </button>
         <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} loading={exporting} disabled={!scans.length}>
-          Export CSV
+          <span className="chk-hide-sm">Export </span>CSV
         </Button>
       </div>
 

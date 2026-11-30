@@ -9,6 +9,7 @@ import { usePageHeader } from '../components/Shell';
 import { UserAvatar } from '../components/bits';
 import { VerifiedSeal, useVerificationStatus } from '../components/verification';
 import { displayUrl, publicOrganizerUrl } from '../lib';
+import { AppearancePanel } from '../components/Appearance';
 
 type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
 
@@ -214,6 +215,8 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
             </Button>
           </footer>
         </form>
+
+        <AppearancePanel />
       </div>
 
       <aside className="profile-preview" aria-label="Public page preview">

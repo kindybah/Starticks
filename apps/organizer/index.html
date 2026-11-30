@@ -10,6 +10,9 @@
     <!-- Ticket studio typefaces (all 9 ticket fonts; same URL as TICKET_FONTS_HREF in packages/ui/src/ticket.tsx, so it isn't loaded twice) -->
     <link data-ticket-fonts href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Courier+Prime:wght@400;700&family=Fraunces:opsz,wght@9..144,400..900&family=JetBrains+Mono:wght@400..800&family=Nunito:wght@400..900&family=Oswald:wght@400..700&family=Playfair+Display:wght@400..900&family=Plus+Jakarta+Sans:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" rel="stylesheet" />
     <title>Starticks Organizer</title>
+    <script>
+      try { document.documentElement.dataset.theme = localStorage.getItem('starticks.theme') || 'light'; } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

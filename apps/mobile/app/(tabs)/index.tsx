@@ -8,6 +8,7 @@ import { CATEGORIES } from '@starticks/shared';
 import { CATEGORY_GLOW, CategoryIcon } from '../../src/components/CategoryIcon';
 import { EventCard, EventCardSkeleton } from '../../src/components/EventCard';
 import { HeroCarousel, heroSlidesFrom } from '../../src/components/HeroCarousel';
+import { SearchAura } from '../../src/components/SearchAura';
 import { Logo } from '../../src/components/Logo';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import { Chip, EmptyState, ErrorState, Ionicons, SectionHeader, Text } from '../../src/components/ui';
@@ -100,32 +101,24 @@ function HeroHeader({ site, visible }: { site?: Site; visible: boolean }) {
             </Text>
           </FadeIn>
           <FadeIn delay={260}>
-            <PressableScale
-              onPress={() => router.push('/search')}
-              accessibilityRole="search"
-              accessibilityLabel="Search events"
-              scaleTo={0.98}
-              hapticOnPress="tap"
-              style={{
-                marginTop: space(5),
-                height: 54,
-                borderRadius: radius.pill,
-                backgroundColor: colors.white,
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: space(4),
-                gap: 10,
-                maxWidth: 560,
-              }}
-            >
-              <Ionicons name="search" size={20} color={colors.ink3} />
-              <Text color={colors.ink3} style={{ flex: 1, fontFamily: fonts.medium }} numberOfLines={1}>
-                Search events, artists, venues
-              </Text>
-              <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="arrow-forward" size={18} color={colors.white} />
-              </View>
-            </PressableScale>
+            <SearchAura style={{ marginTop: space(5), maxWidth: 560 }}>
+              <PressableScale
+                onPress={() => router.push('/search')}
+                accessibilityRole="search"
+                accessibilityLabel="Search events"
+                scaleTo={0.98}
+                hapticOnPress="tap"
+                style={{ height: 54, borderRadius: radius.pill, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4), gap: 10 }}
+              >
+                <Ionicons name="search" size={20} color={colors.ink3} />
+                <Text color={colors.ink3} style={{ flex: 1, fontFamily: fonts.medium }} numberOfLines={1}>
+                  Search events, artists, venues
+                </Text>
+                <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="arrow-forward" size={18} color={colors.white} />
+                </View>
+              </PressableScale>
+            </SearchAura>
           </FadeIn>
         </View>
       </View>

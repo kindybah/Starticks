@@ -37,7 +37,7 @@
   padding: 0 6px;
   border-radius: var(--r-pill);
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-status);
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
@@ -175,7 +175,7 @@
   height: 56px;
   border-radius: 16px;
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .vhero__text {
   display: flex;
@@ -235,7 +235,7 @@
   height: 40px;
   border-radius: 12px;
   background: var(--c-surface-3);
-  color: #000;
+  color: var(--c-ink);
 }
 @media (max-width: 900px) {
   .vneeds {
@@ -301,8 +301,8 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #000;
-  color: var(--c-yellow);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
 }
 .vside__list {
   list-style: none;
@@ -415,20 +415,20 @@
   text-overflow: ellipsis;
 }
 .vstep.is-active .vstep__num {
-  border-color: #000;
-  background: #000;
-  color: var(--c-yellow);
+  border-color: var(--c-ink);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
   box-shadow: 0 0 0 4px var(--c-yellow-soft);
 }
 .vstep.is-done .vstep__num {
   border-color: var(--c-teal);
   background: var(--c-teal);
-  color: #000;
+  color: var(--c-on-teal);
 }
 .vstep.has-error .vstep__num {
   border-color: var(--c-danger);
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-status);
 }
 .vsteps__bar {
   position: absolute;
@@ -521,12 +521,12 @@
   transition: all 0.15s;
 }
 .entity.is-on {
-  border-color: #000;
+  border-color: var(--c-ink);
   background: var(--c-surface-2);
   box-shadow: inset 0 0 0 1px #000;
 }
 .entity.is-on .entity__dot {
-  border-color: #000;
+  border-color: var(--c-ink);
   background: radial-gradient(circle, #000 0 4px, var(--c-yellow) 5px);
 }
 .entity:focus-within {
@@ -628,7 +628,7 @@
 }
 .docdrop:hover,
 .docdrop.is-drag {
-  border-color: #000;
+  border-color: var(--c-ink);
   background: var(--c-yellow-soft);
 }
 .docdrop.is-error {
@@ -643,7 +643,7 @@
   height: 44px;
   border-radius: 50%;
   background: var(--c-surface);
-  color: #000;
+  color: var(--c-ink);
   box-shadow: var(--sh-sm);
 }
 .docdrop__text {
@@ -670,7 +670,7 @@
   box-shadow: var(--sh-sm);
 }
 .docfile.is-drag {
-  border-color: #000;
+  border-color: var(--c-ink);
   background: var(--c-yellow-soft);
 }
 .docfile__thumb {
@@ -692,7 +692,7 @@
 }
 .docfile__thumb--icon.is-pdf {
   background: var(--c-danger-soft);
-  border-color: #f6c9ce;
+  border-color: var(--c-danger-line);
   color: var(--c-danger);
 }
 .docfile__thumb .spinner {
@@ -910,28 +910,28 @@
   margin-top: 8px;
 }
 .vstatus--pending {
-  background: linear-gradient(135deg, var(--c-yellow-soft), #fff 65%);
-  border-color: #f5dc9a;
+  background: linear-gradient(135deg, var(--c-yellow-soft), var(--c-surface) 65%);
+  border-color: var(--c-warning-line);
 }
 .vstatus--pending .vstatus__icon {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .vstatus--rejected {
-  background: linear-gradient(135deg, var(--c-danger-soft), #fff 60%);
-  border-color: #f6c9ce;
+  background: linear-gradient(135deg, var(--c-danger-soft), var(--c-surface) 60%);
+  border-color: var(--c-danger-line);
 }
 .vstatus--rejected .vstatus__icon {
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-status);
 }
 .vstatus--approved {
   flex-direction: column;
   align-items: center;
   text-align: center;
   padding: 44px 32px 36px;
-  background: radial-gradient(500px 240px at 50% 0%, rgb(0 217 197 / 0.22), transparent 70%), #fff;
-  border-color: #b8efe8;
+  background: radial-gradient(500px 240px at 50% 0%, rgb(0 217 197 / 0.22), transparent 70%), var(--c-surface);
+  border-color: color-mix(in srgb, var(--c-teal) 35%, var(--c-surface));
 }
 .vstatus__text--center {
   align-items: center;
@@ -950,8 +950,8 @@
   width: 92px;
   height: 92px;
   border-radius: 50%;
-  background: #000;
-  color: #000;
+  background: var(--c-ink);
+  color: var(--c-ink);
   box-shadow: 0 0 0 8px rgb(0 217 197 / 0.18), 0 12px 30px rgb(0 0 0 / 0.18);
   animation: sealpop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
@@ -989,7 +989,7 @@
   border-radius: 50%;
 }
 .vcelebrate span:nth-child(3n + 1) {
-  background: #000;
+  background: var(--c-ink);
   width: 6px;
   height: 12px;
 }
@@ -1013,8 +1013,8 @@
   align-self: stretch;
   padding: 14px 16px;
   border-radius: var(--r-md);
-  background: #fff;
-  border: 1px solid #f6c9ce;
+  background: var(--c-surface);
+  border: 1px solid var(--c-danger-line);
   box-shadow: inset 4px 0 0 var(--c-danger);
 }
 .vreason__label {
@@ -1103,15 +1103,15 @@
 }
 .vtimeline__item--pending .vtimeline__dot {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .vtimeline__item--approved .vtimeline__dot {
   background: var(--c-teal);
-  color: #000;
+  color: var(--c-on-teal);
 }
 .vtimeline__item--rejected .vtimeline__dot {
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-status);
 }
 .vtimeline__item--next .vtimeline__dot {
   background: var(--c-surface);
@@ -1176,23 +1176,23 @@
 }
 .vcard--start .vcard__icon {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .vcard--pending {
-  background: linear-gradient(120deg, var(--c-yellow-soft), #fff 60%);
-  border-color: #f5dc9a;
+  background: linear-gradient(120deg, var(--c-yellow-soft), var(--c-surface) 60%);
+  border-color: var(--c-warning-line);
 }
 .vcard--pending .vcard__icon {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .vcard--rejected {
-  background: linear-gradient(120deg, var(--c-danger-soft), #fff 60%);
-  border-color: #f6c9ce;
+  background: linear-gradient(120deg, var(--c-danger-soft), var(--c-surface) 60%);
+  border-color: var(--c-danger-line);
 }
 .vcard--rejected .vcard__icon {
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-status);
 }
 .vcard--rejected .vcard__text p {
   font-weight: 600;
@@ -1217,7 +1217,7 @@
   padding: 12px 14px;
   border-radius: var(--r-sm);
   background: var(--c-yellow-soft);
-  color: #4a3500;
+  color: var(--c-ink);
   font-size: var(--fs-sm);
 }
 .vnotice > svg {
@@ -1244,16 +1244,16 @@
   width: 52px;
   height: 52px;
   border-radius: 16px;
-  background: #000;
-  color: var(--c-yellow);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
 }
 .gate__icon--pending {
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .gate__icon--rejected {
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-status);
 }
 
 /* Dashboard community strip */
@@ -1289,7 +1289,7 @@
   height: 38px;
   border-radius: 12px;
   background: var(--c-surface-3);
-  color: #000;
+  color: var(--c-ink);
 }
 .community__icon--star {
   background: var(--c-yellow-soft);
@@ -1823,12 +1823,12 @@
   padding: 0 16px 0 18px;
   border: 1px solid var(--c-line-strong);
   border-radius: var(--r-pill);
-  background: #fff;
+  background: var(--c-surface);
   box-shadow: var(--sh-md);
   color: var(--c-ink-3);
 }
 .helpsearch:focus-within {
-  border-color: #000;
+  border-color: var(--c-ink);
   box-shadow: var(--focus), var(--sh-md);
 }
 .helpsearch input {
@@ -1960,7 +1960,7 @@
   height: 44px;
   border-radius: 14px;
   background: var(--c-yellow);
-  color: #000;
+  color: var(--c-on-yellow);
 }
 .helpcontact__link {
   align-self: center;
@@ -2050,8 +2050,8 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #000;
-  color: var(--c-yellow);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
   font-size: var(--fs-xs);
   font-weight: 800;
 }
@@ -2080,7 +2080,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--c-success);
-  color: #fff;
+  color: var(--c-on-status);
 }
 
 /* ---------- Support ---------- */
@@ -2225,8 +2225,8 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #000;
-  color: var(--c-yellow);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
 }
 .chat__title {
   display: flex;
@@ -2308,8 +2308,8 @@
   height: 30px;
   margin-bottom: 20px;
   border-radius: 50%;
-  background: #000;
-  color: var(--c-yellow);
+  background: var(--c-tile);
+  color: var(--c-on-tile);
   font-size: var(--fs-xs);
   font-weight: 800;
 }
@@ -2336,13 +2336,13 @@
   overflow-wrap: anywhere;
 }
 .is-agent .bubble {
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--c-line);
   border-bottom-left-radius: 6px;
 }
 .is-mine .bubble {
-  background: #000;
-  color: #fff;
+  background: var(--c-ink);
+  color: var(--c-surface);
   border-bottom-right-radius: 6px;
 }
 .bubble.is-pending {
@@ -2351,7 +2351,7 @@
 .bubble.is-failed {
   background: var(--c-danger-soft);
   color: var(--c-danger);
-  border: 1px solid #f6c9ce;
+  border: 1px solid var(--c-danger-line);
 }
 .bubble__meta {
   padding: 0 4px;
@@ -2382,7 +2382,7 @@
   gap: 3px;
   padding: 8px 10px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--c-surface);
   border: 1px solid var(--c-line);
 }
 .typing__dots span {
@@ -2441,7 +2441,7 @@
   gap: 10px;
   padding: 12px 14px 6px;
   border-top: 1px solid var(--c-line);
-  background: #fff;
+  background: var(--c-surface);
 }
 .composer__input {
   flex: 1;
@@ -2459,7 +2459,7 @@
 }
 .composer__input:focus {
   outline: none;
-  border-color: #000;
+  border-color: var(--c-ink);
   box-shadow: var(--focus);
 }
 .composer .btn--icon {
@@ -2467,7 +2467,7 @@
 }
 .composer__hint {
   padding: 0 18px 10px;
-  background: #fff;
+  background: var(--c-surface);
 }
 .chatinfo {
   display: flex;

@@ -8,6 +8,7 @@ import { homeFor, isDoorStaff, roleMeta, useOrg } from '../org';
 import { usePageHeader } from './Shell';
 import { UserAvatar } from './bits';
 import { VerifiedSeal, useVerificationStatus } from './verification';
+import { AppearanceDialog } from './Appearance';
 
 export function OrgAvatar({ org, size = 36 }: { org: Pick<OrgMembership, 'orgName' | 'logoUrl'>; size?: number }) {
   return <UserAvatar name={org.orgName} url={org.logoUrl} size={size} square />;
@@ -31,6 +32,7 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState<OrgMembership | null>(null);
+  const [appearance, setAppearance] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
@@ -138,12 +140,23 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
               <Icon name="x" size={18} /> Leave team
             </button>
           )}
+          <button
+            role="menuitem"
+            className="menu__item"
+            onClick={() => {
+              setOpen(false);
+              setAppearance(true);
+            }}
+          >
+            <Icon name="eye" size={18} /> Appearance
+          </button>
           <button role="menuitem" className="menu__item" onClick={logout}>
             <Icon name="logout" size={18} /> Log out
           </button>
         </div>
       )}
       <LeaveDialog org={leaving} onClose={() => setLeaving(null)} />
+      <AppearanceDialog open={appearance} onClose={() => setAppearance(false)} />
     </div>
   );
 }
