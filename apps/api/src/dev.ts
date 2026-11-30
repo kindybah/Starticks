@@ -42,7 +42,7 @@ const app = createApp({
   payments: new FakePayments(`http://localhost:${port}/api`),
   realtimeSender: sender,
   realtimeUrl: `ws://localhost:${wsPort}`,
-  emailContext: { site: `http://localhost:${port}`, api: `http://localhost:${port}/api` },
+  emailContext: { site: process.env.SITE_URL ?? 'http://localhost:5173', api: `http://localhost:${port}/api` },
 });
 
 // Local stand-in for the scheduled ads worker (production: EventBridge every minute).

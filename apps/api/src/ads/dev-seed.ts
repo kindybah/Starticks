@@ -93,7 +93,7 @@ export function registerAdsDevTools(app: Hono<Env>, ads: AdsEngine, fixture: Met
 
     // 1) Social Boost, running for 5 days: Starticks live, Facebook paused, Instagram rejected by Meta.
     let social = await approve(await pay(await base(events[0]!, 'social_boost', now - 5 * day, now + 4 * day, ['starticks', 'facebook', 'instagram'])));
-    for (let d = 5; d >= 0; d--) {
+    for (let d = 5; d >= 1; d--) {
       const date = iso(now - d * day).slice(0, 10);
       const k = 6 - d;
       for (const [pl, imp] of [['search', 380], ['discovery', 520], ['category', 210], ['related', 140]] as const) {

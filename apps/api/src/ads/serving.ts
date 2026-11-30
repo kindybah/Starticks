@@ -199,7 +199,8 @@ export class AdServer {
   async click(token: string, viewerKey: string, userId?: string): Promise<string | null> {
     const t = this.ads.signer.verify<ImpressionClaims>(token);
     if (!t || this.d.now().getTime() - t.t > 24 * 3_600_000) return null;
-    return this.recordClick(t.c, 'starticks', viewerKey, userId, t.p, t.cr);
+    // Full-page navigations carry no viewer header: use the viewer the unit was served to (signed into the token).
+    return this.recordClick(t.c, 'starticks', userId ? viewerKey : t.v, userId, t.p, t.cr);
   }
 
   /** Meta ad link: /ads/m/{signed campaign}?src={{site_source_name}}&pl={{placement}} */

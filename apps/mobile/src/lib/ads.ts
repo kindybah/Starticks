@@ -248,10 +248,9 @@ AppState.addEventListener('change', (s) => {
 
 /**
  * FlatList viewability for sponsored rows: an item counts once it meets the threshold for 1 s (`minimumViewTime`).
- * Note: `viewAreaCoveragePercentThreshold` measures how much of the *viewport* the item covers, so a card smaller than
- * half the screen only qualifies when it's fully on screen — stricter than the ≥50%-of-the-unit rule, never looser.
+ * `itemVisiblePercentThreshold: 50` = at least half of the card itself is on screen, matching the billing rule in docs/ADS.md.
  */
-export const AD_VIEWABILITY = { viewAreaCoveragePercentThreshold: 50, minimumViewTime: 1000 } as const;
+export const AD_VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 1000 } as const;
 
 /** Stable onViewableItemsChanged for lists of FeedItem (FlatList forbids changing it after mount). */
 export function useAdViewability(gate?: () => boolean) {
