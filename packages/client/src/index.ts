@@ -66,6 +66,12 @@ import type {
   ReportSnapshot,
   SponsoredUnit,
   StarticksPlacement,
+  OrgMembership,
+  OrgRole,
+  OrgPermission,
+  PrintBatch,
+  TeamMember,
+  InvitableRole,
 } from '@starticks/shared';
 
 export interface CampaignRow {
@@ -167,6 +173,8 @@ export function createClient(opts: {
   onUnauthorized?: () => void;
   /** Called whenever the session token changes, so non-browser hosts (React Native) can persist it securely. */
   onTokenChange?: (token: string | null) => void;
+  /** Storage key for the organization being acted for (team members). Defaults to `${tokenKey}.org`. */
+  orgKey?: string;
 }) {
   const base = opts.base ?? '/api';
   const read = () => {
@@ -177,6 +185,14 @@ export function createClient(opts: {
     }
   };
   let token: string | null = read();
+  const orgKey = opts.orgKey ?? `${opts.tokenKey}.org`;
+  let orgId: string | null = (() => {
+    try {
+      return localStorage.getItem(orgKey);
+    } catch {
+      return null;
+    }
+  })();
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     return requestWith<T>(method, path, body);
@@ -190,6 +206,8 @@ export function createClient(opts: {
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           ...(viewerId ? { 'x-viewer-id': viewerId } : {}),
+          // Team members act for an organizer account; only organizer routes read it.
+          ...(orgId && path.startsWith('/organizer') ? { 'x-org-id': orgId } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -248,6 +266,24 @@ export function createClient(opts: {
       return token;
     },
     setToken,
+    /** The organization (organizer account) organizer calls act for. null = the user's own account. */
+    get orgId() {
+      return orgId;
+    },
+    setOrg(id: string | null) {
+      orgId = id;
+      try {
+        if (id) localStorage.setItem(orgKey, id);
+        else localStorage.removeItem(orgKey);
+      } catch {
+        /* memory only */
+      }
+    },
+    /** Organizations this user can act for (own account first, then team memberships). */
+    myOrgs: () => request<OrgMembership[]>('GET', '/me/orgs'),
+    leaveOrg: (id: string) => request<{ left: boolean }>('POST', `/me/orgs/${id}/leave`),
+    invitePreview: (token: string) => request<{ orgName: string; orgLogoUrl?: string; role: OrgRole; roleLabel: string; email: string; expired: boolean; invitedBy: string }>('GET', `/team/invites/${token}`),
+    acceptInvite: (token: string) => request<OrgMembership>('POST', '/team/accept', { token }),
     signup: (b: { name: string; email: string; password: string; organizerName?: string }) =>
       request<AuthResult>('POST', '/auth/signup', b),
     login: (b: { email: string; password: string }) => request<AuthResult>('POST', '/auth/login', b),
@@ -407,6 +443,24 @@ export function createClient(opts: {
     },
 
     organizer: {
+      team: {
+        list: () =>
+          request<{
+            owner: { id: string; name: string; email: string; avatarUrl?: string };
+            members: (TeamMember & { expired: boolean })[];
+            roles: { id: OrgRole; label: string; description: string }[];
+            permissions: Record<OrgRole, OrgPermission[]>;
+            you: { role: OrgRole; userId: string };
+          }>('GET', '/organizer/team'),
+        invite: (b: { email: string; role: InvitableRole; eventIds?: string[] }) => request<TeamMember>('POST', '/organizer/team/invites', b),
+        resend: (id: string) => request<TeamMember>('POST', `/organizer/team/${id}/resend`),
+        update: (id: string, b: { role?: InvitableRole; eventIds?: string[] }) => request<TeamMember>('PATCH', `/organizer/team/${id}`, b),
+        remove: (id: string) => request<{ deleted: boolean }>('DELETE', `/organizer/team/${id}`),
+      },
+      /** Physical (printed) tickets: each batch reserves seats from the tier, like a sale. */
+      printBatches: (eventId: string) => request<PrintBatch[]>('GET', `/organizer/events/${eventId}/print-batches`),
+      createPrintBatch: (eventId: string, b: { tierId: string; quantity: number; templateId?: string; label?: string; note?: string }) => request<PrintBatch>('POST', `/organizer/events/${eventId}/print-batches`, b),
+      voidPrinted: (eventId: string, batchId: string, codes?: string[]) => request<PrintBatch & { voidedNow: number }>('POST', `/organizer/events/${eventId}/print-batches/${batchId}/void`, codes ? { codes } : {}),
       ads: {
         catalogue: () => request<AdsCatalogue>('GET', '/organizer/ads/packages'),
         validate: (b: CampaignInput) => request<{ ok: boolean; issues: string[]; minDailyCents?: number; days?: number }>('POST', '/organizer/ads/validate', b),

@@ -312,3 +312,20 @@ ${button(url, 'Open the conversation')}`,
     text: `Hi ${o.name}, new reply on ${o.ref}:\n\n${o.preview}\n\nReply in the app: ${url}${footerText(reason)}`,
   };
 }
+
+export function teamInviteEmail(ctx: EmailContext, o: { orgName: string; inviter: string; roleLabel: string; link: string; expiresAt: string }): Omit<EmailMessage, 'to'> {
+  const reason = 'You received this email because someone invited this address to their Starticks organizer team.';
+  return {
+    tag: 'team_invite',
+    subject: `${o.orgName} invited you to their Starticks team`,
+    html: layout(ctx, {
+      preheader: `Join ${o.orgName} as ${o.roleLabel}.`,
+      heading: `Join ${esc(o.orgName)}`,
+      reason,
+      body: `<p style="margin:0 0 12px">${esc(o.inviter)} invited you to help run events for <strong>${esc(o.orgName)}</strong> on Starticks, as <strong>${esc(o.roleLabel)}</strong>.</p>
+<p style="margin:0 0 16px">Sign in (or create a free account) with this email address to accept. The invite expires on ${esc(new Date(o.expiresAt).toUTCString().slice(0, 16))}.</p>
+${button(o.link, 'Accept invite')}`,
+    }),
+    text: `${o.inviter} invited you to join ${o.orgName} on Starticks as ${o.roleLabel}.\nAccept: ${o.link}\n(Expires ${o.expiresAt.slice(0, 10)})${footerText(reason)}`,
+  };
+}

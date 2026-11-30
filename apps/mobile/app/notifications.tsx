@@ -30,6 +30,8 @@ const KIND: Record<NotificationKind, { icon: IconName; bg: string; fg: string }>
   new_rating: { icon: 'star', bg: colors.yellow, fg: colors.black },
   support_reply: { icon: 'chatbubbles', bg: colors.black, fg: colors.yellow },
   support_ticket: { icon: 'help-buoy', bg: colors.tealSoft, fg: colors.tealInk },
+  team_invite: { icon: 'people', bg: colors.tealSoft, fg: colors.tealInk },
+  team_joined: { icon: 'people', bg: colors.tealSoft, fg: colors.tealInk },
 };
 
 export function timeAgo(iso: string, now = Date.now()) {

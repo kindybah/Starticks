@@ -58,12 +58,21 @@ import {
   type TicketTier,
   type User,
   profileCompletion,
+  ROLE_PERMISSIONS,
+  roleLabel,
+  normalizeTemplate,
+  PrintBatchInput,
+  VoidPrintedInput,
+  type OrgPermission,
+  type OrgRole,
+  type PrintBatch,
   MAX_DOC_BYTES,
 } from '@starticks/shared';
 import { createHash, randomInt } from 'node:crypto';
 import { FakePayments, type CheckoutLine, type Payments } from './payments';
 import { createRealtime, type RealtimeSender } from './realtime';
 import { registerCommunity } from './community';
+import { registerTeam } from './team';
 import { AdsEngine, DEFAULT_FLAGS, type AdsFlags } from './ads/engine';
 import { MetaProvider, type MetaConfig } from './ads/meta';
 import { MetaFixture } from './ads/meta-fixture';
@@ -103,7 +112,8 @@ import {
 export { ApiError } from './http';
 
 /** Sales figures count confirmed orders only (old orders have no status nuance and are paid). */
-export const isPaid = (o: Order) => o.status === 'paid';
+/** Online sales only: printed (physical) ticket batches reserve seats but aren't sales Starticks collected. */
+export const isPaid = (o: Order) => o.status === 'paid' && o.source !== 'print';
 
 export function toUser(u: StoredUser): User {
   return {
@@ -243,7 +253,33 @@ export interface AppDeps {
   };
 }
 
-export type Env = { Variables: { user: StoredUser | null } };
+/** The organization a request acts for (the organizer account), the person acting, and what their role allows. */
+export interface OrgContext {
+  org: StoredUser;
+  actor: StoredUser;
+  role: OrgRole;
+  perms: OrgPermission[];
+  /** Door staff limited to these events. */
+  eventIds?: string[];
+}
+export type Env = { Variables: { user: StoredUser | null; org: OrgContext | null } };
+
+/** Which permissions can reach an organizer route (any one is enough). */
+export function routePermissions(path: string, method: string): OrgPermission[] {
+  const p = path.replace(/^\/api/, '');
+  const read = method === 'GET';
+  if (p.startsWith('/organizer/checkin')) return ['checkin'];
+  if (p.startsWith('/organizer/team')) return ['team'];
+  if (/^\/organizer\/events\/[^/]+\/print-batches/.test(p)) return ['print'];
+  if (/^\/organizer\/events(\/[^/]+(\/attendees)?)?$/.test(p) && read) return ['events.read', 'checkin', 'print'];
+  if (p.startsWith('/organizer/events')) return read ? ['events.read'] : ['events.write'];
+  if (p.startsWith('/organizer/templates')) return ['print', 'events.write'];
+  if (p.startsWith('/organizer/uploads')) return ['events.write', 'print', 'marketing', 'settings'];
+  if (p.startsWith('/organizer/stats')) return ['events.read', 'orders', 'finance'];
+  if (p.startsWith('/organizer/payouts')) return ['finance'];
+  if (p.startsWith('/organizer/ads')) return /\/(billing|receipts|topups)/.test(p) ? ['marketing', 'finance'] : ['marketing'];
+  return ['settings']; // profile, verification, reviews and anything new: owners and admins
+}
 
 export function createApp({
   store,
@@ -274,6 +310,24 @@ export function createApp({
     const user = found && (found.tokenVersion ?? 0) === claims!.tokenVersion ? found : null;
     // Suspended accounts are treated as logged out everywhere, including existing sessions.
     c.set('user', user && !user.suspended ? user : null);
+    c.set('org', null);
+    await next();
+  });
+
+  // Organization context for organizer routes: the user's own organizer account, or one they're a team member of.
+  app.use('/organizer/*', async (c, next) => {
+    const u = c.get('user');
+    if (u) {
+      const want = c.req.header('x-org-id');
+      if (!want || want === u.id) {
+        if (u.organizerName) c.set('org', { org: u, actor: u, role: 'owner', perms: ROLE_PERMISSIONS.owner });
+      } else {
+        const m = (await store.listUserMemberships(u.id)).find((x) => x.orgId === want);
+        const org = m ? await store.getUser(want) : null;
+        if (!m || !org?.organizerName || org.suspended) throw new ApiError(403, 'You’re not a member of that organizer account', { org: 'not_member' });
+        c.set('org', { org, actor: u, role: m.role, perms: ROLE_PERMISSIONS[m.role], eventIds: m.eventIds.length ? m.eventIds : undefined });
+      }
+    }
     await next();
   });
 
@@ -282,10 +336,23 @@ export function createApp({
     if (!u) throw new ApiError(401, 'Log in to continue');
     return u;
   };
+  /**
+   * Returns the organization (organizer account) the request acts for. Team members act for an organization by sending
+   * `x-org-id`; their role decides which organizer routes they can use.
+   */
   const requireOrganizer = (c: Context<Env>) => {
-    const u = requireUser(c);
-    if (!u.organizerName) throw new ApiError(403, 'Set up an organizer profile first');
-    return u;
+    requireUser(c);
+    const ctx = c.get('org');
+    if (!ctx) throw new ApiError(403, 'Set up an organizer profile first');
+    const need = routePermissions(c.req.path, c.req.method);
+    if (!need.some((p) => ctx.perms.includes(p))) throw new ApiError(403, `Your role (${roleLabel(ctx.role)}) doesn’t include this. Ask the account owner if you need access.`, { role: ctx.role });
+    return ctx.org;
+  };
+  const orgCtx = (c: Context<Env>) => c.get('org');
+  /** Door staff limited to specific events can't see or scan others. */
+  const assertEventScope = (c: Context<Env>, eventId: string) => {
+    const scope = c.get('org')?.eventIds;
+    if (scope && !scope.includes(eventId)) throw new ApiError(404, 'Event not found');
   };
   const requireAdmin = (c: Context<Env>) => {
     const u = requireUser(c);
@@ -294,6 +361,7 @@ export function createApp({
   };
   const ownedEvent = async (c: Context<Env>, id: string) => {
     const u = requireOrganizer(c);
+    assertEventScope(c, id);
     const e = await store.getEvent(id);
     if (!e || e.organizerId !== u.id) throw new ApiError(404, 'Event not found');
     return { u, e };
@@ -742,7 +810,7 @@ export function createApp({
   app.get('/me/orders', async (c) => {
     const u = requireUser(c);
     const orders = await Promise.all((await store.listUserOrders(u.id)).map(expireIfStale));
-    return c.json(await withEvent(orders.filter((o) => o.status !== 'expired')));
+    return c.json(await withEvent(orders.filter((o) => o.status !== 'expired' && o.source !== 'print')));
   });
 
   /** Single order (the checkout return page polls this until the webhook marks it paid). */
@@ -824,7 +892,8 @@ export function createApp({
   // ---------- Organizer ----------
   app.get('/organizer/events', async (c) => {
     const u = requireOrganizer(c);
-    return c.json((await store.listOrganizerEvents(u.id)).map(toPublic));
+    const scope = orgCtx(c)?.eventIds;
+    return c.json((await store.listOrganizerEvents(u.id)).filter((e) => !scope || scope.includes(e.id)).map(toPublic));
   });
 
   app.post('/organizer/events', async (c) => {
@@ -986,13 +1055,17 @@ export function createApp({
     const t = await store.getTicket(code);
     const e = t ? await store.getEvent(t.eventId) : null;
     if (!t || !e || e.organizerId !== u.id) throw new ApiError(404, 'No ticket with that code');
+    const scope = orgCtx(c)?.eventIds;
+    if (scope && !scope.includes(e.id)) throw new ApiError(403, 'This ticket is for an event you’re not scanning');
     if (input.eventId && input.eventId !== e.id) throw new ApiError(400, `This ticket is for "${e.title}"`);
     if (t.checkedInAt)
       return c.json({ error: 'Already checked in', ticket: t, event: { id: e.id, title: e.title } }, 409);
     try {
-      const ticket = await store.checkIn(code, now().toISOString());
+      const actor = orgCtx(c)?.actor;
+      const ticket = await store.checkIn(code, now().toISOString(), actor && actor.id !== u.id ? actor.email : undefined);
       const order = (await store.listEventOrders(e.id)).find((o) => o.id === ticket.orderId);
-      if (order) await notify(order.userId, 'ticket_checked_in', 'Checked in ✓', `Enjoy ${e.title}! ${ticket.holderName}'s ${ticket.tierName} ticket was scanned.`, '/tickets');
+      // Physical tickets belong to the organizer's own print order: nobody to notify.
+      if (order && !ticket.physical) await notify(order.userId, 'ticket_checked_in', 'Checked in ✓', `Enjoy ${e.title}! ${ticket.holderName}'s ${ticket.tierName} ticket was scanned.`, '/tickets');
       return c.json({ ticket, event: { id: e.id, title: e.title } });
     } catch (err) {
       if (err instanceof ConflictError)
@@ -1057,6 +1130,119 @@ export function createApp({
     const e = await store.getEvent(c.req.param('id'));
     if (!e) throw new ApiError(404, 'Event not found');
     return c.json(await resolveTemplate(e.ticketTemplateId, e.organizerId));
+  });
+
+  // ---------- Printed (physical) tickets ----------
+  /** A print batch is a $0 order with source 'print': it reserves seats like a sale, and its tickets are marked physical. */
+  const toBatch = async (o: Order): Promise<PrintBatch> => {
+    const live = await Promise.all(o.tickets.map((t) => store.getTicket(t.code)));
+    return {
+      id: o.id,
+      eventId: o.eventId,
+      tierId: o.tickets[0]?.tierId ?? '',
+      tierName: o.tickets[0]?.tierName ?? '',
+      label: o.print?.label ?? o.buyerName,
+      note: o.print?.note,
+      templateId: o.print?.templateId,
+      quantity: o.tickets.length,
+      codes: o.tickets.map((t) => t.code),
+      voided: o.print?.voided ?? 0,
+      scanned: live.filter((t) => t?.checkedInAt).length,
+      createdAt: o.createdAt,
+      createdBy: o.print?.createdBy ?? '',
+    };
+  };
+
+  app.post('/organizer/events/:id/print-batches', async (c) => {
+    const { u, e } = await ownedEvent(c, c.req.param('id'));
+    const input = parse(PrintBatchInput, await body(c));
+    if (e.status !== 'published') throw new ApiError(400, 'Publish the event before printing tickets');
+    if (Date.parse(e.endsAt) < now().getTime()) throw new ApiError(400, 'This event has ended');
+    const tier = e.tiers.find((t) => t.id === input.tierId);
+    if (!tier) throw new ApiError(400, 'Pick a ticket type', { tierId: 'Unknown ticket type' });
+    const left = tier.capacity - tier.sold;
+    if (input.quantity > left) throw new ApiError(409, left ? `Only ${left} “${tier.name}” tickets are left` : `“${tier.name}” is sold out`, { quantity: `Max ${left}` });
+    if (input.templateId) await assertTemplateUsable(input.templateId, u.id);
+    const actor = orgCtx(c)?.actor ?? u;
+    const id = newId();
+    const tickets: Ticket[] = Array.from({ length: input.quantity }, (_, i) => ({
+      code: newTicketCode(),
+      orderId: id,
+      eventId: e.id,
+      tierId: tier.id,
+      tierName: tier.name,
+      holderName: input.label,
+      holderEmail: u.email,
+      price: tier.price,
+      physical: true,
+      batchId: id,
+      serial: i + 1,
+    }));
+    const order: Order = {
+      id,
+      eventId: e.id,
+      userId: u.id,
+      buyerName: input.label,
+      buyerEmail: u.email,
+      currency: e.currency,
+      subtotal: 0,
+      fees: 0,
+      tax: 0,
+      total: 0,
+      organizerShare: 0,
+      platformFee: 0,
+      status: 'paid',
+      paidAt: now().toISOString(),
+      source: 'print',
+      print: { label: input.label, note: input.note, templateId: input.templateId, createdBy: actor.email },
+      tickets,
+      createdAt: now().toISOString(),
+    };
+    try {
+      // Seats are reserved atomically with the order; ticket records are written in batches afterwards.
+      await store.createOrder(order, e, [{ tierId: tier.id, quantity: input.quantity }], { writeTickets: false });
+    } catch (err) {
+      if (err instanceof SoldOutError) throw new ApiError(409, `Not enough “${tier.name}” tickets left. Refresh and try again.`);
+      throw err;
+    }
+    try {
+      await store.putTickets(tickets);
+    } catch (err) {
+      await store.releaseInventory(e.id, [{ tierId: tier.id, quantity: input.quantity }]);
+      await store.updateOrder({ ...order, status: 'expired' });
+      throw err;
+    }
+    const fresh = await store.getEvent(e.id);
+    if (fresh && fresh.tiers.every((t) => t.sold >= t.capacity)) await adsEngine.onEventChanged(e.id);
+    return c.json(await toBatch(order), 201);
+  });
+
+  app.get('/organizer/events/:id/print-batches', async (c) => {
+    const { e } = await ownedEvent(c, c.req.param('id'));
+    const batches = (await store.listEventOrders(e.id)).filter((o) => o.source === 'print' && o.status === 'paid' && o.tickets.length);
+    return c.json(await Promise.all(batches.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(toBatch)));
+  });
+
+  /** Voids unscanned printed tickets (all of a batch's, or the listed codes) and puts the seats back on sale. */
+  app.post('/organizer/events/:id/print-batches/:batchId/void', async (c) => {
+    const { e } = await ownedEvent(c, c.req.param('id'));
+    const { codes } = parse(VoidPrintedInput, await c.req.json().catch(() => ({})));
+    const o = await store.getOrder(c.req.param('batchId'));
+    if (!o || o.eventId !== e.id || o.source !== 'print') throw new ApiError(404, 'Print batch not found');
+    const live = await Promise.all(o.tickets.map((t) => store.getTicket(t.code)));
+    const unscanned = o.tickets.filter((t, i) => live[i] && !live[i]!.checkedInAt).map((t) => t.code);
+    const target = codes ? codes.map((x) => x.toUpperCase()) : unscanned;
+    const bad = target.filter((x) => !unscanned.includes(x));
+    if (bad.length) throw new ApiError(400, `${bad.length} ticket${bad.length > 1 ? 's are' : ' is'} already scanned or not in this batch`, { codes: bad.join(', ') });
+    if (!target.length) return c.json(await toBatch(o));
+    await store.deleteTickets(target);
+    const byTier = new Map<string, number>();
+    for (const t of o.tickets) if (target.includes(t.code)) byTier.set(t.tierId, (byTier.get(t.tierId) ?? 0) + 1);
+    await store.releaseInventory(e.id, [...byTier].map(([tierId, quantity]) => ({ tierId, quantity })));
+    const remaining = o.tickets.filter((t) => !target.includes(t.code));
+    const next: Order = { ...o, tickets: remaining, status: remaining.length ? 'paid' : 'expired', print: { ...o.print!, voided: (o.print?.voided ?? 0) + target.length } };
+    await store.updateOrder(next);
+    return c.json({ ...(await toBatch(next)), voidedNow: target.length });
   });
 
   app.get('/organizer/templates', async (c) => {
@@ -1219,7 +1405,7 @@ export function createApp({
         if (patch.status === 'cancelled' && e.status !== 'cancelled') {
           // Tell every ticket holder once (one notification + email per buyer).
           const buyers = new Map<string, { email: string; name: string }>();
-          for (const o of await store.listEventOrders(e.id)) buyers.set(o.userId, { email: o.buyerEmail, name: o.buyerName });
+          for (const o of await store.listEventOrders(e.id)) if (o.source !== 'print') buyers.set(o.userId, { email: o.buyerEmail, name: o.buyerName });
           for (const [userId, b] of buyers) {
             await notify(userId, 'event_cancelled', 'Event cancelled', `${e.title} has been cancelled. The organizer will contact you about refunds.`, '/tickets');
             await sendEmail(b.email, eventCancelledEmail(emailContext, b.name, e));
@@ -1248,6 +1434,7 @@ export function createApp({
     const [orders, events] = await Promise.all([store.listAllOrders(), store.listAllEvents()]);
     const byId = new Map(events.map((e) => [e.id, e]));
     const rows: AdminOrder[] = orders
+      .filter((o) => o.source !== 'print')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit)
       .map((o) => ({ ...o, eventTitle: byId.get(o.eventId)?.title ?? '(deleted event)', organizerName: byId.get(o.eventId)?.organizerName ?? '' }));
@@ -1552,6 +1739,7 @@ export function createApp({
     return c.json({ token: await tokens.sign(u.id, tokenVersion), user: toUser(fresh) });
   });
 
+  registerTeam(app, { store, now, emailContext, requireUser, requireOrganizer, orgCtx, notify, sendEmail });
   ({ server: adsServer } = registerAds(app, { ads: adsEngine, requireUser, requireOrganizer, requireAdmin }));
   // Local development only: demo ads data + Meta simulation hooks (never registered with live Meta).
   if (graph instanceof MetaFixture && media instanceof MemoryMedia) registerAdsDevTools(app, adsEngine, graph);

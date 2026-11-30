@@ -27,7 +27,7 @@ import { dollars, label, type AdsEngine } from './engine';
 import { AdReports } from './reporting';
 import { AdServer } from './serving';
 
-type Env = { Variables: { user: StoredUser | null } };
+type Env = import('../app').Env;
 type C = Context<Env>;
 
 export interface AdRouteDeps {

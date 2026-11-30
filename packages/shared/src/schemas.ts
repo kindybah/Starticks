@@ -162,6 +162,13 @@ export interface Ticket {
   holderEmail: string;
   price: number;
   checkedInAt?: string;
+  /** Printed by the organizer (box office / physical ticket) rather than bought online. */
+  physical?: boolean;
+  /** Print batch (order) the physical ticket came from, and its number in that batch (1-based). */
+  batchId?: string;
+  serial?: number;
+  /** Who scanned it in (team member email), when checked in by a team member. */
+  checkedInBy?: string;
 }
 
 export interface Order {
@@ -199,6 +206,9 @@ export interface Order {
   refundedAmount?: number;
   attributionClickId?: string;
   marketingConsent?: boolean;
+  /** 'print' = physical tickets issued by the organizer (no online payment; $0 order, inventory reserved). */
+  source?: 'online' | 'print';
+  print?: { label: string; note?: string; templateId?: string; createdBy: string; voided?: number };
   createdAt: string;
 }
 

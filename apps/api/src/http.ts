@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import type { ZodType } from 'zod';
 
 export class ApiError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string, public issues?: Record<string, string>) {
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 429, message: string, public issues?: Record<string, string>) {
     super(message);
   }
 }

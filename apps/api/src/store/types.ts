@@ -11,6 +11,7 @@ import type {
   SupportMessage,
   SupportTicket,
   Ticket,
+  TeamMember,
   TicketTemplate,
   UserProfile,
   UserRole,
@@ -113,7 +114,7 @@ export interface Store {
   listEventTickets(eventId: string): Promise<Ticket[]>;
   getTicket(code: string): Promise<Ticket | null>;
   /** Sets checkedInAt only if not already set (ConflictError if already checked in). */
-  checkIn(code: string, at: string): Promise<Ticket>;
+  checkIn(code: string, at: string, by?: string): Promise<Ticket>;
 
   setLike(userId: string, eventId: string, liked: boolean): Promise<void>;
   listLikes(userId: string): Promise<string[]>;
@@ -181,6 +182,14 @@ export interface Store {
   deleteConnection(connectionId: string): Promise<void>;
   listUserConnections(userId: string): Promise<SocketConnection[]>;
   listAgentConnections(): Promise<SocketConnection[]>;
+
+  // ----- Team members (organizer accounts acting as organizations) -----
+  putTeamMember(m: TeamMember): Promise<void>;
+  getTeamMember(orgId: string, id: string): Promise<TeamMember | null>;
+  listTeamMembers(orgId: string): Promise<TeamMember[]>;
+  deleteTeamMember(orgId: string, id: string): Promise<void>;
+  /** Active memberships of a user (orgs they can act for). */
+  listUserMemberships(userId: string): Promise<TeamMember[]>;
 
   /** Small key/value records (e.g. the demo-seed marker). */
   getMeta<T>(key: string): Promise<T | null>;

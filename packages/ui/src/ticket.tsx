@@ -11,7 +11,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 export type TicketLayoutName = 'classic' | 'stub' | 'minimal' | 'festival' | 'thermal' | 'badge';
-export type TicketFontName = 'jakarta' | 'serif' | 'mono' | 'condensed';
+export type TicketFontName = 'jakarta' | 'serif' | 'mono' | 'condensed' | 'display' | 'rounded' | 'elegant' | 'grotesk' | 'typewriter';
 
 export interface TicketFaceTemplate {
   name?: string;
@@ -23,6 +23,30 @@ export interface TicketFaceTemplate {
   qrPosition?: 'right' | 'left';
   fields: { venue: boolean; date: boolean; price: boolean; holder: boolean; tier: boolean; orderId: boolean; organizer: boolean; terms: boolean };
   terms?: string;
+  /** Advanced design options (mirrors TicketDesign in @starticks/shared). Absent = classic rendering. */
+  design?: TicketFaceDesign;
+}
+
+/** Structural mirror of TicketDesign (packages/shared/src/tickets.ts); this package doesn't depend on shared. */
+export interface TicketFaceDesign {
+  background?: { type?: 'solid' | 'gradient' | 'image'; color2?: string; angle?: number; pattern?: 'none' | 'dots' | 'grid' | 'lines' | 'waves' | 'confetti' | 'halftone' | 'topo'; patternOpacity?: number; imageOpacity?: number; overlay?: number };
+  radius?: number;
+  border?: 'none' | 'solid' | 'dashed' | 'double';
+  borderColor?: string;
+  perforation?: boolean;
+  titleScale?: number;
+  titleWeight?: 'regular' | 'bold' | 'black';
+  uppercaseTitle?: boolean;
+  align?: 'left' | 'center';
+  logoSize?: 's' | 'm' | 'l';
+  logoPosition?: 'top-left' | 'top-right' | 'center';
+  qr?: { size?: 's' | 'm' | 'l'; frame?: boolean; showCode?: boolean; barcode?: boolean };
+  badge?: { text?: string; color?: string };
+  customLines?: { label: string; value: string }[];
+  numbering?: boolean;
+  watermark?: string;
+  sheen?: boolean;
+  admitText?: string;
 }
 
 export interface TicketFaceData {
@@ -54,6 +78,11 @@ export const FONT_STACKS: Record<TicketFontName, string> = {
   serif: "'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
   mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace",
   condensed: "'Oswald', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif",
+  display: "'Bricolage Grotesque', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
+  rounded: "'Nunito', 'Varela Round', ui-rounded, system-ui, sans-serif",
+  elegant: "'Playfair Display', 'Fraunces', Georgia, serif",
+  grotesk: "'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
+  typewriter: "'Courier Prime', 'Courier New', ui-monospace, monospace",
 };
 const MONO = FONT_STACKS.mono;
 export const MM_TO_PX = 96 / 25.4;

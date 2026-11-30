@@ -6,11 +6,14 @@ import {
   PutCommand,
   QueryCommand,
   ScanCommand,
+  BatchWriteCommand,
   type ScanCommandInput,
   TransactWriteCommand,
   UpdateCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
+import { normalizeTemplate } from '@starticks/shared';
+import type { TeamMember } from '@starticks/shared';
 import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
@@ -45,6 +48,7 @@ import { DynamoAdsStore } from './ads-dynamo';
  *  support tkt   SUPPORT#id         META          USERSUPPORT#uid / lastMsgAt     SUPPORTQ#<status> / lastMsgAt
  *  support msg   SUPPORT#ticketId   MSG#createdAt#id
  *  help article  HELP#id            META
+ *  team member   ORG#orgId          MEMBER#id     MEMBERUSER#uid / orgId (active only)
  *  ws connection WSCONN#connId      META          USERWS#uid / connectedAt        AGENTWS / connId     (ttl)
  *
  *  Admin listings (all users / events / orders) use a filtered Scan on `type`; fine at MVP scale.
@@ -287,15 +291,15 @@ export class DynamoStore implements Store {
     const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `TICKET#${code}`, SK: 'TICKET' } }));
     return DynamoStore.strip<Ticket>(r.Item);
   }
-  async checkIn(code: string, at: string) {
+  async checkIn(code: string, at: string, by?: string) {
     try {
       const r = await this.db.send(
         new UpdateCommand({
           TableName: this.table,
           Key: { PK: `TICKET#${code}`, SK: 'TICKET' },
-          UpdateExpression: 'SET checkedInAt = :at',
+          UpdateExpression: by ? 'SET checkedInAt = :at, checkedInBy = :by' : 'SET checkedInAt = :at',
           ConditionExpression: 'attribute_exists(PK) AND attribute_not_exists(checkedInAt)',
-          ExpressionAttributeValues: { ':at': at },
+          ExpressionAttributeValues: by ? { ':at': at, ':by': by } : { ':at': at },
           ReturnValues: 'ALL_NEW',
         }),
       );
@@ -394,11 +398,12 @@ export class DynamoStore implements Store {
       ExpressionAttributeValues: { ':pk': `ORGTPL#${organizerId}` },
       ScanIndexForward: false,
     });
-    return items.map((i) => DynamoStore.strip<TicketTemplate>(i)!);
+    return items.map((i) => normalizeTemplate(DynamoStore.strip<TicketTemplate>(i)!));
   }
   async getTemplate(id: string) {
     const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `TEMPLATE#${id}`, SK: 'META' } }));
-    return DynamoStore.strip<TicketTemplate>(r.Item);
+    const t = DynamoStore.strip<TicketTemplate>(r.Item);
+    return t ? normalizeTemplate(t) : null;
   }
   async putTemplate(t: TicketTemplate) {
     await this.db.send(
@@ -472,17 +477,29 @@ export class DynamoStore implements Store {
   async updateOrder(order: Order) {
     await this.db.send(new PutCommand({ TableName: this.table, Item: this.orderItem(order) }));
   }
-  async putTickets(tickets: Ticket[]) {
-    for (const t of tickets)
-      await this.db.send(
-        new PutCommand({
-          TableName: this.table,
-          Item: { PK: `TICKET#${t.code}`, SK: 'TICKET', type: 'ticket', GSI2PK: `EVENTTICKETS#${t.eventId}`, GSI2SK: t.code, ...t },
+  /** Batched writes (25 per request, a few in parallel) so large print runs finish well inside the Lambda timeout. */
+  private async batchWrite(requests: Record<string, unknown>[]) {
+    const chunks: Record<string, unknown>[][] = [];
+    for (let i = 0; i < requests.length; i += 25) chunks.push(requests.slice(i, i + 25));
+    for (let i = 0; i < chunks.length; i += 4) {
+      await Promise.all(
+        chunks.slice(i, i + 4).map(async (chunk) => {
+          let pending: Record<string, unknown>[] | undefined = chunk;
+          for (let attempt = 0; pending?.length && attempt < 6; attempt++) {
+            if (attempt) await new Promise((r) => setTimeout(r, 50 * 2 ** attempt));
+            const r: { UnprocessedItems?: Record<string, Record<string, unknown>[]> } = await this.db.send(new BatchWriteCommand({ RequestItems: { [this.table]: pending as never } }));
+            pending = r.UnprocessedItems?.[this.table];
+          }
+          if (pending?.length) throw new Error(`DynamoDB batch write left ${pending.length} items unprocessed`);
         }),
       );
+    }
+  }
+  async putTickets(tickets: Ticket[]) {
+    await this.batchWrite(tickets.map((t) => ({ PutRequest: { Item: { PK: `TICKET#${t.code}`, SK: 'TICKET', type: 'ticket', GSI2PK: `EVENTTICKETS#${t.eventId}`, GSI2SK: t.code, ...t } } })));
   }
   async deleteTickets(codes: string[]) {
-    for (const c of codes) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `TICKET#${c}`, SK: 'TICKET' } }));
+    await this.batchWrite(codes.map((c) => ({ DeleteRequest: { Key: { PK: `TICKET#${c}`, SK: 'TICKET' } } })));
   }
   async releaseInventory(eventId: string, reservations: Reservation[]) {
     // Re-read each attempt so tier positions are current; the id + sold guards make it safe against concurrent edits.
@@ -743,5 +760,30 @@ export class DynamoStore implements Store {
     });
     const now = Date.now() / 1000;
     return items.map((i) => DynamoStore.strip<SocketConnection>(i)!).filter((c) => c.ttl > now);
+  }
+
+  // ---------------- Team members ----------------
+  async putTeamMember(m: TeamMember) {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: { PK: `ORG#${m.orgId}`, SK: `MEMBER#${m.id}`, type: 'teamMember', ...(m.userId && m.status === 'active' ? { GSI1PK: `MEMBERUSER#${m.userId}`, GSI1SK: m.orgId } : {}), ...m },
+      }),
+    );
+  }
+  async getTeamMember(orgId: string, id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `ORG#${orgId}`, SK: `MEMBER#${id}` } }));
+    return DynamoStore.strip<TeamMember>(r.Item);
+  }
+  async listTeamMembers(orgId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({ KeyConditionExpression: 'PK = :pk AND begins_with(SK, :m)', ExpressionAttributeValues: { ':pk': `ORG#${orgId}`, ':m': 'MEMBER#' } });
+    return items.map((i) => DynamoStore.strip<TeamMember>(i)!).sort((a, b) => a.invitedAt.localeCompare(b.invitedAt));
+  }
+  async deleteTeamMember(orgId: string, id: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `ORG#${orgId}`, SK: `MEMBER#${id}` } }));
+  }
+  async listUserMemberships(userId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :pk', ExpressionAttributeValues: { ':pk': `MEMBERUSER#${userId}` } });
+    return items.map((i) => DynamoStore.strip<TeamMember>(i)!).filter((m) => m.status === 'active');
   }
 }

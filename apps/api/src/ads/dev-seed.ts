@@ -5,7 +5,7 @@ import type { StoredUser } from '../store/types';
 import type { AdsEngine } from './engine';
 import type { MetaFixture } from './meta-fixture';
 
-type Env = { Variables: { user: StoredUser | null } };
+type Env = import('../app').Env;
 
 /**
  * Local development only (registered when Meta is the in-memory fixture): realistic ads demo data so the dashboards

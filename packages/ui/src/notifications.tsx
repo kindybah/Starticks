@@ -28,7 +28,9 @@ export type NotificationKind =
   | 'new_follower'
   | 'new_rating'
   | 'support_reply'
-  | 'support_ticket';
+  | 'support_ticket'
+  | 'team_invite'
+  | 'team_joined';
 
 export interface NotificationItem {
   id: string;
@@ -142,6 +144,8 @@ const KIND: Record<string, { icon: IconName; tone: 'teal' | 'yellow' | 'ink' | '
   new_rating: { icon: 'star', tone: 'yellow' },
   support_reply: { icon: 'message', tone: 'teal' },
   support_ticket: { icon: 'help', tone: 'ink' },
+  team_invite: { icon: 'users', tone: 'teal' },
+  team_joined: { icon: 'users', tone: 'teal' },
 };
 
 /** "just now", "5 min ago", "3 h ago", "Yesterday", "Mon", "Dec 3". */

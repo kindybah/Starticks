@@ -18,6 +18,8 @@ export const NOTIFICATION_KINDS = [
   'new_rating',
   'support_reply',
   'support_ticket',
+  'team_invite',
+  'team_joined',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

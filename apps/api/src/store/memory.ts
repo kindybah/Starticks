@@ -1,3 +1,5 @@
+import { normalizeTemplate } from '@starticks/shared';
+import type { TeamMember } from '@starticks/shared';
 import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
@@ -36,6 +38,7 @@ export class MemoryStore implements Store {
   private supportMessages: SupportMessage[] = [];
   private help = new Map<string, HelpArticle>();
   private sockets = new Map<string, SocketConnection>();
+  private team = new Map<string, TeamMember>(); // `${orgId}#${id}`
 
   async createUser(u: StoredUser) {
     if (this.emails.has(u.email)) throw new ConflictError('Email already registered');
@@ -134,11 +137,12 @@ export class MemoryStore implements Store {
     const t = this.tickets.get(code);
     return t ? clone(t) : null;
   }
-  async checkIn(code: string, at: string) {
+  async checkIn(code: string, at: string, by?: string) {
     const t = this.tickets.get(code);
     if (!t) throw new SoldOutError('Ticket not found');
     if (t.checkedInAt) throw new ConflictError(`Already checked in`);
     t.checkedInAt = at;
+    if (by) t.checkedInBy = by;
     return clone(t);
   }
 
@@ -206,11 +210,11 @@ export class MemoryStore implements Store {
     return [...this.templates.values()]
       .filter((t) => t.organizerId === organizerId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map(clone);
+      .map((t) => normalizeTemplate(clone(t)));
   }
   async getTemplate(id: string) {
     const t = this.templates.get(id);
-    return t ? clone(t) : null;
+    return t ? normalizeTemplate(clone(t)) : null;
   }
   async putTemplate(t: TicketTemplate) {
     this.templates.set(t.id, clone(t));
@@ -347,5 +351,22 @@ export class MemoryStore implements Store {
   }
   async listAgentConnections() {
     return [...this.sockets.values()].filter((c) => c.agent).map(clone);
+  }
+
+  async putTeamMember(m: TeamMember) {
+    this.team.set(`${m.orgId}#${m.id}`, clone(m));
+  }
+  async getTeamMember(orgId: string, id: string) {
+    const m = this.team.get(`${orgId}#${id}`);
+    return m ? clone(m) : null;
+  }
+  async listTeamMembers(orgId: string) {
+    return [...this.team.values()].filter((m) => m.orgId === orgId).sort((a, b) => a.invitedAt.localeCompare(b.invitedAt)).map(clone);
+  }
+  async deleteTeamMember(orgId: string, id: string) {
+    this.team.delete(`${orgId}#${id}`);
+  }
+  async listUserMemberships(userId: string) {
+    return [...this.team.values()].filter((m) => m.userId === userId && m.status === 'active').map(clone);
   }
 }

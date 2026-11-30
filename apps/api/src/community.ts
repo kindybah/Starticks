@@ -45,7 +45,7 @@ import { newId } from './ids';
 import { issueSocketTicket, type Realtime } from './realtime';
 import { ALLOWED_IMAGE_TYPES, type Media, type Store, type StoredEvent, type StoredUser } from './store/types';
 
-type Env = { Variables: { user: StoredUser | null } };
+type Env = import('./app').Env;
 type C = Context<Env>;
 
 export interface CommunityDeps {
