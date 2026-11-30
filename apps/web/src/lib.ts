@@ -74,3 +74,8 @@ export function isUnverified(err: unknown): boolean {
 export function resendCooldown(createdAt: string, now = Date.now()): number {
   return Math.max(0, 60 - Math.floor((now - Date.parse(createdAt)) / 1000));
 }
+
+/** Only allow same-site relative redirects after login. */
+export function safeNext(n: string | null | undefined): string {
+  return n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '/';
+}

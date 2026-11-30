@@ -14,6 +14,7 @@ import { NotFound } from './pages/NotFound';
 import { Studio } from './pages/Studio';
 import { TemplateEditor } from './pages/TemplateEditor';
 import { PrintTickets } from './pages/PrintTickets';
+import { PayoutsPage } from './pages/Payouts';
 
 export function App() {
   const { user, loading } = useAuth();
@@ -45,6 +46,7 @@ export function App() {
         <Route path="studio/new" element={<TemplateEditor />} />
         <Route path="studio/:id" element={<TemplateEditor />} />
         <Route path="orders" element={<Orders />} />
+        <Route path="payouts" element={<PayoutsPage />} />
         <Route path="check-in" element={<CheckIn />} />
         <Route path="login" element={<Navigate to="/" replace />} />
         <Route path="signup" element={<Navigate to="/" replace />} />

@@ -25,6 +25,7 @@ import {
   computeTotals,
   formatDateRange,
   formatMoney,
+  formatAmount,
   type FinanceSettings,
   type PublicPricing,
   MarkReadInput,
@@ -740,7 +741,7 @@ export function createApp({
     await store.updateOrder(refunded);
     const e = await store.getEvent(o.eventId);
     if (e) {
-      await notify(o.userId, 'order_refunded', 'Refund issued', `${formatMoney(amount, o.currency)} for ${e.title} is on its way back to you.`, '/tickets');
+      await notify(o.userId, 'order_refunded', 'Refund issued', `${formatAmount(amount, o.currency)} for ${e.title} is on its way back to you.`, '/tickets');
       await sendEmail(o.buyerEmail, refundEmail(emailContext, refunded, e));
     }
     return refunded;
@@ -1267,7 +1268,7 @@ export function createApp({
     const view: OrganizerPayoutView = {
       balance: b,
       payouts: await store.listPayouts(u.id),
-      settings: { payoutDelayDays: f.payoutDelayDays, minPayout: f.minPayout, feePaidBy: f.feePaidBy, feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, currency: f.currency },
+      settings: { payoutDelayDays: f.payoutDelayDays, minPayout: f.minPayout, feePaidBy: f.feePaidBy, feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, currency: f.currency },
     };
     return c.json(view);
   });
@@ -1369,8 +1370,8 @@ export function createApp({
     const organizer = await store.getUser(input.organizerId);
     if (!organizer?.organizerName) throw new ApiError(404, 'Organizer not found');
     const [bal] = await computeBalances(organizer.id);
-    if (!bal || input.amount > bal.available) throw new ApiError(400, `Only ${formatMoney(bal?.available ?? 0, f.currency)} is available to pay out`);
-    if (input.amount < f.minPayout) throw new ApiError(400, `The minimum payout is ${formatMoney(f.minPayout, f.currency)}`);
+    if (!bal || input.amount > bal.available) throw new ApiError(400, `Only ${formatAmount(bal?.available ?? 0, f.currency)} is available to pay out`);
+    if (input.amount < f.minPayout) throw new ApiError(400, `The minimum payout is ${formatAmount(f.minPayout, f.currency)}`);
     if ((await connectStatus(organizer.stripeAccountId)) !== 'active') throw new ApiError(400, 'This organizer hasn’t finished connecting their bank account with Stripe');
     const payout: Payout = {
       id: newId(),
@@ -1392,7 +1393,7 @@ export function createApp({
       throw new ApiError(400, `Stripe declined the transfer: ${payout.failureReason}`);
     }
     await store.putPayout(payout);
-    await notify(organizer.id, 'payout_sent', 'Payout sent 💸', `${formatMoney(payout.amount, payout.currency)} is on its way to your bank account.`, '/payouts', 'organizer');
+    await notify(organizer.id, 'payout_sent', 'Payout sent 💸', `${formatAmount(payout.amount, payout.currency)} is on its way to your bank account.`, '/payouts', 'organizer');
     await sendEmail(organizer.email, payoutEmail(emailContext, organizer.name, payout.amount, payout.currency));
     return c.json(payout, 201);
   });

@@ -9,6 +9,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/events', label: 'Events', icon: 'calendar' },
   { to: '/orders', label: 'Orders', icon: 'list' },
+  { to: '/payouts', label: 'Payouts', icon: 'dollar' },
   { to: '/check-in', label: 'Check-in', icon: 'qr' },
   { to: '/studio', label: 'Print studio', icon: 'ticket' },
 ];

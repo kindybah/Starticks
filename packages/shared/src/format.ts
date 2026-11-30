@@ -57,3 +57,8 @@ export function idFromEventParam(param: string): string {
   const i = param.lastIndexOf('-');
   return i === -1 ? param : param.slice(i + 1);
 }
+
+/** Like formatMoney, but prints $0 instead of "Free" (balances, payouts, refunds). */
+export function formatAmount(cents: number, currency = 'USD'): string {
+  return cents === 0 ? formatMoney(1, currency).replace(/[\d.,]+/, '0') : formatMoney(cents, currency);
+}

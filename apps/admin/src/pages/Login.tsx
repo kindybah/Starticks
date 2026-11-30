@@ -3,6 +3,7 @@ import { ApiError } from '@starticks/client';
 import { Alert, Button, Field, Icon, Input, Logo } from '@starticks/ui';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
+import { ForgotPassword } from '../components/ForgotPassword';
 
 export function Login() {
   const { setSession } = useAuth();
@@ -11,6 +12,7 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
+  const [forgot, setForgot] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -52,6 +54,11 @@ export function Login() {
         <span className="login__fine">Restricted area. Activity is logged.</span>
       </div>
       <div className="login__formside">
+        {forgot ? (
+          <div className="login__form">
+            <ForgotPassword initialEmail={email} onBack={() => setForgot(false)} onSignedIn={(r) => setSession(r.token, r.user)} />
+          </div>
+        ) : (
         <form className="login__form stack" onSubmit={submit} noValidate>
           <div className="stack" style={{ '--gap': '6px' } as React.CSSProperties}>
             <span className="eyebrow">Admin console</span>
@@ -62,9 +69,14 @@ export function Login() {
           <Field label="Email" error={issues.email}>
             {(p) => <Input {...p} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
           </Field>
-          <Field label="Password" error={issues.password}>
-            {(p) => <Input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
-          </Field>
+          <div className="login__pw">
+            <Field label="Password" error={issues.password}>
+              {(p) => <Input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+            </Field>
+            <button type="button" className="linkbtn text-sm login__forgot" onClick={() => setForgot(true)}>
+              Forgot password?
+            </button>
+          </div>
           <Button type="submit" size="lg" block loading={busy}>
             Sign in
           </Button>
@@ -72,6 +84,7 @@ export function Login() {
             <Icon name="arrowLeft" size={14} /> Back to starticks
           </a>
         </form>
+        )}
       </div>
     </div>
   );

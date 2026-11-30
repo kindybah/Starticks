@@ -12,6 +12,8 @@ import { VerifyBanner } from './components/VerifyBanner';
 import { NotificationsProvider } from './notifications';
 import { NotificationsPage } from './pages/Notifications';
 import { EventPage } from './pages/EventPage';
+import { CheckoutCancelled, CheckoutComplete } from './pages/Checkout';
+import { ForgotPassword } from './pages/ForgotPassword';
 import { Home } from './pages/Home';
 import { DeleteAccount, Privacy, Terms } from './pages/Legal';
 import { AuthPage, Likes, NotFound, RequireAuth } from './pages/Misc';
@@ -52,6 +54,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="e/:param" element={<EventPage />} />
               <Route path="login" element={<AuthPage mode="login" />} />
               <Route path="signup" element={<AuthPage mode="signup" />} />
+              <Route path="forgot-password" element={<ForgotPassword />} />
+              <Route path="checkout/complete" element={<CheckoutComplete />} />
+              <Route path="checkout/cancelled" element={<RequireAuth><CheckoutCancelled /></RequireAuth>} />
               <Route path="tickets" element={<RequireAuth><Tickets /></RequireAuth>} />
               <Route path="likes" element={<RequireAuth><Likes /></RequireAuth>} />
               <Route path="notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />

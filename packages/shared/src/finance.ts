@@ -139,7 +139,7 @@ export const RefundInput = z.object({ reason: z.string().trim().max(200).optiona
 export interface OrganizerPayoutView {
   balance: OrganizerBalance;
   payouts: Payout[];
-  settings: Pick<FinanceSettings, 'payoutDelayDays' | 'minPayout' | 'feePaidBy' | 'feePercentBps' | 'feeFixed' | 'currency'>;
+  settings: Pick<FinanceSettings, 'payoutDelayDays' | 'minPayout' | 'feePaidBy' | 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'currency'>;
 }
 
 /* ------------------------------------------------------------------ Checkout */
