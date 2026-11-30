@@ -231,8 +231,7 @@ export function Skeleton({ h = 16, w = '100%', r = 8, style }: { h?: number; w?:
   return (
     <View
       onLayout={(e) => setBw(e.nativeEvent.layout.width)}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      aria-hidden
       style={[{ height: h, width: w, borderRadius: r, backgroundColor: colors.surface3, overflow: 'hidden' }, style]}
     >
       {reduce ? (

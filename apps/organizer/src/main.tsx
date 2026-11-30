@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { ToastProvider } from '@starticks/ui';
 import '@starticks/ui/styles.css';
 import './app.css';
+import './community.css';
 import { App } from './App';
 import { AuthProvider } from './auth';
 

@@ -84,7 +84,7 @@ export function Confetti({ count = 36 }: { count?: number }) {
   }, [t, reduce]);
   if (reduce) return null;
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
       {pieces.map((p, i) => {
         const start = p.delay;
         const range = [0, start, Math.min(start + 0.25, 0.99), 1];

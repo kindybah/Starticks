@@ -45,3 +45,28 @@ export function isUnverified(err: unknown): boolean {
 export function resendCooldown(createdAt: string, now = Date.now()): number {
   return Math.max(0, 60 - Math.floor((now - Date.parse(createdAt)) / 1000));
 }
+
+/**
+ * The customer site for this deployment, worked out from where the organizer app runs:
+ * organizer.starticks.com → https://starticks.com; localhost (dev) → http://localhost:5173.
+ */
+export function customerSiteUrl(loc: Pick<Location, 'protocol' | 'hostname'> = window.location): string {
+  const env = import.meta.env.VITE_CUSTOMER_URL as string | undefined;
+  if (env) return env.replace(/\/$/, '');
+  if (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(loc.hostname)) return 'http://localhost:5173';
+  return `${loc.protocol}//${loc.hostname.replace(/^organizer\./, '')}`;
+}
+
+/** Public organizer page on the customer site. */
+export const publicOrganizerUrl = (id: string) => `${customerSiteUrl()}/o/${id}`;
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`;
+}
+
+export function longDate(iso: string) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+}

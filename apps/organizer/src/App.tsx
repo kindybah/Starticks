@@ -15,6 +15,13 @@ import { Studio } from './pages/Studio';
 import { TemplateEditor } from './pages/TemplateEditor';
 import { PrintTickets } from './pages/PrintTickets';
 import { PayoutsPage } from './pages/Payouts';
+import { VerificationPage } from './pages/Verification';
+import { ProfilePage } from './pages/Profile';
+import { ReviewsPage } from './pages/Reviews';
+import { HelpArticlePage, HelpPage } from './pages/Help';
+import { SupportListPage, SupportNewPage, SupportThreadPage } from './pages/Support';
+import { RealtimeProvider } from './realtime';
+import { SupportProvider } from './support';
 
 export function App() {
   const { user, loading } = useAuth();
@@ -34,24 +41,36 @@ export function App() {
   if (!user.organizerName) return <OrganizerSetup />;
 
   return (
-    <Routes>
-      <Route element={<Shell />}>
-        <Route index element={<Dashboard />} />
-        <Route path="events" element={<EventsPage />} />
-        <Route path="events/new" element={<Builder />} />
-        <Route path="events/:id/edit" element={<Builder />} />
-        <Route path="events/:id/attendees" element={<Attendees />} />
-        <Route path="events/:id/print" element={<PrintTickets />} />
-        <Route path="studio" element={<Studio />} />
-        <Route path="studio/new" element={<TemplateEditor />} />
-        <Route path="studio/:id" element={<TemplateEditor />} />
-        <Route path="orders" element={<Orders />} />
-        <Route path="payouts" element={<PayoutsPage />} />
-        <Route path="check-in" element={<CheckIn />} />
-        <Route path="login" element={<Navigate to="/" replace />} />
-        <Route path="signup" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <RealtimeProvider>
+      <SupportProvider>
+        <Routes>
+          <Route element={<Shell />}>
+            <Route index element={<Dashboard />} />
+            <Route path="events" element={<EventsPage />} />
+            <Route path="events/new" element={<Builder />} />
+            <Route path="events/:id/edit" element={<Builder />} />
+            <Route path="events/:id/attendees" element={<Attendees />} />
+            <Route path="events/:id/print" element={<PrintTickets />} />
+            <Route path="studio" element={<Studio />} />
+            <Route path="studio/new" element={<TemplateEditor />} />
+            <Route path="studio/:id" element={<TemplateEditor />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="payouts" element={<PayoutsPage />} />
+            <Route path="check-in" element={<CheckIn />} />
+            <Route path="verification" element={<VerificationPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="reviews" element={<ReviewsPage />} />
+            <Route path="help" element={<HelpPage />} />
+            <Route path="help/:slug" element={<HelpArticlePage />} />
+            <Route path="support" element={<SupportListPage />} />
+            <Route path="support/new" element={<SupportNewPage />} />
+            <Route path="support/:id" element={<SupportThreadPage />} />
+            <Route path="login" element={<Navigate to="/" replace />} />
+            <Route path="signup" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </SupportProvider>
+    </RealtimeProvider>
   );
 }

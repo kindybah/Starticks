@@ -8,6 +8,7 @@ import { usePageHeader } from '../components/Shell';
 import { ActionMenu, SearchBox, StatusBadge, Thumb, type MenuItem } from '../components/bits';
 import { capacity, gross, isUnverified, sold } from '../lib';
 import { useAuth } from '../auth';
+import { useVerificationGate } from '../components/verification';
 
 type Tab = 'upcoming' | 'drafts' | 'past';
 
@@ -36,6 +37,7 @@ export function EventsPage() {
   const rows = groups[tab].filter((e) => !q || `${e.title} ${e.venue?.city ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
   const { requireVerified } = useAuth();
+  const gate = useVerificationGate();
   const replace = (e: PublicEvent) => list.setData((list.data ?? []).map((x) => (x.id === e.id ? e : x)));
 
   async function togglePublish(e: PublicEvent, retried = false) {
@@ -53,6 +55,7 @@ export function EventsPage() {
         await requireVerified('Confirm your email to publish events.');
         return togglePublish(e, true);
       }
+      if (gate.check(err)) return;
       toast(err instanceof ApiError ? err.message : 'Something went wrong', 'error');
     }
   }
@@ -189,6 +192,7 @@ export function EventsPage() {
         </>
       )}
 
+      {gate.dialog}
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}

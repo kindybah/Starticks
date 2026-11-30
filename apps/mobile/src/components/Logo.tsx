@@ -6,7 +6,7 @@ import { colors, fonts } from '../lib/theme';
 /** The Starticks mark (black squircle, yellow ticket, black spark, teal check-in light). */
 export function LogoMark({ size = 32 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
       <Rect width="64" height="64" rx="16" fill="#000" />
       <Path d="M17 18h30a5 5 0 0 1 5 5v5a4 4 0 0 0 0 8v5a5 5 0 0 1-5 5H17a5 5 0 0 1-5-5v-5a4 4 0 0 0 0-8v-5a5 5 0 0 1 5-5Z" fill="#FFC32C" />
       <Path d="M40 21.5v21" stroke="#000" strokeWidth={2} strokeLinecap="round" strokeDasharray="0.5 4.2" />

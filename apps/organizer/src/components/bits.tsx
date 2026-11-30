@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Badge, Cover, Icon, type IconName } from '@starticks/ui';
+import { Avatar, Badge, Cover, Icon, type IconName } from '@starticks/ui';
 import { CATEGORIES, type PublicEvent } from '@starticks/shared';
 import { phaseOf } from '../lib';
 
@@ -109,4 +109,12 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
       <input type="search" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
+}
+
+/** Avatar with a photo when there is one (falls back to initials if it's missing or fails to load). */
+export function UserAvatar({ name, url, size = 36, square }: { name: string; url?: string; size?: number; square?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
+  if (!url || failed) return <span className={square ? 'uavatar-fb uavatar-fb--square' : 'uavatar-fb'}><Avatar name={name} size={size} /></span>;
+  return <img className={square ? 'uavatar uavatar--square' : 'uavatar'} src={url} alt="" width={size} height={size} style={{ width: size, height: size }} onError={() => setFailed(true)} />;
 }

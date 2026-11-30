@@ -1,0 +1,340 @@
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { ApiError } from '@starticks/client';
+import { OrganizerProfileInput, ProfileInput, type User } from '@starticks/shared';
+import { Alert, Button, Cover, Field, Icon, Input, Textarea, cx, useAsync, useToast } from '@starticks/ui';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { usePageHeader } from '../components/Shell';
+import { UserAvatar } from '../components/bits';
+import { VerifiedSeal, useVerificationStatus } from '../components/verification';
+import { publicOrganizerUrl } from '../lib';
+
+type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
+
+const fromUser = (u: User): OrgForm => {
+  const p = u.organizerProfile ?? {};
+  return {
+    organizerName: u.organizerName ?? '',
+    logoUrl: p.logoUrl ?? '',
+    coverUrl: p.coverUrl ?? '',
+    bio: p.bio ?? '',
+    city: p.city ?? '',
+    website: p.website ?? '',
+    instagram: p.instagram ?? '',
+    x: p.x ?? '',
+    tiktok: p.tiktok ?? '',
+    facebook: p.facebook ?? '',
+  };
+};
+
+/** "@pulse", "instagram.com/pulse/" → "pulse". */
+const handle = (v: string) => v.trim().replace(/^https?:\/\/(www\.)?[^/]+\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+export function ProfilePage() {
+  usePageHeader({ title: 'Profile' });
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const status = useVerificationStatus();
+  const page = useAsync(() => api.organizerPage(user!.id), [user!.id]);
+
+  const [org, setOrg] = useState<OrgForm>(() => fromUser(user!));
+  const [orgSaved, setOrgSaved] = useState(() => JSON.stringify(fromUser(user!)));
+  const [orgIssues, setOrgIssues] = useState<Record<string, string>>({});
+  const [orgBusy, setOrgBusy] = useState(false);
+  const [orgError, setOrgError] = useState('');
+
+  const [acct, setAcct] = useState({ name: user!.name, avatarUrl: user!.avatarUrl ?? '' });
+  const [acctIssues, setAcctIssues] = useState<Record<string, string>>({});
+  const [acctBusy, setAcctBusy] = useState(false);
+  const acctDirty = acct.name !== user!.name || acct.avatarUrl !== (user!.avatarUrl ?? '');
+  const orgDirty = JSON.stringify(org) !== orgSaved;
+
+  // Warn before leaving with unsaved edits.
+  useEffect(() => {
+    if (!orgDirty && !acctDirty) return;
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [orgDirty, acctDirty]);
+
+  const setO = (k: keyof OrgForm, v: string) => {
+    setOrg((o) => ({ ...o, [k]: v }));
+    if (orgIssues[k]) setOrgIssues(({ [k]: _x, ...rest }) => rest);
+  };
+
+  async function saveOrg(e?: FormEvent) {
+    e?.preventDefault();
+    const body = { ...org, instagram: handle(org.instagram), x: handle(org.x), tiktok: handle(org.tiktok) };
+    const r = OrganizerProfileInput.safeParse(body);
+    if (!r.success) {
+      const next: Record<string, string> = {};
+      for (const i of r.error.issues) next[String(i.path[0])] ??= i.message;
+      setOrgIssues(next);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.orgform [aria-invalid="true"]')?.focus());
+      return;
+    }
+    setOrgBusy(true);
+    setOrgError('');
+    try {
+      const u = await api.organizer.updateProfile(body);
+      setUser(u);
+      const f = fromUser(u);
+      setOrg(f);
+      setOrgSaved(JSON.stringify(f));
+      toast('Public page updated');
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setOrgIssues(err.issues);
+        setOrgError(err.message);
+      } else setOrgError('Something went wrong. Please try again.');
+    } finally {
+      setOrgBusy(false);
+    }
+  }
+
+  async function saveAcct(e?: FormEvent) {
+    e?.preventDefault();
+    const u = user!;
+    // PATCH /me/profile replaces the whole personal profile, so send everything we know.
+    const body = { name: acct.name, avatarUrl: acct.avatarUrl, phone: u.phone ?? '', bio: u.bio ?? '', city: u.city ?? '', country: u.country ?? '', birthday: u.birthday ?? '', interests: u.interests ?? [] };
+    const r = ProfileInput.safeParse(body);
+    if (!r.success) {
+      const next: Record<string, string> = {};
+      for (const i of r.error.issues) next[String(i.path[0])] ??= i.message;
+      setAcctIssues(next);
+      return;
+    }
+    setAcctBusy(true);
+    try {
+      const next = await api.updateProfile(body as ProfileInput);
+      setUser(next);
+      setAcct({ name: next.name, avatarUrl: next.avatarUrl ?? '' });
+      setAcctIssues({});
+      toast('Account updated');
+    } catch (err) {
+      if (err instanceof ApiError) setAcctIssues({ ...err.issues, _: err.message });
+      else setAcctIssues({ _: 'Something went wrong. Please try again.' });
+    } finally {
+      setAcctBusy(false);
+    }
+  }
+
+  const url = publicOrganizerUrl(user!.id);
+
+  return (
+    <div className="profile-grid">
+      <div className="stack" style={{ '--gap': '20px', minWidth: 0 } as React.CSSProperties}>
+        <form className="card panel orgform" onSubmit={saveOrg} noValidate aria-labelledby="org-title">
+          <header className="orghead">
+            <div>
+              <h2 id="org-title">Public organizer page</h2>
+              <p className="muted">What attendees see when they open your page or follow you.</p>
+            </div>
+            <a href={url} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
+              <Icon name="external" size={16} /> View public page
+            </a>
+          </header>
+          {orgError && <Alert tone="error">{orgError}</Alert>}
+          <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
+            <Field label="Organizer name" error={orgIssues.organizerName} hint="Shown on every event and on your page.">
+              {(p) => <Input {...p} value={org.organizerName} maxLength={80} onChange={(e) => setO('organizerName', e.target.value)} />}
+            </Field>
+
+            <div className="imgpair">
+              <ImagePicker kind="logo" label="Logo" hint="Square, at least 400×400." url={org.logoUrl} name={org.organizerName} error={orgIssues.logoUrl} onChange={(u) => setO('logoUrl', u)} />
+              <ImagePicker kind="cover" label="Cover image" hint="Wide, about 1600×600." url={org.coverUrl} name={org.organizerName} seed={user!.id} error={orgIssues.coverUrl} onChange={(u) => setO('coverUrl', u)} />
+            </div>
+
+            <Field label="Bio" optional error={orgIssues.bio} hint={`${org.bio.length}/1000 · What kind of events you run and what makes them special.`}>
+              {(p) => <Textarea {...p} rows={4} maxLength={1000} value={org.bio} onChange={(e) => setO('bio', e.target.value)} placeholder="Rooftop parties and late-night DJ sets across Chicago since 2019." />}
+            </Field>
+            <div className="grid2">
+              <Field label="City" optional error={orgIssues.city}>
+                {(p) => <Input {...p} value={org.city} maxLength={80} onChange={(e) => setO('city', e.target.value)} placeholder="e.g. Chicago" autoComplete="address-level2" />}
+              </Field>
+              <Field label="Website" optional error={orgIssues.website}>
+                {(p) => <Input {...p} type="url" inputMode="url" value={org.website} onChange={(e) => setO('website', e.target.value)} placeholder="https://" />}
+              </Field>
+            </div>
+
+            <fieldset className="socials">
+              <legend className="field__label">Social links</legend>
+              <div className="grid2">
+                <Social label="Instagram" prefix="@" value={org.instagram} error={orgIssues.instagram} onChange={(v) => setO('instagram', v)} />
+                <Social label="X" prefix="@" value={org.x} error={orgIssues.x} onChange={(v) => setO('x', v)} />
+                <Social label="TikTok" prefix="@" value={org.tiktok} error={orgIssues.tiktok} onChange={(v) => setO('tiktok', v)} />
+                <Social label="Facebook" prefix="fb.com/" value={org.facebook} error={orgIssues.facebook} onChange={(v) => setO('facebook', v)} max={120} />
+              </div>
+            </fieldset>
+          </div>
+          <footer className="formfoot">
+            <span className="text-xs muted">{orgDirty ? 'Unsaved changes' : 'All changes saved'}</span>
+            <span className="spacer" />
+            <Button variant="ghost" disabled={!orgDirty || orgBusy} onClick={() => { setOrg(JSON.parse(orgSaved) as OrgForm); setOrgIssues({}); }}>
+              Discard
+            </Button>
+            <Button type="submit" loading={orgBusy} disabled={!orgDirty}>
+              Save public page
+            </Button>
+          </footer>
+        </form>
+
+        <form className="card panel" onSubmit={saveAcct} noValidate aria-labelledby="acct-title">
+          <header>
+            <h2 id="acct-title">Your account</h2>
+            <p className="muted">Your personal name and photo. Starticks support sees these when you contact us.</p>
+          </header>
+          {acctIssues._ && <Alert tone="error">{acctIssues._}</Alert>}
+          <div className="acctrow">
+            <ImagePicker kind="avatar" label="Photo" url={acct.avatarUrl} name={acct.name} error={acctIssues.avatarUrl} onChange={(u) => setAcct((a) => ({ ...a, avatarUrl: u }))} />
+            <div className="stack" style={{ '--gap': '16px', flex: 1, minWidth: 0 } as React.CSSProperties}>
+              <Field label="Your name" error={acctIssues.name}>
+                {(p) => <Input {...p} value={acct.name} maxLength={80} autoComplete="name" onChange={(e) => setAcct((a) => ({ ...a, name: e.target.value }))} />}
+              </Field>
+              <Field label="Email" hint="Contact support to change the email you sign in with.">
+                {(p) => <Input {...p} value={user!.email} readOnly disabled />}
+              </Field>
+            </div>
+          </div>
+          <footer className="formfoot">
+            <span className="spacer" />
+            <Button type="submit" loading={acctBusy} disabled={!acctDirty}>
+              Save account
+            </Button>
+          </footer>
+        </form>
+      </div>
+
+      <aside className="profile-preview" aria-label="Public page preview">
+        <span className="eyebrow">Live preview</span>
+        <PreviewCard form={org} id={user!.id} verified={status === 'approved'} followers={page.data?.organizer.followers} rating={page.data?.organizer.rating} />
+        <p className="text-xs muted">This is how the top of your public page looks to attendees.</p>
+      </aside>
+    </div>
+  );
+}
+
+function Social({ label, prefix, value, error, onChange, max = 60 }: { label: string; prefix: string; value: string; error?: string; onChange: (v: string) => void; max?: number }) {
+  return (
+    <Field label={label} optional error={error}>
+      {(p) => (
+        <div className={cx('prefixed', error && 'is-error')}>
+          <span aria-hidden="true">{prefix}</span>
+          <input {...p} className="input" value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} autoCapitalize="none" spellCheck={false} />
+        </div>
+      )}
+    </Field>
+  );
+}
+
+function ImagePicker({ kind, label, hint, url, name, seed, error, onChange }: { kind: 'logo' | 'cover' | 'avatar'; label: string; hint?: string; url: string; name: string; seed?: string; error?: string; onChange: (u: string) => void }) {
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function upload(f?: File) {
+    if (!f) return;
+    if (!IMAGE_TYPES.includes(f.type)) return setErr('Use a JPG, PNG or WebP image.');
+    if (f.size > 5 * 1024 * 1024) return setErr('That image is over 5 MB. Try a smaller one.');
+    setErr('');
+    setBusy(true);
+    try {
+      onChange(await api.uploadAvatar(f));
+      toast(`${label} uploaded. Save to publish it.`, 'info');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Upload failed');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  }
+  const dnd = {
+    onDragOver: (e: DragEvent) => {
+      e.preventDefault();
+      setDrag(true);
+    },
+    onDragLeave: () => setDrag(false),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      setDrag(false);
+      void upload(e.dataTransfer.files[0]);
+    },
+  };
+
+  let art: ReactNode;
+  if (kind === 'cover') art = <Cover src={url || undefined} alt="" seed={seed ?? name} ratio="8 / 3" />;
+  else art = <UserAvatar name={name || '?'} url={url || undefined} size={kind === 'avatar' ? 88 : 96} square={kind === 'logo'} />;
+
+  return (
+    <div className={cx('imgpick', `imgpick--${kind}`)}>
+      <span className="field__label">{label}</span>
+      <button type="button" className={cx('imgpick__art', drag && 'is-drag', (err || error) && 'is-error')} onClick={() => input.current?.click()} aria-label={`${url ? 'Change' : 'Upload'} ${label.toLowerCase()}`} {...dnd}>
+        {art}
+        <span className="imgpick__overlay" aria-hidden="true">
+          {busy ? <span className="spinner" /> : <Icon name="camera" size={20} />}
+        </span>
+      </button>
+      <div className="imgpick__actions">
+        <Button size="sm" variant="secondary" icon="upload" loading={busy} onClick={() => input.current?.click()}>
+          {url ? 'Replace' : 'Upload'}
+        </Button>
+        {url && (
+          <Button size="sm" variant="ghost" icon="trash" onClick={() => onChange('')} aria-label={`Remove ${label.toLowerCase()}`} />
+        )}
+      </div>
+      {hint && !(err || error) && <span className="field__hint">{hint} JPG, PNG or WebP, 5 MB max.</span>}
+      {(err || error) && (
+        <span className="field__error" role="alert">
+          {err || error}
+        </span>
+      )}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void upload(e.target.files?.[0])} />
+    </div>
+  );
+}
+
+function PreviewCard({ form, id, verified, followers, rating }: { form: OrgForm; id: string; verified: boolean; followers?: number; rating?: { average: number; count: number } }) {
+  const links = [
+    form.website && { icon: 'globe' as const, label: form.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') },
+    form.instagram && { icon: 'camera' as const, label: `@${handle(form.instagram)}` },
+    form.x && { icon: 'message' as const, label: `@${handle(form.x)} on X` },
+    form.tiktok && { icon: 'spark' as const, label: `@${handle(form.tiktok)} on TikTok` },
+    form.facebook && { icon: 'users' as const, label: 'Facebook' },
+  ].filter(Boolean) as { icon: 'globe' | 'camera' | 'message' | 'spark' | 'users'; label: string }[];
+  return (
+    <div className="opreview">
+      <Cover src={form.coverUrl || undefined} alt="" seed={id} ratio="8 / 3" />
+      <div className="opreview__body">
+        <span className="opreview__logo">
+          <UserAvatar name={form.organizerName || '?'} url={form.logoUrl || undefined} size={72} square />
+        </span>
+        <h3 className="opreview__name">
+          <span className="truncate">{form.organizerName || 'Your organizer name'}</span>
+          {verified && <VerifiedSeal size={18} />}
+        </h3>
+        <p className="opreview__meta text-sm muted">
+          {[form.city, followers !== undefined && `${followers.toLocaleString()} follower${followers === 1 ? '' : 's'}`, rating?.count ? `★ ${rating.average.toFixed(1)} (${rating.count})` : null].filter(Boolean).join(' · ') || 'Add a city to help locals find you'}
+        </p>
+        <div className="opreview__cta" aria-hidden="true">
+          <span className="btn btn--primary btn--sm">
+            <Icon name="plus" size={16} /> Follow
+          </span>
+        </div>
+        <p className={cx('opreview__bio text-sm', !form.bio && 'muted')}>{form.bio || 'Your bio appears here. Tell attendees what your events are like.'}</p>
+        {links.length > 0 && (
+          <ul className="opreview__links">
+            {links.map((l) => (
+              <li key={l.label}>
+                <Icon name={l.icon} size={14} /> <span className="truncate">{l.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

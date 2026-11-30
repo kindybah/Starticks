@@ -6,6 +6,8 @@ import { useAuth } from '../auth';
 import { Section, usePageHeader } from '../components/Shell';
 import { Kpi, StatusBadge, Thumb } from '../components/bits';
 import { SalesChart } from '../components/SalesChart';
+import { useVerificationStatus } from '../components/verification';
+import { Stars } from './Reviews';
 
 const money = (c: number, cur: string) => (c === 0 ? formatMoney(0, cur).replace('Free', '$0') : formatMoney(c, cur));
 
@@ -42,6 +44,8 @@ export function Dashboard() {
         </Alert>
       )}
 
+      <VerificationCard />
+
       {noEvents && <Onboarding />}
 
       <div className="kpis">
@@ -62,6 +66,8 @@ export function Dashboard() {
           ))
         )}
       </div>
+
+      <CommunityStrip />
 
       <div className="dash-grid">
         <Section title="Sales">
@@ -138,5 +144,112 @@ function Onboarding() {
         ))}
       </ol>
     </div>
+  );
+}
+
+/** Shown until the organizer is verified: what to do next for each status. */
+function VerificationCard() {
+  const status = useVerificationStatus();
+  const v = useAsync(() => (status === 'rejected' ? api.organizer.verification() : Promise.resolve(null)), [status]);
+  if (status === 'approved') return null;
+  if (status === 'pending')
+    return (
+      <section className="card vcard vcard--pending" aria-labelledby="vcard-title">
+        <span className="vcard__icon" aria-hidden="true">
+          <Icon name="clock" size={22} />
+        </span>
+        <div className="vcard__text">
+          <h2 id="vcard-title">Your verification is under review</h2>
+          <p className="muted text-sm">Reviews usually take 1–2 business days. Keep building your events as drafts. You can publish as soon as you’re approved.</p>
+        </div>
+        <Link to="/verification" className={buttonClass('secondary')}>
+          View status
+        </Link>
+      </section>
+    );
+  if (status === 'rejected')
+    return (
+      <section className="card vcard vcard--rejected" aria-labelledby="vcard-title">
+        <span className="vcard__icon" aria-hidden="true">
+          <Icon name="edit" size={22} />
+        </span>
+        <div className="vcard__text">
+          <h2 id="vcard-title">Your verification needs a few changes</h2>
+          <p className="text-sm">{v.data?.rejectionReason ?? 'Update your details and resubmit to start publishing events.'}</p>
+        </div>
+        <Link to="/verification" className={buttonClass('primary')}>
+          Fix and resubmit
+        </Link>
+      </section>
+    );
+  return (
+    <section className="card vcard vcard--start" aria-labelledby="vcard-title">
+      <span className="vcard__icon" aria-hidden="true">
+        <Icon name="shield" size={22} />
+      </span>
+      <div className="vcard__text">
+        <h2 id="vcard-title">Verify your organizer account to start selling</h2>
+        <p className="text-sm">We check every organizer before their events go live. It takes about 5 minutes, and you can save your progress.</p>
+      </div>
+      <Link to="/verification" className={buttonClass('accent')}>
+        Get verified <Icon name="arrowRight" size={18} />
+      </Link>
+    </section>
+  );
+}
+
+function CommunityStrip() {
+  const { user } = useAuth();
+  const ratings = useAsync(() => api.organizer.ratings(), []);
+  const page = useAsync(() => api.organizerPage(user!.id), [user!.id]);
+  const r = ratings.data?.summary;
+  const unreplied = (ratings.data?.items ?? []).filter((x) => !x.reply && !x.hidden).length;
+  if (ratings.error && page.error) return null;
+  return (
+    <section className="card community" aria-label="Reviews and followers">
+      <Link to="/reviews" className="community__item">
+        <span className="community__icon community__icon--star" aria-hidden="true">
+          <Icon name="star" size={18} filled />
+        </span>
+        <span className="community__main">
+          <span className="kpi__label">Rating</span>
+          {r ? (
+            <span className="community__value">
+              {r.count ? r.average.toFixed(1) : '–'} <Stars value={r.average} size={14} />
+            </span>
+          ) : (
+            <Skeleton h={22} w={90} />
+          )}
+        </span>
+      </Link>
+      <Link to="/reviews" className="community__item">
+        <span className="community__icon" aria-hidden="true">
+          <Icon name="message" size={18} />
+        </span>
+        <span className="community__main">
+          <span className="kpi__label">Reviews</span>
+          {r ? (
+            <span className="community__value">
+              {r.count.toLocaleString()}
+              {unreplied > 0 && <span className="community__sub">{unreplied} to reply</span>}
+            </span>
+          ) : (
+            <Skeleton h={22} w={60} />
+          )}
+        </span>
+      </Link>
+      <Link to="/profile" className="community__item">
+        <span className="community__icon" aria-hidden="true">
+          <Icon name="users" size={18} />
+        </span>
+        <span className="community__main">
+          <span className="kpi__label">Followers</span>
+          {page.data ? <span className="community__value">{page.data.organizer.followers.toLocaleString()}</span> : <Skeleton h={22} w={60} />}
+        </span>
+      </Link>
+      <Link to="/reviews" className="community__link text-sm">
+        See reviews <Icon name="arrowRight" size={16} />
+      </Link>
+    </section>
   );
 }

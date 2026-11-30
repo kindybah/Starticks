@@ -112,7 +112,7 @@ export function HeroCarousel({ slides, interval = 6, visible = true, inset = spa
   const current = slides[index % Math.max(n, 1)];
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: colors.black }, style]} {...(n > 1 ? pan.panHandlers : {})}>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
         {slides.map((s, i) => (
           <Animated.View key={s.imageUrl + i} style={[StyleSheet.absoluteFill, { opacity: anims[i]?.o ?? 0, transform: [{ scale: anims[i]?.z ?? 1 }] }]}>
             <Image source={{ uri: s.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} cachePolicy="memory-disk" />

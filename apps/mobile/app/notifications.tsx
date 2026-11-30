@@ -9,6 +9,7 @@ import { api } from '../src/lib/api';
 import { useAuth } from '../src/lib/auth';
 import { useAsync } from '../src/lib/hooks';
 import { useNotifications } from '../src/lib/notifications';
+import { useRealtimeEvent } from '../src/lib/realtime';
 import { colors, space } from '../src/lib/theme';
 
 const KIND: Record<NotificationKind, { icon: IconName; bg: string; fg: string }> = {
@@ -21,6 +22,14 @@ const KIND: Record<NotificationKind, { icon: IconName; bg: string; fg: string }>
   admin_granted: { icon: 'key', bg: colors.black, fg: colors.yellow },
   order_refunded: { icon: 'return-down-back', bg: colors.tealSoft, fg: colors.tealInk },
   payout_sent: { icon: 'wallet', bg: colors.tealSoft, fg: colors.tealInk },
+  verification_submitted: { icon: 'document-text', bg: colors.yellowSoft, fg: colors.black },
+  organizer_verified: { icon: 'checkmark-done-circle', bg: colors.tealSoft, fg: colors.tealInk },
+  verification_rejected: { icon: 'alert-circle', bg: colors.dangerSoft, fg: colors.danger },
+  new_event_followed: { icon: 'sparkles', bg: colors.yellow, fg: colors.black },
+  new_follower: { icon: 'person-add', bg: colors.tealSoft, fg: colors.tealInk },
+  new_rating: { icon: 'star', bg: colors.yellow, fg: colors.black },
+  support_reply: { icon: 'chatbubbles', bg: colors.black, fg: colors.yellow },
+  support_ticket: { icon: 'help-buoy', bg: colors.tealSoft, fg: colors.tealInk },
 };
 
 export function timeAgo(iso: string, now = Date.now()) {
@@ -35,15 +44,28 @@ export function timeAgo(iso: string, now = Date.now()) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+/** Last "-"-separated part of a slug path segment ("summer-night-abc123" → "abc123"; a bare id stays as is). */
+const idFrom = (seg: string) => seg.slice(seg.lastIndexOf('-') + 1);
+
 /** Where a notification's link goes inside the app (web/organizer paths map to native screens). */
-function open(n: AppNotification) {
-  const link = n.link ?? '';
+export function openNotificationLink(link: string | undefined, app?: string) {
+  link = link ?? '';
   if (/^https?:\/\//.test(link)) return void WebBrowser.openBrowserAsync(link);
-  if (n.app === 'organizer') return router.push('/organizer');
-  if (link.startsWith('/tickets')) return router.push('/tickets');
-  if (link.startsWith('/search')) return router.push('/search');
-  if (link.startsWith('/e/')) return router.push(`/event/${link.slice(link.lastIndexOf('-') + 1)}`);
+  const [path = ''] = link.split(/[?#]/);
+  const seg = path.split('/').filter(Boolean);
+  // Support replies link to /support (or /support/:id) on every app.
+  if (seg[0] === 'support') return router.push(seg[1] ? `/support/${seg[1]}` : '/support');
+  if (seg[0] === 'help') return router.push(seg[1] ? `/help/${seg[1]}` : '/help');
+  if (seg[0] === 'o' && seg[1]) return router.push(`/o/${idFrom(seg[1])}`);
+  if (seg[0] === 'e' && seg[1]) return router.push(`/event/${idFrom(seg[1])}`);
+  if (app === 'organizer' || app === 'admin') return router.push('/organizer');
+  if (seg[0] === 'tickets') return router.push('/tickets');
+  if (seg[0] === 'search') return router.push('/search');
+  if (seg[0] === 'following') return router.push('/following');
+  if (seg[0] === 'account' || seg[0] === 'profile') return router.push('/account');
 }
+
+const open = (n: AppNotification) => openNotificationLink(n.link, n.app);
 
 function Row({ n, onPress }: { n: AppNotification; onPress: () => void }) {
   const k = KIND[n.kind] ?? KIND.order_confirmed;
@@ -78,7 +100,7 @@ function Row({ n, onPress }: { n: AppNotification; onPress: () => void }) {
         </Text>
       </View>
       <View style={{ width: 10, alignItems: 'center', paddingTop: 6 }}>
-        {unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal }} accessibilityElementsHidden /> : null}
+        {unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal }} aria-hidden /> : null}
       </View>
     </Pressable>
   );
@@ -94,6 +116,9 @@ export default function Notifications() {
     return r;
   }, [user?.id]);
   useFocusEffect(useCallback(() => void res.refresh(), [])); // eslint-disable-line react-hooks/exhaustive-deps
+  useRealtimeEvent((e) => {
+    if (e.type === 'notification') void res.refresh();
+  });
 
   const items = res.data?.items ?? [];
   const unread = res.data?.unread ?? 0;

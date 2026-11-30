@@ -3,6 +3,7 @@ import { Icon } from '@starticks/ui';
 import { NotificationBell, useNotifications, type NotificationItem } from '@starticks/ui/notifications';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
+import { useRealtimeEvent } from '../realtime';
 
 const ADMIN_URL = (import.meta.env.VITE_ADMIN_URL ?? 'http://localhost:5175').replace(/\/$/, '');
 const APP_URL: Record<string, string> = { web: CUSTOMER_URL, admin: ADMIN_URL };
@@ -15,6 +16,10 @@ export function OrgBell() {
     enabled: !!user,
     load: (limit) => api.notifications(limit),
     markRead: (ids) => api.markNotificationsRead(ids),
+  });
+  // Live: a pushed notification refreshes the bell straight away (polling stays as the fallback).
+  useRealtimeEvent((e) => {
+    if (e.type === 'notification') void n.refresh();
   });
   const open = (item: NotificationItem) => {
     if (!item.readAt) void n.markOne(item.id);

@@ -7,10 +7,11 @@ import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { isUnverified } from '../lib';
 import { usePageHeader } from '../components/Shell';
+import { useVerificationGate, useVerificationStatus } from '../components/verification';
 import { emojiFor, StatusBadge } from '../components/bits';
 import { TemplatePicker } from '../studio/TemplatePicker';
 import { sampleTicket, useTemplates } from '../studio/lib';
-import type { PrintableTicket } from '@starticks/shared';
+import type { PrintableTicket, VerificationStatus } from '@starticks/shared';
 import {
   STEPS,
   TIMEZONES,
@@ -45,6 +46,8 @@ export function Builder() {
   const [published, setPublished] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
   const templates = useTemplates();
+  const gate = useVerificationGate();
+  const vstatus = useVerificationStatus();
   usePageHeader({ title: id || event ? 'Edit event' : 'Create event', back: { to: '/events', label: 'Events' }, hideCreate: true });
 
   useEffect(() => {
@@ -154,9 +157,9 @@ export function Builder() {
           try {
             await attempt();
           } catch (err2) {
-            setError(err2 instanceof ApiError ? err2.message : 'Couldn’t publish.');
+            if (!gate.check(err2)) setError(err2 instanceof ApiError ? err2.message : 'Couldn’t publish.');
           }
-        } else setError(err instanceof ApiError ? err.message : 'Couldn’t publish.');
+        } else if (!gate.check(err)) setError(err instanceof ApiError ? err.message : 'Couldn’t publish.');
       }
     }
     setBusy(null);
@@ -348,8 +351,10 @@ export function Builder() {
             event={event}
             published={published}
             onGo={go}
+            verification={vstatus}
           />
         )}
+        {gate.dialog}
 
         <div className="builder__nav">
           {prev ? (
@@ -562,7 +567,7 @@ function PreviewCard({ draft, organizer, seed }: { draft: Draft; organizer: stri
   );
 }
 
-function PublishStep({ draft, issues, event, published, onGo }: { draft: Draft; issues: Record<string, string>; event: PublicEvent | null; published: boolean; onGo: (s: StepId) => void }) {
+function PublishStep({ draft, issues, event, published, onGo, verification }: { draft: Draft; issues: Record<string, string>; event: PublicEvent | null; published: boolean; onGo: (s: StepId) => void; verification: VerificationStatus }) {
   const toast = useToast();
   const has = (s: StepId) => !Object.keys(issues).some((k) => stepOf(k) === s);
   const checks: { label: string; ok: boolean; step: StepId; optional?: boolean }[] = [
@@ -621,6 +626,32 @@ function PublishStep({ draft, issues, event, published, onGo }: { draft: Draft; 
           </li>
         ))}
       </ul>
+      {verification !== 'approved' && event?.status !== 'published' && (
+        <div className={`vnotice vnotice--${verification}`}>
+          <Icon name={verification === 'pending' ? 'clock' : 'shield'} size={18} />
+          <span className="vnotice__text">
+            {verification === 'pending' ? (
+              <>
+                <strong>Your verification is under review.</strong> Save your event as a draft now. You can publish as soon as you’re approved, usually within
+                1–2 business days.
+              </>
+            ) : verification === 'rejected' ? (
+              <>
+                <strong>Your verification needs changes.</strong> Fix and resubmit your details to publish events.
+              </>
+            ) : (
+              <>
+                <strong>Verify your organizer account to publish.</strong> It takes about 5 minutes. Your draft stays saved.
+              </>
+            )}
+          </span>
+          {verification !== 'pending' && (
+            <Link to="/verification" className="linkbtn nowrap">
+              {verification === 'rejected' ? 'Fix details' : 'Verify now'}
+            </Link>
+          )}
+        </div>
+      )}
       {event?.status === 'published' && url && (
         <Alert tone="info">
           Live at <a href={url} target="_blank" rel="noreferrer">{url}</a>

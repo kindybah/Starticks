@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { LikesProvider } from '../src/lib/likes';
 import { NotificationsProvider } from '../src/lib/notifications';
+import { RealtimeProvider } from '../src/lib/realtime';
 import { colors, fonts } from '../src/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -61,6 +62,14 @@ function Root() {
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="organizer/index" options={{ title: 'Organizer tools' }} />
         <Stack.Screen name="organizer/scan/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="profile/edit" options={{ title: 'Edit profile' }} />
+        <Stack.Screen name="o/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="following" options={{ title: 'Following' }} />
+        <Stack.Screen name="help/index" options={{ headerShown: false }} />
+        <Stack.Screen name="help/[slug]" options={{ title: '' }} />
+        <Stack.Screen name="support/index" options={{ title: 'My requests' }} />
+        <Stack.Screen name="support/new" options={{ title: 'New request', presentation: 'modal' }} />
+        <Stack.Screen name="support/[id]" options={{ headerShown: false }} />
       </Stack>
     </>
   );
@@ -72,7 +81,9 @@ export default function Layout() {
       <AuthProvider>
         <LikesProvider>
           <NotificationsProvider>
-            <Root />
+            <RealtimeProvider>
+              <Root />
+            </RealtimeProvider>
           </NotificationsProvider>
         </LikesProvider>
       </AuthProvider>

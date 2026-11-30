@@ -1,9 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Avatar, Button, Icon, Logo, buttonClass, type IconName } from '@starticks/ui';
+import { Button, Icon, Logo, buttonClass, type IconName } from '@starticks/ui';
 import { useAuth } from '../auth';
 import { CUSTOMER_URL } from '../api';
+import { useSupport } from '../support';
 import { OrgBell, OrgVerifyBanner } from './OrgNotifications';
+import { STATUS_META, StatusDot, VerifiedSeal, useVerificationStatus } from './verification';
+import { UserAvatar } from './bits';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
@@ -12,6 +15,12 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/payouts', label: 'Payouts', icon: 'dollar' },
   { to: '/check-in', label: 'Check-in', icon: 'qr' },
   { to: '/studio', label: 'Print studio', icon: 'ticket' },
+];
+const NAV_ACCOUNT: { to: string; label: string; icon: IconName }[] = [
+  { to: '/profile', label: 'Profile', icon: 'user' },
+  { to: '/reviews', label: 'Reviews', icon: 'star' },
+  { to: '/verification', label: 'Verification', icon: 'shield' },
+  { to: '/help', label: 'Help & support', icon: 'help' },
 ];
 
 interface Header {
@@ -38,6 +47,22 @@ export function Shell() {
   const [menu, setMenu] = useState(false);
   const [, rerender] = useState(0);
   const loc = useLocation();
+  const vstatus = useVerificationStatus();
+  const { unread } = useSupport();
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Close the account menu on outside click or Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', key);
+    };
+  }, [menu]);
 
   useEffect(() => {
     setDrawer(false);
@@ -61,23 +86,59 @@ export function Shell() {
                 {n.label}
               </NavLink>
             ))}
+            <span className="sidebar__group" aria-hidden="true">
+              Account
+            </span>
+            {NAV_ACCOUNT.map((n) => {
+              const help = n.to === '/help';
+              const verify = n.to === '/verification';
+              return (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  className={({ isActive }) => `navlink ${isActive || (help && loc.pathname.startsWith('/support')) ? 'active' : ''}`}
+                >
+                  <Icon name={n.icon} size={20} />
+                  <span className="navlink__label">
+                    {n.label}
+                    {verify && <span className="sr-only">: {STATUS_META[vstatus].label}</span>}
+                    {help && unread > 0 && <span className="sr-only">, {unread} unread repl{unread === 1 ? 'y' : 'ies'}</span>}
+                  </span>
+                  {verify && <StatusDot status={vstatus} />}
+                  {help && unread > 0 && (
+                    <span className="navlink__end countbadge" aria-hidden="true">
+                      {unread > 9 ? '9+' : unread}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
           <div className="sidebar__foot">
             <a className="navlink" href={CUSTOMER_URL} target="_blank" rel="noreferrer">
               <Icon name="external" size={20} />
               View customer site
             </a>
-            <div className="usermenu">
+            <div className="usermenu" ref={menuRef}>
               <button className="usermenu__btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu">
-                <Avatar name={user!.name} size={36} />
+                <UserAvatar name={user!.organizerName ?? user!.name} url={user!.organizerProfile?.logoUrl ?? user!.avatarUrl} size={36} />
                 <span className="usermenu__text">
-                  <strong>{user!.organizerName}</strong>
-                  <span className="muted text-xs">{user!.email}</span>
+                  <span className="usermenu__name">
+                    <strong className="truncate">{user!.organizerName}</strong>
+                    {vstatus === 'approved' && <VerifiedSeal size={15} />}
+                  </span>
+                  {vstatus === 'approved' ? <span className="usermenu__verified text-xs">Verified organizer</span> : <span className="muted text-xs">{user!.email}</span>}
                 </span>
                 <Icon name="chevronDown" size={16} />
               </button>
               {menu && (
                 <div className="menu menu--up" role="menu">
+                  <Link role="menuitem" className="menu__item" to="/profile">
+                    <Icon name="user" size={18} /> Profile
+                  </Link>
+                  <Link role="menuitem" className="menu__item" to="/support">
+                    <Icon name="message" size={18} /> My support requests
+                  </Link>
                   <button role="menuitem" className="menu__item" onClick={logout}>
                     <Icon name="logout" size={18} /> Log out
                   </button>

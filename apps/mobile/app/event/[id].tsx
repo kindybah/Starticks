@@ -4,6 +4,7 @@ import { Animated, Linking, ScrollView, Share, StyleSheet, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { categoryLabel, formatDateRange, type PublicEvent } from '@starticks/shared';
 import { EventCard, priceText } from '../../src/components/EventCard';
+import { OrganizerRow } from '../../src/components/OrganizerRow';
 import { Badge, Button, Cover, Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconName } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
 import { useAsync } from '../../src/lib/hooks';
@@ -136,19 +137,7 @@ export default function EventScreen() {
             ) : null}
 
             <FadeIn index={3}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3), borderRadius: radius.md, backgroundColor: colors.surface2, marginTop: space(2) }}>
-                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text variant="smallBold" color={colors.yellow}>
-                    {e.organizerName.slice(0, 2).toUpperCase()}
-                  </Text>
-                </View>
-                <View>
-                  <Text variant="caption" color={colors.ink3}>
-                    Organized by
-                  </Text>
-                  <Text variant="bodyBold">{e.organizerName}</Text>
-                </View>
-              </View>
+              <OrganizerRow organizerId={e.organizerId} organizerName={e.organizerName} />
             </FadeIn>
 
             <FadeIn index={4}>

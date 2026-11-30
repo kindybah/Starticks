@@ -54,7 +54,15 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Starticks uses your photo library so you can choose a profile photo.",
+          "cameraPermission": "Starticks uses the camera to scan ticket QR codes at the door.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
