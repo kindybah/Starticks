@@ -69,6 +69,7 @@ import { MetaProvider, type MetaConfig } from './ads/meta';
 import { MetaFixture } from './ads/meta-fixture';
 import { ConversionsApi } from './ads/capi';
 import { registerAds } from './ads/routes';
+import { registerAdsDevTools } from './ads/dev-seed';
 import type { GraphTransport } from './ads/meta';
 import { randomBytes } from 'node:crypto';
 import QRCode from 'qrcode';
@@ -1552,6 +1553,8 @@ export function createApp({
   });
 
   ({ server: adsServer } = registerAds(app, { ads: adsEngine, requireUser, requireOrganizer, requireAdmin }));
+  // Local development only: demo ads data + Meta simulation hooks (never registered with live Meta).
+  if (graph instanceof MetaFixture && media instanceof MemoryMedia) registerAdsDevTools(app, adsEngine, graph);
   registerCommunity(app, { store, media, now, realtime, realtimeUrl, emailContext, requireUser, requireOrganizer, requireAdmin, notify, sendEmail, toUser, toPublic });
 
   // Local development only: private verification documents (S3 in production).
