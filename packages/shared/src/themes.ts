@@ -22,5 +22,17 @@ export const THEMES = [
 export type ThemeId = (typeof THEMES)[number]['id'];
 export const THEME_IDS = THEMES.map((t) => t.id) as unknown as [ThemeId, ...ThemeId[]];
 
-export const PreferencesInput = z.object({ theme: z.enum(THEME_IDS) });
+/** Interface languages. Every app (web, organizer, admin, mobile) offers these. */
+export const LANGUAGES = [
+  { id: 'en', label: 'English', native: 'English', flag: '🇬🇧' },
+  { id: 'fr', label: 'French', native: 'Français', flag: '🇫🇷' },
+] as const;
+export type LanguageId = (typeof LANGUAGES)[number]['id'];
+export const LANGUAGE_IDS = LANGUAGES.map((l) => l.id) as unknown as [LanguageId, ...LanguageId[]];
+/** Picks a supported language from a browser/device locale such as "fr-CA" (default English). */
+export const languageFromLocale = (locale?: string | null): LanguageId => (locale?.toLowerCase().startsWith('fr') ? 'fr' : 'en');
+
+export const PreferencesInput = z
+  .object({ theme: z.enum(THEME_IDS).optional(), language: z.enum(LANGUAGE_IDS).optional() })
+  .refine((p) => p.theme !== undefined || p.language !== undefined, 'Nothing to update');
 export type PreferencesInput = z.infer<typeof PreferencesInput>;

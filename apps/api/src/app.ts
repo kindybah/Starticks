@@ -142,6 +142,7 @@ export function toUser(u: StoredUser): User {
     organizerProfile: u.organizerName ? (u.organizerProfile ?? {}) : undefined,
     adminPermissions: u.role === 'admin' ? (u.adminPermissions ?? ['finance', 'moderation', 'ops']) : undefined,
     theme: u.theme,
+    language: u.language,
     createdAt: u.createdAt,
   };
 }
@@ -564,9 +565,10 @@ export function createApp({
   /** Personal preferences (theme) — shared by the customer site, organizer app and mobile app. */
   app.put('/me/preferences', async (c) => {
     const u = requireUser(c);
-    const { theme } = parse(PreferencesInput, await body(c));
-    await store.updateUser(u.id, { theme });
-    return c.json(toUser({ ...u, theme }));
+    const p = parse(PreferencesInput, await body(c));
+    const patch = { ...(p.theme ? { theme: p.theme } : {}), ...(p.language ? { language: p.language } : {}) };
+    await store.updateUser(u.id, patch);
+    return c.json(toUser({ ...u, ...patch }));
   });
 
   /**
@@ -604,6 +606,32 @@ export function createApp({
     events.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     const cities = [...new Set(events.map((e) => e.venue?.city).filter(Boolean))];
     return c.json({ events: events.slice(0, q.limit).map(toPublic), total: events.length, cities });
+  });
+
+  /**
+   * Best sellers right now: upcoming events ranked by tickets sold, then by how close to selling out.
+   * Powers the "Selling fast" popup and banners. Cached briefly (public, cheap).
+   */
+  let trendingCache: { at: number; events: PublicEvent[]; stats: Record<string, { sold: number; left: number | null }> } | null = null;
+  app.get('/events/trending', async (c) => {
+    const limit = Math.min(Math.max(Number(c.req.query('limit')) || 6, 1), 12);
+    if (!trendingCache || now().getTime() - trendingCache.at > 5 * 60_000) {
+      const upcoming = filterEvents(await store.listPublishedEvents(), { limit: 200 }, now());
+      const scored = upcoming
+        .map((e) => {
+          const sold = e.tiers.reduce((n, t) => n + (t.sold ?? 0), 0);
+          const cap = e.tiers.reduce((n, t) => n + (t.capacity ?? 0), 0);
+          const left = cap ? Math.max(0, cap - sold) : null;
+          return { e, sold, left, fill: cap ? sold / cap : 0 };
+        })
+        .filter((x) => x.left !== 0)
+        .sort((a, b) => b.sold - a.sold || b.fill - a.fill || a.e.startsAt.localeCompare(b.e.startsAt))
+        .slice(0, 12);
+      trendingCache = { at: now().getTime(), events: scored.map((x) => toPublic(x.e)), stats: Object.fromEntries(scored.map((x) => [x.e.id, { sold: x.sold, left: x.left }])) };
+    }
+    c.header('cache-control', 'public, max-age=120');
+    const events = trendingCache.events.slice(0, limit);
+    return c.json({ events, stats: Object.fromEntries(events.map((e) => [e.id, trendingCache!.stats[e.id]])) });
   });
 
   app.get('/cities', async (c) => {

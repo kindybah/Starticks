@@ -137,5 +137,23 @@ describe('themes', () => {
     expect((await call('PUT', '/me/preferences', { token: u.token, body: { theme: 'midnight' } })).json.theme).toBe('midnight');
     expect((await call('GET', '/me', { token: u.token })).json.theme).toBe('midnight');
     expect((await call('PUT', '/me/preferences', { token: u.token, body: { theme: 'purple-rain' } })).status).toBe(400);
+    // Language is saved independently and keeps the theme.
+    expect((await call('PUT', '/me/preferences', { token: u.token, body: { language: 'fr' } })).json).toMatchObject({ language: 'fr', theme: 'midnight' });
+    expect((await call('GET', '/me', { token: u.token })).json.language).toBe('fr');
+    expect((await call('PUT', '/me/preferences', { token: u.token, body: { language: 'de' } })).status).toBe(400);
+    expect((await call('PUT', '/me/preferences', { token: u.token, body: {} })).status).toBe(400);
+  });
+
+  it('ranks trending events by tickets sold and skips sold-out ones', async () => {
+    const org = await signup('org@example.com', 'Pulse');
+    const quiet = await event(org.token, 0, 50);
+    const hot = await event(org.token, 0, 50);
+    const gone = await event(org.token, 0, 1);
+    await call('POST', '/orders/guest', { body: guestBody(hot, 'a@example.com', 4) });
+    await call('POST', '/orders/guest', { body: guestBody(quiet, 'b@example.com', 1) });
+    await call('POST', '/orders/guest', { body: guestBody(gone, 'c@example.com', 1) });
+    const t = (await call('GET', '/events/trending?limit=5')).json;
+    expect(t.events.map((e: any) => e.id)).toEqual([hot.id, quiet.id]);
+    expect(t.stats[hot.id]).toEqual({ sold: 4, left: 46 });
   });
 });

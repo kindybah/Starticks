@@ -41,6 +41,8 @@ export interface User extends UserProfile {
   organizerProfile?: OrganizerProfile;
   /** Colour theme chosen in Settings → Appearance (absent = auto). */
   theme?: import('./themes').ThemeId;
+  /** Interface language (absent = follow the device). */
+  language?: import('./themes').LanguageId;
   /** Admins only: finance / moderation / ops (absent = all, for existing admins). */
   adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   createdAt: string;

@@ -176,6 +176,7 @@ export class MemoryStore implements Store {
     if (patch.organizerVerification !== undefined) u.organizerVerification = patch.organizerVerification;
     if (patch.adminPermissions !== undefined) u.adminPermissions = [...patch.adminPermissions];
     if (patch.theme !== undefined) u.theme = patch.theme;
+    if (patch.language !== undefined) u.language = patch.language;
   }
   async deleteUser(id: string) {
     const u = this.users.get(id);

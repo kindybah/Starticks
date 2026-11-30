@@ -338,7 +338,7 @@ export class DynamoStore implements Store {
         sets.push(`#a${n} = :v${n}`);
       }
     };
-    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification', 'adminPermissions', 'theme'] as const)
+    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification', 'adminPermissions', 'theme', 'language'] as const)
       if (patch[k] !== undefined) set(k, patch[k]);
     if (patch.organizerName !== undefined) set('organizerName', patch.organizerName);
     if (patch.profile)

@@ -39,6 +39,7 @@ export interface StoredUser extends UserProfile {
   /** Admin permissions (finance / moderation / ops). Absent = all three. */
   adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   theme?: import('@starticks/shared').ThemeId;
+  language?: import('@starticks/shared').LanguageId;
   createdAt: string;
 }
 
@@ -58,6 +59,7 @@ export interface UserPatch {
   organizerVerification?: VerificationStatus;
   adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   theme?: import('@starticks/shared').ThemeId;
+  language?: import('@starticks/shared').LanguageId;
 }
 
 /** A live WebSocket connection (API Gateway connection id) and who it belongs to. */

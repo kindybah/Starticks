@@ -290,7 +290,9 @@ export function createClient(opts: {
     login: (b: { email: string; password: string }) => request<AuthResult>('POST', '/auth/login', b),
     me: () => request<User>('GET', '/me'),
     /** Saves the colour theme to the account (follows the user across devices). */
-    setPreferences: (b: { theme: import('@starticks/shared').ThemeId }) => request<User>('PUT', '/me/preferences', b),
+    setPreferences: (b: { theme?: import('@starticks/shared').ThemeId; language?: import('@starticks/shared').LanguageId }) => request<User>('PUT', '/me/preferences', b),
+    /** Best-selling upcoming events right now (for the "Selling fast" popup). */
+    trending: (limit = 6) => request<{ events: PublicEvent[]; stats: Record<string, { sold: number; left: number | null }> }>('GET', `/events/trending?limit=${limit}`),
     /** Guest checkout: no account. The response carries `guestToken` (keep it to view the order). */
     createGuestOrder: (b: OrderInput & { successUrl?: string; cancelUrl?: string }) => request<OrderWithEvent & { guestToken: string }>('POST', '/orders/guest', b),
     guestOrder: (id: string, token: string) => request<OrderWithEvent>('GET', `/guest/orders/${id}${qs({ token })}`),
