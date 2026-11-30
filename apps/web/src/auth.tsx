@@ -147,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         {modal && (
           <AuthForm
             reason={modal.reason}
+            onLeave={() => setModal(null)}
             onDone={(u) => {
               modal.resolve(u);
               setModal(null);

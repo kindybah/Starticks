@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '@starticks/client';
 import {
+  computeTotals,
   formatCardDate,
   formatMoney,
-  serviceFee,
+  ticketFee,
   type OrderWithEvent,
   type PublicEvent,
 } from '@starticks/shared';
@@ -16,6 +17,7 @@ import { downloadIcs, remaining } from '../lib';
 import { AuthForm } from './AuthForm';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { isUnverified, resendCooldown } from '../lib';
+import { financeFrom, useSite } from '../site';
 
 const HOLD_SECONDS = 10 * 60;
 const MAX_TOTAL = 10;
@@ -49,12 +51,17 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
 
+  const site = useSite();
+  const finance = financeFrom(site.data?.pricing);
+  const paymentsMode = site.data?.payments ?? 'test';
   const tiers = useMemo(() => [...event.tiers].sort((a, b) => a.position - b.position), [event.tiers]);
   const totalQty = Object.values(qty).reduce((a, b) => a + b, 0);
-  const subtotal = tiers.reduce((s, t) => s + (qty[t.id] ?? 0) * t.price, 0);
-  const fees = tiers.reduce((s, t) => s + (qty[t.id] ?? 0) * serviceFee(t.price), 0);
-  const total = subtotal + fees;
+  // Same maths the API uses (admin-configured fee %, fixed fee, cap, who pays, tax).
+  const prices = tiers.flatMap((t) => Array.from({ length: qty[t.id] ?? 0 }, () => t.price));
+  const totals = computeTotals(prices, finance);
+  const { subtotal, fees, tax, total } = totals;
   const free = event.maxPrice === 0;
+  const paymentsOff = paymentsMode === 'off' && total > 0;
 
   const holding = open && totalQty > 0 && step !== 'done';
   const left = useCountdown(holding);
@@ -87,13 +94,22 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     setError('');
     setIssues({});
     try {
+      const origin = window.location.origin;
       const o = await api.createOrder({
         eventId: event.id,
         items: Object.entries(qty)
           .filter(([, n]) => n > 0)
           .map(([tierId, quantity]) => ({ tierId, quantity })),
         buyer: { name, email },
+        // The API fills {ORDER_ID}; Stripe sends the buyer back to these pages after paying or cancelling.
+        successUrl: `${origin}/checkout/complete?order={ORDER_ID}`,
+        cancelUrl: `${origin}/checkout/cancelled?order={ORDER_ID}`,
       });
+      if (o.status === 'pending' && o.checkoutUrl) {
+        // Paid order: seats are held while the buyer pays on Stripe's secure page.
+        window.location.assign(o.checkoutUrl);
+        return; // keep the button busy while the browser navigates away
+      }
       setOrder(o);
       setStep('done');
       onPurchased?.();
@@ -101,6 +117,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       if (isUnverified(err)) {
         // The session thought the email was confirmed; reload the user so the verify step shows.
         await refresh();
+        setBusy(false);
         return;
       }
       if (err instanceof ApiError) {
@@ -108,9 +125,8 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         setIssues(fieldIssues);
         setError(err.message);
       } else setError('Something went wrong. Please try again.');
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   const mm = String(Math.floor(left / 60)).padStart(1, '0');
@@ -159,10 +175,27 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                 <span>Subtotal</span>
                 <span>{formatMoney(subtotal, event.currency)}</span>
               </div>
-              <div className="co-line muted">
-                <span>Service fee</span>
-                <span>{fees ? formatMoney(fees, event.currency) : 'Free'}</span>
-              </div>
+              {finance.feePaidBy === 'organizer' ? (
+                subtotal > 0 && (
+                  <div className="co-line muted">
+                    <span>Fees</span>
+                    <span>Included</span>
+                  </div>
+                )
+              ) : (
+                <div className="co-line muted">
+                  <span>Service fee</span>
+                  <span>{fees ? formatMoney(fees, event.currency) : 'Free'}</span>
+                </div>
+              )}
+              {tax > 0 && (
+                <div className="co-line muted">
+                  <span>
+                    {finance.taxLabel} ({(finance.taxRateBps / 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%)
+                  </span>
+                  <span>{formatMoney(tax, event.currency)}</span>
+                </div>
+              )}
             </div>
             <div className="co-line co-line--total">
               <span>Total</span>
@@ -202,7 +235,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                   <div className="tier__info">
                     <div className="tier__name">{t.name}</div>
                     <div className="tier__price">{formatMoney(t.price, event.currency)}</div>
-                    {t.price > 0 && <div className="text-xs muted">+ {formatMoney(serviceFee(t.price), event.currency)} fee</div>}
+                    {t.price > 0 && finance.feePaidBy === 'buyer' && (
+                      <div className="text-xs muted">+ {formatMoney(ticketFee(t.price, finance), event.currency)} fee</div>
+                    )}
                     {t.description && <p className="text-sm muted">{t.description}</p>}
                     {rem === 0 ? (
                       <Badge>Sold out</Badge>
@@ -265,24 +300,39 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                   {(p) => <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
                 </Field>
               </div>
-              {total > 0 && (
+              {paymentsOff ? (
                 <Alert tone="warning">
                   <Icon name="shield" size={18} />
                   <span>
-                    <strong>Payments are simulated in this preview — no card is charged.</strong> Real card payments will be enabled before launch.
+                    <strong>Card payments are temporarily unavailable.</strong> Free tickets can still be reserved. Please try again soon.
                   </span>
                 </Alert>
+              ) : (
+                total > 0 && (
+                  <div className="co-secure">
+                    <Icon name="shield" size={18} />
+                    <span>
+                      You’ll pay on Stripe’s secure checkout. Cards, Apple Pay and Google Pay accepted. Your seats are held while you pay.
+                    </span>
+                  </div>
+                )
+              )}
+              {total > 0 && paymentsMode === 'test' && (
+                <p className="co-testmode" role="note">
+                  <strong>Test mode</strong> — use card <code>4242 4242 4242 4242</code>, any future date, any CVC. No real money moves.
+                </p>
               )}
               <p className="text-xs muted">
-                By placing this order you agree to the organizer’s refund policy and Starticks terms.
+                By placing this order you agree to the organizer’s refund policy and Starticks <Link to="/terms">terms</Link>.
               </p>
               <div className="co-actions">
                 <div className="co-actions__total">
                   <span className="text-xs muted">Total</span>
                   <strong>{total ? formatMoney(total, event.currency) : 'Free'}</strong>
                 </div>
-                <Button type="submit" size="lg" loading={busy}>
-                  {total ? 'Place order' : 'Register'}
+                <Button type="submit" size="lg" loading={busy} disabled={paymentsOff}>
+                  {total ? 'Continue to secure payment' : 'Register'}
+                  {total > 0 && !busy && <Icon name="arrowRight" size={18} />}
                 </Button>
               </div>
             </form>

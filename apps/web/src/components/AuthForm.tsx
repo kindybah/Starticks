@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import type { User } from '@starticks/shared';
 import { Alert, Button, Field, Input } from '@starticks/ui';
@@ -11,6 +12,8 @@ export function AuthForm({
   reason,
   onDone,
   onSignedUp,
+  next,
+  onLeave,
 }: {
   initialMode?: 'login' | 'signup';
   reason?: string;
@@ -18,7 +21,12 @@ export function AuthForm({
   onDone: (u: User) => void;
   /** Called as soon as the account exists, before verification (lets pages hold off redirecting). */
   onSignedUp?: () => void;
+  /** Where to land after a password reset (defaults to the current page). */
+  next?: string;
+  /** Called when the form links away (e.g. to reset a password), so a modal host can close. */
+  onLeave?: () => void;
 }) {
+  const loc = useLocation();
   const { login, signup, logout, verifyEmail, resendCode } = useAuth();
   const [pending, setPending] = useState<User | null>(null);
   const [mode, setMode] = useState(initialMode);
@@ -93,7 +101,11 @@ export function AuthForm({
           <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         )}
       </Field>
-      <Field label="Password" error={issues.password} hint={mode === 'signup' ? 'At least 8 characters' : undefined}>
+      <Field
+        label="Password"
+        error={issues.password}
+        hint={mode === 'signup' ? 'At least 8 characters' : undefined}
+      >
         {(p) => (
           <Input
             {...p}
@@ -105,6 +117,16 @@ export function AuthForm({
           />
         )}
       </Field>
+      {mode === 'login' && (
+        <p className="auth-forgot">
+          <Link
+            to={`/forgot-password?${new URLSearchParams({ ...(email ? { email } : {}), next: next ?? loc.pathname + loc.search })}`}
+            onClick={onLeave}
+          >
+            Forgot password?
+          </Link>
+        </p>
+      )}
       <Button type="submit" size="lg" block loading={busy}>
         {mode === 'login' ? 'Log in' : 'Create account'}
       </Button>

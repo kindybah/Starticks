@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { HeroBackdrop } from '../components/HeroBackdrop';
 import { Link } from 'react-router-dom';
 import { CATEGORIES, DEFAULT_SITE_SETTINGS } from '@starticks/shared';
 import { EmptyState, Icon, Select, buttonClass, useAsync } from '@starticks/ui';
 import { api, ORGANIZER_URL } from '../api';
 import { EventGrid } from '../components/EventCard';
+import { HeroCarousel } from '../components/HeroCarousel';
+import { useSite } from '../site';
 import { SearchBar } from '../components/Header';
 
 type Filter = { key: string; label: string; q: Record<string, string> };
@@ -36,7 +37,7 @@ function HeroTitle({ title, accent }: { title: string; accent: string }) {
 
 export function Home() {
   const cities = useAsync(() => api.cities(), []);
-  const site = useAsync(() => api.site(), []);
+  const site = useSite();
   const settings = site.data?.settings ?? DEFAULT_SITE_SETTINGS;
   const featured = site.data?.featured ?? [];
   const [city, setCity] = useState(() => {
@@ -62,9 +63,7 @@ export function Home() {
 
   return (
     <>
-      <section className="hero">
-        <HeroBackdrop />
-        <div className="hero__scrim" aria-hidden="true" />
+      <HeroCarousel settings={settings} featured={featured}>
         <div className="container hero__inner">
           <div className="hero__copy">
             <HeroTitle title={settings.hero.title} accent={settings.hero.accent} />
@@ -81,7 +80,7 @@ export function Home() {
             </div>
           </div>
         </div>
-      </section>
+      </HeroCarousel>
 
       <section className="container section">
         <div className="cats" role="list">

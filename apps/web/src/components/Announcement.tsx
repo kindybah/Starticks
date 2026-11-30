@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SiteSettings } from '@starticks/shared';
 import { Icon } from '@starticks/ui';
-import { api } from '../api';
+import { loadSite } from '../site';
 
 const KEY = 'starticks.announcement.dismissed';
 
@@ -17,7 +17,7 @@ export function Announcement() {
   });
 
   useEffect(() => {
-    api.site().then((r) => setA(r.settings.announcement), () => setA(null));
+    loadSite().then((r) => setA(r.settings.announcement), () => setA(null));
   }, []);
 
   if (!a?.enabled || !a.text || dismissed === a.text) return null;

@@ -10,6 +10,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/users', label: 'Users', icon: 'users' },
   { to: '/events', label: 'Events', icon: 'calendar' },
   { to: '/orders', label: 'Orders', icon: 'ticket' },
+  { to: '/finance', label: 'Finance', icon: 'dollar' },
   { to: '/content', label: 'Content', icon: 'edit' },
   { to: '/demo', label: 'Demo data', icon: 'spark' },
 ];
@@ -19,6 +20,9 @@ const TITLES: Record<string, string> = {
   '/users': 'Users',
   '/events': 'Events',
   '/orders': 'Orders',
+  '/finance': 'Finance',
+  '/finance/fees': 'Fees & tax',
+  '/finance/payouts': 'Payouts',
   '/content': 'Site content',
   '/demo': 'Demo data',
 };

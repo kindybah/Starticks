@@ -5,11 +5,8 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthForm } from '../components/AuthForm';
 import { EventGrid } from '../components/EventCard';
+import { safeNext } from '../lib';
 
-/** Only allow same-site relative redirects after login. */
-function safeNext(n: string | null) {
-  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/';
-}
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [params] = useSearchParams();
@@ -33,7 +30,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             </p>
           </>
         )}
-        <AuthForm key={mode} initialMode={mode} onSignedUp={() => setVerifying(true)} onDone={() => navigate(next, { replace: true })} />
+        <AuthForm key={mode} initialMode={mode} next={next} onSignedUp={() => setVerifying(true)} onDone={() => navigate(next, { replace: true })} />
       </div>
     </div>
   );

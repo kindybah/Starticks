@@ -1964,3 +1964,233 @@ code {
     margin-left: 36px;
   }
 }
+
+/* ---------- Payouts ---------- */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+.linkbtn:disabled {
+  color: var(--c-ink-3);
+  cursor: default;
+  text-decoration: none;
+}
+.linkbtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 4px;
+}
+.payouts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+@media (max-width: 1000px) {
+  .payouts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.connect {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px;
+  color: #fff;
+  background: radial-gradient(420px 240px at 100% 0%, rgb(0 217 197 / 0.35), transparent 60%),
+    radial-gradient(380px 240px at 0% 100%, rgb(255 195 44 / 0.3), transparent 60%), #000;
+  border-color: #000;
+}
+.connect h2 {
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.connect .muted {
+  color: rgb(255 255 255 / 0.75);
+}
+.connect__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--c-yellow);
+  color: #000;
+}
+.connect__icon--ok {
+  background: var(--c-success);
+  color: #fff;
+}
+.connect__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.connect__text .alert {
+  align-self: stretch;
+}
+.connect__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+.connect__secure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.connect--pending .connect__icon {
+  background: #fff;
+}
+.connect--pending .btn--primary {
+  background: #fff;
+  color: #000;
+}
+.connect--pending .btn--primary:hover:not(:disabled) {
+  background: var(--c-yellow);
+}
+.connect--active {
+  color: var(--c-ink);
+  background: linear-gradient(135deg, var(--c-success-soft), #fff 70%);
+  border-color: #bfe6d1;
+}
+.connect--active .muted {
+  color: var(--c-ink-3);
+}
+@media (max-width: 520px) {
+  .connect {
+    flex-direction: column;
+    padding: 22px;
+  }
+  .connect__actions .btn {
+    width: 100%;
+  }
+}
+.howpaid__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.howpaid__list li {
+  display: flex;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  color: var(--c-ink-2);
+  line-height: 1.5;
+}
+.howpaid__list li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.howpaid__list strong {
+  color: var(--c-ink);
+}
+.howpaid__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--c-surface-3);
+  color: #000;
+}
+.howpaid__eg {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--c-yellow-soft);
+  color: var(--c-ink-2);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- Forgot password ---------- */
+.auth__pw {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.auth__forgot {
+  align-self: flex-end;
+}
+.forgot {
+  --gap: 18px;
+}
+.forgot__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: var(--c-yellow);
+  color: #000;
+}
+.forgot__title {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.03em;
+}
+.forgot__email {
+  overflow-wrap: anywhere;
+  color: var(--c-ink);
+}
+.forgot__links {
+  font-size: var(--fs-sm);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.forgot__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  font-size: var(--fs-sm);
+  color: var(--c-ink-2);
+}
+.pwfield {
+  position: relative;
+}
+.pwfield .input {
+  padding-right: 48px;
+}
+.pwfield__toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-ink-3);
+  cursor: pointer;
+}
+.pwfield__toggle[aria-pressed='true'] {
+  color: #000;
+}
+.pwfield__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.howpaid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}

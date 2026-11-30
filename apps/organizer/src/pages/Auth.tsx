@@ -6,6 +6,7 @@ import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { resendCooldown } from '../lib';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
+import { ForgotPassword } from '../components/ForgotPassword';
 
 const PROPS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'spark', title: 'Sell tickets in minutes', body: 'A guided builder takes you from idea to a live event page in one sitting.' },
@@ -56,6 +57,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const signup = mode === 'signup';
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
@@ -86,6 +88,18 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         <div className="auth__top">
           <Logo product="Organizer" size={28} />
         </div>
+        {forgot && !signup ? (
+          <div className="auth__form">
+            <ForgotPassword
+              initialEmail={form.email}
+              onBack={() => setForgot(false)}
+              onSignedIn={(r) => {
+                setSession(r.token, r.user);
+                nav('/', { replace: true });
+              }}
+            />
+          </div>
+        ) : (
         <form className="auth__form stack" onSubmit={submit} noValidate>
           <div className="stack" style={{ '--gap': '8px' } as React.CSSProperties}>
             <h1 className="auth__title">{signup ? 'Create your organizer account' : 'Welcome back'}</h1>
@@ -105,11 +119,18 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           <Field label="Email" error={issues.email}>
             {(p) => <Input {...p} type="email" autoComplete="email" value={form.email} onChange={set('email')} />}
           </Field>
-          <Field label="Password" hint={signup ? 'At least 8 characters.' : undefined} error={issues.password}>
-            {(p) => (
-              <Input {...p} type="password" autoComplete={signup ? 'new-password' : 'current-password'} value={form.password} onChange={set('password')} />
+          <div className="auth__pw">
+            <Field label="Password" hint={signup ? 'At least 8 characters.' : undefined} error={issues.password}>
+              {(p) => (
+                <Input {...p} type="password" autoComplete={signup ? 'new-password' : 'current-password'} value={form.password} onChange={set('password')} />
+              )}
+            </Field>
+            {!signup && (
+              <button type="button" className="linkbtn text-sm auth__forgot" onClick={() => setForgot(true)}>
+                Forgot password?
+              </button>
             )}
-          </Field>
+          </div>
           <Button type="submit" size="lg" block loading={busy}>
             {signup ? 'Create account' : 'Log in'}
           </Button>
@@ -125,6 +146,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             )}
           </p>
         </form>
+        )}
         <p className="auth__foot text-xs muted">
           Looking for tickets? <a href={CUSTOMER_URL}>Browse events</a>
         </p>

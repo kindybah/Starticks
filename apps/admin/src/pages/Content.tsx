@@ -160,6 +160,9 @@ export function Content() {
         </div>
       </section>
 
+      {/* ---------------- Hero slideshow ---------------- */}
+      <HeroSlides draft={draft} set={set} issues={issues} events={all} eventsLoading={events.loading} />
+
       {/* ---------------- Announcement ---------------- */}
       <section className="card card--pad cms">
         <div className="cms__head row">
@@ -336,5 +339,204 @@ function AnnouncementBar({ a }: { a: Draft['announcement'] }) {
       <span>{a.text}</span>
       {a.linkLabel && <span className="annbar__link">{a.linkLabel} →</span>}
     </div>
+  );
+}
+
+const MAX_SLIDES = 8;
+type Slide = Draft['heroSlides'][number];
+
+function SlideThumb({ src, seed }: { src: string; seed: string }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+  if (!src || broken)
+    return (
+      <span className="slide__thumb slide__thumb--empty" aria-hidden="true">
+        <Icon name="image" size={20} />
+      </span>
+    );
+  return <img className="slide__thumb" src={src} alt="" onError={() => setBroken(true)} key={seed} />;
+}
+
+/** Background carousel behind the home-page headline. */
+function HeroSlides({
+  draft,
+  set,
+  issues,
+  events,
+  eventsLoading,
+}: {
+  draft: Draft;
+  set: (fn: (d: Draft) => void) => void;
+  issues: Record<string, string>;
+  events: PublicEvent[];
+  eventsLoading: boolean;
+}) {
+  const slides = draft.heroSlides;
+  const interval = draft.heroInterval;
+  const upcoming = events.filter((e) => Date.parse(e.endsAt) > Date.now());
+  const byId = new Map(events.map((e) => [e.id, e]));
+  // Empty list = the site rotates the featured events' covers; mirror that in the preview.
+  const fallback: Slide[] = useMemo(
+    () =>
+      [...draft.featuredEventIds.map((id) => byId.get(id)).filter(Boolean), ...events]
+        .filter((e, i, a): e is PublicEvent => !!e?.coverUrl && a.findIndex((x) => x?.id === e.id) === i)
+        .slice(0, 5)
+        .map((e) => ({ imageUrl: e.coverUrl!, eventId: e.id, caption: e.title })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draft.featuredEventIds, events],
+  );
+  const shown = slides.filter((s) => /^https?:\/\//.test(s.imageUrl));
+  const preview = shown.length ? shown : fallback;
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [broken, setBroken] = useState<Set<string>>(new Set());
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  useEffect(() => {
+    if (paused || reduced || preview.length < 2) return;
+    const t = setInterval(() => setActive((a) => (a + 1) % preview.length), interval * 1000);
+    return () => clearInterval(t);
+  }, [paused, reduced, preview.length, interval]);
+  const cur = active % Math.max(1, preview.length);
+
+  const update = (i: number, patch: Partial<Slide>) => set((d) => void Object.assign(d.heroSlides[i]!, patch));
+  const move = (i: number, dir: -1 | 1) =>
+    set((d) => {
+      const j = i + dir;
+      if (j < 0 || j >= d.heroSlides.length) return;
+      [d.heroSlides[i], d.heroSlides[j]] = [d.heroSlides[j]!, d.heroSlides[i]!];
+    });
+  const pickEvent = (i: number, id: string) => {
+    const e = byId.get(id);
+    set((d) => {
+      const s = d.heroSlides[i]!;
+      if (!id) delete s.eventId;
+      else s.eventId = id;
+      // Picking an event fills empty fields from it.
+      if (e?.coverUrl && !s.imageUrl) s.imageUrl = e.coverUrl;
+      if (e && !s.caption) s.caption = e.title.slice(0, 80);
+    });
+  };
+
+  return (
+    <section className="card card--pad cms">
+      <div className="cms__head row">
+        <div>
+          <h3>Hero slideshow</h3>
+          <p className="muted text-sm">
+            Background images that rotate behind the headline, up to {MAX_SLIDES}. Empty = rotate featured events’ covers.
+          </p>
+        </div>
+      </div>
+      {issues.heroSlides && <Alert tone="error">{issues.heroSlides}</Alert>}
+      <div className="cms__grid">
+        <div className="stack" style={{ '--gap': '14px' } as React.CSSProperties}>
+          <span className="cms__label">
+            Slides ({slides.length}/{MAX_SLIDES})
+          </span>
+          {slides.length === 0 && <div className="cms__empty">No custom slides. The home page rotates the covers of featured events.</div>}
+          <ol className="slides">
+            {slides.map((s, i) => (
+              <li key={i} className="slide">
+                <div className="slide__top">
+                  <span className="pinned__n">{i + 1}</span>
+                  <SlideThumb src={s.imageUrl} seed={`${i}`} />
+                  <strong className="slide__name">{s.caption || byId.get(s.eventId ?? '')?.title || `Slide ${i + 1}`}</strong>
+                  <div className="pinned__actions">
+                    <Button variant="ghost" size="sm" icon="chevronLeft" className="rot90" aria-label={`Move slide ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)} />
+                    <Button variant="ghost" size="sm" icon="chevronRight" className="rot90" aria-label={`Move slide ${i + 1} down`} disabled={i === slides.length - 1} onClick={() => move(i, 1)} />
+                    <Button variant="ghost" size="sm" icon="trash" aria-label={`Remove slide ${i + 1}`} onClick={() => set((d) => void d.heroSlides.splice(i, 1))} />
+                  </div>
+                </div>
+                <Field label="Image URL" error={issues[`heroSlides.${i}.imageUrl`]} hint="A wide photo, at least 1600 px across.">
+                  {(p) => <Input {...p} type="url" placeholder="https://…/photo.jpg" value={s.imageUrl} onChange={(e) => update(i, { imageUrl: e.target.value.trim() })} />}
+                </Field>
+                <div className="cms__row">
+                  <Field label="Links to event" optional error={issues[`heroSlides.${i}.eventId`]}>
+                    {(p) => (
+                      <Select {...p} value={s.eventId ?? ''} onChange={(e) => pickEvent(i, e.target.value)}>
+                        <option value="">No link</option>
+                        {s.eventId && !upcoming.some((e) => e.id === s.eventId) && <option value={s.eventId}>{byId.get(s.eventId)?.title ?? 'Event no longer on sale'}</option>}
+                        {upcoming.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.title}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </Field>
+                  <Field label="Caption" optional error={issues[`heroSlides.${i}.caption`]} hint={`${s.caption.length}/80`}>
+                    {(p) => <Input {...p} maxLength={80} value={s.caption} onChange={(e) => update(i, { caption: e.target.value })} />}
+                  </Field>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="row">
+            <Button variant="secondary" icon="plus" disabled={slides.length >= MAX_SLIDES} onClick={() => set((d) => void d.heroSlides.push({ imageUrl: '', caption: '' }))}>
+              Add slide
+            </Button>
+            {eventsLoading && <span className="muted text-sm">Loading events…</span>}
+          </div>
+          <Field label={`Time per slide: ${interval} s`} error={issues.heroInterval} hint="3 to 20 seconds. Motion is skipped for visitors who prefer reduced motion.">
+            {(p) => (
+              <input
+                {...p}
+                className="range"
+                type="range"
+                min={3}
+                max={20}
+                step={1}
+                value={interval}
+                aria-valuetext={`${interval} seconds`}
+                onChange={(e) => set((d) => void (d.heroInterval = Number(e.target.value)))}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="slides__preview">
+          <span className="cms__label">Live preview {shown.length ? '' : '(featured covers)'}</span>
+          <div className="slideshow" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+            {preview.map((s, i) => (
+              <img
+                key={`${s.imageUrl}-${i}`}
+                src={s.imageUrl}
+                alt=""
+                className={`slideshow__img ${i === cur ? 'is-on' : ''} ${broken.has(s.imageUrl) ? 'is-broken' : ''}`}
+                onError={() => setBroken((b) => new Set(b).add(s.imageUrl))}
+              />
+            ))}
+            <div className="slideshow__shade" />
+            <div className="slideshow__body">
+              <h1>
+                <Highlight title={draft.hero.title || 'Your headline'} accent={draft.hero.accent} />
+              </h1>
+              {preview[cur]?.caption && (
+                <span className="slideshow__caption">
+                  {preview[cur]!.caption}
+                  {preview[cur]!.eventId && <Icon name="arrowRight" size={14} />}
+                </span>
+              )}
+            </div>
+            {preview.length > 1 && (
+              <div className="slideshow__dots" role="tablist" aria-label="Preview slides">
+                {preview.map((_, i) => (
+                  <button key={i} role="tab" aria-selected={i === cur} aria-label={`Show slide ${i + 1}`} className={i === cur ? 'is-on' : ''} onClick={() => setActive(i)} />
+                ))}
+              </div>
+            )}
+            {preview.length === 0 && <div className="slideshow__none">Add an image URL to preview the slideshow.</div>}
+            {preview[cur] && broken.has(preview[cur]!.imageUrl) && (
+              <span className="slideshow__warn" role="status">
+                <Icon name="image" size={14} /> Slide {cur + 1}: image couldn’t load. Check the URL.
+              </span>
+            )}
+          </div>
+          <p className="muted text-xs" style={{ marginTop: 8 }}>
+            {preview.length > 1 ? `Cycles every ${interval} s. Hover to pause.` : 'Add another slide to see it rotate.'}
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
