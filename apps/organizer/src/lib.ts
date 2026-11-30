@@ -70,3 +70,14 @@ export function longDate(iso: string) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
+
+/**
+ * Dev only: the local API returns uploaded images as http://localhost:<api-port>/api/dev-uploads/…, which it serves
+ * with a same-origin resource policy, so the browser won't show them on the organizer's port. Show them through
+ * this app's /api proxy instead. Stored URLs are unchanged; production URLs pass straight through.
+ */
+export function displayUrl(url?: string): string | undefined {
+  if (!url || !import.meta.env.DEV) return url;
+  const m = /^https?:\/\/(?:localhost|127\.0\.0\.1):\d+(\/api\/dev-uploads\/.+)$/.exec(url);
+  return m ? m[1] : url;
+}

@@ -7,7 +7,7 @@ import { useAuth } from '../auth';
 import { usePageHeader } from '../components/Shell';
 import { UserAvatar } from '../components/bits';
 import { VerifiedSeal, useVerificationStatus } from '../components/verification';
-import { publicOrganizerUrl } from '../lib';
+import { displayUrl, publicOrganizerUrl } from '../lib';
 
 type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
 
@@ -266,7 +266,7 @@ function ImagePicker({ kind, label, hint, url, name, seed, error, onChange }: { 
   };
 
   let art: ReactNode;
-  if (kind === 'cover') art = <Cover src={url || undefined} alt="" seed={seed ?? name} ratio="8 / 3" />;
+  if (kind === 'cover') art = <Cover src={displayUrl(url) || undefined} alt="" seed={seed ?? name} ratio="8 / 3" />;
   else art = <UserAvatar name={name || '?'} url={url || undefined} size={kind === 'avatar' ? 88 : 96} square={kind === 'logo'} />;
 
   return (
@@ -307,7 +307,7 @@ function PreviewCard({ form, id, verified, followers, rating }: { form: OrgForm;
   ].filter(Boolean) as { icon: 'globe' | 'camera' | 'message' | 'spark' | 'users'; label: string }[];
   return (
     <div className="opreview">
-      <Cover src={form.coverUrl || undefined} alt="" seed={id} ratio="8 / 3" />
+      <Cover src={displayUrl(form.coverUrl) || undefined} alt="" seed={id} ratio="8 / 3" />
       <div className="opreview__body">
         <span className="opreview__logo">
           <UserAvatar name={form.organizerName || '?'} url={form.logoUrl || undefined} size={72} square />

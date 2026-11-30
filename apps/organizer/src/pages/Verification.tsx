@@ -595,7 +595,7 @@ function SaveStatus({ state, at }: { state: SaveState; at: Date | null }) {
   return (
     <span className={cx('savestatus text-xs', state === 'error' && 'is-error')} aria-live="polite">
       {state === 'saving' ? <span className="spinner" aria-hidden="true" /> : label && state !== 'error' ? <Icon name="check" size={14} /> : null}
-      <span className="hide-sm">{label}</span>
+      <span>{label}</span>
     </span>
   );
 }

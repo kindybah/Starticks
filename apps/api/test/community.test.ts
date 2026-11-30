@@ -301,3 +301,16 @@ describe('demo seed upgrade', () => {
     expect(page.organizer.rating.count).toBe(3);
   });
 });
+
+describe('verification input', () => {
+  it('requires an EIN unless the business is a sole proprietorship', async () => {
+    const org = await signup('ein@example.com', 'Solo');
+    const body = verificationBody(org.id) as any;
+    const noEin = { ...body, business: { ...body.business, ein: '' } };
+    const r = await call('POST', '/organizer/verification/submit', { token: org.token, body: noEin });
+    expect(r.status).toBe(400);
+    expect(r.json.issues['business.ein']).toBeTruthy();
+    const solo = { ...noEin, business: { ...noEin.business, entityType: 'sole_proprietor' } };
+    expect((await call('POST', '/organizer/verification/submit', { token: org.token, body: solo })).status).toBe(200);
+  });
+});

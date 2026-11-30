@@ -151,7 +151,16 @@ export function Shell() {
 
         <div className="main">
           <header className="topbar">
-            <Button className="topbar__menu" variant="ghost" icon="menu" aria-label="Open menu" onClick={() => setDrawer(true)} />
+            <span className="topbar__menuwrap">
+              <Button
+                className="topbar__menu"
+                variant="ghost"
+                icon="menu"
+                aria-label={unread > 0 ? `Open menu (${unread} unread support repl${unread === 1 ? 'y' : 'ies'})` : 'Open menu'}
+                onClick={() => setDrawer(true)}
+              />
+              {unread > 0 && <span className="topbar__menudot" aria-hidden="true" />}
+            </span>
             <div className="topbar__title">
               {header.back && (
                 <Link to={header.back.to} className="topbar__back">

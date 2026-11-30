@@ -2506,7 +2506,7 @@
 @media (max-width: 640px) {
   .chat {
     margin: -20px -16px -48px;
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - 78px);
     min-height: 420px;
     border-radius: 0;
     border-width: 0;
@@ -2537,4 +2537,26 @@
   gap: 4px;
   flex: 1;
   min-width: 220px;
+}
+
+.topbar__menuwrap {
+  position: relative;
+  display: inline-flex;
+}
+.topbar__menudot {
+  display: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c-danger);
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+@media (max-width: 1024px) {
+  .topbar__menudot {
+    display: block;
+  }
 }

@@ -220,6 +220,9 @@ export const VerificationInput = z.object({
   }),
   /** Confirms the information is accurate and the person is authorised to act for the business. */
   attest: z.literal(true, { message: 'Confirm the information is accurate' }),
+}).superRefine((v, ctx) => {
+  if (v.business.entityType !== 'sole_proprietor' && !v.business.ein)
+    ctx.addIssue({ code: 'custom', path: ['business', 'ein'], message: 'Enter the 9-digit EIN, e.g. 12-3456789' });
 });
 export type VerificationInput = z.infer<typeof VerificationInput>;
 

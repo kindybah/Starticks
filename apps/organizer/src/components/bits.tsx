@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Cover, Icon, type IconName } from '@starticks/ui';
 import { CATEGORIES, type PublicEvent } from '@starticks/shared';
-import { phaseOf } from '../lib';
+import { displayUrl, phaseOf } from '../lib';
 
 export function StatusBadge({ event }: { event: Pick<PublicEvent, 'status' | 'endsAt' | 'soldOut'> }) {
   const p = phaseOf(event);
@@ -116,5 +116,5 @@ export function UserAvatar({ name, url, size = 36, square }: { name: string; url
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
   if (!url || failed) return <span className={square ? 'uavatar-fb uavatar-fb--square' : 'uavatar-fb'}><Avatar name={name} size={size} /></span>;
-  return <img className={square ? 'uavatar uavatar--square' : 'uavatar'} src={url} alt="" width={size} height={size} style={{ width: size, height: size }} onError={() => setFailed(true)} />;
+  return <img className={square ? 'uavatar uavatar--square' : 'uavatar'} src={displayUrl(url)} alt="" width={size} height={size} style={{ width: size, height: size }} onError={() => setFailed(true)} />;
 }

@@ -538,7 +538,7 @@ export function SupportThreadPage() {
             rows={1}
             maxLength={5000}
             value={text}
-            placeholder={ticket.status === 'resolved' ? 'Write a message to reopen this request…' : 'Write a message…'}
+            placeholder={ticket.status === 'resolved' ? 'Reply to reopen this request…' : 'Write a message…'}
             onChange={(e) => {
               setText(e.target.value);
               if (e.target.value.trim()) sendTyping(id);
