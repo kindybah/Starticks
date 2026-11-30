@@ -104,6 +104,8 @@ export default function Scanner() {
   const org = useOrg();
   const [permission, requestPermission] = useCameraPermissions();
   const [title, setTitle] = useState('');
+  const titleRef = useRef(title);
+  titleRef.current = title;
   const [loadError, setLoadError] = useState<string>();
   const [counts, setCounts] = useState<Counts>(EMPTY);
   const [sheet, setSheet] = useState<Scan>();
@@ -148,23 +150,30 @@ export default function Scanner() {
     }
   }, [eventId, lostAccess]);
 
+  // The event name. Only "not yours to scan" locks the screen: a network blip mustn't stop the door, so retry instead.
+  const loadEvent = useCallback(async () => {
+    try {
+      setTitle((await api.organizer.event(eventId!)).title);
+      setLoadError(undefined);
+    } catch (e) {
+      if (lostAccess(e)) return;
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) setLoadError(e.status === 404 ? 'You can’t scan this event. Ask the account owner to add you to it.' : e.message);
+    }
+  }, [eventId, lostAccess]);
   useEffect(() => {
-    api.organizer
-      .event(eventId!)
-      .then((ev) => setTitle(ev.title))
-      .catch((e) => {
-        if (lostAccess(e)) return;
-        setLoadError(e instanceof ApiError && e.status === 404 ? 'You can’t scan this event. Ask the account owner to add you to it.' : e instanceof Error ? e.message : 'Couldn’t load the event.');
-      });
+    void loadEvent();
   }, [eventId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live counter: refresh while the scanner is open (other doors scan too).
   useEffect(() => {
     if (!focused) return;
     void loadCounts();
-    const t = setInterval(loadCounts, 15_000);
+    const t = setInterval(() => {
+      void loadCounts();
+      if (!titleRef.current) void loadEvent();
+    }, 15_000);
     return () => clearInterval(t);
-  }, [focused, loadCounts]);
+  }, [focused, loadCounts, loadEvent]);
 
   const check = useCallback(
     async (raw: string) => {
@@ -229,7 +238,7 @@ export default function Scanner() {
             {org.current ? `Check-in · ${org.current.orgName}` : 'Check-in'}
           </Text>
           <Text variant="bodyBold" color={colors.white} numberOfLines={1}>
-            {title || (loadError ? 'Event unavailable' : 'Loading event…')}
+            {title || (loadError ? 'Event unavailable' : 'Event check-in')}
           </Text>
         </View>
       </View>

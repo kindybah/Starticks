@@ -1194,3 +1194,28 @@
     width: 100%;
   }
 }
+.team > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.team .table-wrap {
+  position: relative;
+  max-width: 100%;
+}
+/* Keep the permission names visible while the role columns scroll on phones. */
+.matrix tbody th,
+.matrix thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--c-surface);
+}
+.matrix thead th:first-child {
+  background: var(--c-surface-2);
+}
+@media (max-width: 640px) {
+  .matrix tbody th {
+    white-space: normal;
+    min-width: 150px;
+  }
+}

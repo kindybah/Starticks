@@ -120,8 +120,8 @@ export function Toggle({ label, checked, onChange, hint }: { label: ReactNode; c
           </span>
         )}
       </span>
-      <button type="button" role="switch" aria-checked={checked} aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined} className="switch" onClick={() => onChange(!checked)}>
-        <span className="switch__knob" />
+      <button type="button" role="st-switch" aria-checked={checked} aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined} className="st-switch" onClick={() => onChange(!checked)}>
+        <span className="st-switch__knob" />
       </button>
     </div>
   );
@@ -268,7 +268,7 @@ export function ColorField({ label, value, onChange, error, swatches = BRAND_SWA
             onBlur={() => !HEX.test(text) && setText(value)}
           />
           {ED && (
-            <button type="button" className="iconbtn" onClick={pick} aria-label={`Pick ${label.toLowerCase()} colour from screen`} title="Eyedropper">
+            <button type="button" className="st-iconbtn" onClick={pick} aria-label={`Pick ${label.toLowerCase()} colour from screen`} title="Eyedropper">
               <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m14 7 3 3m-9.5 9.5L4 21l1.5-3.5L14.5 8.5l3 3-10 8Zm8.5-14.5a2.1 2.1 0 0 1 3 3L18 9l-3-3 1.5-1.5Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
               </svg>
