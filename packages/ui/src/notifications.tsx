@@ -20,7 +20,15 @@ export type NotificationKind =
   | 'event_cancelled'
   | 'admin_granted'
   | 'order_refunded'
-  | 'payout_sent';
+  | 'payout_sent'
+  | 'verification_submitted'
+  | 'organizer_verified'
+  | 'verification_rejected'
+  | 'new_event_followed'
+  | 'new_follower'
+  | 'new_rating'
+  | 'support_reply'
+  | 'support_ticket';
 
 export interface NotificationItem {
   id: string;
@@ -126,6 +134,14 @@ const KIND: Record<string, { icon: IconName; tone: 'teal' | 'yellow' | 'ink' | '
   admin_granted: { icon: 'shield', tone: 'ink' },
   order_refunded: { icon: 'arrowLeft', tone: 'teal' },
   payout_sent: { icon: 'dollar', tone: 'teal' },
+  verification_submitted: { icon: 'file', tone: 'ink' },
+  organizer_verified: { icon: 'verified', tone: 'teal' },
+  verification_rejected: { icon: 'shield', tone: 'danger' },
+  new_event_followed: { icon: 'spark', tone: 'yellow' },
+  new_follower: { icon: 'users', tone: 'teal' },
+  new_rating: { icon: 'star', tone: 'yellow' },
+  support_reply: { icon: 'message', tone: 'teal' },
+  support_ticket: { icon: 'help', tone: 'ink' },
 };
 
 /** "just now", "5 min ago", "3 h ago", "Yesterday", "Mon", "Dec 3". */
