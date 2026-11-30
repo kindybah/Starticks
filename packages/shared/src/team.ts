@@ -108,3 +108,29 @@ export const VoidPrintedInput = z.object({
   /** Codes to void; omit to void every unscanned ticket in the batch. */
   codes: z.array(z.string().min(4).max(40)).max(500).optional(),
 });
+
+/* ============================================================================ Door scan history */
+
+export type ScanResult = 'valid' | 'duplicate' | 'invalid' | 'wrong_event';
+
+/** One door scan attempt, kept for the event's scan history (like a box-office audit log). */
+export interface ScanRecord {
+  id: string;
+  eventId: string;
+  /** The code as scanned (normalised). */
+  code: string;
+  result: ScanResult;
+  /** Why an invalid scan failed: not_found, unpaid, refunded, voided, other_organizer, other_event. */
+  reason?: string;
+  message?: string;
+  holderName?: string;
+  tierName?: string;
+  orderId?: string;
+  physical?: boolean;
+  serial?: number;
+  /** Duplicates: when the ticket was first admitted. */
+  firstCheckedInAt?: string;
+  scannedAt: string;
+  /** Email of the team member (or owner) who scanned. */
+  scannedBy: string;
+}

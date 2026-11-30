@@ -55,6 +55,7 @@ import {
   type OrganizerStats,
   type PublicEvent,
   type Ticket,
+  type ScanRecord,
   type TicketTier,
   type User,
   profileCompletion,
@@ -1144,26 +1145,72 @@ export function createApp({
     const u = requireOrganizer(c);
     const input = parse(CheckInInput, await body(c));
     const code = input.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const actor = orgCtx(c)?.actor;
+    const scope = orgCtx(c)?.eventIds;
+    const at = now().toISOString();
+    const by = actor?.email ?? u.email;
+    /** Every attempt goes into the event's scan history (best effort: never blocks the door). */
+    const log = (eventId: string | undefined, r: Omit<ScanRecord, 'id' | 'eventId' | 'code' | 'scannedAt' | 'scannedBy'>, t?: Ticket | null) => {
+      if (!eventId) return Promise.resolve();
+      const rec: ScanRecord = {
+        id: newId(),
+        eventId,
+        code,
+        scannedAt: at,
+        scannedBy: by,
+        ...(t ? { holderName: t.holderName, tierName: t.tierName, orderId: t.orderId, physical: t.physical, serial: t.serial } : {}),
+        ...r,
+      };
+      return store.putScan(rec).catch((err) => console.error('scan log failed', err));
+    };
+    // Only log against an event this account (and this team member) may scan.
+    const scannable = async (eventId?: string) => {
+      if (!eventId || (scope && !scope.includes(eventId))) return undefined;
+      const ev = await store.getEvent(eventId);
+      return ev && ev.organizerId === u.id ? ev.id : undefined;
+    };
     const t = await store.getTicket(code);
     const e = t ? await store.getEvent(t.eventId) : null;
-    if (!t || !e || e.organizerId !== u.id) throw await explainMissingTicket(code, u.id, t ? e : null);
-    const scope = orgCtx(c)?.eventIds;
+    if (!t || !e || e.organizerId !== u.id) {
+      const err = await explainMissingTicket(code, u.id, t ? e : null);
+      await log(await scannable(input.eventId), { result: 'invalid', reason: err.issues?.code ?? 'not_found', message: err.message });
+      throw err;
+    }
     if (scope && !scope.includes(e.id)) throw new ApiError(403, 'This ticket is for an event you’re not scanning', { event: 'other_event' });
-    if (input.eventId && input.eventId !== e.id) throw new ApiError(400, `This ticket is for "${e.title}"`, { event: 'other_event' });
-    if (t.checkedInAt)
-      return c.json({ error: 'Already checked in', ticket: t, event: { id: e.id, title: e.title } }, 409);
+    if (input.eventId && input.eventId !== e.id) {
+      await log(await scannable(input.eventId), { result: 'wrong_event', reason: 'other_event', message: `This ticket is for "${e.title}"` }, t);
+      throw new ApiError(400, `This ticket is for "${e.title}"`, { event: 'other_event' });
+    }
+    const duplicate = async (ticket: Ticket | null) => {
+      await log(e.id, { result: 'duplicate', message: 'Already checked in', firstCheckedInAt: ticket?.checkedInAt }, ticket);
+      return c.json({ error: 'Already checked in', ticket, event: { id: e.id, title: e.title } }, 409);
+    };
+    if (t.checkedInAt) return duplicate(t);
     try {
-      const actor = orgCtx(c)?.actor;
-      const ticket = await store.checkIn(code, now().toISOString(), actor?.email ?? u.email);
+      const ticket = await store.checkIn(code, at, by);
+      await log(e.id, { result: 'valid' }, ticket);
       const order = (await store.listEventOrders(e.id)).find((o) => o.id === ticket.orderId);
       // Physical tickets belong to the organizer's own print order: nobody to notify.
       if (order && !ticket.physical) await notify(order.userId, 'ticket_checked_in', 'Checked in ✓', `Enjoy ${e.title}! ${ticket.holderName}'s ${ticket.tierName} ticket was scanned.`, '/tickets');
       return c.json({ ticket, event: { id: e.id, title: e.title } });
     } catch (err) {
-      if (err instanceof ConflictError)
-        return c.json({ error: 'Already checked in', ticket: await store.getTicket(code), event: { id: e.id, title: e.title } }, 409);
+      if (err instanceof ConflictError) return duplicate(await store.getTicket(code));
       throw err;
     }
+  });
+
+  /** Scan history for an event, newest first, with running totals. */
+  app.get('/organizer/checkin/history', async (c) => {
+    const u = requireOrganizer(c);
+    const eventId = c.req.query('eventId') ?? '';
+    const scope = orgCtx(c)?.eventIds;
+    const e = await store.getEvent(eventId);
+    if (!e || e.organizerId !== u.id || (scope && !scope.includes(e.id))) throw new ApiError(404, 'Event not found');
+    const limit = Math.min(Math.max(Number(c.req.query('limit')) || 100, 1), 500);
+    const scans = await store.listScans(e.id, limit);
+    const tickets = (await store.listEventTickets(e.id));
+    const admitted = tickets.filter((t) => t.checkedInAt).length;
+    return c.json({ event: { id: e.id, title: e.title }, scans, totals: { admitted, total: tickets.length, physicalAdmitted: tickets.filter((t) => t.checkedInAt && t.physical).length } });
   });
 
   app.post('/organizer/uploads', async (c) => {

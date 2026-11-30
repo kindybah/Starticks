@@ -1,4 +1,5 @@
 import type {
+  ScanRecord,
   AdminEventPatch,
   AdminEventRow,
   AdminOrder,
@@ -534,6 +535,9 @@ export function createClient(opts: {
       attendees: (id: string) => request<Attendee[]>('GET', `/organizer/events/${id}/attendees`),
       stats: () => request<OrganizerStats>('GET', '/organizer/stats'),
       checkIn: (code: string, eventId?: string) => request<CheckInResult>('POST', '/organizer/checkin', { code, eventId }),
+      /** Door scan history for an event (newest first) with admitted totals. */
+      scanHistory: (eventId: string, limit = 200) =>
+        request<{ event: { id: string; title: string }; scans: ScanRecord[]; totals: { admitted: number; total: number; physicalAdmitted: number } }>('GET', `/organizer/checkin/history?eventId=${encodeURIComponent(eventId)}&limit=${limit}`),
       /** Gets a presigned target and uploads the file straight to storage. Returns the public URL. */
       async uploadImage(file: File): Promise<string> {
         const target = await request<UploadTarget>('POST', '/organizer/uploads', { contentType: file.type });

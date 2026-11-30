@@ -1,5 +1,5 @@
 import { normalizeTemplate } from '@starticks/shared';
-import type { TeamMember } from '@starticks/shared';
+import type { ScanRecord, TeamMember } from '@starticks/shared';
 import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
@@ -369,5 +369,13 @@ export class MemoryStore implements Store {
   }
   async listUserMemberships(userId: string) {
     return [...this.team.values()].filter((m) => m.userId === userId && m.status === 'active').map(clone);
+  }
+
+  private scans: ScanRecord[] = [];
+  async putScan(r: ScanRecord) {
+    this.scans.push(clone(r));
+  }
+  async listScans(eventId: string, limit: number) {
+    return this.scans.filter((r) => r.eventId === eventId).reverse().sort((a, b) => b.scannedAt.localeCompare(a.scannedAt)).slice(0, limit).map(clone);
   }
 }

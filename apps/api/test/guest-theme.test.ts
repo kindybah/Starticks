@@ -117,7 +117,17 @@ describe('door scanning diagnostics and held seats', () => {
     const wrongAccount = await call('POST', '/organizer/checkin', { token: other.token, body: { code: realCode } });
     expect(wrongAccount.json.issues.code).toBe('other_organizer');
     expect((await call('POST', '/organizer/checkin', { token: org.token, body: { code: 'ZZZZZZZZZZ' } })).json.issues.code).toBe('not_found');
-    expect((await call('POST', '/organizer/checkin', { token: org.token, body: { code: realCode } })).status).toBe(200);
+    expect((await call('POST', '/organizer/checkin', { token: org.token, body: { code: realCode, eventId: e.id } })).status).toBe(200);
+    expect((await call('POST', '/organizer/checkin', { token: org.token, body: { code: realCode, eventId: e.id } })).status).toBe(409);
+    await call('POST', '/organizer/checkin', { token: org.token, body: { code: 'NOPE12345', eventId: e.id } });
+
+    // Scan history: newest first, every attempt with who scanned and the result.
+    const h = (await call('GET', `/organizer/checkin/history?eventId=${e.id}`, { token: org.token })).json;
+    expect(h.scans.map((s: any) => s.result)).toEqual(['invalid', 'duplicate', 'valid']);
+    expect(h.scans[1]).toMatchObject({ code: realCode, holderName: 'Guest Person', firstCheckedInAt: expect.any(String), scannedBy: 'org@example.com' });
+    expect(h.scans[0].reason).toBe('not_found');
+    expect(h.totals).toMatchObject({ admitted: 1, total: 1 });
+    expect((await call('GET', `/organizer/checkin/history?eventId=${e.id}`, { token: other.token })).status).toBe(404);
   });
 });
 

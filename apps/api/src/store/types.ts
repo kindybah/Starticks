@@ -17,6 +17,7 @@ import type {
   UserRole,
   VerificationStatus,
 } from '@starticks/shared';
+import type { ScanRecord } from '@starticks/shared';
 
 export interface StoredUser extends UserProfile {
   id: string;
@@ -192,6 +193,11 @@ export interface Store {
   deleteTeamMember(orgId: string, id: string): Promise<void>;
   /** Active memberships of a user (orgs they can act for). */
   listUserMemberships(userId: string): Promise<TeamMember[]>;
+
+  // ----- Door scan history -----
+  putScan(r: ScanRecord): Promise<void>;
+  /** Newest first. */
+  listScans(eventId: string, limit: number): Promise<ScanRecord[]>;
 
   /** Small key/value records (e.g. the demo-seed marker). */
   getMeta<T>(key: string): Promise<T | null>;

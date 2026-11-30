@@ -13,7 +13,7 @@ import {
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 import { normalizeTemplate } from '@starticks/shared';
-import type { TeamMember } from '@starticks/shared';
+import type { ScanRecord, TeamMember } from '@starticks/shared';
 import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
@@ -785,5 +785,21 @@ export class DynamoStore implements Store {
   async listUserMemberships(userId: string) {
     const items = await this.queryAll<Record<string, unknown>>({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :pk', ExpressionAttributeValues: { ':pk': `MEMBERUSER#${userId}` } });
     return items.map((i) => DynamoStore.strip<TeamMember>(i)!).filter((m) => m.status === 'active');
+  }
+
+  // ---------------- Door scan history ----------------
+  async putScan(r: ScanRecord) {
+    // Kept for a year after the scan.
+    const ttl = Math.floor(Date.parse(r.scannedAt) / 1000) + 365 * 86_400;
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { PK: `SCANS#${r.eventId}`, SK: `SCAN#${r.scannedAt}#${r.id}`, type: 'scan', ttl, ...r } }));
+  }
+  async listScans(eventId: string, limit: number) {
+    const r = await this.db.send(
+      new QueryCommand({ TableName: this.table, KeyConditionExpression: 'PK = :pk AND begins_with(SK, :s)', ExpressionAttributeValues: { ':pk': `SCANS#${eventId}`, ':s': 'SCAN#' }, ScanIndexForward: false, Limit: limit }),
+    );
+    return (r.Items ?? []).map((i) => {
+      const { ttl: _ttl, ...rest } = DynamoStore.strip<ScanRecord & { ttl?: number }>(i)!;
+      return rest as ScanRecord;
+    });
   }
 }
