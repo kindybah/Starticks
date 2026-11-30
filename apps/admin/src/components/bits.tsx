@@ -165,3 +165,20 @@ export function StarIcon({ filled, size = 18 }: { filled?: boolean; size?: numbe
     </svg>
   );
 }
+
+const VERIFICATION_BADGE: Record<string, { tone?: 'brand' | 'success' | 'warning' | 'danger'; label: string }> = {
+  approved: { tone: 'success', label: 'Verified' },
+  pending: { tone: 'warning', label: 'Pending review' },
+  rejected: { tone: 'danger', label: 'Rejected' },
+  unverified: { label: 'Not verified' },
+};
+
+/** Organizer verification status (approved / pending / rejected / unverified). */
+export function VerificationBadge({ status }: { status?: string }) {
+  const b = VERIFICATION_BADGE[status ?? 'unverified'] ?? VERIFICATION_BADGE.unverified!;
+  return (
+    <Badge tone={b.tone} dot>
+      {b.label}
+    </Badge>
+  );
+}

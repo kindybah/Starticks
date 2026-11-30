@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { AdminUser } from '@starticks/shared';
 import { Avatar, Badge, Button, EmptyState, Icon, Tabs, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
-import { PageHead, SearchBox, TableSkeleton, useConfirm } from '../components/bits';
+import { PageHead, SearchBox, TableSkeleton, VerificationBadge, useConfirm } from '../components/bits';
 import { shortDate } from '../lib';
 
 type Filter = 'all' | 'organizers' | 'admins' | 'suspended' | 'demo';
@@ -109,7 +109,22 @@ export function Users() {
                         {u.isDemo && <Badge tone="warning">Demo</Badge>}
                       </span>
                     </td>
-                    <td>{u.organizerName ?? <span className="muted">—</span>}</td>
+                    <td>
+                      {u.organizerName ? (
+                        <div className="cell-org">
+                          <span>{u.organizerName}</span>
+                          {u.organizerVerification && u.organizerVerification !== 'unverified' ? (
+                            <Link to={`/verifications/${u.id}`} className="badgelink" aria-label={`Verification for ${u.organizerName}`}>
+                              <VerificationBadge status={u.organizerVerification} />
+                            </Link>
+                          ) : (
+                            <VerificationBadge status="unverified" />
+                          )}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
                     <td className="num">{u.eventsCount}</td>
                     <td className="nowrap">{shortDate(u.createdAt)}</td>
                     <td>

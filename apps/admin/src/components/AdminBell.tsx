@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationBell, useNotifications, type NotificationItem } from '@starticks/ui/notifications';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
+import { useLive } from '../live';
 
 const ORGANIZER_URL = (import.meta.env.VITE_ORGANIZER_URL ?? 'http://localhost:5174').replace(/\/$/, '');
 const APP_URL: Record<string, string> = { web: CUSTOMER_URL, organizer: ORGANIZER_URL };
@@ -16,6 +18,10 @@ export function AdminBell() {
     load: (limit) => api.notifications(limit),
     markRead: (ids) => api.markNotificationsRead(ids),
   });
+  // Realtime: a pushed `notification` means the list changed; refresh the bell right away.
+  const { subscribe } = useLive();
+  const refresh = n.refresh;
+  useEffect(() => subscribe((e) => e.type === 'notification' && void refresh()), [subscribe, refresh]);
   const open = (item: NotificationItem) => {
     if (!item.readAt) void n.markOne(item.id);
     const link = item.link;

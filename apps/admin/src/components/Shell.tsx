@@ -4,15 +4,35 @@ import { Avatar, Badge, Icon, Logo, type IconName } from '@starticks/ui';
 import { CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { AdminBell } from './AdminBell';
+import { useLive } from '../live';
 
-const NAV: { to: string; label: string; icon: IconName }[] = [
-  { to: '/', label: 'Overview', icon: 'home' },
-  { to: '/users', label: 'Users', icon: 'users' },
-  { to: '/events', label: 'Events', icon: 'calendar' },
-  { to: '/orders', label: 'Orders', icon: 'ticket' },
-  { to: '/finance', label: 'Finance', icon: 'dollar' },
-  { to: '/content', label: 'Content', icon: 'edit' },
-  { to: '/demo', label: 'Demo data', icon: 'spark' },
+type NavItem = { to: string; label: string; icon: IconName; badge?: 'verifications' | 'support' };
+const NAV: { label?: string; items: NavItem[] }[] = [
+  {
+    items: [
+      { to: '/', label: 'Overview', icon: 'home' },
+      { to: '/users', label: 'Users', icon: 'users' },
+      { to: '/events', label: 'Events', icon: 'calendar' },
+      { to: '/orders', label: 'Orders', icon: 'ticket' },
+      { to: '/finance', label: 'Finance', icon: 'dollar' },
+    ],
+  },
+  {
+    label: 'Trust & support',
+    items: [
+      { to: '/verifications', label: 'Verifications', icon: 'verified', badge: 'verifications' },
+      { to: '/support', label: 'Support', icon: 'message', badge: 'support' },
+      { to: '/reviews', label: 'Reviews', icon: 'star' },
+    ],
+  },
+  {
+    label: 'Site',
+    items: [
+      { to: '/content', label: 'Content', icon: 'edit' },
+      { to: '/help-center', label: 'Help centre', icon: 'help' },
+      { to: '/demo', label: 'Demo data', icon: 'spark' },
+    ],
+  },
 ];
 
 const TITLES: Record<string, string> = {
@@ -25,7 +45,21 @@ const TITLES: Record<string, string> = {
   '/finance/payouts': 'Payouts',
   '/content': 'Site content',
   '/demo': 'Demo data',
+  '/verifications': 'Verifications',
+  '/support': 'Support',
+  '/reviews': 'Reviews',
+  '/help-center': 'Help centre',
+  '/help-center/replies': 'Saved replies',
+  '/help-center/new': 'New article',
 };
+
+function titleFor(path: string) {
+  if (TITLES[path]) return TITLES[path];
+  if (path.startsWith('/verifications/')) return 'Review verification';
+  if (path.startsWith('/support/')) return 'Support';
+  if (path.startsWith('/help-center/')) return 'Edit article';
+  return 'Admin';
+}
 
 export function Shell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -35,6 +69,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
+  const live = useLive();
+  const badges = {
+    verifications: live.pendingVerifications?.length ?? 0,
+    support: (live.tickets ?? []).filter((t) => t.unreadByAgent > 0).length,
+  };
+  const badgeLabel = { verifications: 'pending', support: 'unread' };
+  const flush = loc.pathname === '/support' || loc.pathname.startsWith('/support/');
 
   useEffect(() => setDrawer(false), [loc.pathname]);
   useEffect(() => {
@@ -59,11 +100,25 @@ export function Shell({ children }: { children: ReactNode }) {
           <Logo product="Admin" size={28} onDark />
         </div>
         <nav className="side__nav">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} className="side__link">
-              <Icon name={n.icon} size={18} />
-              {n.label}
-            </NavLink>
+          {NAV.map((g, i) => (
+            <div key={i} className="side__group">
+              {g.label && <div className="side__label">{g.label}</div>}
+              {g.items.map((n) => {
+                const count = n.badge ? badges[n.badge] : 0;
+                return (
+                  <NavLink key={n.to} to={n.to} end={n.to === '/'} className="side__link">
+                    <Icon name={n.icon} size={18} />
+                    <span className="side__text">{n.label}</span>
+                    {n.badge && count > 0 && (
+                      <span className={`side__badge side__badge--${n.badge}`}>
+                        {count}
+                        <span className="sr-only"> {badgeLabel[n.badge]}</span>
+                      </span>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
           ))}
         </nav>
         <div className="side__foot">
@@ -82,7 +137,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <button className="btn btn--ghost btn--icon topbar__menu" aria-label="Open menu" onClick={() => setDrawer(true)}>
             <Icon name="menu" />
           </button>
-          <h1 className="topbar__title">{TITLES[loc.pathname] ?? 'Admin'}</h1>
+          <h1 className="topbar__title">{titleFor(loc.pathname)}</h1>
           <form className="topbar__search" onSubmit={search} role="search">
             <Icon name="search" size={18} />
             <label className="sr-only" htmlFor="global-search">
@@ -117,7 +172,7 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <main className="page">{children}</main>
+        <main className={`page ${flush ? 'page--flush' : ''}`}>{children}</main>
       </div>
     </div>
   );

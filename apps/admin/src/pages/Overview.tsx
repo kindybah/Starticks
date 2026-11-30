@@ -4,10 +4,12 @@ import { api, errorMessage } from '../api';
 import { ActivityChart } from '../components/Chart';
 import { Kpi, PageHead } from '../components/bits';
 import { useAuth } from '../auth';
-import { money } from '../lib';
+import { ago, money } from '../lib';
+import { useLive } from '../live';
 
 export function Overview() {
   const { user } = useAuth();
+  const live = useLive();
   const { data: s, error, loading, reload } = useAsync(() => api.admin.stats(), []);
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -41,6 +43,8 @@ export function Overview() {
           </span>
         </Alert>
       )}
+
+      <AttentionCards live={live} />
 
       <div className="kpis">
         {!s ? (
@@ -156,6 +160,44 @@ export function Overview() {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
+  const pending = live.pendingVerifications;
+  const open = live.tickets?.filter((t) => t.status === 'open');
+  const oldestPending = pending?.map((v) => v.submittedAt ?? v.updatedAt).sort()[0];
+  const unread = open?.filter((t) => t.unreadByAgent > 0).length ?? 0;
+  const urgent = open?.filter((t) => t.priority === 'urgent' || t.priority === 'high').length ?? 0;
+  return (
+    <div className="attn">
+      <Link to="/verifications" className="attn__card card">
+        <span className="kpi__icon kpi__icon--yellow">
+          <Icon name="verified" size={18} />
+        </span>
+        <span className="attn__text">
+          <span className="kpi__label">Organizers awaiting verification</span>
+          <span className="attn__value">{pending ? pending.length : <Skeleton h={28} w={40} />}</span>
+          <span className="kpi__hint">{!pending ? '\u00a0' : pending.length ? `Oldest submitted ${ago(oldestPending)}` : 'All caught up'}</span>
+        </span>
+        <span className="attn__go">
+          Review queue <Icon name="arrowRight" size={16} />
+        </span>
+      </Link>
+      <Link to="/support" className="attn__card card">
+        <span className="kpi__icon kpi__icon--teal">
+          <Icon name="message" size={18} />
+        </span>
+        <span className="attn__text">
+          <span className="kpi__label">Open support requests</span>
+          <span className="attn__value">{open ? open.length : <Skeleton h={28} w={40} />}</span>
+          <span className="kpi__hint">{!open ? '\u00a0' : open.length ? `${unread} unread · ${urgent} high priority` : 'Inbox zero'}</span>
+        </span>
+        <span className="attn__go">
+          Open inbox <Icon name="arrowRight" size={16} />
+        </span>
+      </Link>
     </div>
   );
 }

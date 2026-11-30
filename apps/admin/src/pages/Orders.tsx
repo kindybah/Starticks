@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { AdminOrder, Order } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Field, Modal, Tabs, Textarea, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
@@ -118,7 +119,10 @@ function RefundModal({ order, onClose, onDone }: { order: AdminOrder; onClose: (
 
 export function Orders() {
   const toast = useToast();
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  // Deep links from elsewhere in the console (e.g. a support request's recent orders) prefill the search.
+  useEffect(() => setQ(params.get('q') ?? ''), [params]);
   const [filter, setFilter] = useState<Filter>('all');
   const [refunding, setRefunding] = useState<AdminOrder | null>(null);
   const { data, error, loading, reload, setData } = useAsync(() => api.admin.orders(500), []);
