@@ -636,12 +636,15 @@ export function registerAds(app: Hono<Env>, d: AdRouteDeps) {
           cur.metaObjects = { ...cur.metaObjects, imageHash: undefined, creativeId: undefined, ads: {}, retiredAds: [...(cur.metaObjects.retiredAds ?? []), ...Object.values(cur.metaObjects.ads).filter((x): x is string => !!x)] };
           for (const st of cur.channels) if (st.enabled && isMetaChannel(st.channel) && !['ended', 'paused', 'pause_requested'].includes(st.status)) ads.setChannel(cur, st.channel, { status: 'provisioning' });
         }
+      } else if (cur.liveCreativeId) {
+        // A newer version was rejected: channels waiting on it go back to their previous rejected state with the reason.
+        for (const st of cur.channels) if (st.enabled && st.reason === 'New version submitted for review') ads.setChannel(cur, st.channel, { status: 'rejected', reason: input.reason, action: 'Edit the creative and submit a new version.' });
       } else if (!cur.liveCreativeId) {
         for (const st of cur.channels) if (st.enabled) ads.setChannel(cur, st.channel, { status: 'rejected', reason: input.reason, action: 'Edit the creative and submit a new version.' });
         cur.status = 'rejected';
       }
     });
-    await ads.audit(u.email, 'moderation', `creative.${input.decision}`, `${camp.id}/${v.id}`, { review: v.review }, { review: input.decision, reason: input.decision === 'reject' ? input.reason : undefined });
+    await ads.audit(u.email, 'moderation', `creative.${input.decision}`, `${camp.id}/${v.id}`, { review: v.review }, { review: input.decision }, input.decision === 'reject' ? input.reason : undefined);
     await ads.activity(next, u.email, 'review', input.decision === 'approve' ? `Creative version ${v.version} approved by Starticks` : `Creative version ${v.version} needs changes: ${input.reason}`);
     if (input.decision === 'approve') {
       await ads.afterApproval(next);

@@ -802,7 +802,8 @@ export class AdsEngine {
   }
 
   async resume(c: AdCampaign, actor: string) {
-    if (c.status !== 'paused') throw new ApiError(400, 'Only paused campaigns can be resumed');
+    // Also covers channels paused while the campaign stayed active (e.g. after a kill switch was released).
+    if (c.status !== 'paused' && !c.channels.some((x) => x.enabled && x.status === 'paused')) throw new ApiError(400, 'Nothing is paused');
     const controls = await this.controls();
     const ev = await this.event(c);
     const next = await this.mutate(c.id, async (cur) => {

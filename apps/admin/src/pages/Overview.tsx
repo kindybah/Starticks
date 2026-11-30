@@ -170,6 +170,7 @@ function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
   const oldestPending = pending?.map((v) => v.submittedAt ?? v.updatedAt).sort()[0];
   const unread = open?.filter((t) => t.unreadByAgent > 0).length ?? 0;
   const urgent = open?.filter((t) => t.priority === 'urgent' || t.priority === 'high').length ?? 0;
+  const ads = live.adsAttention;
   return (
     <div className="attn">
       <Link to="/verifications" className="attn__card card">
@@ -196,6 +197,32 @@ function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
         </span>
         <span className="attn__go">
           Open inbox <Icon name="arrowRight" size={16} />
+        </span>
+      </Link>
+      <Link to="/ads/moderation" className="attn__card card">
+        <span className="kpi__icon kpi__icon--yellow">
+          <Icon name="image" size={18} />
+        </span>
+        <span className="attn__text">
+          <span className="kpi__label">Ads awaiting review</span>
+          <span className="attn__value">{ads ? ads.review : <Skeleton h={28} w={40} />}</span>
+          <span className="kpi__hint">{!ads ? '\u00a0' : ads.review ? 'Paid campaigns with a new creative version' : 'All caught up'}</span>
+        </span>
+        <span className="attn__go">
+          Review creatives <Icon name="arrowRight" size={16} />
+        </span>
+      </Link>
+      <Link to="/ads/settlements" className="attn__card card">
+        <span className="kpi__icon kpi__icon--teal">
+          <Icon name="clock" size={18} />
+        </span>
+        <span className="attn__text">
+          <span className="kpi__label">Pending settlements</span>
+          <span className="attn__value">{ads ? ads.settlements : <Skeleton h={28} w={40} />}</span>
+          <span className="kpi__hint">{!ads ? '\u00a0' : ads.settlements ? 'Ended campaigns with unused media to settle' : 'Nothing waiting'}</span>
+        </span>
+        <span className="attn__go">
+          Open settlements <Icon name="arrowRight" size={16} />
         </span>
       </Link>
     </div>

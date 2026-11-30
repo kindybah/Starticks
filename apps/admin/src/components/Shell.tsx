@@ -6,7 +6,7 @@ import { useAuth } from '../auth';
 import { AdminBell } from './AdminBell';
 import { useLive } from '../live';
 
-type NavItem = { to: string; label: string; icon: IconName; badge?: 'verifications' | 'support' };
+type NavItem = { to: string; label: string; icon: IconName; badge?: 'verifications' | 'support' | 'ads'; match?: (path: string) => boolean };
 const NAV: { label?: string; items: NavItem[] }[] = [
   {
     items: [
@@ -23,6 +23,14 @@ const NAV: { label?: string; items: NavItem[] }[] = [
       { to: '/verifications', label: 'Verifications', icon: 'verified', badge: 'verifications' },
       { to: '/support', label: 'Support', icon: 'message', badge: 'support' },
       { to: '/reviews', label: 'Reviews', icon: 'star' },
+    ],
+  },
+  {
+    label: 'Ads',
+    items: [
+      { to: '/ads', label: 'Ads overview', icon: 'chart', match: (p) => p.startsWith('/ads') && !p.startsWith('/ads/campaigns') && !p.startsWith('/ads/moderation') },
+      { to: '/ads/campaigns', label: 'Ad campaigns', icon: 'list' },
+      { to: '/ads/moderation', label: 'Creative review', icon: 'image', badge: 'ads' },
     ],
   },
   {
@@ -51,6 +59,17 @@ const TITLES: Record<string, string> = {
   '/help-center': 'Help centre',
   '/help-center/replies': 'Saved replies',
   '/help-center/new': 'New article',
+  '/ads': 'Ads',
+  '/ads/campaigns': 'Ad campaigns',
+  '/ads/moderation': 'Creative review',
+  '/ads/packages': 'Ad packages',
+  '/ads/packages/new': 'New package',
+  '/ads/placements': 'Ad placements',
+  '/ads/spend': 'Spend reconciliation',
+  '/ads/settlements': 'Settlements',
+  '/ads/jobs': 'Ad jobs',
+  '/ads/audit': 'Ads audit history',
+  '/ads/access': 'Admin access',
 };
 
 function titleFor(path: string) {
@@ -58,6 +77,8 @@ function titleFor(path: string) {
   if (path.startsWith('/verifications/')) return 'Review verification';
   if (path.startsWith('/support/')) return 'Support';
   if (path.startsWith('/help-center/')) return 'Edit article';
+  if (path.startsWith('/ads/campaigns/')) return 'Ad campaign';
+  if (path.startsWith('/ads/packages/')) return 'Edit package';
   return 'Admin';
 }
 
@@ -73,8 +94,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const badges = {
     verifications: live.pendingVerifications?.length ?? 0,
     support: (live.tickets ?? []).filter((t) => t.unreadByAgent > 0).length,
+    ads: live.adsAttention?.review ?? 0,
   };
-  const badgeLabel = { verifications: 'pending', support: 'unread' };
+  const badgeLabel = { verifications: 'pending', support: 'unread', ads: 'awaiting review' };
   const flush = loc.pathname === '/support' || loc.pathname.startsWith('/support/');
 
   useEffect(() => setDrawer(false), [loc.pathname]);
@@ -106,7 +128,12 @@ export function Shell({ children }: { children: ReactNode }) {
               {g.items.map((n) => {
                 const count = n.badge ? badges[n.badge] : 0;
                 return (
-                  <NavLink key={n.to} to={n.to} end={n.to === '/'} className="side__link">
+                  <NavLink
+                    key={n.to}
+                    to={n.to}
+                    end={n.to === '/' || !!n.match}
+                    className={({ isActive }) => `side__link ${(n.match ? n.match(loc.pathname) : isActive) ? 'active' : ''}`}
+                  >
                     <Icon name={n.icon} size={18} />
                     <span className="side__text">{n.label}</span>
                     {n.badge && count > 0 && (

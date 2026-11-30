@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { connectRealtime, type RealtimeConnection, type VerificationQueueRow } from '@starticks/client';
 import type { RealtimeEvent, SupportTicket } from '@starticks/shared';
 import { api } from './api';
+import { awaitingReview } from './pages/ads/common';
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 type Listener = (e: RealtimeEvent) => void;
@@ -22,6 +23,9 @@ interface LiveState {
   typing: Record<string, { name: string; until: number }>;
   /** Sends "agent is typing" to the customer (throttled by the client). */
   sendTyping: (ticketId: string) => void;
+  /** Ads work waiting on admins (creative review, settlements). null until the first load. */
+  adsAttention: { review: number; settlements: number } | null;
+  reloadAds: () => Promise<void>;
   /** Raw realtime events (messages, notifications). Returns an unsubscribe function. */
   subscribe: (fn: Listener) => () => void;
 }
@@ -32,6 +36,7 @@ export const useLive = () => useContext(Ctx);
 const BASE_TITLE = 'Starticks Admin';
 const POLL_MS = 15_000;
 const TYPING_MS = 6_000;
+const ADS_POLL_MS = 60_000;
 
 const byActivity = (a: SupportTicket, b: SupportTicket) => b.lastMessageAt.localeCompare(a.lastMessageAt);
 
@@ -42,6 +47,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [ticketsError, setTicketsError] = useState<Error | null>(null);
   const [pendingVerifications, setPending] = useState<VerificationQueueRow[] | null>(null);
   const [typing, setTyping] = useState<LiveState['typing']>({});
+  const [adsAttention, setAdsAttention] = useState<LiveState['adsAttention']>(null);
   const listeners = useRef(new Set<Listener>());
   const conn = useRef<RealtimeConnection | null>(null);
 
@@ -73,10 +79,26 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const reloadAds = useCallback(async () => {
+    try {
+      const [campaigns, settlements] = await Promise.all([api.admin.ads.campaigns(), api.admin.ads.settlements()]);
+      setAdsAttention({ review: campaigns.filter(awaitingReview).length, settlements: settlements.filter((s) => !s.settledAt).length });
+    } catch {
+      /* Ads may be switched off (404); keep the last value */
+    }
+  }, []);
+
   useEffect(() => {
     void reloadTickets();
     void reloadVerifications();
-  }, [reloadTickets, reloadVerifications]);
+    void reloadAds();
+  }, [reloadTickets, reloadVerifications, reloadAds]);
+
+  // Ads queues have no realtime events; refresh them every minute while the tab is visible.
+  useEffect(() => {
+    const id = window.setInterval(() => document.visibilityState === 'visible' && void reloadAds(), ADS_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [reloadAds]);
 
   // Socket
   useEffect(() => {
@@ -147,8 +169,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const sendTyping = useCallback((id: string) => conn.current?.typing(id), []);
 
   const value = useMemo<LiveState>(
-    () => ({ status, tickets, ticketsError, reloadTickets, upsertTicket, pendingVerifications, reloadVerifications, typing, sendTyping, subscribe }),
-    [status, tickets, ticketsError, reloadTickets, upsertTicket, pendingVerifications, reloadVerifications, typing, sendTyping, subscribe],
+    () => ({ status, tickets, ticketsError, reloadTickets, upsertTicket, pendingVerifications, reloadVerifications, adsAttention, reloadAds, typing, sendTyping, subscribe }),
+    [status, tickets, ticketsError, reloadTickets, upsertTicket, pendingVerifications, reloadVerifications, adsAttention, reloadAds, typing, sendTyping, subscribe],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

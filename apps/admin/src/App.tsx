@@ -15,6 +15,13 @@ import { Support } from './pages/Support';
 import { HelpArticleEditor, HelpArticles, SavedReplies } from './pages/HelpCenter';
 import { Reviews } from './pages/Reviews';
 import { LiveProvider } from './live';
+import { AdsOverview } from './pages/ads/AdsOverview';
+import { AdsPackageEditor, AdsPackages } from './pages/ads/AdsPackages';
+import { AdsPlacements } from './pages/ads/AdsPlacements';
+import { AdsModeration } from './pages/ads/AdsModeration';
+import { AdsCampaignDetail, AdsCampaigns } from './pages/ads/AdsCampaigns';
+import { AdsSettlements, AdsSpend } from './pages/ads/AdsMoney';
+import { AdsAccess, AdsAudit, AdsJobs } from './pages/ads/AdsOps';
 import { NotFound } from './pages/NotFound';
 
 export function App() {
@@ -43,6 +50,18 @@ export function App() {
           <Route path="/help-center/new" element={<HelpArticleEditor />} />
           <Route path="/help-center/replies" element={<SavedReplies />} />
           <Route path="/help-center/:id" element={<HelpArticleEditor />} />
+          <Route path="/ads" element={<AdsOverview />} />
+          <Route path="/ads/campaigns" element={<AdsCampaigns />} />
+          <Route path="/ads/campaigns/:id" element={<AdsCampaignDetail />} />
+          <Route path="/ads/moderation" element={<AdsModeration />} />
+          <Route path="/ads/packages" element={<AdsPackages />} />
+          <Route path="/ads/packages/:key" element={<AdsPackageEditor />} />
+          <Route path="/ads/placements" element={<AdsPlacements />} />
+          <Route path="/ads/spend" element={<AdsSpend />} />
+          <Route path="/ads/settlements" element={<AdsSettlements />} />
+          <Route path="/ads/jobs" element={<AdsJobs />} />
+          <Route path="/ads/audit" element={<AdsAudit />} />
+          <Route path="/ads/access" element={<AdsAccess />} />
           <Route path="/demo" element={<Demo />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFound />} />
