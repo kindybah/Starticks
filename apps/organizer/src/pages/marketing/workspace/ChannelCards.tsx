@@ -39,7 +39,10 @@ export function ChannelCards({ view, onChange }: { view: CampaignView; onChange:
   return (
     <section className="ws-channels" aria-label="Channel status">
       {channels.map((st) => {
-        const s = channelStatus(st, view.jobs.filter((j) => j.status === 'pending'));
+        const s = channelStatus(
+          st,
+          view.jobs.filter((j) => j.status === 'pending'),
+        );
         const funds = view.funds.channels.find((x) => x.channel === st.channel);
         const budget = funds?.approved || st.budgetCents;
         const problem = s.tone === 'danger';

@@ -206,6 +206,12 @@ export function Builder() {
       </nav>
 
       <div className="builder__form" ref={formRef}>
+        {event?.status === 'published' && step !== 'publish' && (
+          <div className="card builder-boost-sm">
+            <span className="text-sm spacer">Promote this event on Starticks, Facebook and Instagram.</span>
+            <BoostButton event={event} />
+          </div>
+        )}
         {error && <Alert tone="error">{error}</Alert>}
 
         {step === 'basics' && (

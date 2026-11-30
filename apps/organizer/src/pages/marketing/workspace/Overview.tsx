@@ -41,7 +41,12 @@ export function OverviewTab({
             <Stat label="Impressions" value={num(t.impressions)} sub="Starticks qualified + Meta-reported" delta={<Delta cur={t.impressions} prev={prevOr(p?.impressions)} />} />
             <Stat label="Clicks" value={num(t.clicks)} sub={`CTR ${ctr(t.clicks, t.impressions)}`} delta={<Delta cur={t.clicks} prev={prevOr(p?.clicks)} />} />
             <Stat label="Spend" value={money(t.spendCents)} sub="Includes Meta-reported spend" delta={<Delta cur={t.spendCents} prev={prevOr(p?.spendCents)} format={money} />} />
-            <Stat label="Attributed orders" value={num(t.netAttributedOrders)} sub="Starticks-attributed, net of refunds" delta={<Delta cur={t.netAttributedOrders} prev={prevOr(p?.netAttributedOrders)} />} />
+            <Stat
+              label="Attributed orders"
+              value={num(t.netAttributedOrders)}
+              sub="Starticks-attributed, net of refunds"
+              delta={<Delta cur={t.netAttributedOrders} prev={prevOr(p?.netAttributedOrders)} />}
+            />
             <Stat
               label="Cost per order"
               value={t.costPerOrderCents === null ? '—' : money(t.costPerOrderCents)}
@@ -63,7 +68,10 @@ export function OverviewTab({
             {c.channels
               .filter((x) => x.enabled)
               .map((st) => {
-                const s = channelStatus(st, view.jobs.filter((j) => j.status === 'pending'));
+                const s = channelStatus(
+                  st,
+                  view.jobs.filter((j) => j.status === 'pending'),
+                );
                 const row = perf?.byChannel.find((x) => x.channel === st.channel);
                 return (
                   <li key={st.channel}>
@@ -89,7 +97,8 @@ export function OverviewTab({
               ))}
               {failedJobs.map((j, i) => (
                 <li key={`j${i}`}>
-                  <Icon name="help" size={16} /> {j.channel ? `${CHANNEL_LABEL[j.channel]}: ` : ''}We couldn’t finish a sync with Meta{j.lastError ? ` (${j.lastError})` : ''}. We’ll retry automatically.
+                  <Icon name="help" size={16} /> {j.channel ? `${CHANNEL_LABEL[j.channel]}: ` : ''}We couldn’t finish a sync with Meta
+                  {j.lastError ? ` (${j.lastError})` : ''}. We’ll retry automatically.
                 </li>
               ))}
             </ul>

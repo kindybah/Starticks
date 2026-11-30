@@ -171,13 +171,25 @@ export function AdPreviews({ c, event, organizer, kinds }: { c: PreviewCreative;
   const label: Record<PreviewKind, string> = { starticks: 'Starticks', facebook: 'Facebook', instagram: 'Instagram', story: 'Stories' };
   return (
     <div className="pv">
-      <div className="pv__tabs" role="tablist" aria-label="Ad previews">
+      <div
+        className="pv__tabs"
+        role="tablist"
+        aria-label="Ad previews"
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+          const i = kinds.indexOf(active);
+          const n = kinds[(i + (e.key === 'ArrowRight' ? 1 : kinds.length - 1)) % kinds.length]!;
+          setTab(n);
+          (e.currentTarget.querySelector(`[id="${uid}-tab-${n}"]`) as HTMLElement | null)?.focus();
+        }}
+      >
         {kinds.map((k) => (
           <button
             key={k}
             role="tab"
             id={`${uid}-tab-${k}`}
             aria-selected={active === k}
+            tabIndex={active === k ? 0 : -1}
             aria-controls={`${uid}-panel`}
             className={cx('pv__tab', active === k && 'is-on')}
             onClick={() => setTab(k)}

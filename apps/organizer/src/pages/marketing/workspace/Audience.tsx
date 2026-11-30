@@ -72,7 +72,9 @@ export function AudienceTab({ view }: { view: CampaignView }) {
             <dt>
               <Icon name="users" size={16} /> Age
             </dt>
-            <dd>{t.ageMin}+ {meta.length ? <span className="muted text-sm">(Facebook and Instagram)</span> : null}</dd>
+            <dd>
+              {t.ageMin}+ {meta.length ? <span className="muted text-sm">(Facebook and Instagram)</span> : null}
+            </dd>
           </div>
           {st && (
             <div>
@@ -112,7 +114,8 @@ export function AudienceTab({ view }: { view: CampaignView }) {
             </div>
             <p className="text-sm">{est.data.basis}</p>
             <p className="text-sm muted">
-              {est.data.matchingEvents} published event{est.data.matchingEvents === 1 ? '' : 's'} match these cities and categories. Facebook and Instagram size their own audience; Meta doesn’t share it in advance.
+              {est.data.matchingEvents} published event
+              {est.data.matchingEvents === 1 ? '' : 's'} match these cities and categories. Facebook and Instagram size their own audience; Meta doesn’t share it in advance.
             </p>
           </div>
         )}

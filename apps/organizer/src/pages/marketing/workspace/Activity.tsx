@@ -10,8 +10,16 @@ type Filter = 'all' | 'review' | 'edits' | 'sync' | 'budget' | 'finance' | 'paym
 const FILTERS: { id: Filter; label: string; kinds: AdActivity['kind'][] }[] = [
   { id: 'all', label: 'All', kinds: [] },
   { id: 'review', label: 'Reviews', kinds: ['review', 'submitted'] },
-  { id: 'edits', label: 'Edits', kinds: ['created', 'edited', 'experiment', 'suggestion'] },
-  { id: 'sync', label: 'Provider syncs', kinds: ['provider_sync', 'provider_error', 'status', 'override'] },
+  {
+    id: 'edits',
+    label: 'Edits',
+    kinds: ['created', 'edited', 'experiment', 'suggestion'],
+  },
+  {
+    id: 'sync',
+    label: 'Provider syncs',
+    kinds: ['provider_sync', 'provider_error', 'status', 'override'],
+  },
   { id: 'budget', label: 'Budget', kinds: ['budget'] },
   { id: 'finance', label: 'Finance', kinds: ['finance'] },
   { id: 'payment', label: 'Payments', kinds: ['payment'] },

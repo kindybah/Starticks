@@ -6,7 +6,12 @@ import { api } from '../../../api';
 import { dateLong, errMsg, hasFeature, isForbidden, money, num, pct } from './format';
 import { ConfirmDialog, SectionCard, StatusBadge } from './ui';
 
-const VAR_LABEL = { image: 'Image', headline: 'Headline', primaryText: 'Ad text', cta: 'Button' } as const;
+const VAR_LABEL = {
+  image: 'Image',
+  headline: 'Headline',
+  primaryText: 'Ad text',
+  cta: 'Button',
+} as const;
 
 function diffs(a: CreativeVersion, b: CreativeVersion) {
   const out: string[] = [];
@@ -39,7 +44,10 @@ export function ExperimentsTab({ view, onChange }: { view: CampaignView; onChang
             </span>
             <div>
               <strong>Test two versions of your ad and see which one sells more tickets</strong>
-              <p className="muted text-sm">Creative testing is included with Pro and Managed campaigns. Starticks splits viewers at random between two versions that differ in one thing, then tells you if the difference is real or just chance.</p>
+              <p className="muted text-sm">
+                Creative testing is included with Pro and Managed campaigns. Starticks splits viewers at random between two versions that differ in one thing, then tells you if the difference is real
+                or just chance.
+              </p>
               <p className="text-sm">To use it, duplicate this campaign and choose Pro Campaign when you set the package.</p>
             </div>
           </div>
@@ -65,7 +73,15 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
   const fmtRate = (r: number) => (x.primaryMetric === 'cost_per_order' ? (r ? money(Math.round(r)) : '—') : pct(r, 2));
   const state = result?.state;
   const headline =
-    state === 'winner' ? `Version ${result!.winner === 'A' ? vA?.version : vB?.version} is the winner` : state === 'inconclusive' ? 'No clear winner yet' : state === 'insufficient_data' ? 'Not enough data yet' : x.status === 'scheduled' ? 'Starts soon' : 'Collecting data';
+    state === 'winner'
+      ? `Version ${result!.winner === 'A' ? vA?.version : vB?.version} is the winner`
+      : state === 'inconclusive'
+        ? 'No clear winner yet'
+        : state === 'insufficient_data'
+          ? 'Not enough data yet'
+          : x.status === 'scheduled'
+            ? 'Starts soon'
+            : 'Collecting data';
   const tone = state === 'winner' ? 'success' : state === 'inconclusive' ? 'warning' : 'brand';
   const statusLabel = x.status === 'ended' ? 'Ended' : x.status === 'scheduled' ? 'Scheduled' : 'Running';
 
@@ -116,11 +132,21 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
               <thead>
                 <tr>
                   <th scope="col">Version</th>
-                  <th scope="col" className="num">Impressions</th>
-                  <th scope="col" className="num">Clicks</th>
-                  <th scope="col" className="num">Attributed orders</th>
-                  <th scope="col" className="num">Spend</th>
-                  <th scope="col" className="num">{metric.label}</th>
+                  <th scope="col" className="num">
+                    Impressions
+                  </th>
+                  <th scope="col" className="num">
+                    Clicks
+                  </th>
+                  <th scope="col" className="num">
+                    Attributed orders
+                  </th>
+                  <th scope="col" className="num">
+                    Spend
+                  </th>
+                  <th scope="col" className="num">
+                    {metric.label}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -198,7 +224,14 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
   };
   const startIso = snap(start, c.schedule.start > nowIso ? c.schedule.start : minStart);
   const endIso = snap(end, c.schedule.end);
-  const dateErr = !startIso || !endIso ? 'Choose start and end dates' : endIso <= startIso ? 'The test must end after it starts' : startIso < c.schedule.start || endIso > c.schedule.end ? 'Keep the test inside the campaign schedule' : '';
+  const dateErr =
+    !startIso || !endIso
+      ? 'Choose start and end dates'
+      : endIso <= startIso
+        ? 'The test must end after it starts'
+        : startIso < c.schedule.start || endIso > c.schedule.end
+          ? 'Keep the test inside the campaign schedule'
+          : '';
   const ok = changed && changed !== 'many' && !dateErr;
 
   if (versions.length < 2)
@@ -215,7 +248,14 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
     setBusy(true);
     setError('');
     try {
-      await api.organizer.ads.setExperiment(c.id, { variantA: a, variantB: b, primaryMetric: metric, allocationBps: alloc, start: startIso, end: endIso });
+      await api.organizer.ads.setExperiment(c.id, {
+        variantA: a,
+        variantB: b,
+        primaryMetric: metric,
+        allocationBps: alloc,
+        start: startIso,
+        end: endIso,
+      });
       toast('Test started');
       onChange();
     } catch (e) {
@@ -237,8 +277,20 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
     <SectionCard title="Start a test" id="ex-new" sub="Compare two versions that differ in exactly one thing, so you know what made the difference.">
       <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
         <div className="ws-grid2 ws-grid2--tight">
-          <Field label="Version A">{(p) => <Select {...p} value={a} onChange={(e) => setA(e.target.value)}>{versions.map(opt)}</Select>}</Field>
-          <Field label="Version B">{(p) => <Select {...p} value={b} onChange={(e) => setB(e.target.value)}>{versions.map(opt)}</Select>}</Field>
+          <Field label="Version A">
+            {(p) => (
+              <Select {...p} value={a} onChange={(e) => setA(e.target.value)}>
+                {versions.map(opt)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Version B">
+            {(p) => (
+              <Select {...p} value={b} onChange={(e) => setB(e.target.value)}>
+                {versions.map(opt)}
+              </Select>
+            )}
+          </Field>
         </div>
         <div className={`ws-changed ${ok || (changed && changed !== 'many') ? 'ws-changed--ok' : 'ws-changed--bad'}`} role="status">
           {!va || !vb || va.id === vb.id ? (
@@ -284,13 +336,18 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
           </div>
         </fieldset>
         <div className="ws-grid2 ws-grid2--tight">
-          <Field label="Test starts">{(p) => <input {...p} className="input" type="datetime-local" value={start} min={local(c.schedule.start)} max={local(c.schedule.end)} onChange={(e) => setStart(e.target.value)} />}</Field>
+          <Field label="Test starts">
+            {(p) => <input {...p} className="input" type="datetime-local" value={start} min={local(c.schedule.start)} max={local(c.schedule.end)} onChange={(e) => setStart(e.target.value)} />}
+          </Field>
           <Field label="Test ends" error={dateErr && start && end ? dateErr : undefined} hint={`Campaign ends ${dateLong(c.schedule.end)}`}>
             {(p) => <input {...p} className="input" type="datetime-local" value={end} min={start} max={local(c.schedule.end)} onChange={(e) => setEnd(e.target.value)} />}
           </Field>
         </div>
         {c.channels.some((x) => x.enabled && x.channel !== 'starticks') && (
-          <p className="text-xs muted">On Starticks placements viewers are split at random. On Facebook and Instagram both versions run and Meta decides who sees which, so those results are observational and don’t decide the winner.</p>
+          <p className="text-xs muted">
+            On Starticks placements viewers are split at random. On Facebook and Instagram both versions run and Meta decides who sees which, so those results are observational and don’t decide the
+            winner.
+          </p>
         )}
         {error && <Alert tone="error">{error}</Alert>}
         <div>

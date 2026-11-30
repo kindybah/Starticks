@@ -5,7 +5,7 @@ import { Button, Icon, Spinner, buttonClass, cx } from '@starticks/ui';
 import { dateRange, fromLocalInput, usd } from '../../../marketing-shared';
 import { displayUrl } from '../../../lib';
 import { BudgetBreakdown } from './ChannelsStep';
-import { allocation, daysOf, isPostpaid, type StepId } from './model';
+import { allocation, dayLimits, daysOf, isPostpaid, type StepId } from './model';
 import { gap, type StepProps } from './ui';
 
 export interface CheckState {
@@ -109,7 +109,7 @@ export function ReviewStep({
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="spacer">
             <h2 id="wz-checks">Checks</h2>
-            <p className="muted text-sm">We check your schedule and budget against Facebook and Instagram minimums before you pay.</p>
+            <p className="muted text-sm">{fb || ig ? 'We check your schedule and budget against Facebook and Instagram minimums before you pay.' : `We check your schedule, budget and channels before you ${post ? 'submit' : 'pay'}.`}</p>
           </div>
           {localCount === 0 && check.status !== 'checking' && (
             <Button variant="ghost" size="sm" onClick={onRecheck}>
@@ -148,13 +148,15 @@ export function ReviewStep({
           {localCount === 0 &&
             check.status === 'issues' &&
             check.issues.map((m) => {
-              const days = /Shorten the schedule to (\d+) day/.exec(m)?.[1];
+              const n = Number(/Shorten the schedule to (\d+) day/.exec(m)?.[1]);
+              const lim = dayLimits(draft, ctx.pkg);
+              const days = n >= lim.min && n <= lim.max ? n : null;
               return (
                 <li key={m} className="checks__item is-bad">
                   <Icon name="x" size={16} />
                   <span className="spacer">{m}</span>
                   {days && (
-                    <Button variant="secondary" size="sm" onClick={() => onSetDays(Number(days))}>
+                    <Button variant="secondary" size="sm" onClick={() => onSetDays(days)}>
                       Use {days} days
                     </Button>
                   )}
@@ -225,6 +227,19 @@ export function ReviewStep({
           {post ? 'Submit for review' : `Continue to payment · ${usd(a.total)}`}
           {!busy && <Icon name="arrowRight" size={18} />}
         </Button>
+        {blocked && !busy && (
+          <p className="text-xs paybox__why" role="status">
+            {localCount > 0 || check.status === 'issues' || check.status === 'error'
+              ? 'Fix the checks above to continue.'
+              : check.status !== 'ok'
+                ? 'Checking your campaign…'
+                : !verified
+                  ? 'Verify your organizer account to continue.'
+                  : unpublished
+                    ? 'Publish your event to continue.'
+                    : 'Tick the box above to confirm the spending limit.'}
+          </p>
+        )}
         <p className="text-xs muted paybox__fine">
           {post ? (
             'Delivery starts after Starticks approves your ad.'

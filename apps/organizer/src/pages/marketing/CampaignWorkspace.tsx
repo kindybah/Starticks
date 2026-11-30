@@ -54,7 +54,11 @@ export default function CampaignWorkspace() {
   const [pay, setPay] = useState<PayState>(null);
   const handled = useRef(false);
 
-  usePageHeader({ title: view?.campaign.name ?? 'Campaign', back: { to: '/marketing/campaigns', label: 'Campaigns' }, hideCreate: true });
+  usePageHeader({
+    title: view?.campaign.name ?? 'Campaign',
+    back: { to: '/marketing/campaigns', label: 'Campaigns' },
+    hideCreate: true,
+  });
 
   const load = useCallback(async () => {
     try {
@@ -63,7 +67,10 @@ export default function CampaignWorkspace() {
       setError(undefined);
       return v;
     } catch (e) {
-      setError({ status: (e as { status?: number }).status, message: errMsg(e) });
+      setError({
+        status: (e as { status?: number }).status,
+        message: errMsg(e),
+      });
       return undefined;
     }
   }, [id]);
@@ -85,10 +92,16 @@ export default function CampaignWorkspace() {
     if (!range || version === undefined) return;
     let live = true;
     setPerfError('');
-    api.organizer.ads.performance(id, { from: range.from, to: range.to, compare: range.compare ? '1' : undefined }).then(
-      (p) => live && setPerf(p),
-      (e) => live && setPerfError(errMsg(e, 'Couldn’t load performance')),
-    );
+    api.organizer.ads
+      .performance(id, {
+        from: range.from,
+        to: range.to,
+        compare: range.compare ? '1' : undefined,
+      })
+      .then(
+        (p) => live && setPerf(p),
+        (e) => live && setPerfError(errMsg(e, 'Couldn’t load performance')),
+      );
     return () => {
       live = false;
     };
@@ -262,7 +275,10 @@ function PaymentBanner({ state, onClose, awaiting, campaignId }: { state: NonNul
         {state.kind === 'cancelled' && (
           <>
             <strong>Checkout cancelled</strong>
-            <span>You haven’t been charged.{awaiting ? ' Complete payment whenever you’re ready to send the campaign for review.' : ''}</span>
+            <span>
+              You haven’t been charged.
+              {awaiting ? ' Complete payment whenever you’re ready to send the campaign for review.' : ''}
+            </span>
           </>
         )}
       </div>

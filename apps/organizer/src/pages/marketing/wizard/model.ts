@@ -216,7 +216,7 @@ export function validate(d: Draft, ctx: { pkg?: AdPackage; event?: PublicEvent; 
     if (ctx.isNew && s < Date.now() - 3_600_000) i['schedule.start'] = 'Start today or later';
     if (e <= s) i['schedule.end'] = 'End after the start date';
     else if (ctx.event && e > Date.parse(ctx.event.startsAt)) i['schedule.end'] = 'The campaign must end before your event starts';
-    else if (days < lim.min || days > lim.max) i['schedule.end'] = `${isPostpaid(d) ? 'Pay-from-sales campaigns' : ctx.pkg?.name ?? 'This package'} run for ${lim.min}–${lim.max} days (this is ${days})`;
+    else if (days < lim.min || days > lim.max) i['schedule.end'] = `${isPostpaid(d) ? 'Pay-from-sales campaigns run' : `${ctx.pkg?.name ?? 'This package'} runs`} for ${lim.min}–${lim.max} days (this is ${days})`;
   }
   if (d.where === 'radius') {
     const lat = Number(d.radius.lat);

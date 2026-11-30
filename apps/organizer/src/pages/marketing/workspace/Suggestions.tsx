@@ -6,7 +6,11 @@ import { api } from '../../../api';
 import { CHANNEL_LABEL, errMsg, hasFeature, money } from './format';
 import { SectionCard } from './ui';
 
-const TYPE_LABEL: Record<AdSuggestion['type'], string> = { creative_refresh: 'Creative', schedule: 'Schedule', budget_shift: 'Budget' };
+const TYPE_LABEL: Record<AdSuggestion['type'], string> = {
+  creative_refresh: 'Creative',
+  schedule: 'Schedule',
+  budget_shift: 'Budget',
+};
 
 export function Suggestions({ view, onChange }: { view: CampaignView; onChange: () => void }) {
   const c = view.campaign;
@@ -119,7 +123,16 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
             <label htmlFor="autorule-pct" className="text-sm">
               Up to
             </label>
-            <input id="autorule-pct" className="input ws-autorule__pct" type="number" min={1} max={50} value={rule} disabled={!ruleOn} onChange={(e) => setRule(Math.max(1, Math.min(50, Number(e.target.value) || 0)))} />
+            <input
+              id="autorule-pct"
+              className="input ws-autorule__pct"
+              type="number"
+              min={1}
+              max={50}
+              value={rule}
+              disabled={!ruleOn}
+              onChange={(e) => setRule(Math.max(1, Math.min(50, Number(e.target.value) || 0)))}
+            />
             <span className="text-sm">% of a platform’s approved budget</span>
             <Button size="sm" variant="secondary" loading={busy === 'rule'} onClick={saveRule}>
               Save

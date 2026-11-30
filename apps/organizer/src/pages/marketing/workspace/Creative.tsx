@@ -10,8 +10,16 @@ import { dateTime, errMsg } from './format';
 import { SectionCard, StatusBadge } from './ui';
 
 const REVIEW = {
-  pending: { label: 'In review', tone: 'brand' as const, icon: 'clock' as const },
-  approved: { label: 'Approved', tone: 'success' as const, icon: 'check' as const },
+  pending: {
+    label: 'In review',
+    tone: 'brand' as const,
+    icon: 'clock' as const,
+  },
+  approved: {
+    label: 'Approved',
+    tone: 'success' as const,
+    icon: 'check' as const,
+  },
   rejected: { label: 'Rejected', tone: 'danger' as const, icon: 'x' as const },
 };
 
@@ -66,9 +74,7 @@ export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: 
             );
           })}
         </ul>
-        {versions.some((v) => v.review === 'pending') && c.liveCreativeId && (
-          <p className="text-xs muted ws-foot">The approved version keeps running while a new one is in review.</p>
-        )}
+        {versions.some((v) => v.review === 'pending') && c.liveCreativeId && <p className="text-xs muted ws-foot">The approved version keeps running while a new one is in review.</p>}
       </SectionCard>
 
       <div className="stack" style={{ '--gap': '20px', minWidth: 0 } as React.CSSProperties}>
@@ -165,7 +171,10 @@ function NewVersion({
       const url = await api.uploadAvatar(file);
       setImages((im) => ({ ...im, [id]: { url, ...size } }));
     } catch (e) {
-      setImgErr((x) => ({ ...x, [id]: errMsg(e, 'Upload failed. Try again.') }));
+      setImgErr((x) => ({
+        ...x,
+        [id]: errMsg(e, 'Upload failed. Try again.'),
+      }));
     } finally {
       setUploading(null);
       const el = inputs.current[id];
@@ -173,7 +182,14 @@ function NewVersion({
     }
   };
 
-  const draft = { headline, primaryText, description, cta, images, note: note || undefined };
+  const draft = {
+    headline,
+    primaryText,
+    description,
+    cta,
+    images,
+    note: note || undefined,
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,13 +249,14 @@ function NewVersion({
               const inputId = `img-${a.id}`;
               return (
                 <div key={a.id} className={`ws-img ${err ? 'ws-img--err' : ''}`}>
-                  <div className="ws-img__thumb" style={{ aspectRatio: String(a.ratio) }}>
+                  <div className="ws-img__thumb" style={{ width: Math.round(48 * a.ratio) }}>
                     {img ? <img src={displayUrl(img.url)} alt="" onError={(e) => ((e.target as HTMLImageElement).style.visibility = 'hidden')} /> : <Icon name="image" size={18} />}
                   </div>
                   <div className="ws-img__main">
                     <strong className="text-sm">{a.label}</strong>
                     <span className="muted text-xs">
-                      {a.use} · at least {a.minWidth}px wide{img ? ` · ${img.width}×${img.height}` : ''}
+                      {a.use} · at least {a.minWidth}px wide
+                      {img ? ` · ${img.width}×${img.height}` : ''}
                     </span>
                     {err && (
                       <span className="field__error" role="alert">
@@ -258,12 +275,17 @@ function NewVersion({
                       className="sr-only"
                       onChange={(e) => pick(a.id, e.target.files?.[0])}
                     />
-                    <Button size="sm" variant="secondary" icon="upload" loading={uploading === a.id} onClick={() => inputs.current[a.id]?.click()} aria-label={`${img ? 'Replace' : 'Upload'} ${a.label} image`}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon="upload"
+                      loading={uploading === a.id}
+                      onClick={() => inputs.current[a.id]?.click()}
+                      aria-label={`${img ? 'Replace' : 'Upload'} ${a.label} image`}
+                    >
                       {img ? 'Replace' : 'Upload'}
                     </Button>
-                    {img && (
-                      <Button size="sm" variant="ghost" icon="trash" aria-label={`Remove ${a.label} image`} onClick={() => setImages((im) => ({ ...im, [a.id]: undefined }))} />
-                    )}
+                    {img && <Button size="sm" variant="ghost" icon="trash" aria-label={`Remove ${a.label} image`} onClick={() => setImages((im) => ({ ...im, [a.id]: undefined }))} />}
                   </div>
                 </div>
               );

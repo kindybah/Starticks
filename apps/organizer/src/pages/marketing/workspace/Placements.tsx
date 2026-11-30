@@ -6,7 +6,11 @@ import { CHANNEL_LABEL, ctr, money, num } from './format';
 import { RangeBar, type Range } from './Range';
 import { ChannelGlyph, SectionCard } from './ui';
 
-const META_POS: { key: string; label: string; cfg: 'feed' | 'story' | 'reels' }[] = [
+const META_POS: {
+  key: string;
+  label: string;
+  cfg: 'feed' | 'story' | 'reels';
+}[] = [
   { key: 'feed', label: 'Feed', cfg: 'feed' },
   { key: 'story', label: 'Stories', cfg: 'story' },
   { key: 'reels', label: 'Reels', cfg: 'reels' },
@@ -34,14 +38,39 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
         ch === 'starticks'
           ? STARTICKS_PLACEMENTS.map((k) => {
               const d = find(k);
-              return { key: k, label: PLACEMENT_LABELS[k], impressions: d?.impressions ?? 0, clicks: d?.clicks ?? 0, spendCents: d?.spendCents ?? 0, off: !st.placements.includes(k), hasData: !!d };
+              return {
+                key: k,
+                label: PLACEMENT_LABELS[k],
+                impressions: d?.impressions ?? 0,
+                clicks: d?.clicks ?? 0,
+                spendCents: d?.spendCents ?? 0,
+                off: !st.placements.includes(k),
+                hasData: !!d,
+              };
             })
           : META_POS.map((p) => {
               const d = find(p.key);
-              return { key: p.key, label: p.label, impressions: d?.impressions ?? 0, clicks: d?.clicks ?? 0, spendCents: d?.spendCents ?? 0, off: !st.positions.includes(p.cfg), hasData: !!d };
+              return {
+                key: p.key,
+                label: p.label,
+                impressions: d?.impressions ?? 0,
+                clicks: d?.clicks ?? 0,
+                spendCents: d?.spendCents ?? 0,
+                off: !st.positions.includes(p.cfg),
+                hasData: !!d,
+              };
             });
       // Any provider position we don't have a label for still shows (never hide spend).
-      for (const d of data) if (!rows.some((r) => r.key === d.key) && !(d.key === 'stories')) rows.push({ key: d.key, label: d.key, impressions: d.impressions, clicks: d.clicks, spendCents: d.spendCents, hasData: true });
+      for (const d of data)
+        if (!rows.some((r) => r.key === d.key) && !(d.key === 'stories'))
+          rows.push({
+            key: d.key,
+            label: d.key,
+            impressions: d.impressions,
+            clicks: d.clicks,
+            spendCents: d.spendCents,
+            hasData: true,
+          });
       return { ch, rows };
     })
     .filter(Boolean) as { ch: AdChannel; rows: Row[] }[];
@@ -50,7 +79,11 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
   return (
     <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
       <RangeBar value={range} onChange={setRange} campaign={c} />
-      <SectionCard title="Where your ad appeared" id="pl-title" sub="Starticks placements are measured by Starticks (qualified impressions). Facebook and Instagram numbers are Meta-reported and can lag up to ~6 hours.">
+      <SectionCard
+        title="Where your ad appeared"
+        id="pl-title"
+        sub="Starticks placements are measured by Starticks (qualified impressions). Facebook and Instagram numbers are Meta-reported and can lag up to ~6 hours."
+      >
         {!perf ? (
           <Skeleton h={300} r={12} />
         ) : (
@@ -60,15 +93,30 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
               <thead>
                 <tr>
                   <th scope="col">Placement</th>
-                  <th scope="col" className="num">Impressions</th>
-                  <th scope="col" className="num">Clicks</th>
-                  <th scope="col" className="num">CTR</th>
-                  <th scope="col" className="num">Spend</th>
+                  <th scope="col" className="num">
+                    Impressions
+                  </th>
+                  <th scope="col" className="num">
+                    Clicks
+                  </th>
+                  <th scope="col" className="num">
+                    CTR
+                  </th>
+                  <th scope="col" className="num">
+                    Spend
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map((g) => {
-                  const tot = g.rows.reduce((a, r) => ({ i: a.i + r.impressions, c: a.c + r.clicks, s: a.s + r.spendCents }), { i: 0, c: 0, s: 0 });
+                  const tot = g.rows.reduce(
+                    (a, r) => ({
+                      i: a.i + r.impressions,
+                      c: a.c + r.clicks,
+                      s: a.s + r.spendCents,
+                    }),
+                    { i: 0, c: 0, s: 0 },
+                  );
                   return (
                     <Fragment key={g.ch}>
                       <tr className="ws-table__group">
@@ -85,14 +133,18 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
                         <tr key={r.key} className={r.off ? 'ws-row--off' : ''}>
                           <th scope="row">
                             <div className="ws-pl">
-                            <span>{g.ch === 'starticks' ? r.label : `${CHANNEL_LABEL[g.ch]} ${r.label}`}</span>
-                            {r.off ? (
-                              <span className="muted text-xs">Turned off</span>
-                            ) : (
-                              <span className="ws-pl__bar" aria-hidden="true">
-                                <span style={{ width: `${(r.impressions / maxImp) * 100}%` }} />
-                              </span>
-                            )}
+                              <span>{g.ch === 'starticks' ? r.label : `${CHANNEL_LABEL[g.ch]} ${r.label}`}</span>
+                              {r.off ? (
+                                <span className="muted text-xs">Turned off</span>
+                              ) : (
+                                <span className="ws-pl__bar" aria-hidden="true">
+                                  <span
+                                    style={{
+                                      width: `${(r.impressions / maxImp) * 100}%`,
+                                    }}
+                                  />
+                                </span>
+                              )}
                             </div>
                           </th>
                           <td className="num tnum">{r.hasData || !r.off ? num(r.impressions) : '—'}</td>

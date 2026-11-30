@@ -3,11 +3,26 @@ import type { CampaignPerformance } from '@starticks/shared';
 import { dateShort, money, moneyShort, num } from './format';
 
 type Metric = 'impressions' | 'clicks' | 'spendCents' | 'attributedOrders';
-const METRICS: { id: Metric; label: string; fmt: (n: number) => string; axis: (n: number) => string }[] = [
-  { id: 'impressions', label: 'Impressions', fmt: num, axis: (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n)) },
+const METRICS: {
+  id: Metric;
+  label: string;
+  fmt: (n: number) => string;
+  axis: (n: number) => string;
+}[] = [
+  {
+    id: 'impressions',
+    label: 'Impressions',
+    fmt: num,
+    axis: (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n)),
+  },
   { id: 'clicks', label: 'Clicks', fmt: num, axis: String },
   { id: 'spendCents', label: 'Spend', fmt: money, axis: moneyShort },
-  { id: 'attributedOrders', label: 'Attributed orders', fmt: num, axis: String },
+  {
+    id: 'attributedOrders',
+    label: 'Attributed orders',
+    fmt: num,
+    axis: String,
+  },
 ];
 
 function niceMax(v: number, money = false) {
@@ -78,7 +93,11 @@ export function PerfChart({ daily }: { daily: Day[] }) {
         </button>
       </div>
       <p className="ws-chart__total">
-        <strong className="tnum">{m.fmt(total)}</strong> <span className="muted text-sm">{m.label.toLowerCase()} in this range{metric === 'attributedOrders' ? ' (Starticks-attributed)' : metric === 'spendCents' ? ' (Starticks + Meta-reported)' : ''}</span>
+        <strong className="tnum">{m.fmt(total)}</strong>{' '}
+        <span className="muted text-sm">
+          {m.label.toLowerCase()} in this range
+          {metric === 'attributedOrders' ? ' (Starticks-attributed)' : metric === 'spendCents' ? ' (Starticks + Meta-reported)' : ''}
+        </span>
       </p>
       {!daily.length ? (
         <p className="muted text-sm ws-chart__empty">No delivery in this date range yet.</p>
@@ -89,10 +108,18 @@ export function PerfChart({ daily }: { daily: Day[] }) {
             <thead>
               <tr>
                 <th scope="col">Date</th>
-                <th scope="col" className="num">Impressions</th>
-                <th scope="col" className="num">Clicks</th>
-                <th scope="col" className="num">Spend</th>
-                <th scope="col" className="num">Attributed orders</th>
+                <th scope="col" className="num">
+                  Impressions
+                </th>
+                <th scope="col" className="num">
+                  Clicks
+                </th>
+                <th scope="col" className="num">
+                  Spend
+                </th>
+                <th scope="col" className="num">
+                  Attributed orders
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -140,7 +167,12 @@ export function PerfChart({ daily }: { daily: Day[] }) {
               return (
                 <g key={d.date} onMouseEnter={() => setHover(i)}>
                   <rect x={x} y={pad.t} width={bw} height={ih} fill={hover === i ? 'var(--c-surface-2)' : 'transparent'} />
-                  {bh > 0 && <path d={`M${x + (bw - barW) / 2},${y0} v${-(bh - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${bh - r} z`} fill={hover === i ? 'var(--c-teal-ink, #00897b)' : 'var(--c-ink)'} />}
+                  {bh > 0 && (
+                    <path
+                      d={`M${x + (bw - barW) / 2},${y0} v${-(bh - r)} q0,${-r} ${r},${-r} h${barW - 2 * r} q${r},0 ${r},${r} v${bh - r} z`}
+                      fill={hover === i ? 'var(--c-teal-ink, #00897b)' : 'var(--c-ink)'}
+                    />
+                  )}
                   {(i % every === 0 || i === daily.length - 1) && (
                     <text x={x + bw / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--c-ink-3)">
                       {dateShort(d.date)}
@@ -151,13 +183,23 @@ export function PerfChart({ daily }: { daily: Day[] }) {
             })}
           </svg>
           {h && hover !== null && (
-            <div id={tipId} role="status" className="chart__tip ws-tip" style={{ left: `${Math.min(88, Math.max(12, ((pad.l + (hover + 0.5) * bw) / W) * 100))}%` }}>
+            <div
+              id={tipId}
+              role="status"
+              className="chart__tip ws-tip"
+              style={{
+                left: `${Math.min(88, Math.max(12, ((pad.l + (hover + 0.5) * bw) / W) * 100))}%`,
+              }}
+            >
               <strong>{dateShort(h.date)}</strong>
               <span>
                 {num(h.impressions)} impressions · {num(h.clicks)} clicks
               </span>
               <span>{money(h.spendCents)} spend</span>
-              <span>{h.attributedOrders} attributed order{h.attributedOrders === 1 ? '' : 's'}</span>
+              <span>
+                {h.attributedOrders} attributed order
+                {h.attributedOrders === 1 ? '' : 's'}
+              </span>
             </div>
           )}
         </div>

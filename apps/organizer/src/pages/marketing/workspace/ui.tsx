@@ -137,7 +137,15 @@ export function SectionCard({ title, sub, action, children, id }: { title: strin
 export function ChannelGlyph({ channel, size = 28 }: { channel: 'starticks' | 'facebook' | 'instagram'; size?: number }) {
   const letter = channel === 'starticks' ? 'S' : channel === 'facebook' ? 'f' : 'IG';
   return (
-    <span className={`ws-glyph ws-glyph--${channel}`} style={{ width: size, height: size, fontSize: size * (letter.length > 1 ? 0.38 : 0.5) }} aria-hidden="true">
+    <span
+      className={`ws-glyph ws-glyph--${channel}`}
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * (letter.length > 1 ? 0.38 : 0.5),
+      }}
+      aria-hidden="true"
+    >
       {letter}
     </span>
   );

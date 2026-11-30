@@ -58,6 +58,7 @@ export default function CampaignWizard() {
   const [recheck, setRecheck] = useState(0);
   const [consent, setConsent] = useState(false);
   const [payError, setPayError] = useState('');
+  const [notice, setNotice] = useState<PublicEvent | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
   const autoName = useRef('');
@@ -135,7 +136,7 @@ export default function CampaignWizard() {
     const want = sp.get('eventId');
     const e = want ? events.data.find((x) => x.id === want) : undefined;
     if (e && boostState(e) === 'ok') pickEvent(e.id);
-    else if (want && e) setError(boostState(e) === 'draft' ? `Publish “${e.title}” to boost it.` : `“${e.title}” can’t be boosted right now.`);
+    else if (want && e) setNotice(e);
   }, [events.data, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dirty = !!draft && (campaignId ? saved !== '' && JSON.stringify(draft) !== saved : touched.size > 0);
@@ -365,6 +366,19 @@ export default function CampaignWizard() {
             {verification !== 'pending' && (
               <Link to="/verification" className="linkbtn nowrap">
                 Verify now
+              </Link>
+            )}
+          </div>
+        )}
+        {notice && step === 'event' && !draft.eventId && (
+          <div className="alert alert--warning">
+            <Icon name="lock" size={18} />
+            <span className="spacer">
+              {boostState(notice) === 'draft' ? `Publish “${notice.title}” to boost it.` : `“${notice.title}” can’t be boosted right now (${boostState(notice) === 'sold_out' ? 'it’s sold out' : 'it has started'}).`}
+            </span>
+            {boostState(notice) === 'draft' && (
+              <Link to={`/events/${notice.id}/edit`} className="linkbtn nowrap">
+                Open event
               </Link>
             )}
           </div>

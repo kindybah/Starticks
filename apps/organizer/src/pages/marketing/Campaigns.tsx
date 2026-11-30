@@ -473,7 +473,7 @@ function BoostIntro() {
             <ChannelMark channel="starticks" size={28} />
             <span>
               <strong>Sponsored spots on Starticks</strong>
-              <span className="muted text-sm">Search, discovery, category pages and related events, from $25.</span>
+              <span className="muted text-sm">Search, discovery, category pages and related events, from $25.00.</span>
             </span>
           </li>
           <li>

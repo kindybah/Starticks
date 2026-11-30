@@ -4,7 +4,12 @@ import type { IconName } from '@starticks/ui';
 
 /** Balances and spend: always show cents-precision money, $0 rather than "Free". */
 export const money = (cents: number, currency = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
 /** Short money for axes and tiles ($1.2k). */
 export const moneyShort = (cents: number) => {
   const d = cents / 100;
@@ -15,9 +20,25 @@ export const num = (n: number) => n.toLocaleString('en-US');
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 export const ctr = (clicks: number, impressions: number) => (impressions ? pct(clicks / impressions, 2) : '—');
 
-export const dateShort = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: iso.length === 10 ? 'UTC' : undefined });
-export const dateLong = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-export const dateTime = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const dateShort = (iso: string) =>
+  new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: iso.length === 10 ? 'UTC' : undefined,
+  });
+export const dateLong = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+export const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 export const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 export function ago(iso?: string, now = Date.now()) {
@@ -30,8 +51,16 @@ export function ago(iso?: string, now = Date.now()) {
   return dateTime(iso);
 }
 
-export const CHANNEL_LABEL: Record<AdChannel, string> = { starticks: 'Starticks', facebook: 'Facebook', instagram: 'Instagram' };
-export const CHANNEL_SUB: Record<AdChannel, string> = { starticks: 'Search, Discovery, Category and Related', facebook: 'Feed, Stories and Reels', instagram: 'Feed, Stories and Reels' };
+export const CHANNEL_LABEL: Record<AdChannel, string> = {
+  starticks: 'Starticks',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+};
+export const CHANNEL_SUB: Record<AdChannel, string> = {
+  starticks: 'Search, Discovery, Category and Related',
+  facebook: 'Feed, Stories and Reels',
+  instagram: 'Feed, Stories and Reels',
+};
 export const isMeta = (c: AdChannel) => c !== 'starticks';
 
 export type Tone = 'success' | 'warning' | 'danger' | 'brand' | undefined;
@@ -52,27 +81,85 @@ export const CAMPAIGN_STATUS: Record<CampaignStatus, { label: string; tone: Tone
 export function channelStatus(st: ChannelState, pendingJobs: { type: string; channel?: AdChannel }[] = []): { label: string; detail?: string; tone: Tone; icon: IconName } {
   const meta = isMeta(st.channel);
   const pending = (t: string) => pendingJobs.some((j) => j.type === t && (!j.channel || j.channel === st.channel));
-  if (meta && st.status === 'paused' && (st.reason === 'Resume requested' || pending('resume'))) return { label: 'Resume requested', detail: 'Waiting for Meta to confirm. It restarts in a few minutes.', tone: 'warning', icon: 'clock' };
-  if (!st.enabled) return { label: 'Not included', detail: 'This channel is off for this campaign.', tone: undefined, icon: 'minus' };
+  if (meta && st.status === 'paused' && (st.reason === 'Resume requested' || pending('resume')))
+    return {
+      label: 'Resume requested',
+      detail: 'Waiting for Meta to confirm. It restarts in a few minutes.',
+      tone: 'warning',
+      icon: 'clock',
+    };
+  if (!st.enabled)
+    return {
+      label: 'Not included',
+      detail: 'This channel is off for this campaign.',
+      tone: undefined,
+      icon: 'minus',
+    };
   switch (st.status) {
     case 'draft':
-      return { label: 'Draft', detail: 'Not submitted yet.', tone: undefined, icon: 'edit' };
+      return {
+        label: 'Draft',
+        detail: 'Not submitted yet.',
+        tone: undefined,
+        icon: 'edit',
+      };
     case 'pending_review':
-      return meta ? { label: 'In review', detail: 'Waiting for Starticks and Meta to approve the ad.', tone: 'brand', icon: 'clock' } : { label: 'In review', detail: 'Waiting for Starticks to approve the ad.', tone: 'brand', icon: 'clock' };
+      return meta
+        ? {
+            label: 'In review',
+            detail: 'Waiting for Starticks and Meta to approve the ad.',
+            tone: 'brand',
+            icon: 'clock',
+          }
+        : {
+            label: 'In review',
+            detail: 'Waiting for Starticks to approve the ad.',
+            tone: 'brand',
+            icon: 'clock',
+          };
     case 'rejected':
-      return { label: meta ? 'Rejected by Meta' : 'Rejected', tone: 'danger', icon: 'x' };
+      return {
+        label: meta ? 'Rejected by Meta' : 'Rejected',
+        tone: 'danger',
+        icon: 'x',
+      };
     case 'provisioning':
-      return { label: 'Setting up on Meta', detail: 'Creating the ad on Meta. It stays paused until everything is ready.', tone: 'brand', icon: 'clock' };
+      return {
+        label: 'Setting up on Meta',
+        detail: 'Creating the ad on Meta. It stays paused until everything is ready.',
+        tone: 'brand',
+        icon: 'clock',
+      };
     case 'ready':
-      return { label: 'Ready', detail: 'Approved and funded. Starts with your schedule.', tone: 'brand', icon: 'check' };
+      return {
+        label: 'Ready',
+        detail: 'Approved and funded. Starts with your schedule.',
+        tone: 'brand',
+        icon: 'check',
+      };
     case 'active':
       return { label: 'Delivering', tone: 'success', icon: 'check' };
     case 'pause_requested':
-      return { label: 'Pause requested', detail: 'Waiting for Meta to confirm. It can deliver for a few more minutes.', tone: 'warning', icon: 'clock' };
+      return {
+        label: 'Pause requested',
+        detail: 'Waiting for Meta to confirm. It can deliver for a few more minutes.',
+        tone: 'warning',
+        icon: 'clock',
+      };
     case 'paused':
-      return { label: 'Paused', detail: 'Not delivering. Resume any time before the schedule ends.', tone: 'warning', icon: 'clock' };
+      return {
+        label: 'Paused',
+        detail: 'Not delivering. Resume any time before the schedule ends.',
+        tone: 'warning',
+        icon: 'clock',
+      };
     case 'stop_requested':
-      return { label: 'Stop requested', detail: 'Waiting for Meta to confirm.', tone: 'warning', icon: 'clock' };
+      return {
+        label: 'Stop requested',
+        detail: 'Waiting for Meta to confirm.',
+        tone: 'warning',
+        icon: 'clock',
+      };
     case 'ended':
       return { label: 'Ended', tone: undefined, icon: 'check' };
     case 'error':
@@ -80,9 +167,14 @@ export function channelStatus(st: ChannelState, pendingJobs: { type: string; cha
   }
 }
 
-export const canPauseChannel = (c: AdCampaign, st: ChannelState) => st.enabled && !['ended', 'canceled', 'draft', 'awaiting_payment'].includes(c.status) && ['active', 'ready', 'pending_review'].includes(st.status);
+export const canPauseChannel = (c: AdCampaign, st: ChannelState) =>
+  st.enabled && !['ended', 'canceled', 'draft', 'awaiting_payment'].includes(c.status) && ['active', 'ready', 'pending_review'].includes(st.status);
 export const canResumeChannel = (c: AdCampaign, st: ChannelState, pendingJobs: { type: string; status: string; channel?: AdChannel }[] = []) =>
-  st.enabled && !['ended', 'canceled'].includes(c.status) && st.status === 'paused' && st.reason !== 'Resume requested' && !pendingJobs.some((j) => j.type === 'resume' && j.status === 'pending' && j.channel === st.channel);
+  st.enabled &&
+  !['ended', 'canceled'].includes(c.status) &&
+  st.status === 'paused' &&
+  st.reason !== 'Resume requested' &&
+  !pendingJobs.some((j) => j.type === 'resume' && j.status === 'pending' && j.channel === st.channel);
 
 export const errMsg = (e: unknown, fallback = 'Something went wrong. Try again.') => (e instanceof ApiError || e instanceof Error ? e.message || fallback : fallback);
 export const isForbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
@@ -98,9 +190,15 @@ export function ledgerText(e: Pick<LedgerEntry, 'type' | 'channel' | 'amountCent
     case 'media_reserve':
       return e.amountCents < 0 ? { title: `${ch} budget moved to another channel`, sign: 0 } : { title: `${ch} budget set aside`, sign: 0 };
     case 'media_spend':
-      return { title: e.source === 'meta_reconciliation' ? `${ch} spend reported by Meta` : `${ch} spend (qualified impressions)`, sign: -1 };
+      return {
+        title: e.source === 'meta_reconciliation' ? `${ch} spend reported by Meta` : `${ch} spend (qualified impressions)`,
+        sign: -1,
+      };
     case 'adjustment':
-      return { title: e.source === 'meta_reconciliation' ? `${ch} spend corrected by Meta` : `${ch} spend adjustment`, sign: -1 };
+      return {
+        title: e.source === 'meta_reconciliation' ? `${ch} spend corrected by Meta` : `${ch} spend adjustment`,
+        sign: -1,
+      };
     case 'release':
       return { title: `Unused ${ch} budget released`, sign: 0 };
     case 'refund':

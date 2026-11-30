@@ -100,7 +100,11 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
           </Button>
         )}
         {c.status === 'paused' && (
-          <Button variant="primary" loading={busy === 'resume'} onClick={() => run('resume', () => api.organizer.ads.resume(c.id), meta ? 'Resumed. Facebook and Instagram restart once Meta confirms.' : 'Campaign resumed')}>
+          <Button
+            variant="primary"
+            loading={busy === 'resume'}
+            onClick={() => run('resume', () => api.organizer.ads.resume(c.id), meta ? 'Resumed. Facebook and Instagram restart once Meta confirms.' : 'Campaign resumed')}
+          >
             <Icon name="arrowRight" size={18} /> Resume
           </Button>
         )}
@@ -149,10 +153,11 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
           <p>The draft is closed and can’t be submitted. You haven’t been charged for it.</p>
         ) : (
           <>
-            <p>Delivery stops everywhere and can’t be restarted. Starticks stops at once; Meta stops once it confirms.</p>
+            <p>Delivery stops and can’t be restarted. {meta ? 'Starticks placements stop at once; Facebook and Instagram stop once Meta confirms.' : 'Starticks placements stop at once.'}</p>
             {c.funding.model === 'prepaid' ? (
               <p>
-                Unused media budget is {c.funding.package.unusedMedia === 'credit' ? 'kept as Starticks Ads credit' : 'refunded to your card'} after provider costs settle (usually 3 days). The service fee isn’t refundable once delivery has started.
+                Unused media budget is {c.funding.package.unusedMedia === 'credit' ? 'kept as Starticks Ads credit' : 'refunded to your card'} after provider costs settle (usually 3 days). The service
+                fee isn’t refundable once delivery has started.
               </p>
             ) : (
               <p>Spend so far is deducted from your ticket sales. Nothing more is deducted after it ends.</p>

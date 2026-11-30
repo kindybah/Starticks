@@ -33,7 +33,12 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
       <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
         <SectionCard title="Pay from ticket sales" id="bl-post" sub="Spend is deducted from your ticket sales, so there’s nothing to pay up front.">
           <dl className="ws-money">
-            <Line k="Spending limit" v={money(c.funding.capCents)} note={c.funding.authorizedAt ? `Authorised ${dateTime(c.funding.authorizedAt)}${c.funding.authorizedBy ? ` by ${c.funding.authorizedBy}` : ''}` : 'Not authorised yet'} strong />
+            <Line
+              k="Spending limit"
+              v={money(c.funding.capCents)}
+              note={c.funding.authorizedAt ? `Authorised ${dateTime(c.funding.authorizedAt)}${c.funding.authorizedBy ? ` by ${c.funding.authorizedBy}` : ''}` : 'Not authorised yet'}
+              strong
+            />
             <Line k="Spent so far (deducted from your ticket sales)" v={money(posted)} />
             <Line k="Left before the limit" v={money(Math.max(0, c.funding.capCents - posted))} />
           </dl>
@@ -68,7 +73,9 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
             {f.pendingSettlement > 0 && <Line k="Pending settlement" v={money(f.pendingSettlement)} note="Unused budget on its way back to you" />}
             {f.credits > 0 && <Line k="Kept as Starticks Ads credit" v={money(f.credits)} />}
             {f.refunded > 0 && <Line k="Refunded to your card" v={money(f.refunded)} />}
-            {data.absorbedByStarticksCents > 0 && <Line k="Absorbed by Starticks" v={money(data.absorbedByStarticksCents)} note="Provider costs above your approved budget. You’re not charged for these." />}
+            {data.absorbedByStarticksCents > 0 && (
+              <Line k="Absorbed by Starticks" v={money(data.absorbedByStarticksCents)} note="Provider costs above your approved budget. You’re not charged for these." />
+            )}
           </dl>
           {data.settledAt ? (
             <p className="text-sm muted ws-foot">Settled {dateTime(data.settledAt)}.</p>
@@ -129,13 +136,7 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
         </details>
       )}
 
-      {topUp && (
-        <TopUpDialog
-          view={view}
-          onClose={() => setTopUp(false)}
-          currentApproved={Object.fromEntries(f.channels.map((x) => [x.channel, x.approved])) as Partial<Record<AdChannel, number>>}
-        />
-      )}
+      {topUp && <TopUpDialog view={view} onClose={() => setTopUp(false)} currentApproved={Object.fromEntries(f.channels.map((x) => [x.channel, x.approved])) as Partial<Record<AdChannel, number>>} />}
     </div>
   );
 }
@@ -194,11 +195,23 @@ function Payments({ data, view, onChange }: { data: CampaignBilling; view: Campa
         <ul className="ws-payments">
           {payments.map((p) => {
             const s = PAY_STATUS[p.status];
-            const parts = [p.amounts.starticks && `Starticks ${money(p.amounts.starticks)}`, p.amounts.meta && `Facebook & Instagram ${money(p.amounts.meta)}`, p.amounts.fee && `service fee ${money(p.amounts.fee)}`].filter(Boolean);
+            const parts = [
+              p.amounts.starticks && `Starticks ${money(p.amounts.starticks)}`,
+              p.amounts.meta && `Facebook & Instagram ${money(p.amounts.meta)}`,
+              p.amounts.fee && `service fee ${money(p.amounts.fee)}`,
+            ].filter(Boolean);
             return (
               <li key={p.id} className="ws-payment">
                 <div className="ws-payment__main">
-                  <span className="row" style={{ '--gap': '8px', flexWrap: 'wrap' } as React.CSSProperties}>
+                  <span
+                    className="row"
+                    style={
+                      {
+                        '--gap': '8px',
+                        flexWrap: 'wrap',
+                      } as React.CSSProperties
+                    }
+                  >
                     <strong>{p.kind === 'package' ? 'Package' : 'Top-up'}</strong>
                     <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
                   </span>
@@ -248,9 +261,13 @@ function Ledger({ data }: { data: CampaignBilling }) {
             <caption className="sr-only">Ledger</caption>
             <thead>
               <tr>
-                <th scope="col" className="hide-sm">When</th>
+                <th scope="col" className="hide-sm">
+                  When
+                </th>
                 <th scope="col">What happened</th>
-                <th scope="col" className="num">Amount</th>
+                <th scope="col" className="num">
+                  Amount
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -266,7 +283,10 @@ function Ledger({ data }: { data: CampaignBilling }) {
                         <span className="ws-block text-xs muted">{e.note ?? `Meta report for ${e.reference!.split(':')[0]}${/:v[2-9]/.test(e.reference!) ? ' (corrected)' : ''}`}</span>
                       )}
                     </td>
-                    <td className="num tnum nowrap">{t.sign === -1 ? '−' : t.sign === 1 ? '+' : ''}{money(Math.abs(e.amountCents))}</td>
+                    <td className="num tnum nowrap">
+                      {t.sign === -1 ? '−' : t.sign === 1 ? '+' : ''}
+                      {money(Math.abs(e.amountCents))}
+                    </td>
                   </tr>
                 );
               })}
@@ -288,7 +308,10 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const cents = (s: string) => Math.max(0, Math.round((Number(s) || 0) * 100));
-  const a = { starticks: hasStx ? cents(stx) : 0, meta: meta.length ? cents(mt) : 0 };
+  const a = {
+    starticks: hasStx ? cents(stx) : 0,
+    meta: meta.length ? cents(mt) : 0,
+  };
   const total = a.starticks + a.meta;
   const fbShare = meta.length === 2 ? (c.metaBudgetMode === 'split' ? Math.round((a.meta * c.metaSplitFacebookBps) / 10_000) : Math.round(a.meta / 2)) : 0;
   const add: Partial<Record<AdChannel, number>> = { starticks: a.starticks };
@@ -330,7 +353,17 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
         <p className="text-sm muted">Budget is added only after your payment is confirmed. It goes straight to delivery; there’s no fee on top-ups.</p>
         <div className="ws-grid2 ws-grid2--tight">
           {hasStx && <MoneyInput id="tu-stx" label="Starticks placements" value={stx} onChange={(v) => (setStx(v), setOk(false))} />}
-          {meta.length > 0 && <MoneyInput id="tu-meta" label={meta.length === 2 ? 'Facebook & Instagram' : CHANNEL_LABEL[meta[0]!]} value={mt} onChange={(v) => (setMt(v), setOk(false))} hint={meta.length === 2 ? (c.metaBudgetMode === 'split' ? `Split ${c.metaSplitFacebookBps / 100}% / ${100 - c.metaSplitFacebookBps / 100}%` : 'Shared evenly between the two') : undefined} />}
+          {meta.length > 0 && (
+            <MoneyInput
+              id="tu-meta"
+              label={meta.length === 2 ? 'Facebook & Instagram' : CHANNEL_LABEL[meta[0]!]}
+              value={mt}
+              onChange={(v) => (setMt(v), setOk(false))}
+              hint={
+                meta.length === 2 ? (c.metaBudgetMode === 'split' ? `Split ${c.metaSplitFacebookBps / 100}% / ${100 - c.metaSplitFacebookBps / 100}%` : 'Shared evenly between the two') : undefined
+              }
+            />
+          )}
         </div>
         <div className="table-wrap">
           <table className="table ws-table ws-table--compact">
@@ -338,9 +371,15 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
             <thead>
               <tr>
                 <th scope="col">Channel</th>
-                <th scope="col" className="num">Now</th>
-                <th scope="col" className="num">Adding</th>
-                <th scope="col" className="num">After</th>
+                <th scope="col" className="num">
+                  Now
+                </th>
+                <th scope="col" className="num">
+                  Adding
+                </th>
+                <th scope="col" className="num">
+                  After
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -378,7 +417,18 @@ function MoneyInput({ id, label, value, onChange, hint }: { id: string; label: s
       </label>
       <div className="ws-moneyinput">
         <span aria-hidden="true">$</span>
-        <input id={id} className="input" inputMode="decimal" type="number" min={0} step="1" placeholder="0" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-h` : undefined} />
+        <input
+          id={id}
+          className="input"
+          inputMode="decimal"
+          type="number"
+          min={0}
+          step="1"
+          placeholder="0"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-describedby={hint ? `${id}-h` : undefined}
+        />
       </div>
       {hint && (
         <span id={`${id}-h`} className="field__hint">

@@ -21,12 +21,15 @@ export function defaultRange(c: AdCampaign): Range {
 export function RangeBar({ value, onChange, campaign }: { value: Range; onChange: (r: Range) => void; campaign: AdCampaign }) {
   const id = useId();
   const all = defaultRange(campaign);
-  const last7 = { ...all, from: (() => {
-    const d = new Date(`${all.to}T12:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 6);
-    const s = ymd(d);
-    return s < all.from ? all.from : s;
-  })() };
+  const last7 = {
+    ...all,
+    from: (() => {
+      const d = new Date(`${all.to}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - 6);
+      const s = ymd(d);
+      return s < all.from ? all.from : s;
+    })(),
+  };
   const isAll = value.from === all.from && value.to === all.to;
   const is7 = value.from === last7.from && value.to === last7.to && !isAll;
   return (

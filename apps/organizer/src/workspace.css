@@ -1046,7 +1046,9 @@
   overflow: hidden;
 }
 .ws-mock__avatar--ring {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e1306c;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #e1306c;
   width: 28px;
   height: 28px;
   margin: 2px;
@@ -1198,7 +1200,6 @@
 .ws-img__thumb {
   flex: none;
   height: 48px;
-  max-width: 48px;
   display: grid;
   place-items: center;
   border-radius: 6px;
@@ -1212,7 +1213,7 @@
   object-fit: cover;
 }
 .ws-img__main {
-  flex: 1 1 160px;
+  flex: 1 1 120px;
   display: flex;
   flex-direction: column;
   min-width: 0;
