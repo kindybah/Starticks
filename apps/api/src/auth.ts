@@ -24,8 +24,9 @@ export class Tokens {
     if (secret.length < 32) throw new Error('JWT secret must be at least 32 characters');
     this.key = new TextEncoder().encode(secret);
   }
-  sign(userId: string): Promise<string> {
-    return new SignJWT({})
+  /** `tokenVersion` is embedded so a password reset (which bumps the user's version) invalidates older sessions. */
+  sign(userId: string, tokenVersion = 0): Promise<string> {
+    return new SignJWT({ tv: tokenVersion })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(userId)
       .setIssuedAt()
@@ -33,10 +34,10 @@ export class Tokens {
       .setIssuer('starticks')
       .sign(this.key);
   }
-  async verify(token: string): Promise<string | null> {
+  async verify(token: string): Promise<{ userId: string; tokenVersion: number } | null> {
     try {
       const { payload } = await jwtVerify(token, this.key, { issuer: 'starticks', algorithms: ['HS256'] });
-      return payload.sub ?? null;
+      return payload.sub ? { userId: payload.sub, tokenVersion: typeof payload.tv === 'number' ? payload.tv : 0 } : null;
     } catch {
       return null;
     }

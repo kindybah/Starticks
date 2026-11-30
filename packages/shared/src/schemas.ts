@@ -155,10 +155,31 @@ export interface Order {
   buyerEmail: string;
   currency: string;
   subtotal: number;
+  /** Platform fee paid by the buyer. */
   fees: number;
+  /** Sales tax (0/absent on orders from before tax support). */
+  tax?: number;
   total: number;
-  status: 'paid' | 'refunded';
+  /** Organizer's earnings from this order (subtotal minus any organizer-absorbed fees). Absent on old orders = subtotal. */
+  organizerShare?: number;
+  /** Starticks fee revenue from this order (buyer-paid or organizer-absorbed). Absent on old orders = fees. */
+  platformFee?: number;
+  /**
+   * pending: seats held while the buyer pays on Stripe Checkout (tickets not valid yet)
+   * paid: confirmed (Stripe webhook, or free order) · expired: checkout abandoned, seats released
+   * refunded: money returned, tickets void
+   */
+  status: 'pending' | 'paid' | 'expired' | 'refunded';
   tickets: Ticket[];
+  /** Stripe Checkout page to finish paying (pending orders only). */
+  checkoutUrl?: string;
+  stripeSessionId?: string;
+  paymentIntentId?: string;
+  /** Pending orders release their seats at this time if unpaid. */
+  expiresAt?: string;
+  paidAt?: string;
+  refundedAt?: string;
+  refundedAmount?: number;
   createdAt: string;
 }
 
@@ -184,7 +205,7 @@ export interface Attendee extends Ticket {
 
 export const CheckInInput = z.object({ code: z.string().trim().min(4).max(40), eventId: z.string().optional() });
 
-/** Service fee shown at checkout: 3.5% + $0.99 per paid ticket. Free tickets are free. */
+/** @deprecated Default fee only (3.5% + $0.99). Use computeTotals() with the admin's FinanceSettings. */
 export function serviceFee(price: number): number {
   return price === 0 ? 0 : Math.round(price * 0.035) + 99;
 }

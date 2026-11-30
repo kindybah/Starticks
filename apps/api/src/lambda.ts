@@ -2,6 +2,7 @@ import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-sec
 import { handle, type LambdaContext, type LambdaEvent } from 'hono/aws-lambda';
 import { createApp } from './app';
 import { ResendMailer } from './email';
+import { StripePayments } from './payments';
 import { Tokens } from './auth';
 import { S3Media } from './media';
 import { seedDemo } from './seed';
@@ -26,8 +27,18 @@ const demoPassword = process.env.DEMO_SECRET_ARN ? () => secret(process.env.DEMO
 // Built lazily on the first API request and reused across invocations. Lazy on purpose: the seed
 // handler shares this bundle and must not need the JWT secret (it has no permission to read it).
 let ready: Promise<ReturnType<typeof handle>> | undefined;
+/** Stripe is on only when a real key is stored (sk_test_... = test mode / sandbox, sk_live_... = live). */
+async function stripe() {
+  if (!process.env.STRIPE_SECRET_ID || !process.env.STRIPE_WEBHOOK_SECRET_ID) return undefined;
+  const key = await secret(process.env.STRIPE_SECRET_ID).catch(() => '');
+  if (!/^sk_(test|live)_/.test(key)) return undefined;
+  const webhook = once(() => secret(process.env.STRIPE_WEBHOOK_SECRET_ID!));
+  return new StripePayments(async () => key, webhook, key.startsWith('sk_live_') ? 'live' : 'test');
+}
+
 const build = async () => {
   const app = createApp({
+    payments: await stripe(),
     store: new DynamoStore(env('TABLE_NAME')),
     tokens: new Tokens(await secret(env('JWT_SECRET_ARN'))),
     media: new S3Media(env('MEDIA_BUCKET'), process.env.MEDIA_BASE_URL ?? ''),

@@ -6,6 +6,13 @@ import type {
   AdminUser,
   AdminUserPatch,
   DemoSeedResult,
+  FinanceSettings,
+  FinanceSettingsInput,
+  FinanceSummary,
+  OrganizerBalance,
+  OrganizerPayoutView,
+  Payout,
+  PublicPricing,
   NotificationList,
   SiteSettings,
   SiteSettingsInput,
@@ -139,7 +146,23 @@ export function createClient(opts: {
     like: (id: string) => request<{ liked: boolean }>('PUT', `/me/likes/${id}`),
     unlike: (id: string) => request<{ liked: boolean }>('DELETE', `/me/likes/${id}`),
 
-    createOrder: (b: OrderInput) => request<OrderWithEvent>('POST', '/orders', b),
+    /**
+     * Places an order. Free orders come back `paid`; paid ones come back `pending` with `checkoutUrl`
+     * (Stripe Checkout): send the buyer there, then poll `order(id)` on the return page.
+     */
+    createOrder: (b: OrderInput & { successUrl?: string; cancelUrl?: string }) => request<OrderWithEvent>('POST', '/orders', b),
+    order: (id: string) => request<OrderWithEvent>('GET', `/me/orders/${id}`),
+    /** Abandon a pending checkout and release the held seats. */
+    cancelOrder: (id: string) => request<{ status: string }>('POST', `/me/orders/${id}/cancel`),
+    pricing: () => request<PublicPricing & { payments: 'test' | 'live' | 'off' }>('GET', '/pricing'),
+    /** Always resolves the same way (doesn't reveal whether the email has an account). */
+    forgotPassword: (email: string) => request<{ sent: boolean }>('POST', '/auth/forgot', { email }),
+    /** Resets the password with the emailed code and signs in on this device (other devices are signed out). */
+    resetPassword: async (b: { email: string; code: string; password: string }) => {
+      const r = await request<AuthResult>('POST', '/auth/reset', b);
+      setToken(r.token);
+      return r;
+    },
     orders: () => request<OrderWithEvent[]>('GET', '/me/orders'),
 
     site: () => request<{ settings: SiteSettings; featured: PublicEvent[] }>('GET', '/site'),
@@ -155,11 +178,21 @@ export function createClient(opts: {
       orders: (limit = 100) => request<AdminOrder[]>('GET', `/admin/orders${qs({ limit })}`),
       site: () => request<SiteSettings>('GET', '/admin/site'),
       saveSite: (s: SiteSettingsInput) => request<SiteSettings>('PUT', '/admin/site', s),
+      financeSettings: () => request<FinanceSettings>('GET', '/admin/finance/settings'),
+      saveFinanceSettings: (b: FinanceSettingsInput) => request<FinanceSettings>('PUT', '/admin/finance/settings', b),
+      financeSummary: () => request<FinanceSummary>('GET', '/admin/finance/summary'),
+      balances: () => request<OrganizerBalance[]>('GET', '/admin/payouts/balances'),
+      payouts: () => request<Payout[]>('GET', '/admin/payouts'),
+      createPayout: (b: { organizerId: string; amount: number; note?: string }) => request<Payout>('POST', '/admin/payouts', b),
+      refundOrder: (id: string, reason?: string) => request<OrderWithEvent>('POST', `/admin/orders/${id}/refund`, { reason }),
       seedDemo: (force = false) => request<DemoSeedResult>('POST', '/admin/demo/seed', { force }),
       removeDemo: () => request<{ users: number; events: number; orders: number }>('DELETE', '/admin/demo'),
     },
 
     organizer: {
+      payouts: () => request<OrganizerPayoutView>('GET', '/organizer/payouts'),
+      /** Returns Stripe's hosted onboarding URL (bank details are entered on Stripe, never on Starticks). */
+      connectPayouts: (returnUrl?: string) => request<{ url: string }>('POST', '/organizer/payouts/connect', { returnUrl }),
       templates: () => request<{ builtin: TicketTemplate[]; custom: TicketTemplate[] }>('GET', '/organizer/templates'),
       createTemplate: (b: TicketTemplateInput) => request<TicketTemplate>('POST', '/organizer/templates', b),
       updateTemplate: (id: string, b: TicketTemplateInput) => request<TicketTemplate>('PUT', `/organizer/templates/${id}`, b),

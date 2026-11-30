@@ -1,4 +1,4 @@
-import type { AppNotification, Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
+import type { AppNotification, Order, Payout, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
@@ -23,6 +23,7 @@ export class MemoryStore implements Store {
   private site: SiteSettings | null = null;
   private meta = new Map<string, unknown>();
   private notifications: AppNotification[] = [];
+  private payouts: Payout[] = [];
 
   async createUser(u: StoredUser) {
     if (this.emails.has(u.email)) throw new ConflictError('Email already registered');
@@ -71,7 +72,7 @@ export class MemoryStore implements Store {
       .map(clone);
   }
 
-  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[]) {
+  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts: { writeTickets?: boolean } = {}) {
     const cur = this.events.get(event.id);
     if (!cur) throw new SoldOutError('Event not found');
     for (const r of reservations) {
@@ -81,7 +82,29 @@ export class MemoryStore implements Store {
     for (const r of reservations) cur.tiers.find((x) => x.id === r.tierId)!.sold += r.quantity;
     cur.version += 1;
     this.orders.set(order.id, clone(order));
-    for (const t of order.tickets) this.tickets.set(t.code, clone(t));
+    if (opts.writeTickets !== false) for (const t of order.tickets) this.tickets.set(t.code, clone(t));
+  }
+  async getOrder(id: string) {
+    const o = this.orders.get(id);
+    return o ? clone(o) : null;
+  }
+  async updateOrder(order: Order) {
+    this.orders.set(order.id, clone(order));
+  }
+  async putTickets(tickets: Ticket[]) {
+    for (const t of tickets) this.tickets.set(t.code, clone(t));
+  }
+  async deleteTickets(codes: string[]) {
+    for (const c of codes) this.tickets.delete(c);
+  }
+  async releaseInventory(eventId: string, reservations: Reservation[]) {
+    const e = this.events.get(eventId);
+    if (!e) return;
+    for (const r of reservations) {
+      const t = e.tiers.find((x) => x.id === r.tierId);
+      if (t) t.sold = Math.max(0, t.sold - r.quantity);
+    }
+    e.version += 1;
   }
   async listUserOrders(userId: string) {
     return [...this.orders.values()]
@@ -122,6 +145,9 @@ export class MemoryStore implements Store {
     if (!u) return;
     if (patch.role !== undefined) u.role = patch.role;
     if (patch.emailVerified !== undefined) u.emailVerified = patch.emailVerified;
+    if (patch.stripeAccountId !== undefined) u.stripeAccountId = patch.stripeAccountId;
+    if (patch.tokenVersion !== undefined) u.tokenVersion = patch.tokenVersion;
+    if (patch.passwordHash !== undefined) u.passwordHash = patch.passwordHash;
     if (patch.suspended !== undefined) u.suspended = patch.suspended;
     if (patch.organizerName === null) delete u.organizerName;
     else if (patch.organizerName !== undefined) u.organizerName = patch.organizerName;
@@ -195,5 +221,15 @@ export class MemoryStore implements Store {
   async markNotificationsRead(userId: string, ids: string[] | 'all', at: string) {
     for (const n of this.notifications)
       if (n.userId === userId && !n.readAt && (ids === 'all' || ids.includes(n.id))) n.readAt = at;
+  }
+
+  async putPayout(p: Payout) {
+    this.payouts = this.payouts.filter((x) => x.id !== p.id).concat(clone(p));
+  }
+  async listPayouts(organizerId?: string) {
+    return this.payouts
+      .filter((p) => !organizerId || p.organizerId === organizerId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(clone);
   }
 }

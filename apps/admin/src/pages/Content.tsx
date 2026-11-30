@@ -14,6 +14,9 @@ const toDraft = (s: SiteSettings): Draft => ({
   announcement: { ...s.announcement },
   featuredEventIds: [...s.featuredEventIds],
   hiddenCategories: [...s.hiddenCategories],
+  // Older stored settings may predate the hero carousel fields.
+  heroSlides: (s.heroSlides ?? []).map((x) => ({ ...x })),
+  heroInterval: s.heroInterval ?? 6,
 });
 
 export function Content() {

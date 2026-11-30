@@ -202,3 +202,59 @@ ${button(`${ctx.site}/tickets`, 'View my orders')}`,
     text: `Hi ${name}, ${event.title} (${formatDateRange(event.startsAt, event.endsAt, event.timezone)}) has been cancelled.\nThe organizer (${event.organizerName}) will contact you about refunds.\nYour orders: ${ctx.site}/tickets${footerText(reason)}`,
   };
 }
+
+export function passwordResetEmail(ctx: EmailContext, name: string, code: string): Omit<EmailMessage, 'to'> {
+  const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
+  const reason = 'You received this email because a password reset was requested for your Starticks account.';
+  return {
+    tag: 'password_reset',
+    subject: `${code} is your Starticks password reset code`,
+    html: layout(ctx, {
+      preheader: `Your reset code is ${code}. It expires in 15 minutes.`,
+      heading: 'Reset your password',
+      reason,
+      body: `<p style="margin:0 0 20px">Hi ${esc(name.split(' ')[0] ?? name)}, use this code to choose a new password:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr><td style="background:#f6f6f7;border:1px solid #e7e7ea;border-radius:12px;padding:18px 28px">
+<span style="font:800 34px/1 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:0.18em;color:#000000">${spaced}</span></td></tr></table>
+<p style="margin:0 0 8px">The code expires in <strong>15 minutes</strong>. Resetting signs you out on your other devices.</p>
+<p style="margin:0;font-size:14px;color:#6b6b73">Didn't ask for this? Ignore this email; your password won't change.</p>`,
+    }),
+    text: `Hi ${name}, your Starticks password reset code is ${code}. It expires in 15 minutes.\nDidn't ask for this? Ignore this email.${footerText(reason)}`,
+  };
+}
+
+export function refundEmail(ctx: EmailContext, order: Order, event: EventLike): Omit<EmailMessage, 'to'> {
+  const reason = `You received this email because order ${order.id} on Starticks was refunded.`;
+  const amount = formatMoney(order.refundedAmount ?? order.total, order.currency);
+  return {
+    tag: 'refund',
+    subject: `Refund issued: ${event.title}`,
+    html: layout(ctx, {
+      preheader: `${amount} is on its way back to you.`,
+      heading: 'Your refund is on its way',
+      reason,
+      body: `<p style="margin:0 0 12px">We've refunded <strong>${esc(amount)}</strong> for your order for <strong>${esc(event.title)}</strong>. Depending on your bank it can take 5–10 business days to appear.</p>
+<p style="margin:0">The tickets from this order are no longer valid.</p>
+${button(`${ctx.site}/tickets`, 'View my orders')}
+<p style="margin:12px 0 0;font-size:13px;color:#8a8a93">Order ${esc(order.id)}</p>`,
+    }),
+    text: `We've refunded ${amount} for your order for ${event.title} (order ${order.id}). It can take 5–10 business days to appear. The tickets are no longer valid.${footerText(reason)}`,
+  };
+}
+
+export function payoutEmail(ctx: EmailContext, name: string, amount: number, currency: string): Omit<EmailMessage, 'to'> {
+  const reason = 'You received this email because you sell tickets on Starticks.';
+  const money = formatMoney(amount, currency);
+  return {
+    tag: 'payout',
+    subject: `Payout sent: ${money}`,
+    html: layout(ctx, {
+      preheader: `${money} is on its way to your bank account.`,
+      heading: 'Payout sent 💸',
+      reason,
+      body: `<p style="margin:0 0 12px">Hi ${esc(name.split(' ')[0] ?? name)}, we've sent <strong>${esc(money)}</strong> to your connected Stripe account. Stripe deposits it to your bank on your payout schedule.</p>
+${button(`${ctx.site.replace('://', '://organizer.')}/payouts`, 'View payouts')}`,
+    }),
+    text: `Hi ${name}, we've sent ${money} to your connected Stripe account.\nPayouts: ${ctx.site.replace('://', '://organizer.')}/payouts${footerText(reason)}`,
+  };
+}

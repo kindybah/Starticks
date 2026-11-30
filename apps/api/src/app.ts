@@ -12,6 +12,21 @@ import {
   TicketTemplateInput,
   findBuiltinTemplate,
   BecomeOrganizerInput,
+  CreatePayoutInput,
+  DEFAULT_FINANCE,
+  FinanceSettingsInput,
+  ForgotPasswordInput,
+  RefundInput,
+  ResetPasswordInput,
+  type FinanceSummary,
+  type OrganizerBalance,
+  type OrganizerPayoutView,
+  type Payout,
+  computeTotals,
+  formatDateRange,
+  formatMoney,
+  type FinanceSettings,
+  type PublicPricing,
   MarkReadInput,
   VerifyEmailInput,
   type AppNotification,
@@ -42,10 +57,14 @@ import {
   type User,
 } from '@starticks/shared';
 import { createHash, randomInt } from 'node:crypto';
+import { FakePayments, type CheckoutLine, type Payments } from './payments';
 import QRCode from 'qrcode';
 import { hashPassword, verifyPassword, type Tokens } from './auth';
 import {
   eventCancelledEmail,
+  passwordResetEmail,
+  payoutEmail,
+  refundEmail,
   orderConfirmationEmail,
   verificationEmail,
   welcomeEmail,
@@ -91,6 +110,9 @@ async function body(c: Context): Promise<unknown> {
     throw new ApiError(400, 'Expected a JSON body');
   }
 }
+
+/** Sales figures count confirmed orders only (old orders have no status nuance and are paid). */
+export const isPaid = (o: Order) => o.status === 'paid';
 
 export function toUser(u: StoredUser): User {
   return {
@@ -199,6 +221,8 @@ export interface AppDeps {
    * apps that show the code screen are deployed, so new sign-ups are never stuck.
    */
   emailVerification?: boolean;
+  /** Stripe (test or live). Paid tickets are unavailable when absent; free events still work. */
+  payments?: Payments;
 }
 
 type Env = { Variables: { user: StoredUser | null } };
@@ -212,6 +236,7 @@ export function createApp({
   mailer,
   emailContext = { site: 'https://starticks.com', api: 'https://starticks.com/api' },
   emailVerification = true,
+  payments,
 }: AppDeps) {
   const app = new Hono<Env>().basePath('/api');
 
@@ -220,8 +245,10 @@ export function createApp({
   app.use((c, next) => (c.req.path.startsWith('/api/dev-uploads/') ? next() : jsonLimit(c, next)));
   app.use(async (c, next) => {
     const h = c.req.header('authorization');
-    const userId = h?.startsWith('Bearer ') ? await tokens.verify(h.slice(7)) : null;
-    const user = userId ? await store.getUser(userId) : null;
+    const claims = h?.startsWith('Bearer ') ? await tokens.verify(h.slice(7)) : null;
+    const found = claims ? await store.getUser(claims.userId) : null;
+    // Tokens issued before a password reset carry an older version and are rejected.
+    const user = found && (found.tokenVersion ?? 0) === claims!.tokenVersion ? found : null;
     // Suspended accounts are treated as logged out everywhere, including existing sessions.
     c.set('user', user && !user.suspended ? user : null);
     await next();
@@ -325,7 +352,7 @@ export function createApp({
     }
     if (emailVerification) await issueCode(user, { enforceLimits: false });
     else await sendEmail(user.email, welcomeEmail(emailContext, user.name));
-    return c.json({ token: await tokens.sign(user.id), user: toUser(user) }, 201);
+    return c.json({ token: await tokens.sign(user.id, user.tokenVersion ?? 0), user: toUser(user) }, 201);
   });
 
   app.post('/auth/verify-email', async (c) => {
@@ -382,7 +409,7 @@ export function createApp({
     if (!user || !(await verifyPassword(input.password, user.passwordHash)))
       throw new ApiError(401, 'Email or password is incorrect');
     if (user.suspended) throw new ApiError(403, 'This account is suspended. Contact support@starticks.com.');
-    return c.json({ token: await tokens.sign(user.id), user: toUser(user) });
+    return c.json({ token: await tokens.sign(user.id, user.tokenVersion ?? 0), user: toUser(user) });
   });
 
   app.get('/me', (c) => c.json(toUser(requireUser(c))));
@@ -478,14 +505,78 @@ export function createApp({
     return out;
   };
 
+  // ---------- Checkout & payments ----------
+  const financeSettings = async (): Promise<FinanceSettings> => ({ ...DEFAULT_FINANCE, ...((await store.getMeta<FinanceSettings>('finance-settings')) ?? {}) });
+  const reservationsOf = (o: Order) => {
+    const m = new Map<string, number>();
+    for (const t of o.tickets) m.set(t.tierId, (m.get(t.tierId) ?? 0) + 1);
+    return [...m].map(([tierId, quantity]) => ({ tierId, quantity }));
+  };
+  const CHECKOUT_HOLD_MS = 30 * 60_000;
+  /** Return URLs must stay on Starticks (or localhost in development) so checkout can't bounce buyers elsewhere. */
+  const safeReturnUrl = (url: string | undefined, fallback: string) => {
+    if (!url) return fallback;
+    try {
+      const h = new URL(url).hostname;
+      return h === 'starticks.com' || h.endsWith('.starticks.com') || h === 'localhost' || h === '127.0.0.1' ? url : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
+  /** Confirms a paid order exactly once: issues tickets, notifies buyer + organizer, emails the confirmation. */
+  const confirmPaid = async (orderId: string, paymentIntentId?: string) => {
+    const o = await store.getOrder(orderId);
+    if (!o || o.status === 'paid' || o.status === 'refunded') return o;
+    const e = await store.getEvent(o.eventId);
+    if (o.status === 'expired') {
+      // Paid after the hold lapsed (rare race): the seats were released and may be resold, so refund automatically.
+      if (paymentIntentId && payments) await payments.refund(paymentIntentId).catch((err) => console.error('auto-refund failed', o.id, err));
+      const refunded: Order = { ...o, status: 'refunded', paymentIntentId, refundedAt: now().toISOString(), refundedAmount: o.total };
+      await store.updateOrder(refunded);
+      if (e) await sendEmail(o.buyerEmail, refundEmail(emailContext, refunded, e));
+      return refunded;
+    }
+    const paid: Order = { ...o, status: 'paid', paymentIntentId: paymentIntentId ?? o.paymentIntentId, paidAt: now().toISOString(), checkoutUrl: undefined };
+    await store.putTickets(paid.tickets);
+    await store.updateOrder(paid);
+    if (e) {
+      const n = paid.tickets.length;
+      await notify(paid.userId, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
+      await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${paid.buyerName} bought ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
+      await sendEmail(paid.buyerEmail, orderConfirmationEmail(emailContext, paid, e));
+    }
+    return paid;
+  };
+
+  /** Releases the seats of an unpaid checkout. Safe to call repeatedly. */
+  const expireOrder = async (o: Order) => {
+    if (o.status !== 'pending') return o;
+    if (o.stripeSessionId && payments) await payments.expireCheckout(o.stripeSessionId);
+    const fresh = await store.getOrder(o.id);
+    if (!fresh || fresh.status !== 'pending') return fresh ?? o; // the webhook confirmed it meanwhile
+    await store.releaseInventory(o.eventId, reservationsOf(o));
+    const expired: Order = { ...fresh, status: 'expired', checkoutUrl: undefined };
+    await store.updateOrder(expired);
+    return expired;
+  };
+  const expireIfStale = async (o: Order) => (o.status === 'pending' && o.expiresAt && Date.parse(o.expiresAt) < now().getTime() ? expireOrder(o) : o);
+
+  app.get('/pricing', async (c) => {
+    const f = await financeSettings();
+    const pub: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency };
+    return c.json({ ...pub, payments: payments ? payments.mode : 'off' });
+  });
+
   app.post('/orders', async (c) => {
     const u = requireUser(c);
     requireVerified(u);
-    const input = parse(OrderInput, await body(c));
+    const input = parse(OrderInput.extend({ successUrl: z.string().url().max(500).optional(), cancelUrl: z.string().url().max(500).optional() }), await body(c));
     const qty = new Map<string, number>();
     for (const i of input.items) qty.set(i.tierId, (qty.get(i.tierId) ?? 0) + i.quantity);
     const totalQty = [...qty.values()].reduce((a, b) => a + b, 0);
     if (totalQty > 10) throw new ApiError(400, 'You can buy up to 10 tickets per order');
+    const finance = await financeSettings();
 
     for (let attempt = 0; ; attempt++) {
       const e = await store.getEvent(input.eventId);
@@ -501,19 +592,11 @@ export function createApp({
         if (tier.sold + n > tier.capacity)
           throw new ApiError(409, tier.sold >= tier.capacity ? `"${tier.name}" is sold out` : `Only ${tier.capacity - tier.sold} "${tier.name}" left`);
         for (let k = 0; k < n; k++)
-          tickets.push({
-            code: newTicketCode(),
-            orderId,
-            eventId: e.id,
-            tierId,
-            tierName: tier.name,
-            holderName: input.buyer.name,
-            holderEmail: input.buyer.email,
-            price: tier.price,
-          });
+          tickets.push({ code: newTicketCode(), orderId, eventId: e.id, tierId, tierName: tier.name, holderName: input.buyer.name, holderEmail: input.buyer.email, price: tier.price });
       }
-      const subtotal = tickets.reduce((s, t) => s + t.price, 0);
-      const fees = tickets.reduce((s, t) => s + serviceFee(t.price), 0);
+      const totals = computeTotals(tickets.map((t) => t.price), finance);
+      const paid = totals.total > 0;
+      if (paid && !payments) throw new ApiError(400, 'Card payments aren’t available yet. Please try again later.');
       const order: Order = {
         id: orderId,
         eventId: e.id,
@@ -521,34 +604,141 @@ export function createApp({
         buyerName: input.buyer.name,
         buyerEmail: input.buyer.email,
         currency: e.currency,
-        subtotal,
-        fees,
-        total: subtotal + fees,
-        // PAYMENTS: simulated. Replace with a Stripe PaymentIntent confirmed via webhook before going live.
-        status: 'paid',
+        subtotal: totals.subtotal,
+        fees: totals.fees,
+        tax: totals.tax,
+        total: totals.total,
+        organizerShare: totals.organizerShare,
+        platformFee: totals.platformRevenue,
+        // Free orders are confirmed now; paid ones hold their seats until Stripe confirms payment via the webhook.
+        status: paid ? 'pending' : 'paid',
+        expiresAt: paid ? new Date(now().getTime() + CHECKOUT_HOLD_MS).toISOString() : undefined,
+        paidAt: paid ? undefined : now().toISOString(),
         tickets,
         createdAt: now().toISOString(),
       };
       try {
-        await store.createOrder(order, e, [...qty].map(([tierId, quantity]) => ({ tierId, quantity })));
+        await store.createOrder(order, e, [...qty].map(([tierId, quantity]) => ({ tierId, quantity })), { writeTickets: !paid });
       } catch (err) {
         // A concurrent sale or tier edit raced us: re-read once and re-check availability.
         if (err instanceof SoldOutError && attempt < 2) continue;
         throw err;
       }
-      const [full] = await withEvent([order]);
-      const n = order.tickets.length;
-      await notify(u.id, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
-      await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${input.buyer.name} bought ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
-      await sendEmail(input.buyer.email, orderConfirmationEmail(emailContext, order, e));
-      return c.json(full, 201);
+
+      if (!paid) {
+        const n = order.tickets.length;
+        await notify(u.id, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
+        await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${input.buyer.name} registered ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
+        await sendEmail(input.buyer.email, orderConfirmationEmail(emailContext, order, e));
+        const [full] = await withEvent([order]);
+        return c.json(full, 201);
+      }
+
+      // Stripe Checkout: one line per ticket type, then fees and tax as their own lines so the receipt is clear.
+      const lines: CheckoutLine[] = [...qty].map(([tierId, quantity]) => {
+        const tier = e.tiers.find((t) => t.id === tierId)!;
+        return { name: `${e.title} — ${tier.name}`, description: formatDateRange(e.startsAt, e.endsAt, e.timezone), unitAmount: tier.price, quantity };
+      });
+      if (order.fees > 0) lines.push({ name: 'Service fee', unitAmount: order.fees, quantity: 1 });
+      if ((order.tax ?? 0) > 0) lines.push({ name: finance.taxLabel, unitAmount: order.tax!, quantity: 1 });
+      try {
+        const session = await payments!.createCheckout({
+          orderId,
+          currency: e.currency,
+          lines,
+          customerEmail: input.buyer.email,
+          successUrl: safeReturnUrl(input.successUrl, `${emailContext.site}/checkout/complete?order=${orderId}`),
+          cancelUrl: safeReturnUrl(input.cancelUrl, `${emailContext.site}/checkout/cancelled?order=${orderId}`),
+          expiresAt: new Date(Date.parse(order.expiresAt!)),
+        });
+        const pending: Order = { ...order, stripeSessionId: session.id, checkoutUrl: session.url };
+        await store.updateOrder(pending);
+        const [full] = await withEvent([pending]);
+        return c.json(full, 201);
+      } catch (err) {
+        await store.releaseInventory(e.id, reservationsOf(order));
+        await store.updateOrder({ ...order, status: 'expired' });
+        console.error('stripe checkout failed', err);
+        throw new ApiError(400, 'We couldn’t start the payment. Please try again.');
+      }
     }
   });
 
   app.get('/me/orders', async (c) => {
     const u = requireUser(c);
-    return c.json(await withEvent(await store.listUserOrders(u.id)));
+    const orders = await Promise.all((await store.listUserOrders(u.id)).map(expireIfStale));
+    return c.json(await withEvent(orders.filter((o) => o.status !== 'expired')));
   });
+
+  /** Single order (the checkout return page polls this until the webhook marks it paid). */
+  app.get('/me/orders/:id', async (c) => {
+    const u = requireUser(c);
+    const o = await store.getOrder(c.req.param('id'));
+    if (!o || o.userId !== u.id) throw new ApiError(404, 'Order not found');
+    const [full] = await withEvent([await expireIfStale(o)]);
+    if (!full) throw new ApiError(404, 'Order not found');
+    return c.json(full);
+  });
+
+  /** Buyer abandons checkout: release the seats now instead of waiting for the hold to lapse. */
+  app.post('/me/orders/:id/cancel', async (c) => {
+    const u = requireUser(c);
+    const o = await store.getOrder(c.req.param('id'));
+    if (!o || o.userId !== u.id) throw new ApiError(404, 'Order not found');
+    const r = await expireOrder(o);
+    return c.json({ status: r.status });
+  });
+
+  /** Stripe → Starticks. Signature-verified; idempotent so Stripe's retries are harmless. */
+  app.post('/stripe/webhook', async (c) => {
+    if (!payments) return c.json({ error: 'Payments not configured' }, 404);
+    const payload = await c.req.text();
+    let event;
+    try {
+      event = await payments.verifyWebhook(payload, c.req.header('stripe-signature'));
+    } catch {
+      return c.json({ error: 'Invalid signature' }, 400);
+    }
+    const obj = event.data.object;
+    const orderId = (obj.metadata?.orderId ?? obj.client_reference_id) as string | undefined;
+    switch (event.type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
+        if (orderId && (obj.payment_status === 'paid' || event.type === 'checkout.session.async_payment_succeeded'))
+          await confirmPaid(orderId, obj.payment_intent as string | undefined);
+        break;
+      case 'checkout.session.expired':
+      case 'checkout.session.async_payment_failed':
+        if (orderId) {
+          const o = await store.getOrder(orderId);
+          if (o) await expireOrder(o);
+        }
+        break;
+      case 'charge.refunded': {
+        // Refunds issued from the Stripe dashboard: mirror them so tickets are voided.
+        const pi = obj.payment_intent as string | undefined;
+        const oid = (obj.metadata?.orderId as string | undefined) ?? undefined;
+        const o = oid ? await store.getOrder(oid) : null;
+        if (o && o.status === 'paid' && (!pi || o.paymentIntentId === pi) && obj.refunded) await finalizeRefund(o, (obj.amount_refunded as number) ?? o.total);
+        break;
+      }
+    }
+    return c.json({ received: true });
+  });
+
+  /** Voids tickets, frees seats, records the refund and tells the buyer. */
+  const finalizeRefund = async (o: Order, amount: number) => {
+    await store.deleteTickets(o.tickets.map((t) => t.code));
+    await store.releaseInventory(o.eventId, reservationsOf(o));
+    const refunded: Order = { ...o, status: 'refunded', refundedAt: now().toISOString(), refundedAmount: amount };
+    await store.updateOrder(refunded);
+    const e = await store.getEvent(o.eventId);
+    if (e) {
+      await notify(o.userId, 'order_refunded', 'Refund issued', `${formatMoney(amount, o.currency)} for ${e.title} is on its way back to you.`, '/tickets');
+      await sendEmail(o.buyerEmail, refundEmail(emailContext, refunded, e));
+    }
+    return refunded;
+  };
 
   // ---------- Organizer ----------
   app.get('/organizer/events', async (c) => {
@@ -654,7 +844,8 @@ export function createApp({
     let checkedIn = 0;
     const topEvents: OrganizerStats['topEvents'] = [];
     for (const e of events) {
-      const [orders, tickets] = await Promise.all([store.listEventOrders(e.id), store.listEventTickets(e.id)]);
+      const [allOrders, tickets] = await Promise.all([store.listEventOrders(e.id), store.listEventTickets(e.id)]);
+      const orders = allOrders.filter(isPaid);
       const gross = orders.reduce((s, o) => s + o.subtotal, 0);
       grossSales += gross;
       ordersCount += orders.length;
@@ -746,7 +937,9 @@ export function createApp({
     // Pinned order from the CMS first, then any events admins flagged as featured.
     const pinned = settings.featuredEventIds.map((id) => byId.get(id)).filter((e): e is StoredEvent => !!e);
     const flagged = upcoming.filter((e) => e.featured && !settings.featuredEventIds.includes(e.id));
-    return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic) });
+    const f = await financeSettings();
+    const pricing: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency };
+    return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic), pricing, payments: payments ? payments.mode : 'off' });
   });
 
   // ---------- Ticket templates (print studio) ----------
@@ -806,7 +999,8 @@ export function createApp({
   // ---------- Admin ----------
   app.get('/admin/stats', async (c) => {
     requireAdmin(c);
-    const [users, events, orders] = await Promise.all([store.listUsers(), store.listAllEvents(), store.listAllOrders()]);
+    const [users, events, allOrders] = await Promise.all([store.listUsers(), store.listAllEvents(), store.listAllOrders()]);
+    const orders = allOrders.filter(isPaid);
     const day = 86_400_000;
     const today = Date.UTC(now().getUTCFullYear(), now().getUTCMonth(), now().getUTCDate());
     const series = new Map<string, { sales: number; orders: number; signups: number }>();
@@ -884,7 +1078,7 @@ export function createApp({
   });
 
   const adminRow = async (e: StoredEvent): Promise<AdminEventRow> => {
-    const orders = await store.listEventOrders(e.id);
+    const orders = (await store.listEventOrders(e.id)).filter(isPaid);
     return {
       id: e.id,
       slug: e.slug,
@@ -984,6 +1178,277 @@ export function createApp({
     const me = requireAdmin(c);
     if (me.isDemo) throw new ApiError(400, 'Sign in with a real admin account to remove demo data (this would delete the account you are using).');
     return c.json(await removeDemo(store));
+  });
+
+  // Local development only: a pretend Stripe Checkout page so web and mobile flows can be exercised end to end.
+  if (payments instanceof FakePayments) {
+    const fake = payments;
+    app.get('/dev-checkout/:sid', (c) => {
+      const sess = fake.sessions.get(c.req.param('sid'));
+      if (!sess) return c.text('Unknown checkout session', 404);
+      const amount = (sess.amount / 100).toFixed(2);
+      return c.html(
+        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test checkout</title>' +
+          '<body style="font:16px system-ui;max-width:420px;margin:60px auto;padding:0 20px"><h2>Starticks test checkout</h2>' +
+          `<p>Amount: <b>USD ${amount}</b> · order ${sess.orderId}</p><p style="color:#666">Local development stand-in for Stripe Checkout.</p>` +
+          `<form method="post" action="${c.req.param('sid')}/pay"><button style="font:inherit;padding:12px 20px;background:#000;color:#fff;border:0;border-radius:8px">Pay (test)</button></form>` +
+          `<p><a href="${sess.cancelUrl}">Cancel</a></p></body>`,
+      );
+    });
+    app.post('/dev-checkout/:sid/pay', async (c) => {
+      const sess = fake.sessions.get(c.req.param('sid'));
+      if (!sess) return c.text('Unknown checkout session', 404);
+      await confirmPaid(sess.orderId, `pi_dev_${c.req.param('sid')}`);
+      return c.redirect(sess.successUrl, 303);
+    });
+  }
+
+  // ---------- Finance: balances, payouts, refunds ----------
+  /** Organizer earnings from paid orders, split into available (event ended + delay) and pending, minus payouts. */
+  const computeBalances = async (onlyOrganizerId?: string): Promise<OrganizerBalance[]> => {
+    const f = await financeSettings();
+    const [users, events, orders, payouts] = await Promise.all([store.listUsers(), store.listAllEvents(), store.listAllOrders(), store.listPayouts(onlyOrganizerId)]);
+    const eventById = new Map(events.map((e) => [e.id, e]));
+    const cutoff = now().getTime() - f.payoutDelayDays * 86_400_000;
+    const rows = new Map<string, OrganizerBalance>();
+    for (const u of users) {
+      if (!u.organizerName || (onlyOrganizerId && u.id !== onlyOrganizerId)) continue;
+      rows.set(u.id, {
+        organizerId: u.id,
+        organizerName: u.organizerName,
+        email: u.email,
+        available: 0,
+        pending: 0,
+        paidOut: 0,
+        refunded: 0,
+        connect: { accountId: u.stripeAccountId, status: u.stripeAccountId ? 'onboarding' : 'not_connected' },
+      });
+    }
+    for (const o of orders) {
+      const e = eventById.get(o.eventId);
+      const row = e && rows.get(e.organizerId);
+      if (!row) continue;
+      const share = o.organizerShare ?? o.subtotal;
+      if (o.status === 'refunded') row.refunded += share;
+      if (o.status !== 'paid') continue;
+      if (Date.parse(e!.endsAt) <= cutoff) row.available += share;
+      else row.pending += share;
+    }
+    for (const p of payouts) {
+      const row = rows.get(p.organizerId);
+      if (row && p.status === 'paid') row.paidOut += p.amount;
+    }
+    for (const row of rows.values()) row.available = Math.max(0, row.available - row.paidOut);
+    return [...rows.values()].sort((a, b) => b.available + b.pending - (a.available + a.pending));
+  };
+  const connectStatus = async (accountId?: string): Promise<OrganizerBalance['connect']['status']> => {
+    if (!accountId) return 'not_connected';
+    if (!payments) return 'onboarding';
+    try {
+      const st = await payments.accountStatus(accountId);
+      return st.transfersActive && st.payoutsEnabled ? 'active' : st.detailsSubmitted ? 'restricted' : 'onboarding';
+    } catch {
+      return 'onboarding';
+    }
+  };
+
+  app.get('/organizer/payouts', async (c) => {
+    const u = requireOrganizer(c);
+    const f = await financeSettings();
+    const [balance] = await computeBalances(u.id);
+    const b = balance ?? { organizerId: u.id, organizerName: u.organizerName!, email: u.email, available: 0, pending: 0, paidOut: 0, refunded: 0, connect: { status: 'not_connected' as const } };
+    b.connect = { accountId: u.stripeAccountId, status: await connectStatus(u.stripeAccountId) };
+    const view: OrganizerPayoutView = {
+      balance: b,
+      payouts: await store.listPayouts(u.id),
+      settings: { payoutDelayDays: f.payoutDelayDays, minPayout: f.minPayout, feePaidBy: f.feePaidBy, feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, currency: f.currency },
+    };
+    return c.json(view);
+  });
+
+  /** Starts (or resumes) Stripe Connect Express onboarding and returns Stripe's hosted onboarding URL. */
+  app.post('/organizer/payouts/connect', async (c) => {
+    const u = requireOrganizer(c);
+    requireVerified(u);
+    if (!payments) throw new ApiError(400, 'Payouts aren’t available yet.');
+    const { returnUrl } = parse(z.object({ returnUrl: z.string().url().max(500).optional() }), await c.req.json().catch(() => ({})));
+    const back = safeReturnUrl(returnUrl, `${emailContext.site.replace('://', '://organizer.')}/payouts`);
+    let accountId = u.stripeAccountId;
+    if (!accountId) {
+      accountId = (await payments.createConnectAccount({ email: u.email, businessName: u.organizerName!, organizerId: u.id })).id;
+      await store.updateUser(u.id, { stripeAccountId: accountId });
+    }
+    const link = await payments.onboardingLink(accountId, `${back}${back.includes('?') ? '&' : '?'}connected=1`, `${back}${back.includes('?') ? '&' : '?'}refresh=1`);
+    return c.json({ url: link.url });
+  });
+
+  app.get('/admin/finance/settings', async (c) => {
+    requireAdmin(c);
+    return c.json(await financeSettings());
+  });
+  app.put('/admin/finance/settings', async (c) => {
+    const me = requireAdmin(c);
+    const input = parse(FinanceSettingsInput, await body(c));
+    const settings: FinanceSettings = { ...input, updatedAt: now().toISOString(), updatedBy: me.email };
+    await store.putMeta('finance-settings', settings);
+    return c.json(settings);
+  });
+
+  app.get('/admin/finance/summary', async (c) => {
+    requireAdmin(c);
+    const [orders, payouts] = await Promise.all([store.listAllOrders(), store.listPayouts()]);
+    const day = 86_400_000;
+    const today = Date.UTC(now().getUTCFullYear(), now().getUTCMonth(), now().getUTCDate());
+    const series = new Map<string, { gross: number; fees: number; tax: number; refunds: number }>();
+    for (let i = 29; i >= 0; i--) series.set(new Date(today - i * day).toISOString().slice(0, 10), { gross: 0, fees: 0, tax: 0, refunds: 0 });
+    const sum: FinanceSummary = {
+      currency: 'USD',
+      grossSales: 0,
+      platformFees: 0,
+      taxCollected: 0,
+      refunded: 0,
+      netPlatformRevenue: 0,
+      paidOut: 0,
+      organizerLiability: 0,
+      orders: { paid: 0, pending: 0, refunded: 0, expired: 0 },
+      series: [],
+      stripe: { configured: !!payments, mode: payments?.mode ?? 'off' },
+    };
+    let refundedFees = 0;
+    for (const o of orders) {
+      sum.orders[o.status] = (sum.orders[o.status] ?? 0) + 1;
+      if (o.status !== 'paid' && o.status !== 'refunded') continue;
+      const fee = o.platformFee ?? o.fees;
+      sum.grossSales += o.total;
+      sum.platformFees += fee;
+      sum.taxCollected += o.tax ?? 0;
+      const d = series.get((o.paidAt ?? o.createdAt).slice(0, 10));
+      if (d) {
+        d.gross += o.total;
+        d.fees += fee;
+        d.tax += o.tax ?? 0;
+      }
+      if (o.status === 'refunded') {
+        sum.refunded += o.refundedAmount ?? o.total;
+        refundedFees += fee;
+        const r = o.refundedAt && series.get(o.refundedAt.slice(0, 10));
+        if (r) r.refunds += o.refundedAmount ?? o.total;
+      }
+    }
+    sum.netPlatformRevenue = sum.platformFees - refundedFees;
+    sum.paidOut = payouts.filter((p) => p.status === 'paid').reduce((n, p) => n + p.amount, 0);
+    sum.organizerLiability = (await computeBalances()).reduce((n, b) => n + b.available + b.pending, 0);
+    sum.series = [...series].map(([date, v]) => ({ date, ...v }));
+    return c.json(sum);
+  });
+
+  app.get('/admin/payouts/balances', async (c) => {
+    requireAdmin(c);
+    const rows = await computeBalances();
+    // Only look up Stripe status for organizers who started onboarding.
+    for (const r of rows) if (r.connect.accountId) r.connect.status = await connectStatus(r.connect.accountId);
+    return c.json(rows);
+  });
+  app.get('/admin/payouts', async (c) => {
+    requireAdmin(c);
+    return c.json(await store.listPayouts());
+  });
+
+  /** Admin-approved payout: a Stripe transfer from the platform balance to the organizer's Connect account. */
+  app.post('/admin/payouts', async (c) => {
+    const me = requireAdmin(c);
+    if (!payments) throw new ApiError(400, 'Stripe isn’t configured');
+    const input = parse(CreatePayoutInput, await body(c));
+    const f = await financeSettings();
+    const organizer = await store.getUser(input.organizerId);
+    if (!organizer?.organizerName) throw new ApiError(404, 'Organizer not found');
+    const [bal] = await computeBalances(organizer.id);
+    if (!bal || input.amount > bal.available) throw new ApiError(400, `Only ${formatMoney(bal?.available ?? 0, f.currency)} is available to pay out`);
+    if (input.amount < f.minPayout) throw new ApiError(400, `The minimum payout is ${formatMoney(f.minPayout, f.currency)}`);
+    if ((await connectStatus(organizer.stripeAccountId)) !== 'active') throw new ApiError(400, 'This organizer hasn’t finished connecting their bank account with Stripe');
+    const payout: Payout = {
+      id: newId(),
+      organizerId: organizer.id,
+      organizerName: organizer.organizerName,
+      amount: input.amount,
+      currency: f.currency,
+      status: 'paid',
+      note: input.note,
+      createdAt: now().toISOString(),
+      createdBy: me.email,
+    };
+    try {
+      payout.stripeTransferId = (await payments.transfer({ amount: input.amount, currency: f.currency, destination: organizer.stripeAccountId!, payoutId: payout.id })).id;
+    } catch (err) {
+      payout.status = 'failed';
+      payout.failureReason = err instanceof Error ? err.message : 'Transfer failed';
+      await store.putPayout(payout);
+      throw new ApiError(400, `Stripe declined the transfer: ${payout.failureReason}`);
+    }
+    await store.putPayout(payout);
+    await notify(organizer.id, 'payout_sent', 'Payout sent 💸', `${formatMoney(payout.amount, payout.currency)} is on its way to your bank account.`, '/payouts', 'organizer');
+    await sendEmail(organizer.email, payoutEmail(emailContext, organizer.name, payout.amount, payout.currency));
+    return c.json(payout, 201);
+  });
+
+  /** Full refund of a paid order (Stripe refund for card payments; free orders are simply cancelled). */
+  app.post('/admin/orders/:id/refund', async (c) => {
+    requireAdmin(c);
+    parse(RefundInput, await c.req.json().catch(() => ({})));
+    const o = await store.getOrder(c.req.param('id'));
+    if (!o) throw new ApiError(404, 'Order not found');
+    if (o.status !== 'paid') throw new ApiError(409, o.status === 'refunded' ? 'This order was already refunded' : 'Only paid orders can be refunded');
+    if (o.total > 0) {
+      if (!payments || !o.paymentIntentId) throw new ApiError(400, 'This order has no Stripe payment to refund');
+      try {
+        await payments.refund(o.paymentIntentId);
+      } catch (err) {
+        throw new ApiError(400, `Stripe refused the refund: ${err instanceof Error ? err.message : 'unknown error'}`);
+      }
+    }
+    return c.json(await finalizeRefund(o, o.total));
+  });
+
+  // ---------- Forgot / reset password ----------
+  interface ResetState { hash: string; expiresAt: number; attempts: number; sentAt: number; day: string; sentToday: number }
+  const resetKey = (userId: string) => `reset#${userId}`;
+
+  /** Always answers the same way so it can't be used to discover which emails have accounts. */
+  app.post('/auth/forgot', async (c) => {
+    const { email } = parse(ForgotPasswordInput, await body(c));
+    const u = await store.getUserByEmail(email);
+    if (u && !u.suspended) {
+      const t = now().getTime();
+      const day = now().toISOString().slice(0, 10);
+      const prev = await store.getMeta<ResetState>(resetKey(u.id));
+      const sentToday = prev && prev.day === day ? prev.sentToday : 0;
+      const throttled = prev && (t - prev.sentAt < 60_000 || sentToday >= 5);
+      if (!throttled) {
+        const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+        await store.putMeta<ResetState>(resetKey(u.id), { hash: otpHash(u.id, code), expiresAt: t + 15 * 60_000, attempts: 0, sentAt: t, day, sentToday: sentToday + 1 });
+        await sendEmail(u.email, passwordResetEmail(emailContext, u.name, code));
+      }
+    }
+    return c.json({ sent: true });
+  });
+
+  app.post('/auth/reset', async (c) => {
+    const input = parse(ResetPasswordInput, await body(c));
+    const u = await store.getUserByEmail(input.email);
+    const st = u ? await store.getMeta<ResetState>(resetKey(u.id)) : null;
+    if (!u || !st || now().getTime() > st.expiresAt) throw new ApiError(400, 'That code has expired. Request a new one.', { code: 'Expired' });
+    if (st.attempts >= 5) throw new ApiError(429, 'Too many attempts. Request a new code.', { code: 'Too many attempts' });
+    if (st.hash !== otpHash(u.id, input.code)) {
+      await store.putMeta<ResetState>(resetKey(u.id), { ...st, attempts: st.attempts + 1 });
+      throw new ApiError(400, 'That code isn’t right. Check the latest email and try again.', { code: 'Incorrect code' });
+    }
+    if (u.suspended) throw new ApiError(403, 'This account is suspended. Contact support@starticks.com.');
+    const tokenVersion = (u.tokenVersion ?? 0) + 1;
+    // A valid code proves the user controls the inbox, so the email also counts as confirmed.
+    await store.updateUser(u.id, { passwordHash: await hashPassword(input.password), tokenVersion, emailVerified: true });
+    await store.deleteMeta(resetKey(u.id));
+    const fresh = (await store.getUser(u.id))!;
+    return c.json({ token: await tokens.sign(u.id, tokenVersion), user: toUser(fresh) });
   });
 
   return app;

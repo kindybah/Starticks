@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { Tokens } from './auth';
 import { MemoryMailer } from './email';
+import { FakePayments } from './payments';
 import { MemoryMedia } from './media';
 import { DEMO_ACCOUNTS, DEV_DEMO_PASSWORD, seedDemo } from './seed';
 import { MemoryStore } from './store/memory';
@@ -17,6 +18,8 @@ const app = createApp({
   demoPassword: async () => DEV_DEMO_PASSWORD,
   // Local: emails (incl. verification codes) are printed to this console instead of being sent.
   mailer: new MemoryMailer(true),
+  // Local: "Stripe Checkout" is a pretend page served by this API (Pay / Cancel buttons).
+  payments: new FakePayments(`http://localhost:${port}/api`),
   emailContext: { site: `http://localhost:${port}`, api: `http://localhost:${port}/api` },
 });
 

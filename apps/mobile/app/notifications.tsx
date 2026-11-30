@@ -19,6 +19,8 @@ const KIND: Record<NotificationKind, { icon: IconName; bg: string; fg: string }>
   event_published: { icon: 'megaphone', bg: colors.tealSoft, fg: colors.tealInk },
   event_cancelled: { icon: 'close-circle', bg: colors.dangerSoft, fg: colors.danger },
   admin_granted: { icon: 'key', bg: colors.black, fg: colors.yellow },
+  order_refunded: { icon: 'return-down-back', bg: colors.tealSoft, fg: colors.tealInk },
+  payout_sent: { icon: 'wallet', bg: colors.tealSoft, fg: colors.tealInk },
 };
 
 export function timeAgo(iso: string, now = Date.now()) {

@@ -18,7 +18,9 @@ export type NotificationKind =
   | 'new_sale'
   | 'event_published'
   | 'event_cancelled'
-  | 'admin_granted';
+  | 'admin_granted'
+  | 'order_refunded'
+  | 'payout_sent';
 
 export interface NotificationItem {
   id: string;
@@ -122,6 +124,8 @@ const KIND: Record<string, { icon: IconName; tone: 'teal' | 'yellow' | 'ink' | '
   event_published: { icon: 'spark', tone: 'yellow' },
   event_cancelled: { icon: 'x', tone: 'danger' },
   admin_granted: { icon: 'shield', tone: 'ink' },
+  order_refunded: { icon: 'arrowLeft', tone: 'teal' },
+  payout_sent: { icon: 'dollar', tone: 'teal' },
 };
 
 /** "just now", "5 min ago", "3 h ago", "Yesterday", "Mon", "Dec 3". */

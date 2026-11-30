@@ -23,6 +23,22 @@ export const SiteSettingsInput = z.object({
   featuredEventIds: z.array(z.string().max(40)).max(8).default([]),
   /** Categories hidden from the home page category row. */
   hiddenCategories: z.array(z.string().max(40)).max(20).default([]),
+  /**
+   * Rotating hero background. Each slide is an image (optionally linked to an event). When empty, the site
+   * rotates through the featured events' cover images.
+   */
+  heroSlides: z
+    .array(
+      z.object({
+        imageUrl: z.string().url().max(500),
+        eventId: z.string().max(40).optional(),
+        caption: z.string().trim().max(80).default(''),
+      }),
+    )
+    .max(8)
+    .default([]),
+  /** Seconds each hero slide stays on screen. */
+  heroInterval: z.number().int().min(3).max(20).default(6),
 });
 export type SiteSettingsInput = z.infer<typeof SiteSettingsInput>;
 export type SiteSettings = SiteSettingsInput & { updatedAt: string; updatedBy?: string };
@@ -36,6 +52,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcement: { enabled: false, text: '', linkLabel: '', linkUrl: '', tone: 'info' },
   featuredEventIds: [],
   hiddenCategories: [],
+  heroSlides: [],
+  heroInterval: 6,
   updatedAt: '1970-01-01T00:00:00.000Z',
 };
 

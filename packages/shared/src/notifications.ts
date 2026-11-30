@@ -8,6 +8,8 @@ export const NOTIFICATION_KINDS = [
   'event_published',
   'event_cancelled',
   'admin_granted',
+  'order_refunded',
+  'payout_sent',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

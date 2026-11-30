@@ -1,4 +1,4 @@
-import type { AppNotification, EventRecord, Order, SiteSettings, Ticket, TicketTemplate, UserRole } from '@starticks/shared';
+import type { AppNotification, EventRecord, Order, Payout, SiteSettings, Ticket, TicketTemplate, UserRole } from '@starticks/shared';
 
 export interface StoredUser {
   id: string;
@@ -10,12 +10,19 @@ export interface StoredUser {
   emailVerified?: boolean;
   suspended?: boolean;
   isDemo?: boolean;
+  /** Stripe Connect Express account that receives payouts. */
+  stripeAccountId?: string;
+  /** Bumped on password reset; tokens carrying an older version are rejected (signs out other devices). */
+  tokenVersion?: number;
   createdAt: string;
 }
 
 export interface UserPatch {
   role?: UserRole;
   emailVerified?: boolean;
+  stripeAccountId?: string;
+  tokenVersion?: number;
+  passwordHash?: string;
   suspended?: boolean;
   /** null removes the organizer profile. */
   organizerName?: string | null;
@@ -46,8 +53,18 @@ export interface Store {
   listPublishedEvents(): Promise<StoredEvent[]>;
   listOrganizerEvents(organizerId: string): Promise<StoredEvent[]>;
 
-  /** Atomically reserves inventory and records the order and its tickets (SoldOutError on oversell). */
-  createOrder(order: Order, event: StoredEvent, reservations: Reservation[]): Promise<void>;
+  /**
+   * Atomically reserves inventory and records the order (SoldOutError on oversell). Ticket records are written too
+   * unless `writeTickets` is false (paid checkouts write them only once Stripe confirms payment).
+   */
+  createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts?: { writeTickets?: boolean }): Promise<void>;
+  getOrder(id: string): Promise<Order | null>;
+  /** Overwrites the stored order (status changes after payment, expiry or refund). */
+  updateOrder(order: Order): Promise<void>;
+  putTickets(tickets: Ticket[]): Promise<void>;
+  deleteTickets(codes: string[]): Promise<void>;
+  /** Gives held/sold seats back (expired checkout or refund). Never drops a tier below zero. */
+  releaseInventory(eventId: string, reservations: Reservation[]): Promise<void>;
   listUserOrders(userId: string): Promise<Order[]>;
   listEventOrders(eventId: string): Promise<Order[]>;
   listEventTickets(eventId: string): Promise<Ticket[]>;
@@ -73,6 +90,9 @@ export interface Store {
   getTemplate(id: string): Promise<TicketTemplate | null>;
   putTemplate(t: TicketTemplate): Promise<void>;
   deleteTemplate(id: string): Promise<void>;
+
+  putPayout(p: Payout): Promise<void>;
+  listPayouts(organizerId?: string): Promise<Payout[]>;
 
   putNotification(n: AppNotification): Promise<void>;
   /** Newest first. */

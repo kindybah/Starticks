@@ -118,6 +118,9 @@ export class AppStack extends Stack {
         MEDIA_BASE_URL: domain ? `https://${domain.name}` : '',
         DEMO_SECRET_ARN: demoSecret.secretArn,
         RESEND_SECRET_ID: 'starticks/resend-api-key',
+        // Stripe: the key is pasted into Secrets Manager by the owner (test mode = sk_test_…); payments stay off until then.
+        STRIPE_SECRET_ID: 'starticks/stripe-secret-key',
+        STRIPE_WEBHOOK_SECRET_ID: 'starticks/stripe-webhook-secret',
         // New sign-ups confirm their email with a 6-digit code before buying tickets or publishing events.
         EMAIL_VERIFICATION: 'on',
         PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
@@ -129,6 +132,8 @@ export class AppStack extends Stack {
     demoSecret.grantRead(fn);
     // Send-only Resend key, created outside CDK (its value comes from Resend) and stored as starticks/resend-api-key.
     Secret.fromSecretNameV2(this, 'ResendKey', 'starticks/resend-api-key').grantRead(fn);
+    Secret.fromSecretNameV2(this, 'StripeKey', 'starticks/stripe-secret-key').grantRead(fn);
+    Secret.fromSecretNameV2(this, 'StripeWebhookSecret', 'starticks/stripe-webhook-secret').grantRead(fn);
 
     // One-time demo seed on deploy (idempotent: a marker record makes re-runs no-ops).
     const seedFn = new Function(this, 'SeedFn', {

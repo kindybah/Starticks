@@ -11,7 +11,7 @@ import {
   UpdateCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { AppNotification, Order, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
+import type { AppNotification, Order, Payout, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
@@ -36,6 +36,7 @@ import {
  *  site settings SITE               SETTINGS
  *  meta record   META#key           META
  *  notification  USER#uid           NOTIF#createdAt#id
+ *  payout        PAYOUT#id          META                                          ORGPAYOUT#orgId / createdAt
  *
  *  Admin listings (all users / events / orders) use a filtered Scan on `type`; fine at MVP scale.
  */
@@ -179,7 +180,7 @@ export class DynamoStore implements Store {
     return items.map((i) => DynamoStore.strip<StoredEvent>(i)!);
   }
 
-  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[]) {
+  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts: { writeTickets?: boolean } = {}) {
     const names: Record<string, string> = {};
     const values: Record<string, unknown> = { ':one': 1 };
     const sets: string[] = [];
@@ -224,7 +225,7 @@ export class DynamoStore implements Store {
                 },
               },
             },
-            ...order.tickets.map((t) => ({
+            ...(opts.writeTickets === false ? [] : order.tickets).map((t) => ({
               Put: {
                 TableName: this.table,
                 Item: {
@@ -318,6 +319,18 @@ export class DynamoStore implements Store {
     if (patch.emailVerified !== undefined) {
       sets.push('emailVerified = :ev');
       values[':ev'] = patch.emailVerified;
+    }
+    if (patch.stripeAccountId !== undefined) {
+      sets.push('stripeAccountId = :sa');
+      values[':sa'] = patch.stripeAccountId;
+    }
+    if (patch.tokenVersion !== undefined) {
+      sets.push('tokenVersion = :tv');
+      values[':tv'] = patch.tokenVersion;
+    }
+    if (patch.passwordHash !== undefined) {
+      sets.push('passwordHash = :ph');
+      values[':ph'] = patch.passwordHash;
     }
     if (patch.suspended !== undefined) {
       sets.push('suspended = :s');
@@ -440,5 +453,91 @@ export class DynamoStore implements Store {
           ExpressionAttributeValues: { ':at': at },
         }),
       );
+  }
+
+  private orderItem(order: Order) {
+    return {
+      PK: `ORDER#${order.id}`,
+      SK: 'META',
+      type: 'order',
+      GSI1PK: `USERORDERS#${order.userId}`,
+      GSI1SK: order.createdAt,
+      GSI2PK: `EVENTORDERS#${order.eventId}`,
+      GSI2SK: order.createdAt,
+      ...order,
+    };
+  }
+  async getOrder(id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `ORDER#${id}`, SK: 'META' } }));
+    return DynamoStore.strip<Order>(r.Item);
+  }
+  async updateOrder(order: Order) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: this.orderItem(order) }));
+  }
+  async putTickets(tickets: Ticket[]) {
+    for (const t of tickets)
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { PK: `TICKET#${t.code}`, SK: 'TICKET', type: 'ticket', GSI2PK: `EVENTTICKETS#${t.eventId}`, GSI2SK: t.code, ...t },
+        }),
+      );
+  }
+  async deleteTickets(codes: string[]) {
+    for (const c of codes) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `TICKET#${c}`, SK: 'TICKET' } }));
+  }
+  async releaseInventory(eventId: string, reservations: Reservation[]) {
+    // Re-read each attempt so tier positions are current; the id + sold guards make it safe against concurrent edits.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const e = await this.getEvent(eventId);
+      if (!e) return;
+      const sets: string[] = [];
+      const conds: string[] = [];
+      const values: Record<string, unknown> = { ':one': 1 };
+      reservations.forEach((r, n) => {
+        const idx = e.tiers.findIndex((t) => t.id === r.tierId);
+        if (idx < 0) return;
+        const q = Math.min(r.quantity, e.tiers[idx]!.sold);
+        if (q <= 0) return;
+        sets.push(`tiers[${idx}].sold = tiers[${idx}].sold - :q${n}`);
+        conds.push(`tiers[${idx}].id = :id${n} AND tiers[${idx}].sold >= :q${n}`);
+        values[`:q${n}`] = q;
+        values[`:id${n}`] = r.tierId;
+      });
+      if (!sets.length) return;
+      try {
+        await this.db.send(
+          new UpdateCommand({
+            TableName: this.table,
+            Key: { PK: `EVENT#${eventId}`, SK: 'META' },
+            UpdateExpression: `SET ${sets.join(', ')}, version = version + :one`,
+            ConditionExpression: conds.join(' AND '),
+            ExpressionAttributeValues: values,
+          }),
+        );
+        return;
+      } catch (err) {
+        if (!(err instanceof ConditionalCheckFailedException)) throw err;
+      }
+    }
+  }
+
+  async putPayout(p: Payout) {
+    await this.db.send(
+      new PutCommand({ TableName: this.table, Item: { PK: `PAYOUT#${p.id}`, SK: 'META', type: 'payout', GSI2PK: `ORGPAYOUT#${p.organizerId}`, GSI2SK: p.createdAt, ...p } }),
+    );
+  }
+  async listPayouts(organizerId?: string) {
+    const rows = organizerId
+      ? (
+          await this.queryAll<Record<string, unknown>>({
+            IndexName: 'GSI2',
+            KeyConditionExpression: 'GSI2PK = :pk',
+            ExpressionAttributeValues: { ':pk': `ORGPAYOUT#${organizerId}` },
+            ScanIndexForward: false,
+          })
+        ).map((i) => DynamoStore.strip<Payout>(i)!)
+      : await this.scanType<Payout>('payout');
+    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 }
