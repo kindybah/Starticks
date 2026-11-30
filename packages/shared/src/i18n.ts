@@ -19,13 +19,19 @@ export const localeFor = (lang: LanguageId) => (lang === 'fr' ? 'fr-FR' : 'en-US
 const fill = (template: string, vars?: Record<string, string | number>) =>
   vars ? template.replace(/\{(\w+)\}/g, (m, k: string) => (vars[k] !== undefined ? String(vars[k]) : m)) : template;
 
+/**
+ * Singular or plural, per CLDR: English uses "one" only for 1; French also for 0 (and fractions below 2).
+ * Written out by hand because Hermes (the React Native engine) has no Intl.PluralRules and would throw.
+ */
+export const pluralForm = (lang: LanguageId, n: number): 'one' | 'other' =>
+  lang === 'fr' ? (Math.abs(n) < 2 ? 'one' : 'other') : n === 1 ? 'one' : 'other';
+
 export function makeT(lang: LanguageId, dicts: Dictionaries): TFunction {
   const primary = dicts[lang] ?? dicts.en;
-  const plurals = new Intl.PluralRules(localeFor(lang));
   return (key, vars) => {
     let k = key;
     if (vars && typeof vars.count === 'number') {
-      const form = `${key}_${plurals.select(vars.count) === 'one' ? 'one' : 'other'}`;
+      const form = `${key}_${pluralForm(lang, vars.count)}`;
       if (primary[form] !== undefined || dicts.en[form] !== undefined) k = form;
     }
     const template = primary[k] ?? dicts.en[k] ?? key;

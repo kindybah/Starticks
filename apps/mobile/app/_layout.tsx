@@ -6,10 +6,11 @@ import {
   PlusJakartaSans_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { router, Stack, useRootNavigationState, usePathname } from 'expo-router';
+import { router, Stack, useRootNavigationState, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { AuthProvider, useAuth } from '../src/lib/auth';
@@ -108,6 +109,27 @@ function Root() {
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * Last-resort screen for a JavaScript error while rendering. Without it a startup error makes the update system
+ * abort the launch (a crash). Deliberately dependency-free (no fonts, i18n or providers) so it can't fail itself.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+    console.error('Unhandled render error', error);
+  }, [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 }}>
+      <Text style={{ color: '#FFC32C', fontSize: 40 }}>⚠︎</Text>
+      <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' }}>Something went wrong · Un problème est survenu</Text>
+      <Text style={{ color: '#bbb', fontSize: 14, textAlign: 'center' }}>{error?.message}</Text>
+      <Pressable onPress={retry} accessibilityRole="button" style={{ marginTop: 12, backgroundColor: '#FFC32C', borderRadius: 999, paddingHorizontal: 28, paddingVertical: 14 }}>
+        <Text style={{ color: '#000', fontWeight: '700', fontSize: 16 }}>Try again · Réessayer</Text>
+      </Pressable>
+    </View>
   );
 }
 
