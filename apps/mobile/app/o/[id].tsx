@@ -160,10 +160,11 @@ export default function OrganizerPage() {
   const summary = reviews.data?.summary ?? o.rating;
   const items = (reviews.data?.items ?? []).filter((x) => x.userId !== user?.id);
   const pad = r.gutter;
-  const content = { width: '100%' as const, maxWidth: r.maxContent, alignSelf: 'center' as const };
+  // One column width for every section so edges line up on tablets.
   const readable = { width: '100%' as const, maxWidth: r.readable, alignSelf: 'center' as const };
-  const cols = r.columns;
-  const cardW = cols > 1 ? (Math.min(r.width, r.maxContent) - pad * 2 - space(4) * (cols - 1)) / cols : undefined;
+  const content = readable;
+  const cols = r.width >= 680 ? 2 : 1;
+  const cardW = cols > 1 ? (Math.min(r.width, r.readable) - pad * 2 - space(4) * (cols - 1)) / cols : undefined;
 
   const setViewer = (patch: Partial<NonNullable<PublicOrganizer['viewer']>>, followers?: number) =>
     page.setData((d) => (d ? { ...d, organizer: { ...d.organizer, followers: followers ?? d.organizer.followers, viewer: { following: false, canRate: false, ...d.organizer.viewer, ...patch } } } : d));
@@ -375,7 +376,7 @@ export default function OrganizerPage() {
               <Text variant="h2" style={[{ paddingHorizontal: pad, marginBottom: space(3) }, content]}>
                 Past events
               </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(4), paddingHorizontal: pad + Math.max(0, (r.width - r.maxContent) / 2) }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(4), paddingHorizontal: pad + Math.max(0, (r.width - r.readable) / 2) }}>
                 {past.map((e, i) => (
                   <FadeIn key={e.id} index={i} from={0} style={{ opacity: 0.92 }}>
                     <EventCard event={e} width={r.isTablet ? 280 : 230} />

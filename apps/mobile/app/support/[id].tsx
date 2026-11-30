@@ -17,6 +17,8 @@ import { colors, fonts, radius, space } from '../../src/lib/theme';
 type Msg = SupportMessage & { localState?: 'sending' | 'failed' };
 
 const POLL_MS = 10_000;
+/** The composer draws its own field; drop the browser focus ring on web. */
+const webNoOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 const TYPING_MS = 5_000;
 
 const byTime = (a: Msg, b: Msg) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
@@ -311,17 +313,19 @@ export default function SupportChat() {
   );
 
   // Fallback polling every 10 s while the socket isn't live (and the app is in the foreground).
+  // Depends on the boolean, not the status: reconnect attempts flip connecting/offline and mustn't reset the timer.
+  const live = status === 'live';
   useEffect(() => {
-    if (status === 'live') return;
+    if (live) return;
     const t = setInterval(() => {
       if (AppState.currentState === 'active') void load();
     }, POLL_MS);
     return () => clearInterval(t);
-  }, [status, load]);
+  }, [live, load]);
   // Catch up when the socket (re)connects or the app comes back.
   useEffect(() => {
-    if (status === 'live') void load();
-  }, [status, load]);
+    if (live) void load();
+  }, [live, load]);
   useOnForeground(() => void load());
 
   useRealtimeEvent((e) => {
@@ -390,20 +394,24 @@ export default function SupportChat() {
 
   const header = (
     <View style={{ backgroundColor: colors.black, paddingTop: insets.top + space(1), paddingBottom: space(3) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingHorizontal: space(3), width: '100%', maxWidth: r.maxContent, alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(3), paddingHorizontal: space(3), width: '100%', maxWidth: r.maxContent, alignSelf: 'center' }}>
         <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/support'))} label="Back" bg="rgba(255,255,255,0.12)" color={colors.white} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="h3" color={colors.white} numberOfLines={1} accessibilityRole="header">
-            {ticket?.subject ?? 'Support'}
-          </Text>
+        <View style={{ flex: 1, gap: 6, paddingTop: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-            <Text variant="caption" color="rgba(255,255,255,0.65)" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {ticket ? `${ticket.ref} · ${categoryName(ticket.category)}` : ''}
+            <Text variant="h3" color={colors.white} numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+              {ticket?.subject ?? 'Support'}
             </Text>
             <LivePill status={status} />
           </View>
+          {ticket ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+              <StatusChip status={ticket.status} />
+              <Text variant="caption" color="rgba(255,255,255,0.65)" numberOfLines={1} style={{ flex: 1 }}>
+                {ticket.ref} · {categoryName(ticket.category)}
+              </Text>
+            </View>
+          ) : null}
         </View>
-        {ticket ? <StatusChip status={ticket.status} /> : null}
       </View>
     </View>
   );
@@ -491,7 +499,7 @@ export default function SupportChat() {
                   send();
                 }
               }}
-              style={{ flex: 1, minHeight: 46, maxHeight: 140, borderRadius: 23, backgroundColor: colors.surface2, paddingHorizontal: space(4), paddingTop: 12, paddingBottom: 12, fontFamily: fonts.medium, fontSize: 16, color: colors.ink }}
+              style={{ ...webNoOutline, flex: 1, minHeight: 46, maxHeight: 140, borderRadius: 23, backgroundColor: colors.surface2, paddingHorizontal: space(4), paddingTop: 12, paddingBottom: 12, fontFamily: fonts.medium, fontSize: 16, color: colors.ink }}
             />
             <SendButton disabled={!draft.trim()} onPress={send} />
           </View>

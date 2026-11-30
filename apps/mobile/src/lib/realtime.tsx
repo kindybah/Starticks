@@ -113,6 +113,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, active, refreshSupportUnread]);
 
+  // Fallback while the socket is down: refresh the support badge every minute (the bell has its own 60 s poll).
+  const live = status === 'live';
+  useEffect(() => {
+    if (!userId || !active || live) return;
+    const t = setInterval(refreshSupportUnread, 60_000);
+    return () => clearInterval(t);
+  }, [userId, active, live, refreshSupportUnread]);
+
   const typing = useCallback((ticketId: string) => conn.current?.typing(ticketId), []);
   const subscribe = useCallback((fn: Listener) => {
     listeners.current.add(fn);

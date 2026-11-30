@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUPPORT_CATEGORIES, type HelpArticle } from '@starticks/shared';
 import { Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconName } from '../../src/components/ui';
@@ -108,7 +108,7 @@ export default function HelpCentre() {
                   returnKeyType="search"
                   accessibilityLabel="Search help articles"
                   autoCorrect={false}
-                  style={{ flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.ink, height: 52 }}
+                  style={[{ flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.ink, height: 52 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
                 />
                 {res.loading && debounced ? <ActivityIndicator size="small" color={colors.ink3} /> : null}
                 {q ? <IconButton icon="close-circle" onPress={() => setQ('')} label="Clear search" size={32} color={colors.ink3} /> : null}
