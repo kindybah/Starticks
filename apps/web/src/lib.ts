@@ -1,5 +1,5 @@
 import { ApiError } from '@starticks/client';
-import type { PublicEvent } from '@starticks/shared';
+import type { PublicEvent, TFunction } from '@starticks/shared';
 import { eventPath, formatMoney, priceLabel } from '@starticks/shared';
 
 type CalEvent = Pick<PublicEvent, 'id' | 'title' | 'startsAt' | 'endsAt' | 'format' | 'venue' | 'onlineUrl'> & { summary?: string };
@@ -7,13 +7,13 @@ type CalEvent = Pick<PublicEvent, 'id' | 'title' | 'startsAt' | 'endsAt' | 'form
 const icsDate = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
 
-export function locationText(e: Pick<PublicEvent, 'format' | 'venue'>): string {
-  if (e.format === 'online' || !e.venue) return 'Online event';
+export function locationText(e: Pick<PublicEvent, 'format' | 'venue'>, t: TFunction): string {
+  if (e.format === 'online' || !e.venue) return t('event.onlineEvent');
   return [e.venue.name, e.venue.address, e.venue.city, e.venue.country].filter(Boolean).join(', ');
 }
 
-export function shortLocation(e: Pick<PublicEvent, 'format' | 'venue'>): string {
-  if (e.format === 'online' || !e.venue) return 'Online';
+export function shortLocation(e: Pick<PublicEvent, 'format' | 'venue'>, t: TFunction): string {
+  if (e.format === 'online' || !e.venue) return t('event.online');
   return `${e.venue.name} · ${e.venue.city}`;
 }
 
@@ -37,7 +37,7 @@ export function downloadIcs(e: CalEvent) {
     `DTEND:${icsDate(e.endsAt)}`,
     `SUMMARY:${esc(e.title)}`,
     `DESCRIPTION:${esc((e.summary ? e.summary + '\n\n' : '') + url)}`,
-    `LOCATION:${esc(e.format === 'online' ? e.onlineUrl || 'Online' : locationText(e))}`,
+    `LOCATION:${esc(e.format === 'online' || !e.venue ? e.onlineUrl || 'Online' : [e.venue.name, e.venue.address, e.venue.city, e.venue.country].filter(Boolean).join(', '))}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -48,20 +48,18 @@ export function downloadIcs(e: CalEvent) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export const REFUND_TEXT: Record<string, string> = {
-  none: 'No refunds. All sales are final.',
-  '1_day': 'Refunds available up to 1 day before the event.',
-  '7_days': 'Refunds available up to 7 days before the event.',
-  '30_days': 'Refunds available up to 30 days before the event.',
-};
+const REFUND_POLICIES = ['none', '1_day', '7_days', '30_days'];
+
+/** The event's refund policy as a sentence in the active language. */
+export const refundText = (policy: string, t: TFunction) => t(`refund.${REFUND_POLICIES.includes(policy) ? policy : '7_days'}`);
 
 export function remaining(t: { capacity: number; sold: number }) {
   return Math.max(0, t.capacity - t.sold);
 }
 
 /** Like shared priceLabel, but reads well when the cheapest tier is free ("Free – $10" rather than "From Free"). */
-export function priceText(min: number, max: number, currency = 'USD'): string {
-  if (min === 0 && max > 0) return `Free – ${formatMoney(max, currency)}`;
+export function priceText(min: number, max: number, currency: string, t: TFunction): string {
+  if (min === 0 && max > 0) return t('price.freeTo', { max: formatMoney(max, currency) });
   return priceLabel(min, max, currency);
 }
 

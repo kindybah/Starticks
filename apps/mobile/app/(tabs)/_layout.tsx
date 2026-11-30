@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, View, type ColorValue } from 'react-native';
+import { useT } from '../../src/lib/i18n';
 import { haptic, useReduceMotion, useResponsive } from '../../src/lib/motion';
 import { colors, fonts } from '../../src/lib/theme';
 
@@ -45,6 +46,7 @@ const icon = (on: Name, off: Name) =>
 export default function TabsLayout() {
   const r = useResponsive();
   const reduce = useReduceMotion();
+  const t = useT();
   compactTabs = r.isTablet || r.isLandscape;
   return (
     <Tabs
@@ -60,11 +62,11 @@ export default function TabsLayout() {
       }}
       screenListeners={{ tabPress: () => haptic.tap() }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Discover', tabBarIcon: icon('compass', 'compass-outline') }} />
-      <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: icon('search', 'search-outline') }} />
-      <Tabs.Screen name="tickets" options={{ title: 'Tickets', tabBarIcon: icon('ticket', 'ticket-outline') }} />
-      <Tabs.Screen name="likes" options={{ title: 'Likes', tabBarIcon: icon('heart', 'heart-outline') }} />
-      <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('person-circle', 'person-circle-outline') }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.discover'), tabBarIcon: icon('compass', 'compass-outline') }} />
+      <Tabs.Screen name="search" options={{ title: t('tabs.search'), tabBarIcon: icon('search', 'search-outline') }} />
+      <Tabs.Screen name="tickets" options={{ title: t('tabs.tickets'), tabBarIcon: icon('ticket', 'ticket-outline') }} />
+      <Tabs.Screen name="likes" options={{ title: t('tabs.likes'), tabBarIcon: icon('heart', 'heart-outline') }} />
+      <Tabs.Screen name="account" options={{ title: t('tabs.account'), tabBarIcon: icon('person-circle', 'person-circle-outline') }} />
     </Tabs>
   );
 }

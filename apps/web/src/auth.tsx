@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
-import { Modal, applyTheme } from '@starticks/ui';
+import { Modal, applyLanguage, applyTheme, hasChosenLanguage, useI18n } from '@starticks/ui';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { api } from './api';
 import { resendCooldown } from './lib';
@@ -33,6 +33,7 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { t, lang } = useI18n();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(!api.token);
   const [likes, setLikes] = useState<Set<string>>(new Set());
@@ -63,6 +64,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (savedTheme) applyTheme(savedTheme);
   }, [savedTheme]);
+
+  // Same for the interface language. An account without one adopts the language picked on this device.
+  const savedLanguage = user?.language;
+  const signedIn = !!user;
+  useEffect(() => {
+    if (savedLanguage) applyLanguage(savedLanguage);
+    else if (signedIn && hasChosenLanguage()) api.setPreferences({ language: lang }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedLanguage, signedIn]);
 
   useEffect(() => {
     if (!user) {
@@ -118,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const toggleLike = useCallback(
     async (eventId: string) => {
-      await requireAuth('Log in to save events you like.');
+      await requireAuth(t('auth.reasonLike'));
       const liked = likes.has(eventId);
       setLikes((s) => {
         const n = new Set(s);
@@ -138,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [likes, requireAuth],
+    [likes, requireAuth, t],
   );
 
   const value = useMemo(
@@ -149,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <Modal open={!!modal} onClose={() => setModal(null)} title="Welcome to Starticks" width={440}>
+      <Modal open={!!modal} onClose={() => setModal(null)} title={t('auth.modalTitle')} width={440}>
         {modal && (
           <AuthForm
             reason={modal.reason}
@@ -161,11 +171,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           />
         )}
       </Modal>
-      <Modal open={!!verify && !!user} onClose={() => setVerify(null)} title="Confirm your email" width={460}>
+      <Modal open={!!verify && !!user} onClose={() => setVerify(null)} title={t('auth.confirmTitle')} width={460}>
         {verify && user && (
           <VerifyEmailCard
             email={user.email}
             reason={verify.reason}
+            title={t('verify.title')}
+            changeLabel={t('verify.change')}
+            laterLabel={t('verify.later')}
             initialCooldown={resendCooldown(user.createdAt)}
             onVerify={async (code) => {
               const u = await verifyEmail(code);

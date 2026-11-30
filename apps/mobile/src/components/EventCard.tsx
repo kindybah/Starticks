@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { PressableScale } from '../lib/motion';
 import { formatCardDate, priceLabel, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
 import { openSponsored } from '../lib/ads';
+import { tr, useT } from '../lib/i18n';
 import { colors, fonts, radius, space } from '../lib/theme';
 import { Badge, Cover, IconButton, Skeleton, Text } from './ui';
 
@@ -11,7 +12,7 @@ export function priceText(e: PublicEvent) {
 }
 
 export function whereText(e: Pick<PublicEvent, 'format' | 'venue'>) {
-  return e.format === 'online' ? 'Online event' : [e.venue?.name, e.venue?.city].filter(Boolean).join(' · ');
+  return e.format === 'online' ? tr('event.online') : [e.venue?.name, e.venue?.city].filter(Boolean).join(' · ');
 }
 
 function almostFull(e: PublicEvent) {
@@ -22,11 +23,12 @@ function almostFull(e: PublicEvent) {
 
 /** Always-visible "Sponsored" label shown next to a sponsored card's title (docs/ADS.md §1.1). */
 export function SponsoredLabel() {
+  useT();
   return (
     <View
       style={{ alignSelf: 'flex-start', marginTop: 1, paddingHorizontal: 8, height: 20, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.yellow, backgroundColor: colors.yellowSoft, justifyContent: 'center' }}
     >
-      <Text style={{ fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.ink }}>Sponsored</Text>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.ink }}>{tr('ads.sponsored')}</Text>
     </View>
   );
 }
@@ -52,13 +54,14 @@ function Title({ title, sponsored, size }: { title: string; sponsored: boolean; 
 
 /** Screen-reader text: sponsored cards start with "Sponsored". */
 const a11y = (title: string, e: PublicEvent, sponsored?: SponsoredUnit) =>
-  `${sponsored ? 'Sponsored. ' : ''}${title}, ${formatCardDate(e.startsAt, e.timezone)}, ${e.soldOut ? 'Sold out' : priceText(e)}`;
+  `${sponsored ? `${tr('ads.sponsored')}. ` : ''}${title}, ${formatCardDate(e.startsAt, e.timezone)}, ${e.soldOut ? tr('event.soldOut') : priceText(e)}`;
 
 /**
  * Vertical card for lists and grids. With `sponsored`, the tap goes through the signed click URL (recorded server-side)
  * and the approved creative's headline/image are used.
  */
 export function EventCard({ event, liked, onToggleLike, width, sponsored }: { event: PublicEvent; liked?: boolean; onToggleLike?: () => void; width?: number; sponsored?: SponsoredUnit }) {
+  const t = useT();
   const title = sponsored?.creative.headline || event.title;
   return (
     <PressableScale
@@ -70,11 +73,11 @@ export function EventCard({ event, liked, onToggleLike, width, sponsored }: { ev
     >
       <Cover uri={sponsored?.creative.imageUrl || event.coverUrl} seed={event.id}>
         <View style={{ position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6 }}>
-          {event.soldOut ? <Badge label="Sold out" tone="dark" /> : almostFull(event) ? <Badge label="Almost full" tone="yellow" /> : null}
+          {event.soldOut ? <Badge label={t('event.soldOut')} tone="dark" /> : almostFull(event) ? <Badge label={t('event.almostFull')} tone="yellow" /> : null}
         </View>
         {onToggleLike ? (
           <View style={{ position: 'absolute', right: 10, bottom: 10 }}>
-            <IconButton icon={liked ? 'heart' : 'heart-outline'} color={liked ? colors.like : colors.black} onPress={onToggleLike} label={liked ? 'Remove from likes' : 'Save to likes'} size={38} />
+            <IconButton icon={liked ? 'heart' : 'heart-outline'} color={liked ? colors.like : colors.black} onPress={onToggleLike} label={liked ? t('likes.remove') : t('likes.save')} size={38} />
           </View>
         ) : null}
       </Cover>
@@ -86,7 +89,7 @@ export function EventCard({ event, liked, onToggleLike, width, sponsored }: { ev
         <Text variant="small" color={colors.ink3} numberOfLines={1}>
           {whereText(event)}
         </Text>
-        <Text variant="smallBold" color={priceText(event) === 'Free' ? colors.success : colors.ink}>
+        <Text variant="smallBold" color={event.maxPrice === 0 ? colors.success : colors.ink}>
           {priceText(event)}
         </Text>
       </View>
@@ -96,6 +99,7 @@ export function EventCard({ event, liked, onToggleLike, width, sponsored }: { ev
 
 /** Compact horizontal row for search results and likes. */
 export function EventRow({ event, sponsored }: { event: PublicEvent; sponsored?: SponsoredUnit }) {
+  const t = useT();
   const title = sponsored?.creative.headline || event.title;
   return (
     <PressableScale
@@ -115,7 +119,7 @@ export function EventRow({ event, sponsored }: { event: PublicEvent; sponsored?:
           {whereText(event)}
         </Text>
         <Text variant="smallBold" style={{ fontFamily: fonts.bold }}>
-          {event.soldOut ? 'Sold out' : priceText(event)}
+          {event.soldOut ? t('event.soldOut') : priceText(event)}
         </Text>
       </View>
     </PressableScale>

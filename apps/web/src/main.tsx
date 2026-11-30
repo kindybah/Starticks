@@ -1,12 +1,17 @@
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { ToastProvider } from '@starticks/ui';
+import { I18nProvider, ToastProvider, useT } from '@starticks/ui';
+import type { LanguageId } from '@starticks/shared';
 import '@starticks/ui/styles.css';
 import '@starticks/ui/theme-init';
 import './app.css';
 import './community.css';
+import { api } from './api';
 import { AuthProvider } from './auth';
+import { dicts } from './i18n';
+import { Onboarding } from './components/Onboarding';
+import { SellingFastPopup } from './components/SellingFast';
 import { Announcement } from './components/Announcement';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
@@ -29,15 +34,19 @@ import { AuthPage, Likes, NotFound, RequireAuth } from './pages/Misc';
 import { Search } from './pages/Search';
 import { Tickets } from './pages/Tickets';
 
+/** Saves the language to the account when signed in (the API client holds the session token). */
+const saveLanguage = (language: LanguageId) => (api.token ? api.setPreferences({ language }) : Promise.resolve());
+
 function Layout() {
   const { pathname } = useLocation();
+  const t = useT();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
   return (
     <div className="shell">
       <a href="#main" className="skip-link">
-        Skip to content
+        {t('nav.skip')}
       </a>
       <Announcement />
       <Header />
@@ -47,6 +56,8 @@ function Layout() {
       </main>
       <Footer />
       <MarketingConsent />
+      <SellingFastPopup />
+      <Onboarding />
     </div>
   );
 }
@@ -55,6 +66,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <ToastProvider>
+        <I18nProvider dicts={dicts} save={saveLanguage}>
         <AuthProvider>
           <NotificationsProvider>
           <RealtimeProvider>
@@ -88,6 +100,7 @@ createRoot(document.getElementById('root')!).render(
           </RealtimeProvider>
           </NotificationsProvider>
         </AuthProvider>
+        </I18nProvider>
       </ToastProvider>
     </BrowserRouter>
   </StrictMode>,

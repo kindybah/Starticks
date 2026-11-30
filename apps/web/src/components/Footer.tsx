@@ -1,67 +1,73 @@
 import { Link } from 'react-router-dom';
 import { CATEGORIES } from '@starticks/shared';
-import { Logo } from '@starticks/ui';
+import { Logo, useT } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
+import { categoryName } from '../i18n';
 import { openMarketingChoices, usePixelId } from './MarketingConsent';
 import { FooterTheme } from './Appearance';
+import { FooterLanguage } from './LanguageSettings';
 
 export function Footer() {
   const pixelId = usePixelId();
+  const t = useT();
   return (
     <footer className="footer">
       <div className="container footer__grid">
         <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
           <Logo size={28} />
-          <p className="text-sm footer__muted">Find live experiences worth showing up for, and the tickets to get you in.</p>
-          <FooterTheme />
+          <p className="text-sm footer__muted">{t('footer.tagline')}</p>
+          <div className="footer__prefs">
+            <FooterTheme />
+            <FooterLanguage />
+          </div>
         </div>
         <div>
-          <h4>Explore</h4>
-          <Link to="/search?when=today">Today</Link>
-          <Link to="/search?when=weekend">This weekend</Link>
-          <Link to="/search?price=free">Free events</Link>
-          <Link to="/search?format=online">Online events</Link>
+          <h4>{t('footer.explore')}</h4>
+          <Link to="/search?when=today">{t('filter.today')}</Link>
+          <Link to="/search?when=weekend">{t('filter.weekend')}</Link>
+          <Link to="/search?price=free">{t('footer.freeEvents')}</Link>
+          <Link to="/search?format=online">{t('footer.onlineEvents')}</Link>
         </div>
         <div>
-          <h4>Categories</h4>
+          <h4>{t('footer.categories')}</h4>
           {CATEGORIES.slice(0, 5).map((c) => (
             <Link key={c.id} to={`/search?category=${c.id}`}>
-              {c.label}
+              {categoryName(t, c.id)}
             </Link>
           ))}
         </div>
         <div>
-          <h4>Organizers</h4>
-          <a href={ORGANIZER_URL}>Create an event</a>
-          <a href={ORGANIZER_URL}>Sell tickets</a>
-          <a href={ORGANIZER_URL}>Check in guests</a>
+          <h4>{t('footer.organizers')}</h4>
+          <a href={ORGANIZER_URL}>{t('footer.createEvent')}</a>
+          <a href={ORGANIZER_URL}>{t('footer.sellTickets')}</a>
+          <a href={ORGANIZER_URL}>{t('footer.checkIn')}</a>
         </div>
         <div>
-          <h4>Your account</h4>
-          <Link to="/account">Profile</Link>
-          <Link to="/tickets">My tickets</Link>
-          <Link to="/likes">Liked events</Link>
-          <Link to="/following">Following</Link>
-          <Link to="/login">Log in</Link>
+          <h4>{t('footer.account')}</h4>
+          <Link to="/account">{t('nav.profile')}</Link>
+          <Link to="/tickets">{t('nav.myTickets')}</Link>
+          <Link to="/likes">{t('nav.likedEvents')}</Link>
+          <Link to="/following">{t('nav.following')}</Link>
+          <Link to="/login">{t('nav.login')}</Link>
         </div>
         <div>
-          <h4>Help</h4>
-          <Link to="/help">Help centre</Link>
-          <Link to="/support/new">Contact support</Link>
-          <Link to="/support">Your requests</Link>
-          <Link to="/account/delete">Delete account</Link>
-          <Link to="/privacy">Privacy</Link>
-          <Link to="/terms">Terms</Link>
+          <h4>{t('footer.help')}</h4>
+          <Link to="/help">{t('nav.helpCentre')}</Link>
+          <Link to="/support/new">{t('nav.contactSupport')}</Link>
+          <Link to="/support">{t('footer.yourRequests')}</Link>
+          <Link to="/account/delete">{t('footer.deleteAccount')}</Link>
+          <Link to="/privacy">{t('footer.privacy')}</Link>
+          <Link to="/terms">{t('footer.terms')}</Link>
           {pixelId && (
             <button type="button" className="footer__link-btn" onClick={openMarketingChoices}>
-              Marketing choices
+              {t('footer.marketing')}
             </button>
           )}
         </div>
       </div>
       <div className="container footer__base text-xs">
         <span>© {new Date().getFullYear()} Starticks</span>
-        <span>Made for people who love being there.</span>
+        <span>{t('footer.motto')}</span>
       </div>
     </footer>
   );

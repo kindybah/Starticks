@@ -9,12 +9,14 @@ import { VerifyBanner } from '../../src/components/VerifyEmail';
 import { Badge, Button, Chip, Cover, EmptyState, ErrorState, Ionicons, Notice, Skeleton, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { currentLocale, useT } from '../../src/lib/i18n';
 import { useAsync } from '../../src/lib/hooks';
 import { payOrder } from '../../src/lib/checkout';
 import { FadeIn, PressableScale, haptic, useResponsive } from '../../src/lib/motion';
 import { colors, radius, shadow, space } from '../../src/lib/theme';
 
 function OrderCard({ order, onPay, paying }: { order: OrderWithEvent; onPay: (o: OrderWithEvent) => void; paying: boolean }) {
+  const t = useT();
   const e = order.event;
   const n = order.tickets.length;
   const used = order.tickets.filter((t) => t.checkedInAt).length;
@@ -25,7 +27,7 @@ function OrderCard({ order, onPay, paying }: { order: OrderWithEvent; onPay: (o:
     <PressableScale
       onPress={() => router.push(`/order/${order.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${e.title}, ${n} ticket${n > 1 ? 's' : ''}, ${formatCardDate(e.startsAt, e.timezone)}${pending ? ', payment pending' : refunded ? ', refunded' : ''}. Open tickets`}
+      accessibilityLabel={`${e.title}, ${t('tickets.count', { count: n })}, ${formatCardDate(e.startsAt, e.timezone)}${pending ? `, ${t('tickets.paymentPending')}` : refunded ? `, ${t('tickets.refunded')}` : ''}. ${t('tickets.open')}`}
       scaleTo={0.98}
       style={[{ backgroundColor: colors.white, borderRadius: radius.lg, overflow: 'hidden', borderWidth: pending ? 2 : 1, borderColor: pending ? colors.yellow : colors.line }, shadow]}
     >
@@ -44,27 +46,29 @@ function OrderCard({ order, onPay, paying }: { order: OrderWithEvent; onPay: (o:
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(2), gap: space(2) }}>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flexShrink: 1 }}>
-            {pending ? <Badge label="Payment pending" tone="warning" /> : refunded ? <Badge label="Refunded" tone="danger" /> : <Badge label={`${n} ticket${n > 1 ? 's' : ''}`} tone="yellow" />}
-            {partial ? <Badge label={`${formatMoney(order.refundedAmount!, order.currency)} refunded`} tone="neutral" /> : null}
-            {used && !refunded ? <Badge label={`${used} checked in`} tone="neutral" /> : null}
+            {pending ? <Badge label={t('tickets.paymentPending')} tone="warning" /> : refunded ? <Badge label={t('tickets.refunded')} tone="danger" /> : <Badge label={t('tickets.count', { count: n })} tone="yellow" />}
+            {partial ? <Badge label={t('tickets.amountRefunded', { amount: formatMoney(order.refundedAmount!, order.currency) })} tone="neutral" /> : null}
+            {used && !refunded ? <Badge label={t('tickets.checkedIn', { count: used })} tone="neutral" /> : null}
           </View>
           {pending ? null : refunded ? (
             <Text variant="smallBold" color={colors.ink3}>
-              Tickets void
+              {t('tickets.void')}
             </Text>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Ionicons name="qr-code" size={16} color={colors.black} />
-              <Text variant="smallBold">Show tickets</Text>
+              <Text variant="smallBold">{t('tickets.show')}</Text>
             </View>
           )}
         </View>
         {pending ? (
           <View style={{ marginTop: space(3), gap: space(2) }}>
             <Text variant="small" color={colors.ink2}>
-              {formatMoney(order.total, order.currency)} — your seats are held{order.expiresAt ? ` until ${new Date(order.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. Tickets appear once payment goes through.
+              {order.expiresAt
+                ? t('tickets.heldUntil', { amount: formatMoney(order.total, order.currency), time: new Date(order.expiresAt).toLocaleTimeString(currentLocale(), { hour: 'numeric', minute: '2-digit' }) })
+                : t('tickets.held', { amount: formatMoney(order.total, order.currency) })}
             </Text>
-            <Button title="Complete payment" icon="card" kind="accent" loading={paying} onPress={() => onPay(order)} />
+            <Button title={t('tickets.completePayment')} icon="card" kind="accent" loading={paying} onPress={() => onPay(order)} />
           </View>
         ) : null}
       </View>
@@ -75,6 +79,7 @@ function OrderCard({ order, onPay, paying }: { order: OrderWithEvent; onPay: (o:
 export default function Tickets() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const t = useT();
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const res = useAsync(() => (user ? api.orders() : Promise.resolve([] as OrderWithEvent[])), [user?.id]);
   const r = useResponsive();
@@ -92,13 +97,13 @@ export default function Tickets() {
       }
       const out = await payOrder(latest);
       if (out.status === 'paid') router.push({ pathname: '/order/[id]', params: { id: o.id, celebrate: '1' } });
-      else if (out.status === 'pending') setNotice('We’re confirming your payment. Pull to refresh in a moment.');
+      else if (out.status === 'pending') setNotice(t('tickets.confirming'));
       else {
         haptic.warning();
-        setNotice(out.status === 'expired' ? 'That payment window expired and the seats were released.' : 'Payment cancelled — you weren’t charged and the seats were released.');
+        setNotice(out.status === 'expired' ? t('tickets.expired') : t('tickets.cancelled'));
       }
     } catch {
-      setNotice('Couldn’t open the payment page. Check your connection and try again.');
+      setNotice(t('tickets.payOpenFailed'));
     } finally {
       setPayingId(undefined);
       res.refresh();
@@ -120,9 +125,9 @@ export default function Tickets() {
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="ticket" size={30} color={colors.black} />
           </View>
-          <Text variant="h2">Your tickets live here</Text>
+          <Text variant="h2">{t('tickets.guestTitle')}</Text>
           <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-            Log in to see your QR tickets. They work offline at the door once loaded.
+            {t('tickets.guestBody')}
           </Text>
         </View>
         <AuthForm compact />
@@ -151,13 +156,13 @@ export default function Tickets() {
       ListHeaderComponent={
         <View style={{ gap: space(4), marginBottom: space(1) }}>
           <Text variant="h1" accessibilityRole="header">
-            Tickets
+            {t('tabs.tickets')}
           </Text>
           <VerifyBanner />
           {notice ? <Notice tone="info">{notice}</Notice> : null}
           <View style={{ flexDirection: 'row', gap: space(2) }}>
-            <Chip label="Upcoming" active={tab === 'upcoming'} onPress={() => setTab('upcoming')} />
-            <Chip label="Past" active={tab === 'past'} onPress={() => setTab('past')} />
+            <Chip label={t('tickets.upcoming')} active={tab === 'upcoming'} onPress={() => setTab('upcoming')} />
+            <Chip label={t('tickets.past')} active={tab === 'past'} onPress={() => setTab('past')} />
           </View>
         </View>
       }
@@ -177,9 +182,9 @@ export default function Tickets() {
         ) : (
           <EmptyState
             icon="ticket-outline"
-            title={tab === 'upcoming' ? 'No upcoming tickets' : 'No past events yet'}
-            body={tab === 'upcoming' ? 'When you book an event, your tickets appear here.' : 'Events you attended will show up here.'}
-            action={tab === 'upcoming' ? <Button title="Find events" onPress={() => router.push('/')} /> : null}
+            title={tab === 'upcoming' ? t('tickets.emptyUpcoming') : t('tickets.emptyPast')}
+            body={tab === 'upcoming' ? t('tickets.emptyUpcomingBody') : t('tickets.emptyPastBody')}
+            action={tab === 'upcoming' ? <Button title={t('tickets.findEvents')} onPress={() => router.push('/')} /> : null}
           />
         )
       }

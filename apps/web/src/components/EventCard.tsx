@@ -1,20 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORIES, eventPath, formatCardDate, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
+import { eventPath, formatCardDate, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
 import { CategoryIcon } from './CategoryIcon';
-import { Cover, Icon, Skeleton } from '@starticks/ui';
+import { Cover, Icon, Skeleton, useT } from '@starticks/ui';
 import { impressions, type FeedItem } from '../ads';
 import { useAuth } from '../auth';
 import { priceText, shortLocation } from '../lib';
 
 export function LikeButton({ eventId, title, large }: { eventId: string; title: string; large?: boolean }) {
   const { likes, toggleLike } = useAuth();
+  const t = useT();
   const liked = likes.has(eventId);
   return (
     <button
       className={`like${liked ? ' like--on' : ''}${large ? ' like--lg' : ''}`}
       aria-pressed={liked}
-      aria-label={liked ? `Remove ${title} from likes` : `Like ${title}`}
+      aria-label={liked ? t('like.remove', { title }) : t('like.add', { title })}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -31,7 +32,7 @@ export function LikeButton({ eventId, title, large }: { eventId: string; title: 
  * two-line clamp can never hide it) and read out as part of the heading.
  */
 export function SponsoredLabel() {
-  return <span className="sponsored-label">Sponsored</span>;
+  return <span className="sponsored-label">{useT()('ads.sponsored')}</span>;
 }
 
 /**
@@ -41,6 +42,7 @@ export function SponsoredLabel() {
  */
 export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?: SponsoredUnit }) {
   const ref = useRef<HTMLElement>(null);
+  const t = useT();
   const token = sponsored?.impressionToken;
   useEffect(() => {
     const el = ref.current;
@@ -56,7 +58,7 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
   return (
     <article ref={ref} className={`ecard${sponsored ? ' ecard--sponsored' : ''}`} data-sponsored={sponsored ? sponsored.campaignId : undefined}>
       {sponsored ? (
-        <a href={sponsored.clickUrl} className="ecard__link" aria-label={`Sponsored: ${title}`} rel="sponsored" />
+        <a href={sponsored.clickUrl} className="ecard__link" aria-label={t('ads.sponsoredAria', { title })} rel="sponsored" />
       ) : (
         <Link to={eventPath(event)} className="ecard__link" aria-label={event.title} />
       )}
@@ -64,9 +66,9 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
         <Cover src={cover} alt="" seed={event.id} emoji={<CategoryIcon id={event.category} size={64} animated />} />
         <div className="ecard__badges">
           {event.soldOut ? (
-            <span className="ecard__badge ecard__badge--dark">Sold out</span>
+            <span className="ecard__badge ecard__badge--dark">{t('event.soldOut')}</span>
           ) : low > 0 && low <= 20 ? (
-            <span className="ecard__badge">Almost full</span>
+            <span className="ecard__badge">{t('event.almostFull')}</span>
           ) : null}
         </div>
         <LikeButton eventId={event.id} title={event.title} />
@@ -80,8 +82,8 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
           <h3 className="ecard__title">{event.title}</h3>
         )}
         <p className="ecard__date">{formatCardDate(event.startsAt, event.timezone)}</p>
-        <p className="ecard__meta">{shortLocation(event)}</p>
-        <p className={`ecard__price${free ? ' ecard__price--free' : ''}`}>{priceText(event.minPrice, event.maxPrice, event.currency)}</p>
+        <p className="ecard__meta">{shortLocation(event, t)}</p>
+        <p className={`ecard__price${free ? ' ecard__price--free' : ''}`}>{priceText(event.minPrice, event.maxPrice, event.currency, t)}</p>
         <p className="ecard__org">
           <Icon name="users" size={14} /> {event.organizerName}
         </p>

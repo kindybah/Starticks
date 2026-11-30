@@ -8,25 +8,26 @@ import { EventRow, EventRowSkeleton } from '../../src/components/EventCard';
 import { Chip, Divider, EmptyState, ErrorState, IconButton, Ionicons, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { feedKey, filterAccept, useAdViewability, useSponsored, type FeedItem } from '../../src/lib/ads';
+import { useT } from '../../src/lib/i18n';
 import { PressableScale } from '../../src/lib/motion';
 import { useAsync } from '../../src/lib/hooks';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
 const WHEN = [
-  ['', 'Any date'],
-  ['today', 'Today'],
-  ['tomorrow', 'Tomorrow'],
-  ['weekend', 'This weekend'],
-  ['week', 'This week'],
-  ['month', 'This month'],
+  ['', 'search.anyDate'],
+  ['today', 'when.today'],
+  ['tomorrow', 'when.tomorrow'],
+  ['weekend', 'when.weekend'],
+  ['week', 'when.week'],
+  ['month', 'when.month'],
 ] as const;
 /** Price and format share one row; picking one clears the other. */
 const KIND = [
-  ['', 'Any type'],
-  ['free', 'Free'],
-  ['paid', 'Paid'],
-  ['in_person', 'In person'],
-  ['online', 'Online'],
+  ['', 'search.anyType'],
+  ['free', 'filter.free'],
+  ['paid', 'filter.paid'],
+  ['in_person', 'filter.inPerson'],
+  ['online', 'filter.online'],
 ] as const;
 
 /** Events shown per category before "See all". */
@@ -68,6 +69,7 @@ type Group = { key: string; id: string; label: string; total: number; data: Feed
 
 export default function Search() {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const params = useLocalSearchParams<{ category?: string; q?: string }>();
   const [text, setText] = useState(params.q ?? '');
   const [q, setQ] = useState(params.q ?? '');
@@ -85,8 +87,8 @@ export default function Search() {
 
   // Debounce typing so we don't query on every keystroke.
   useEffect(() => {
-    const t = setTimeout(() => setQ(text.trim()), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setQ(text.trim()), 300);
+    return () => clearTimeout(timer);
   }, [text]);
 
   const res = useAsync(() => api.events({ q, category, when, price, format, limit: 50 }), [q, category, when, price, format]);
@@ -102,14 +104,14 @@ export default function Search() {
     for (const it of feed) by.set(it.event.category, [...(by.get(it.event.category) ?? []), it]);
     return CATEGORIES.filter((c) => by.has(c.id)).map((c) => {
       const items = by.get(c.id)!;
-      return { key: c.id, id: c.id, label: c.label, total: items.length, data: items.slice(0, GROUP_PREVIEW) };
+      return { key: c.id, id: c.id, label: t(`category.${c.id}`), total: items.length, data: items.slice(0, GROUP_PREVIEW) };
     });
-  }, [feed, showGroups]);
+  }, [feed, showGroups, t]);
 
   const row = (items: readonly (readonly [string, string])[], value: string, set: (v: string) => void) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2), paddingHorizontal: space(5) }}>
       {items.map(([v, label]) => (
-        <Chip key={v || label} label={label} active={value === v} onPress={() => set(v)} />
+        <Chip key={v || label} label={t(label)} active={value === v} onPress={() => set(v)} />
       ))}
     </ScrollView>
   );
@@ -117,15 +119,15 @@ export default function Search() {
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space(3) }}>
       <Text variant="smallBold" color={colors.ink3}>
-        {res.data?.total ?? 0} {res.data?.total === 1 ? 'event' : 'events'}
-        {active ? ` · ${active} filter${active > 1 ? 's' : ''}` : ''}
+        {t('search.events', { count: res.data?.total ?? 0 })}
+        {active ? ` · ${t('search.filters', { count: active })}` : ''}
       </Text>
       {!category ? (
         <View style={{ flexDirection: 'row', backgroundColor: colors.surface2, borderRadius: radius.pill, padding: 3 }} accessibilityRole="radiogroup">
           {(
             [
-              [true, 'grid', 'By category'],
-              [false, 'list', 'List'],
+              [true, 'grid', t('search.byCategory')],
+              [false, 'list', t('search.list')],
             ] as const
           ).map(([v, icon, label]) => (
             <PressableScale
@@ -157,12 +159,12 @@ export default function Search() {
   ) : (
     <EmptyState
       icon="search"
-      title="No events match"
-      body="Try a different keyword or clear some filters."
+      title={t('search.noMatch')}
+      body={t('search.noMatchBody')}
       action={
         active || q ? (
           <Chip
-            label="Clear filters"
+            label={t('search.clearFilters')}
             onPress={() => {
               setText('');
               setCategory('');
@@ -180,26 +182,26 @@ export default function Search() {
     <View style={{ flex: 1, backgroundColor: colors.white, paddingTop: insets.top }}>
       <View style={{ paddingHorizontal: space(5), paddingTop: space(3), paddingBottom: space(3), gap: space(3) }}>
         <Text variant="h1" accessibilityRole="header">
-          Search
+          {t('tabs.search')}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.pill, backgroundColor: colors.surface2, paddingHorizontal: space(4) }}>
           <Ionicons name="search" size={20} color={colors.ink3} />
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder="Events, artists, venues, cities"
+            placeholder={t('search.placeholder')}
             placeholderTextColor="#9A9AA3"
             returnKeyType="search"
             autoCorrect={false}
-            accessibilityLabel="Search events"
+            accessibilityLabel={t('search.a11y')}
             style={{ flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.ink }}
           />
-          {text ? <IconButton icon="close-circle" onPress={() => setText('')} label="Clear search" bg="transparent" color={colors.ink3} size={32} /> : null}
+          {text ? <IconButton icon="close-circle" onPress={() => setText('')} label={t('search.clear')} bg="transparent" color={colors.ink3} size={32} /> : null}
         </View>
       </View>
       <View style={{ gap: space(2), paddingBottom: space(3) }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2), paddingHorizontal: space(5) }}>
-          {[{ id: '', label: 'All categories' }, ...CATEGORIES].map((c) => (
+          {[{ id: '', label: t('search.allCategories') }, ...CATEGORIES.map((c) => ({ id: c.id, label: t(`category.${c.id}`) }))].map((c) => (
             <CategoryPill key={c.id || 'all'} id={c.id} label={c.label} active={category === c.id} onPress={() => setCategory(c.id)} />
           ))}
         </ScrollView>
@@ -239,18 +241,18 @@ export default function Search() {
                   {section.label}
                 </Text>
                 <Text variant="small" color={colors.ink3}>
-                  {section.total} {section.total === 1 ? 'event' : 'events'}
+                  {t('search.events', { count: section.total })}
                 </Text>
               </View>
               {section.total > section.data.length ? (
                 <PressableScale
                   onPress={() => setCategory(section.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`See all ${section.total} ${section.label} events`}
+                  accessibilityLabel={t('search.seeAllA11y', { count: section.total, category: section.label })}
                   hitSlop={8}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
                 >
-                  <Text variant="smallBold">See all {section.total}</Text>
+                  <Text variant="smallBold">{t('search.seeAllN', { count: section.total })}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.ink} />
                 </PressableScale>
               ) : null}

@@ -15,6 +15,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { useT } from '../lib/i18n';
 import { PressableScale, haptic, useReduceMotion } from '../lib/motion';
 import { colors, fonts, radius, space } from '../lib/theme';
 
@@ -266,7 +267,8 @@ export function EmptyState({ icon = 'sparkles', title, body, action }: { icon?: 
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return <EmptyState icon="cloud-offline-outline" title="Something went wrong" body={message} action={onRetry ? <Button title="Try again" kind="secondary" onPress={onRetry} /> : null} />;
+  const t = useT();
+  return <EmptyState icon="cloud-offline-outline" title={t('common.errorTitle')} body={message} action={onRetry ? <Button title={t('common.tryAgain')} kind="secondary" onPress={onRetry} /> : null} />;
 }
 
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 'warning' | 'success'; children: ReactNode }) {
@@ -334,6 +336,7 @@ export function Field({ label, error, hint, ref, ...input }: TextInputProps & { 
 }
 
 export function QtyStepper({ value, max, onChange, label }: { value: number; max: number; onChange: (n: number) => void; label: string }) {
+  const t = useT();
   const btn = (icon: IconName, delta: number, disabled: boolean, a11y: string) => (
     <Pressable
       onPress={() => {
@@ -360,11 +363,11 @@ export function QtyStepper({ value, max, onChange, label }: { value: number; max
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLabel={`${label}: ${value}`}>
-      {btn('remove', -1, value <= 0, `Fewer ${label}`)}
+      {btn('remove', -1, value <= 0, t('qty.fewer', { label }))}
       <Text variant="h3" style={{ minWidth: 22, textAlign: 'center' }}>
         {value}
       </Text>
-      {btn('add', 1, value >= max, `More ${label}`)}
+      {btn('add', 1, value >= max, t('qty.more', { label }))}
     </View>
   );
 }
