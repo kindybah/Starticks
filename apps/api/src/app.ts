@@ -647,8 +647,9 @@ export function createApp({
           currency: e.currency,
           lines,
           customerEmail: input.buyer.email,
-          successUrl: safeReturnUrl(input.successUrl, `${emailContext.site}/checkout/complete?order=${orderId}`),
-          cancelUrl: safeReturnUrl(input.cancelUrl, `${emailContext.site}/checkout/cancelled?order=${orderId}`),
+          // Apps pass return URLs containing {ORDER_ID}; it's filled in here because the id doesn't exist until now.
+          successUrl: safeReturnUrl(input.successUrl, `${emailContext.site}/checkout/complete?order={ORDER_ID}`).replaceAll('{ORDER_ID}', orderId),
+          cancelUrl: safeReturnUrl(input.cancelUrl, `${emailContext.site}/checkout/cancelled?order={ORDER_ID}`).replaceAll('{ORDER_ID}', orderId),
           expiresAt: new Date(Date.parse(order.expiresAt!)),
         });
         const pending: Order = { ...order, stripeSessionId: session.id, checkoutUrl: session.url };
