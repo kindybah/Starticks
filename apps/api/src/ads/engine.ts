@@ -501,8 +501,8 @@ export class AdsEngine {
       await this.activity(updated, 'system', 'budget', `Budgets increased: ${Object.entries(split).filter(([, v]) => v).map(([k, v]) => `${label(k as AdChannel)} +${dollars(v!)}`).join(', ')}`);
       if (updated.metaObjects?.campaignId) await this.enqueue('update_budget', c.id);
     }
-    // Approval may already be in place (top-ups, or review done first): try to move on.
-    if (updated.liveCreativeId) await this.afterApproval(updated);
+    // Package paid after approval (rare): move on. Top-ups never change review or provisioning state.
+    if (p.kind === 'package' && updated.liveCreativeId) await this.afterApproval(updated);
   }
 
   /* ---------------------------------------------------------------- Review → provisioning → activation */
@@ -514,6 +514,7 @@ export class AdsEngine {
     const next = await this.mutate(c.id, (cur) => {
       for (const st of cur.channels) {
         if (!st.enabled || !['pending_review', 'draft'].includes(st.status)) continue;
+        if (st.reason === 'New version submitted for review') continue; // waiting on moderation of a newer creative
         if (st.channel === 'starticks') this.setChannel(cur, 'starticks', { status: 'ready' });
         else this.setChannel(cur, st.channel, { status: 'provisioning' });
       }
@@ -796,9 +797,10 @@ export class AdsEngine {
       await this.activity(c, actor, 'status', `${label(ch)} resumed`);
       return next;
     }
+    const next = await this.mutate(c.id, (cur) => this.setChannel(cur, ch, { status: 'paused', reason: 'Resume requested' }));
     await this.enqueue('resume', c.id, ch);
     await this.activity(c, actor, 'status', `${label(ch)} resume requested`);
-    return (await this.store.getCampaign(c.id))!;
+    return next;
   }
 
   async resume(c: AdCampaign, actor: string) {

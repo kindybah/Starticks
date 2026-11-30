@@ -127,7 +127,7 @@ function Pacing({ view }: { view: CampaignView }) {
       ) : (
         <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
           {rows.map((f) => (
-            <PaceRow key={f.channel} f={f} frac={frac} />
+            <PaceRow key={f.channel} f={f} frac={frac} sharedMeta={c.metaBudgetMode === 'shared' && isMeta(f.channel) && rows.filter((r) => isMeta(r.channel)).length > 1} />
           ))}
           <div className="ws-legend text-xs" aria-hidden="true">
             <span>
@@ -146,7 +146,8 @@ function Pacing({ view }: { view: CampaignView }) {
   );
 }
 
-function PaceRow({ f, frac }: { f: ChannelFunds; frac: number }) {
+/** In a shared Meta budget, Meta moves money between Facebook and Instagram; only the pool total is a limit. */
+function PaceRow({ f, frac, sharedMeta }: { f: ChannelFunds; frac: number; sharedMeta?: boolean }) {
   const scale = Math.max(f.approved, f.posted + f.estimatedUnposted, 1);
   const spent = Math.min(f.posted, scale) / scale;
   const est = Math.min(f.estimatedUnposted, scale - Math.min(f.posted, scale)) / scale;
@@ -177,7 +178,8 @@ function PaceRow({ f, frac }: { f: ChannelFunds; frac: number }) {
       <div className="ws-pace__sub text-xs muted">
         {f.estimatedUnposted > 0 && isMeta(f.channel) && <span>~{money(f.estimatedUnposted)} estimated, not yet reported · </span>}
         <span>{f.released ? `${money(f.released)} unused, released after settlement` : `${money(f.remaining)} remaining`}</span>
-        {over > 0 && <span className="ws-over"> · Meta reported {money(over)} above your approved budget. You’re never charged for that.</span>}
+        {over > 0 && sharedMeta && <span> · Shared budget: Meta moved {money(over)} here from the other platform.</span>}
+        {over > 0 && !sharedMeta && <span className="ws-over"> · Meta reported {money(over)} above your approved budget. You’re never charged for that.</span>}
       </div>
     </div>
   );

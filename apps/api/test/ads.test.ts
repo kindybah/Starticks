@@ -191,6 +191,10 @@ describe('packages and checkout', () => {
     expect(r.status).toBe(400);
     expect(r.json.error).toMatch(/needs at least \$5\.00 a day\. Shorten the schedule to 12 days/);
     expect(payments.sessions.size).toBe(0); // nobody was charged
+    // A package with social budget can't be bought with social channels off (that media could never run).
+    const noSocial = await call('POST', '/organizer/ads/campaigns', { token: org.token, body: campaignBody(event.id, { channels: ['starticks'] }) });
+    expect(noSocial.status).toBe(400);
+    expect(noSocial.json.error).toMatch(/Turn on at least one/);
     // Aspect ratios are validated; Stories/Reels need a vertical image.
     const bad = await call('POST', '/organizer/ads/campaigns', { token: org.token, body: { ...campaignBody(event.id, { positions: ['feed', 'story'] }), creative: { ...campaignBody(event.id).creative, images: { square: img(1200, 900) } } } });
     expect(bad.status).toBe(400);

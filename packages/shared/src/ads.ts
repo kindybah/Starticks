@@ -445,7 +445,7 @@ export function deriveFunds(entries: LedgerEntry[], estimatedUnposted: Partial<R
       approved,
       posted,
       estimatedUnposted: est,
-      remaining: Math.max(0, approved - posted - est),
+      remaining: Math.max(0, approved - posted - est - sum('release', channel)),
       released: sum('release', channel),
       overage: sum('overage_review', channel),
     };

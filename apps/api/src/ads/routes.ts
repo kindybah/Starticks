@@ -98,6 +98,9 @@ export function registerAds(app: Hono<Env>, d: AdRouteDeps) {
       if (days < pkg.minDays || days > pkg.maxDays) issues['schedule.end'] = `${snap.name} runs for ${pkg.minDays}–${pkg.maxDays} days`;
       for (const ch of wanted) if (!snap.channels.includes(ch)) issues.channels = `${snap.name} doesn’t include ${label(ch)}`;
       if (wanted.some(isMetaChannel) && !snap.allocation.meta) issues.channels = `${snap.name} doesn’t include social ads`;
+      // Never charge for media that can't run.
+      if (snap.allocation.meta && !wanted.some(isMetaChannel)) issues.channels = `${snap.name} includes Facebook and Instagram budget. Turn on at least one, or choose Marketplace Boost.`;
+      if (snap.allocation.starticks && !wanted.includes('starticks')) issues.channels = `${snap.name} includes Starticks placements. Keep them on so that budget is used.`;
       funding = { model: 'prepaid', package: snap, payments: existing?.funding.model === 'prepaid' ? existing.funding.payments : [] };
       alloc = { starticks: snap.allocation.starticks, meta: snap.allocation.meta };
     } else {
