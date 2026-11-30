@@ -1,8 +1,9 @@
-import type { AppNotification, Order, Payout, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
+import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
   type Reservation,
+  type SocketConnection,
   type Store,
   type StoredEvent,
   type StoredUser,
@@ -24,6 +25,14 @@ export class MemoryStore implements Store {
   private meta = new Map<string, unknown>();
   private notifications: AppNotification[] = [];
   private payouts: Payout[] = [];
+  private verifications = new Map<string, OrganizerVerification>();
+  /** userId → organizerIds */
+  private follows = new Map<string, Set<string>>();
+  private ratings = new Map<string, OrganizerRating>(); // `${orgId}#${userId}`
+  private supportTickets = new Map<string, SupportTicket>();
+  private supportMessages: SupportMessage[] = [];
+  private help = new Map<string, HelpArticle>();
+  private sockets = new Map<string, SocketConnection>();
 
   async createUser(u: StoredUser) {
     if (this.emails.has(u.email)) throw new ConflictError('Email already registered');
@@ -151,6 +160,13 @@ export class MemoryStore implements Store {
     if (patch.suspended !== undefined) u.suspended = patch.suspended;
     if (patch.organizerName === null) delete u.organizerName;
     else if (patch.organizerName !== undefined) u.organizerName = patch.organizerName;
+    if (patch.name !== undefined) u.name = patch.name;
+    if (patch.profile) {
+      for (const k of ['avatarUrl', 'phone', 'bio', 'city', 'country', 'birthday', 'interests'] as const) delete u[k];
+      Object.assign(u, clone(patch.profile));
+    }
+    if (patch.organizerProfile !== undefined) u.organizerProfile = clone(patch.organizerProfile);
+    if (patch.organizerVerification !== undefined) u.organizerVerification = patch.organizerVerification;
   }
   async deleteUser(id: string) {
     const u = this.users.get(id);
@@ -158,6 +174,7 @@ export class MemoryStore implements Store {
     this.users.delete(id);
     this.emails.delete(u.email);
     this.likes.delete(id);
+    this.follows.delete(id);
     this.notifications = this.notifications.filter((n) => n.userId !== id);
   }
   async listUsers() {
@@ -231,5 +248,100 @@ export class MemoryStore implements Store {
       .filter((p) => !organizerId || p.organizerId === organizerId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(clone);
+  }
+
+  async getVerification(organizerId: string) {
+    const v = this.verifications.get(organizerId);
+    return v ? clone(v) : null;
+  }
+  async putVerification(v: OrganizerVerification) {
+    this.verifications.set(v.organizerId, clone(v));
+  }
+  async listVerifications(status?: VerificationStatus) {
+    return [...this.verifications.values()].filter((v) => !status || v.status === status).map(clone);
+  }
+
+  async setFollow(userId: string, organizerId: string, following: boolean) {
+    const s = this.follows.get(userId) ?? new Set<string>();
+    if (following) s.add(organizerId);
+    else s.delete(organizerId);
+    this.follows.set(userId, s);
+  }
+  async listFollowing(userId: string) {
+    return [...(this.follows.get(userId) ?? [])];
+  }
+  async listFollowers(organizerId: string) {
+    return [...this.follows].filter(([, s]) => s.has(organizerId)).map(([u]) => u);
+  }
+  async countFollowers(organizerId: string) {
+    return (await this.listFollowers(organizerId)).length;
+  }
+
+  async putRating(r: OrganizerRating) {
+    this.ratings.set(`${r.organizerId}#${r.userId}`, clone(r));
+  }
+  async getRating(organizerId: string, userId: string) {
+    const r = this.ratings.get(`${organizerId}#${userId}`);
+    return r ? clone(r) : null;
+  }
+  async deleteRating(organizerId: string, userId: string) {
+    this.ratings.delete(`${organizerId}#${userId}`);
+  }
+  async listRatings(organizerId: string) {
+    return [...this.ratings.values()].filter((r) => r.organizerId === organizerId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(clone);
+  }
+  async listAllRatings() {
+    return [...this.ratings.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(clone);
+  }
+
+  async putSupportTicket(t: SupportTicket) {
+    this.supportTickets.set(t.id, clone(t));
+  }
+  async getSupportTicket(id: string) {
+    const t = this.supportTickets.get(id);
+    return t ? clone(t) : null;
+  }
+  async listUserSupportTickets(userId: string) {
+    return [...this.supportTickets.values()].filter((t) => t.userId === userId).sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).map(clone);
+  }
+  async listSupportTickets(status?: SupportTicket['status']) {
+    return [...this.supportTickets.values()].filter((t) => !status || t.status === status).sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).map(clone);
+  }
+  async putSupportMessage(m: SupportMessage) {
+    this.supportMessages.push(clone(m));
+  }
+  async listSupportMessages(ticketId: string) {
+    return this.supportMessages.filter((m) => m.ticketId === ticketId).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(clone);
+  }
+
+  async listHelpArticles() {
+    return [...this.help.values()].map(clone);
+  }
+  async getHelpArticle(id: string) {
+    const a = this.help.get(id);
+    return a ? clone(a) : null;
+  }
+  async putHelpArticle(a: HelpArticle) {
+    this.help.set(a.id, clone(a));
+  }
+  async deleteHelpArticle(id: string) {
+    this.help.delete(id);
+  }
+
+  async putConnection(c: SocketConnection) {
+    this.sockets.set(c.connectionId, clone(c));
+  }
+  async getConnection(id: string) {
+    const c = this.sockets.get(id);
+    return c ? clone(c) : null;
+  }
+  async deleteConnection(id: string) {
+    this.sockets.delete(id);
+  }
+  async listUserConnections(userId: string) {
+    return [...this.sockets.values()].filter((c) => c.userId === userId).map(clone);
+  }
+  async listAgentConnections() {
+    return [...this.sockets.values()].filter((c) => c.agent).map(clone);
   }
 }

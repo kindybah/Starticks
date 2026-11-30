@@ -46,7 +46,7 @@ export const DEMO_ACCOUNTS = {
 export const DEV_DEMO_PASSWORD = 'starticks-demo';
 
 const MARKER = 'demo-seed';
-export const DEMO_SEED_VERSION = 2;
+export const DEMO_SEED_VERSION = 3;
 
 interface Marker {
   version: number;
@@ -69,6 +69,14 @@ const accounts = (): DemoSeedResult['accounts'] => [
 export async function seedDemo(store: Store, opts: { password: string; now?: Date; force?: boolean }): Promise<DemoSeedResult> {
   const now = opts.now ?? new Date();
   const existing = await store.getMeta<Marker>(MARKER);
+  if (existing && !opts.force && existing.version < 3) {
+    // Additive upgrade for databases seeded before profiles/verification/ratings existed.
+    const org = await store.getUserByEmail(DEMO_ACCOUNTS.organizer.email);
+    const att = await store.getUserByEmail(DEMO_ACCOUNTS.attendee.email);
+    const extra = org?.isDemo && att?.isDemo ? await seedCommunity(store, { organizerId: org.id, attendeeId: att.id, now }) : { events: 0, orders: 0 };
+    Object.assign(existing, { version: DEMO_SEED_VERSION, events: existing.events + extra.events, orders: existing.orders + extra.orders });
+    await store.putMeta(MARKER, existing);
+  }
   if (existing && !opts.force) {
     return { seeded: false, users: existing.users, events: existing.events, orders: existing.orders, accounts: accounts() };
   }
@@ -179,9 +187,10 @@ export async function seedDemo(store: Store, opts: { password: string; now?: Dat
   await store.putNotification({ id: newId(), userId: organizerId, kind: 'new_sale', title: 'New sale 🎉', body: `Jordan Lee bought 2 tickets for ${first.title}.`, link: `/events/${first.id}/attendees`, app: 'organizer', createdAt: recent(25) });
   await store.putNotification({ id: newId(), userId: organizerId, kind: 'event_published', title: 'Your event is live', body: `${events[1]!.title} is now on sale.`, link: `/events/${events[1]!.id}/edit`, app: 'organizer', createdAt: recent(300) });
 
-  const marker: Marker = { version: DEMO_SEED_VERSION, at: ts, users: 3, events: events.length, orders: orderCount };
+  const extra = await seedCommunity(store, { organizerId, attendeeId, now });
+  const marker: Marker = { version: DEMO_SEED_VERSION, at: ts, users: 3, events: events.length + extra.events, orders: orderCount + extra.orders };
   await store.putMeta(MARKER, marker);
-  return { seeded: true, users: 3, events: events.length, orders: orderCount, accounts: accounts() };
+  return { seeded: true, users: 3, events: marker.events, orders: marker.orders, accounts: accounts() };
 }
 
 /** Deletes every demo-flagged event (with its orders and tickets), demo templates and demo users. Real data is untouched. */
@@ -199,8 +208,109 @@ export async function removeDemo(store: Store) {
   const users = (await store.listUsers()).filter((u) => u.isDemo);
   for (const u of users) {
     for (const t of await store.listTemplates(u.id)) await store.deleteTemplate(t.id);
+    for (const r of await store.listRatings(u.id)) await store.deleteRating(u.id, r.userId);
     await store.deleteUser(u.id);
   }
   await store.deleteMeta(MARKER);
   return { users: users.length, events: events.length, orders };
+}
+
+/**
+ * Profiles, a verified organizer page, a follow, and a past event with reviews, so the community features have
+ * something to show. All demo-flagged (the past event) or attached to demo accounts.
+ */
+async function seedCommunity(store: Store, ids: { organizerId: string; attendeeId: string; now: Date }): Promise<{ events: number; orders: number }> {
+  const { organizerId, attendeeId, now } = ids;
+  const ts = now.toISOString();
+  const day = 86_400_000;
+  await store.updateUser(organizerId, {
+    organizerVerification: 'approved',
+    organizerProfile: {
+      logoUrl: img('photo-1514525253161-7a46d19cd819'),
+      coverUrl: img('photo-1470229722913-7c0e2dbbafd3'),
+      bio: 'Pulse Collective throws rooftop sessions, warehouse nights and small-room concerts across Chicago. Good sound, good people, no dress code.',
+      city: 'Chicago',
+      website: 'https://starticks.com',
+      instagram: 'pulsecollective',
+    },
+  });
+  await store.putVerification({
+    organizerId,
+    organizerName: DEMO_ACCOUNTS.organizer.organizerName,
+    status: 'approved',
+    business: {
+      legalName: 'Pulse Collective LLC (demo)',
+      entityType: 'llc',
+      ein: '00-0000000',
+      formationState: 'Illinois',
+      address: { line1: '123 Demo Street', city: 'Chicago', state: 'IL', postalCode: '60601', country: 'United States' },
+      phone: '+1 312 555 0100',
+      email: DEMO_ACCOUNTS.organizer.email,
+      description: 'Demo organizer for testing Starticks. Not a real business.',
+    },
+    contact: { fullName: DEMO_ACCOUNTS.organizer.name, title: 'Owner', email: DEMO_ACCOUNTS.organizer.email, phone: '+1 312 555 0101', dateOfBirth: '1990-01-01' },
+    documents: {},
+    submittedAt: new Date(now.getTime() - 10 * day).toISOString(),
+    reviewedAt: new Date(now.getTime() - 9 * day).toISOString(),
+    reviewedBy: DEMO_ACCOUNTS.admin.email,
+    internalNote: 'Demo record (no documents).',
+    history: [
+      { at: new Date(now.getTime() - 10 * day).toISOString(), status: 'pending', by: DEMO_ACCOUNTS.organizer.email },
+      { at: new Date(now.getTime() - 9 * day).toISOString(), status: 'approved', by: DEMO_ACCOUNTS.admin.email },
+    ],
+    updatedAt: ts,
+  });
+  await store.updateUser(attendeeId, {
+    profile: { avatarUrl: img('photo-1494790108377-be9c29b29330'), bio: 'Always looking for the next great show.', city: 'Chicago', country: 'United States', interests: ['music', 'food-drink', 'nightlife'] },
+  });
+  await store.setFollow(attendeeId, organizerId, true, ts);
+
+  // A past event the demo attendee went to (so they can rate it) with a few reviews.
+  const start = new Date(now.getTime() - 21 * day);
+  const tierId = newId();
+  const past: StoredEvent = {
+    id: newId(),
+    slug: 'summer-rooftop-session',
+    title: 'Summer Rooftop Session',
+    summary: 'Sunset sets on the rooftop with three local DJs.',
+    description: 'Sunset sets on the rooftop with three local DJs.\n\nThis is a demo event for testing Starticks. Tickets are not real.',
+    category: 'music',
+    tags: ['rooftop', 'dj'],
+    coverUrl: img('photo-1506157786151-b8491531f063'),
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 5 * 3_600_000).toISOString(),
+    timezone: 'America/Chicago',
+    format: 'in_person',
+    venue: { name: 'The Roof at Hotel Demo', address: '', city: 'Chicago', country: 'United States' },
+    currency: 'USD',
+    refundPolicy: '7_days',
+    ticketTemplateId: BUILTIN_TEMPLATES[0]!.id,
+    organizerId,
+    organizerName: DEMO_ACCOUNTS.organizer.organizerName,
+    status: 'published',
+    isDemo: true,
+    announcedAt: new Date(start.getTime() - 30 * day).toISOString(),
+    tiers: [{ id: tierId, name: 'General admission', description: '', price: 2500, capacity: 200, maxPerOrder: 10, sold: 0, position: 0 }],
+    createdAt: new Date(start.getTime() - 40 * day).toISOString(),
+    updatedAt: ts,
+    version: 1,
+  };
+  await store.createEvent(past);
+  const orderId = newId();
+  const ticket: Ticket = { code: newTicketCode(), orderId, eventId: past.id, tierId, tierName: 'General admission', holderName: DEMO_ACCOUNTS.attendee.name, holderEmail: DEMO_ACCOUNTS.attendee.email, price: 2500, checkedInAt: new Date(start.getTime() + 3_600_000).toISOString() };
+  await store.createOrder(
+    { id: orderId, eventId: past.id, userId: attendeeId, buyerName: DEMO_ACCOUNTS.attendee.name, buyerEmail: DEMO_ACCOUNTS.attendee.email, currency: 'USD', subtotal: 2500, fees: serviceFee(2500), total: 2500 + serviceFee(2500), status: 'paid', tickets: [ticket], createdAt: new Date(start.getTime() - 7 * day).toISOString() },
+    past,
+    [{ tierId, quantity: 1 }],
+  );
+  const reviews: [string, number, string][] = [
+    ['Jordan Lee', 5, 'Best sunset set of the summer. Sound was crisp and the crowd was lovely.'],
+    ['Sam Patel', 4, 'Great vibe and easy entry. Drinks line got long around 9.'],
+    ['Alex Kim', 5, 'Pulse never misses. Already following for the next one.'],
+  ];
+  for (const [i, [name, stars, comment]] of reviews.entries()) {
+    const at = new Date(start.getTime() + (1 + i) * day).toISOString();
+    await store.putRating({ organizerId, userId: `demo-rater-${i}`, userName: name, stars, comment, eventId: past.id, eventTitle: past.title, createdAt: at, updatedAt: at, ...(i === 0 ? { reply: { body: 'Thank you! See you at the next one 🌇', at } } : {}) });
+  }
+  return { events: 1, orders: 1 };
 }

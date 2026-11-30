@@ -6,6 +6,8 @@ import { StripePayments } from './payments';
 import { Tokens } from './auth';
 import { S3Media } from './media';
 import { seedDemo } from './seed';
+import { ApiGatewaySender, handleSocket } from './realtime';
+import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda';
 import { DynamoStore } from './store/dynamo';
 
 function env(name: string): string {
@@ -41,7 +43,11 @@ const build = async () => {
     payments: await stripe(),
     store: new DynamoStore(env('TABLE_NAME')),
     tokens: new Tokens(await secret(env('JWT_SECRET_ARN'))),
-    media: new S3Media(env('MEDIA_BUCKET'), process.env.MEDIA_BASE_URL ?? ''),
+    media: new S3Media(env('MEDIA_BUCKET'), process.env.MEDIA_BASE_URL ?? '', process.env.DOCS_BUCKET),
+    // Realtime support chat + notifications over the API Gateway WebSocket API (same Region).
+    realtimeSender: process.env.REALTIME_ENDPOINT ? new ApiGatewaySender(process.env.REALTIME_ENDPOINT) : undefined,
+    realtimeUrl: process.env.REALTIME_URL || undefined,
+    organizerVerification: process.env.ORGANIZER_VERIFICATION !== 'off',
     demoPassword,
     // Send-only Resend key (restricted to starticks.com), read from Secrets Manager once and cached.
     mailer: process.env.RESEND_SECRET_ID ? new ResendMailer(once(() => secret(process.env.RESEND_SECRET_ID!))) : undefined,
@@ -65,4 +71,13 @@ export const seedHandler = async () => {
   const result = await seedDemo(new DynamoStore(env('TABLE_NAME')), { password: await demoPassword() });
   console.log('demo seed', JSON.stringify(result));
   return result;
+};
+
+/** WebSocket API routes ($connect / $disconnect / $default). Auth is a single-use ticket from POST /api/realtime/ticket. */
+export const wsHandler = async (event: APIGatewayProxyWebsocketEventV2 & { queryStringParameters?: Record<string, string | undefined> }) => {
+  const { routeKey, connectionId, domainName, stage } = event.requestContext;
+  return handleSocket(
+    { route: routeKey, connectionId, ticket: event.queryStringParameters?.ticket, body: event.body },
+    { store: new DynamoStore(env('TABLE_NAME')), sender: new ApiGatewaySender(`https://${domainName}/${stage}`) },
+  );
 };

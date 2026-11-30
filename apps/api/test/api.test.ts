@@ -68,7 +68,7 @@ const eventBody = (capacity = 2) => ({
 
 beforeEach(() => {
   mailer = new MemoryMailer();
-  app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments: (payments = new FakePayments()) });
+  app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments: (payments = new FakePayments()), organizerVerification: false });
 });
 
 describe('auth', () => {
@@ -174,7 +174,7 @@ describe('admin, CMS, templates and demo data', () => {
   const makeApp = () => {
     const store = new MemoryStore();
     mailer = new MemoryMailer();
-    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), demoPassword: async () => 'demo-pass-123', mailer, payments: (payments = new FakePayments()) });
+    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), demoPassword: async () => 'demo-pass-123', mailer, payments: (payments = new FakePayments()), organizerVerification: false });
     return store;
   };
   const loginAs = async (email: string, password = 'demo-pass-123') => (await call('POST', '/auth/login', { body: { email, password } })).json.token as string;
@@ -266,7 +266,7 @@ describe('account deletion', () => {
   it('requires the password, frees the email, and protects live events and the last admin', async () => {
     const store = new MemoryStore();
     mailer = new MemoryMailer();
-    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments: (payments = new FakePayments()) });
+    app = createApp({ store, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments: (payments = new FakePayments()), organizerVerification: false });
     const t = await signup('bye@example.com');
     expect((await call('DELETE', '/me', { token: t, body: { password: 'wrong' } })).status).toBe(401);
     expect((await call('DELETE', '/me', { token: t, body: { password: 'password123' } })).status).toBe(200);
@@ -345,7 +345,7 @@ describe('email verification, notifications and emails', () => {
 describe('email verification switch', () => {
   it('when off, sign-ups are usable immediately and get a welcome email instead of a code', async () => {
     mailer = new MemoryMailer();
-    app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, emailVerification: false, payments: (payments = new FakePayments()) });
+    app = createApp({ store: new MemoryStore(), tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, emailVerification: false, payments: (payments = new FakePayments()), organizerVerification: false });
     const r = await call('POST', '/auth/signup', { body: { name: 'Quick Start', email: 'q@example.com', password: 'password123' } });
     expect(r.json.user.emailVerified).toBe(true);
     expect(mailer.sent.map((m) => m.tag)).toEqual(['welcome']);
@@ -380,7 +380,7 @@ describe('payments, finance and payouts', () => {
     const adminStore = new MemoryStore();
     mailer = new MemoryMailer();
     payments = new FakePayments();
-    app = createApp({ store: adminStore, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments });
+    app = createApp({ store: adminStore, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments, organizerVerification: false });
     const admin = await signup('boss@example.com');
     const adminId = (await call('GET', '/me', { token: admin })).json.id;
     await adminStore.updateUser(adminId, { role: 'admin' });
@@ -413,7 +413,7 @@ describe('payments, finance and payouts', () => {
     let clock = new Date();
     mailer = new MemoryMailer();
     payments = new FakePayments();
-    app = createApp({ store: st, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments, now: () => clock });
+    app = createApp({ store: st, tokens: new Tokens('x'.repeat(40)), media: new MemoryMedia('http://localhost'), mailer, payments, now: () => clock, organizerVerification: false });
     const admin = await signup('boss@example.com');
     await st.updateUser((await call('GET', '/me', { token: admin })).json.id, { role: 'admin' });
     const org = await signup('org@example.com', 'Org Co');

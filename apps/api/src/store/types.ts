@@ -1,6 +1,23 @@
-import type { AppNotification, EventRecord, Order, Payout, SiteSettings, Ticket, TicketTemplate, UserRole } from '@starticks/shared';
+import type {
+  AppNotification,
+  EventRecord,
+  HelpArticle,
+  Order,
+  OrganizerProfile,
+  OrganizerRating,
+  OrganizerVerification,
+  Payout,
+  SiteSettings,
+  SupportMessage,
+  SupportTicket,
+  Ticket,
+  TicketTemplate,
+  UserProfile,
+  UserRole,
+  VerificationStatus,
+} from '@starticks/shared';
 
-export interface StoredUser {
+export interface StoredUser extends UserProfile {
   id: string;
   name: string;
   email: string;
@@ -14,6 +31,9 @@ export interface StoredUser {
   stripeAccountId?: string;
   /** Bumped on password reset; tokens carrying an older version are rejected (signs out other devices). */
   tokenVersion?: number;
+  organizerProfile?: OrganizerProfile;
+  /** Denormalised from the verification record so every request knows it without another read. */
+  organizerVerification?: VerificationStatus;
   createdAt: string;
 }
 
@@ -26,6 +46,22 @@ export interface UserPatch {
   suspended?: boolean;
   /** null removes the organizer profile. */
   organizerName?: string | null;
+  name?: string;
+  /** Replaces all personal profile fields (undefined values are removed). */
+  profile?: UserProfile;
+  organizerProfile?: OrganizerProfile;
+  organizerVerification?: VerificationStatus;
+}
+
+/** A live WebSocket connection (API Gateway connection id) and who it belongs to. */
+export interface SocketConnection {
+  connectionId: string;
+  userId: string;
+  /** Admins receive support-queue updates. */
+  agent: boolean;
+  connectedAt: string;
+  /** Epoch seconds; DynamoDB TTL removes stale connections. */
+  ttl: number;
 }
 
 /** An event as stored: `version` gives optimistic locking between organizer edits and ticket sales. */
@@ -99,6 +135,46 @@ export interface Store {
   listNotifications(userId: string, limit: number): Promise<AppNotification[]>;
   markNotificationsRead(userId: string, ids: string[] | 'all', at: string): Promise<void>;
 
+  // ----- Organizer verification -----
+  getVerification(organizerId: string): Promise<OrganizerVerification | null>;
+  putVerification(v: OrganizerVerification): Promise<void>;
+  listVerifications(status?: VerificationStatus): Promise<OrganizerVerification[]>;
+
+  // ----- Follows -----
+  setFollow(userId: string, organizerId: string, following: boolean, at: string): Promise<void>;
+  listFollowing(userId: string): Promise<string[]>;
+  listFollowers(organizerId: string): Promise<string[]>;
+  countFollowers(organizerId: string): Promise<number>;
+
+  // ----- Ratings (one per user per organizer) -----
+  putRating(r: OrganizerRating): Promise<void>;
+  getRating(organizerId: string, userId: string): Promise<OrganizerRating | null>;
+  deleteRating(organizerId: string, userId: string): Promise<void>;
+  listRatings(organizerId: string): Promise<OrganizerRating[]>;
+  listAllRatings(): Promise<OrganizerRating[]>;
+
+  // ----- Support -----
+  putSupportTicket(t: SupportTicket): Promise<void>;
+  getSupportTicket(id: string): Promise<SupportTicket | null>;
+  listUserSupportTickets(userId: string): Promise<SupportTicket[]>;
+  listSupportTickets(status?: SupportTicket['status']): Promise<SupportTicket[]>;
+  putSupportMessage(m: SupportMessage): Promise<void>;
+  /** Oldest first. */
+  listSupportMessages(ticketId: string): Promise<SupportMessage[]>;
+
+  // ----- Help centre -----
+  listHelpArticles(): Promise<HelpArticle[]>;
+  getHelpArticle(id: string): Promise<HelpArticle | null>;
+  putHelpArticle(a: HelpArticle): Promise<void>;
+  deleteHelpArticle(id: string): Promise<void>;
+
+  // ----- Realtime connections -----
+  putConnection(c: SocketConnection): Promise<void>;
+  getConnection(connectionId: string): Promise<SocketConnection | null>;
+  deleteConnection(connectionId: string): Promise<void>;
+  listUserConnections(userId: string): Promise<SocketConnection[]>;
+  listAgentConnections(): Promise<SocketConnection[]>;
+
   /** Small key/value records (e.g. the demo-seed marker). */
   getMeta<T>(key: string): Promise<T | null>;
   putMeta<T>(key: string, value: T): Promise<void>;
@@ -113,6 +189,12 @@ export interface UploadTarget {
 
 export interface Media {
   createUpload(contentType: string): Promise<UploadTarget>;
+  /** Private verification documents: presigned POST into verification/<organizerId>/… (PDF/JPG/PNG, 10 MB). */
+  createDocUpload(organizerId: string, contentType: string): Promise<UploadTarget & { key: string }>;
+  /** True when the uploaded document exists (checked at submission). */
+  docExists(key: string): Promise<boolean>;
+  /** Short-lived (5 min) download link for an admin reviewer. */
+  docUrl(key: string, filename: string): Promise<string>;
 }
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;

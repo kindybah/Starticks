@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
-import { z, type ZodType } from 'zod';
+import { z } from 'zod';
+import { ApiError, body, parse } from './http';
 import {
   AdminEventPatch,
   AdminUserPatch,
@@ -56,9 +57,13 @@ import {
   type Ticket,
   type TicketTier,
   type User,
+  profileCompletion,
+  MAX_DOC_BYTES,
 } from '@starticks/shared';
 import { createHash, randomInt } from 'node:crypto';
 import { FakePayments, type CheckoutLine, type Payments } from './payments';
+import { createRealtime, type RealtimeSender } from './realtime';
+import { registerCommunity } from './community';
 import QRCode from 'qrcode';
 import { hashPassword, verifyPassword, type Tokens } from './auth';
 import {
@@ -87,30 +92,7 @@ import {
   type StoredUser,
 } from './store/types';
 
-export class ApiError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string, public issues?: Record<string, string>) {
-    super(message);
-  }
-}
-
-function parse<T>(schema: ZodType<T>, data: unknown): T {
-  const r = schema.safeParse(data);
-  if (r.success) return r.data;
-  const issues: Record<string, string> = {};
-  for (const i of r.error.issues) {
-    const key = i.path.join('.') || '_';
-    issues[key] ??= i.message;
-  }
-  throw new ApiError(400, Object.values(issues)[0] ?? 'Invalid request', issues);
-}
-
-async function body(c: Context): Promise<unknown> {
-  try {
-    return await c.req.json();
-  } catch {
-    throw new ApiError(400, 'Expected a JSON body');
-  }
-}
+export { ApiError } from './http';
 
 /** Sales figures count confirmed orders only (old orders have no status nuance and are paid). */
 export const isPaid = (o: Order) => o.status === 'paid';
@@ -125,6 +107,16 @@ export function toUser(u: StoredUser): User {
     emailVerified: u.emailVerified !== false,
     suspended: u.suspended || undefined,
     isDemo: u.isDemo || undefined,
+    avatarUrl: u.avatarUrl,
+    phone: u.phone,
+    bio: u.bio,
+    city: u.city,
+    country: u.country,
+    birthday: u.birthday,
+    interests: u.interests,
+    profileCompletion: profileCompletion({ ...u, emailVerified: u.emailVerified !== false }),
+    organizerVerification: u.organizerName ? (u.isDemo ? 'approved' : (u.organizerVerification ?? 'unverified')) : undefined,
+    organizerProfile: u.organizerName ? (u.organizerProfile ?? {}) : undefined,
     createdAt: u.createdAt,
   };
 }
@@ -224,9 +216,15 @@ export interface AppDeps {
   emailVerification?: boolean;
   /** Stripe (test or live). Paid tickets are unavailable when absent; free events still work. */
   payments?: Payments;
+  /** Organizers must be verified (ID + business documents, reviewed by an admin) before publishing. Default true. */
+  organizerVerification?: boolean;
+  /** Pushes support messages and notifications over WebSockets. Optional: everything also works by polling. */
+  realtimeSender?: RealtimeSender;
+  /** wss:// URL clients connect to (returned by GET /site). */
+  realtimeUrl?: string;
 }
 
-type Env = { Variables: { user: StoredUser | null } };
+export type Env = { Variables: { user: StoredUser | null } };
 
 export function createApp({
   store,
@@ -238,12 +236,16 @@ export function createApp({
   emailContext = { site: 'https://starticks.com', api: 'https://starticks.com/api' },
   emailVerification = true,
   payments,
+  organizerVerification = true,
+  realtimeSender,
+  realtimeUrl,
 }: AppDeps) {
+  const realtime = createRealtime(store, realtimeSender);
   const app = new Hono<Env>().basePath('/api');
 
   app.use(secureHeaders());
   const jsonLimit = bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: 'Request too large' }, 413) });
-  app.use((c, next) => (c.req.path.startsWith('/api/dev-uploads/') ? next() : jsonLimit(c, next)));
+  app.use((c, next) => (c.req.path.startsWith('/api/dev-uploads/') || c.req.path.startsWith('/api/dev-docs/') ? next() : jsonLimit(c, next)));
   app.use(async (c, next) => {
     const h = c.req.header('authorization');
     const claims = h?.startsWith('Bearer ') ? await tokens.verify(h.slice(7)) : null;
@@ -291,6 +293,10 @@ export function createApp({
   const notify = async (userId: string, kind: NotificationKind, title: string, body: string, link?: string, appName: AppNotification['app'] = 'web') => {
     try {
       await store.putNotification({ id: newId(), userId, kind, title, body, link, app: appName, createdAt: now().toISOString() });
+      if (realtimeSender) {
+        const unread = (await store.listNotifications(userId, 100)).filter((n) => !n.readAt).length;
+        await realtime.toUser(userId, { type: 'notification', unread, title, body, link, app: appName });
+      }
     } catch (err) {
       console.error('notification failed', kind, err);
     }
@@ -431,6 +437,7 @@ export function createApp({
       throw new ApiError(409, `You have ${live.length} upcoming event(s) with ticket sales. Cancel them or wait until they end, then delete your account.`);
     for (const e of events) if (!e.tiers.some((t) => t.sold > 0)) await store.deleteEvent(e.id);
     for (const t of await store.listTemplates(u.id)) await store.deleteTemplate(t.id);
+    for (const r of (await store.listAllRatings()).filter((r) => r.userId === u.id)) await store.deleteRating(r.organizerId, u.id);
     await store.deleteUser(u.id);
     return c.json({ deleted: true });
   });
@@ -806,12 +813,28 @@ export function createApp({
   });
 
   app.post('/organizer/events/:id/publish', async (c) => {
-    requireVerified(requireOrganizer(c));
+    const org = requireOrganizer(c);
+    requireVerified(org);
+    const status = org.isDemo ? 'approved' : (org.organizerVerification ?? 'unverified');
+    if (organizerVerification && status !== 'approved')
+      throw new ApiError(
+        403,
+        status === 'pending'
+          ? 'Your organizer verification is being reviewed (usually 1–2 business days). You can publish as soon as it’s approved.'
+          : 'Verify your organizer account before your event can go live. It takes about 5 minutes.',
+        { verification: status },
+      );
     const e = await mutate(c, (cur) => {
       if (!cur.coverUrl) throw new ApiError(400, 'Add a cover image before publishing — events with images sell far better');
       return { ...cur, status: 'published' };
     });
     await notify(e.organizerId, 'event_published', 'Your event is live', `${e.title} is now on sale on Starticks.`, `/events/${e.id}/edit`, 'organizer');
+    // Followers hear about it (only the first time it goes live, not on re-publish after edits).
+    if (!e.announcedAt) {
+      await store.replaceEvent({ ...e, announcedAt: now().toISOString(), version: e.version + 1 }).catch(() => undefined);
+      const followers = await store.listFollowers(e.organizerId);
+      for (const f of followers) await notify(f, 'new_event_followed', `New from ${e.organizerName}`, `${e.title} · ${formatDateRange(e.startsAt, e.endsAt, e.timezone)}`, `/e/${e.slug}-${e.id}`);
+    }
     return c.json(toPublic(e));
   });
 
@@ -946,7 +969,7 @@ export function createApp({
     const flagged = upcoming.filter((e) => e.featured && !settings.featuredEventIds.includes(e.id));
     const f = await financeSettings();
     const pricing: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency };
-    return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic), pricing, payments: payments ? payments.mode : 'off' });
+    return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic), pricing, payments: payments ? payments.mode : 'off', realtimeUrl: realtimeUrl ?? null });
   });
 
   // ---------- Ticket templates (print studio) ----------
@@ -1457,6 +1480,24 @@ export function createApp({
     const fresh = (await store.getUser(u.id))!;
     return c.json({ token: await tokens.sign(u.id, tokenVersion), user: toUser(fresh) });
   });
+
+  registerCommunity(app, { store, media, now, realtime, realtimeUrl, emailContext, requireUser, requireOrganizer, requireAdmin, notify, sendEmail, toUser, toPublic });
+
+  // Local development only: private verification documents (S3 in production).
+  if (media instanceof MemoryMedia) {
+    app.post('/dev-docs/:org/:file', bodyLimit({ maxSize: MAX_DOC_BYTES + 10_000 }), async (c) => {
+      const form = await c.req.formData();
+      const file = form.get('file');
+      if (!(file instanceof File)) throw new ApiError(400, 'Missing file');
+      media.files.set(`verification/${c.req.param('org')}/${c.req.param('file')}`, { type: file.type, body: new Uint8Array(await file.arrayBuffer()) });
+      return c.body(null, 204);
+    });
+    app.get('/dev-docs/:org/:file', (c) => {
+      const f = media.files.get(`verification/${c.req.param('org')}/${c.req.param('file')}`);
+      if (!f) return c.json({ error: 'Not found' }, 404);
+      return c.body(f.body as Uint8Array<ArrayBuffer>, 200, { 'content-type': f.type });
+    });
+  }
 
   return app;
 }

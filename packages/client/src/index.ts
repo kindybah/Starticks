@@ -26,7 +26,50 @@ import type {
   PublicEvent,
   Ticket,
   User,
+  AdminVerificationDetail,
+  CreateSupportTicketInput,
+  HelpArticle,
+  HelpArticleInput,
+  OrganizerCard,
+  OrganizerProfileInput,
+  OrganizerRating,
+  OrganizerVerificationView,
+  ProfileInput,
+  PublicOrganizer,
+  RatingInput,
+  RatingList,
+  RatingSummary,
+  SavedReply,
+  SavedReplyInput,
+  SupportMessage,
+  SupportThread,
+  SupportTicket,
+  VerificationInput,
+  VerificationStatus,
 } from '@starticks/shared';
+export { connectRealtime, type RealtimeConnection, type RealtimeOptions } from './realtime';
+
+export interface VerificationQueueRow {
+  organizerId: string;
+  organizerName: string;
+  status: VerificationStatus;
+  legalName?: string;
+  entityType?: string;
+  state?: string;
+  contactName?: string;
+  documents: number;
+  submittedAt?: string;
+  reviewedAt?: string;
+  updatedAt: string;
+}
+export interface AdminSupportThread extends SupportThread {
+  customer:
+    | (User & {
+        orders: { id: string; eventId: string; eventTitle: string; total: number; currency: string; status: string; createdAt: string }[];
+        openTickets: number;
+      })
+    | null;
+}
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public issues: Record<string, string> = {}, public data?: any) {
@@ -108,6 +151,24 @@ export function createClient(opts: {
     }
   }
 
+  /** Presigned POST straight to storage. Returns the absolute public URL (site-relative paths resolved). */
+  async function postToStorage(target: UploadTarget, file: Blob, failMessage = 'Upload failed. Use a JPG, PNG or WebP under 5 MB.') {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(target.fields)) form.append(k, v);
+    form.append('file', file as Blob);
+    const url = target.url.startsWith('/') ? base.replace(/\/api$/, '') + target.url : target.url;
+    let res: Response;
+    try {
+      res = await fetch(url, { method: 'POST', body: form });
+    } catch {
+      throw new ApiError(0, failMessage);
+    }
+    if (!res.ok) throw new ApiError(res.status, failMessage);
+    if (!target.publicUrl) return '';
+    const origin = typeof window !== 'undefined' && window.location?.origin?.startsWith('http') ? window.location.origin : base.replace(/\/api$/, '');
+    return new URL(target.publicUrl, origin).href;
+  }
+
   const qs = (q: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
@@ -165,7 +226,40 @@ export function createClient(opts: {
     },
     orders: () => request<OrderWithEvent[]>('GET', '/me/orders'),
 
-    site: () => request<{ settings: SiteSettings; featured: PublicEvent[]; pricing: PublicPricing; payments: 'test' | 'live' | 'off' }>('GET', '/site'),
+    site: () =>
+      request<{ settings: SiteSettings; featured: PublicEvent[]; pricing: PublicPricing; payments: 'test' | 'live' | 'off'; realtimeUrl: string | null }>('GET', '/site'),
+
+    // ----- Profile -----
+    updateProfile: (b: ProfileInput) => request<User>('PATCH', '/me/profile', b),
+    /** Uploads an avatar (JPG/PNG/WebP, 5 MB) straight to storage and returns its public URL. */
+    async uploadAvatar(file: Blob & { type: string; name?: string }): Promise<string> {
+      const target = await request<UploadTarget>('POST', '/me/uploads', { contentType: file.type });
+      return postToStorage(target, file);
+    },
+
+    // ----- Organizers, follows, ratings -----
+    organizers: (q?: string) => request<OrganizerCard[]>('GET', `/organizers${qs({ q })}`),
+    organizerPage: (id: string) => request<{ organizer: PublicOrganizer; upcoming: PublicEvent[]; past: PublicEvent[] }>('GET', `/organizers/${id}`),
+    following: () => request<OrganizerCard[]>('GET', '/me/following'),
+    follow: (id: string) => request<{ following: boolean; followers: number }>('PUT', `/me/following/${id}`),
+    unfollow: (id: string) => request<{ following: boolean; followers: number }>('DELETE', `/me/following/${id}`),
+    ratings: (organizerId: string) => request<RatingList>('GET', `/organizers/${organizerId}/ratings`),
+    rate: (organizerId: string, b: RatingInput) => request<{ rating: OrganizerRating; summary: RatingSummary }>('PUT', `/organizers/${organizerId}/rating`, b),
+    deleteRating: (organizerId: string) => request<{ deleted: boolean; summary: RatingSummary }>('DELETE', `/organizers/${organizerId}/rating`),
+
+    // ----- Support -----
+    supportTickets: () => request<SupportTicket[]>('GET', '/support/tickets'),
+    supportTicket: (id: string) => request<SupportThread>('GET', `/support/tickets/${id}`),
+    createSupportTicket: (b: CreateSupportTicketInput) => request<SupportThread>('POST', '/support/tickets', b),
+    sendSupportMessage: (id: string, body: string) => request<{ ticket: SupportTicket; message: SupportMessage }>('POST', `/support/tickets/${id}/messages`, { body }),
+    markSupportRead: (id: string) => request<{ ok: boolean }>('POST', `/support/tickets/${id}/read`),
+    rateSupport: (id: string, rating: 'good' | 'bad') => request<SupportTicket>('POST', `/support/tickets/${id}/satisfaction`, { rating }),
+    /** Help centre articles; `audience` = attendees | organizers (articles for everyone are always included). */
+    help: (q: { audience?: 'attendees' | 'organizers'; q?: string } = {}) => request<HelpArticle[]>('GET', `/help${qs(q)}`),
+    helpArticle: (slug: string) => request<HelpArticle>('GET', `/help/${slug}`),
+    helpFeedback: (id: string, helpful: boolean) => request<{ ok: boolean }>('POST', `/help/${id}/feedback`, { helpful }),
+    /** Single-use ticket for the realtime WebSocket (url is null when realtime is off; poll instead). */
+    realtimeTicket: (agent = false) => request<{ url: string | null; ticket: string | null }>('POST', '/realtime/ticket', { agent }),
     ticketTemplate: (eventId: string) => request<TicketTemplate>('GET', `/events/${eventId}/ticket-template`),
 
     admin: {
@@ -185,11 +279,45 @@ export function createClient(opts: {
       payouts: () => request<Payout[]>('GET', '/admin/payouts'),
       createPayout: (b: { organizerId: string; amount: number; note?: string }) => request<Payout>('POST', '/admin/payouts', b),
       refundOrder: (id: string, reason?: string) => request<OrderWithEvent>('POST', `/admin/orders/${id}/refund`, { reason }),
+      verifications: (status?: VerificationStatus) => request<VerificationQueueRow[]>('GET', `/admin/verifications${qs({ status })}`),
+      verification: (organizerId: string) => request<AdminVerificationDetail>('GET', `/admin/verifications/${organizerId}`),
+      decideVerification: (organizerId: string, b: { decision: 'approve'; internalNote?: string } | { decision: 'reject'; reason: string; internalNote?: string }) =>
+        request<OrganizerVerificationView>('POST', `/admin/verifications/${organizerId}/decision`, b),
+      ratings: () => request<(OrganizerRating & { organizerName: string })[]>('GET', '/admin/ratings'),
+      hideRating: (organizerId: string, userId: string, hidden: boolean) => request<OrganizerRating>('PATCH', `/admin/ratings/${organizerId}/${userId}`, { hidden }),
+      deleteRating: (organizerId: string, userId: string) => request<{ deleted: boolean }>('DELETE', `/admin/ratings/${organizerId}/${userId}`),
+      supportTickets: (status?: SupportTicket['status']) => request<SupportTicket[]>('GET', `/admin/support/tickets${qs({ status })}`),
+      supportTicket: (id: string) => request<AdminSupportThread>('GET', `/admin/support/tickets/${id}`),
+      replySupport: (id: string, body: string, internal = false) => request<{ ticket: SupportTicket; message: SupportMessage }>('POST', `/admin/support/tickets/${id}/messages`, { body, internal }),
+      updateSupportTicket: (id: string, patch: { status?: SupportTicket['status']; priority?: SupportTicket['priority']; assigneeId?: string | null }) =>
+        request<SupportTicket>('PATCH', `/admin/support/tickets/${id}`, patch),
+      markSupportRead: (id: string) => request<{ ok: boolean }>('POST', `/admin/support/tickets/${id}/read`),
+      savedReplies: () => request<SavedReply[]>('GET', '/admin/support/replies'),
+      createSavedReply: (b: SavedReplyInput) => request<SavedReply>('POST', '/admin/support/replies', b),
+      updateSavedReply: (id: string, b: SavedReplyInput) => request<SavedReply>('PUT', `/admin/support/replies/${id}`, b),
+      deleteSavedReply: (id: string) => request<{ deleted: boolean }>('DELETE', `/admin/support/replies/${id}`),
+      helpArticles: () => request<HelpArticle[]>('GET', '/admin/help'),
+      createHelpArticle: (b: HelpArticleInput) => request<HelpArticle>('POST', '/admin/help', b),
+      updateHelpArticle: (id: string, b: HelpArticleInput) => request<HelpArticle>('PUT', `/admin/help/${id}`, b),
+      deleteHelpArticle: (id: string) => request<{ deleted: boolean }>('DELETE', `/admin/help/${id}`),
       seedDemo: (force = false) => request<DemoSeedResult>('POST', '/admin/demo/seed', { force }),
       removeDemo: () => request<{ users: number; events: number; orders: number }>('DELETE', '/admin/demo'),
     },
 
     organizer: {
+      updateProfile: (b: OrganizerProfileInput) => request<User>('PUT', '/organizer/profile', b),
+      verification: () => request<OrganizerVerificationView>('GET', '/organizer/verification'),
+      saveVerificationDraft: (b: { business?: Record<string, unknown>; contact?: Record<string, unknown>; documents?: Record<string, unknown> }) =>
+        request<OrganizerVerificationView>('PUT', '/organizer/verification/draft', b),
+      submitVerification: (b: VerificationInput) => request<OrganizerVerificationView>('POST', '/organizer/verification/submit', b),
+      /** Uploads a private verification document (PDF/JPG/PNG, 10 MB). Returns the reference to put in the form. */
+      async uploadVerificationDoc(file: Blob & { type: string; name?: string; size: number }) {
+        const target = await request<UploadTarget & { key: string }>('POST', '/organizer/verification/uploads', { contentType: file.type });
+        await postToStorage(target, file, 'Upload failed. Use a PDF, JPG or PNG under 10 MB.');
+        return { key: target.key, name: file.name ?? 'document', contentType: file.type, size: file.size };
+      },
+      ratings: () => request<RatingList>('GET', '/organizer/ratings'),
+      replyToRating: (userId: string, body: string) => request<OrganizerRating>('POST', `/organizer/ratings/${userId}/reply`, { body }),
       payouts: () => request<OrganizerPayoutView>('GET', '/organizer/payouts'),
       /** Returns Stripe's hosted onboarding URL (bank details are entered on Stripe, never on Starticks). */
       connectPayouts: (returnUrl?: string) => request<{ url: string }>('POST', '/organizer/payouts/connect', { returnUrl }),
@@ -210,14 +338,7 @@ export function createClient(opts: {
       /** Gets a presigned target and uploads the file straight to storage. Returns the public URL. */
       async uploadImage(file: File): Promise<string> {
         const target = await request<UploadTarget>('POST', '/organizer/uploads', { contentType: file.type });
-        const form = new FormData();
-        for (const [k, v] of Object.entries(target.fields)) form.append(k, v);
-        form.append('file', file);
-        const res = await fetch(target.url, { method: 'POST', body: form });
-        if (!res.ok) throw new ApiError(res.status, 'Upload failed. Use a JPG, PNG or WebP under 5 MB.');
-        // The API may return a site-relative path (/media/...); store an absolute URL on the event.
-        const origin = typeof window !== 'undefined' && window.location ? window.location.origin : base.replace(/\/api$/, '');
-        return new URL(target.publicUrl, origin).href;
+        return postToStorage(target, file);
       },
     },
   };

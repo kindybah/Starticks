@@ -10,6 +10,14 @@ export const NOTIFICATION_KINDS = [
   'admin_granted',
   'order_refunded',
   'payout_sent',
+  'verification_submitted',
+  'organizer_verified',
+  'verification_rejected',
+  'new_event_followed',
+  'new_follower',
+  'new_rating',
+  'support_reply',
+  'support_ticket',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
-import { HttpApi, HttpStage } from 'aws-cdk-lib/aws-apigatewayv2';
-import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { HttpApi, HttpStage, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
   AllowedMethods,
@@ -59,6 +59,8 @@ export class AppStack extends Stack {
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       deletionProtection: true,
       removalPolicy: RemovalPolicy.RETAIN,
+      // Realtime connection records expire on their own (epoch-seconds `ttl` attribute).
+      timeToLiveAttribute: 'ttl',
     });
     for (const n of ['GSI1', 'GSI2'])
       table.addGlobalSecondaryIndex({
@@ -93,6 +95,22 @@ export class AppStack extends Stack {
         {
           // Browsers POST uploads straight to S3 using a presigned policy (5 MB max, images only).
           allowedMethods: [HttpMethods.POST],
+          // Organizer images, plus profile photos from the customer site and the admin.
+          allowedOrigins: domain ? [`https://organizer.${domain.name}`, `https://${domain.name}`, `https://www.${domain.name}`, `https://admin.${domain.name}`] : ['*'],
+          allowedHeaders: ['*'],
+          maxAge: 3000,
+        },
+      ],
+    });
+
+    // Organizer verification documents (government ID, LLC formation papers). Private: never behind CloudFront,
+    // uploaded with 5-minute presigned POSTs and opened only by admins through 5-minute presigned GETs.
+    const docs = privateBucket('VerificationDocs', {
+      removalPolicy: RemovalPolicy.RETAIN,
+      versioned: true,
+      cors: [
+        {
+          allowedMethods: [HttpMethods.POST],
           allowedOrigins: domain ? [`https://organizer.${domain.name}`] : ['*'],
           allowedHeaders: ['*'],
           maxAge: 3000,
@@ -115,6 +133,7 @@ export class AppStack extends Stack {
         TABLE_NAME: table.tableName,
         JWT_SECRET_ARN: jwtSecret.secretArn,
         MEDIA_BUCKET: media.bucketName,
+        DOCS_BUCKET: docs.bucketName,
         MEDIA_BASE_URL: domain ? `https://${domain.name}` : '',
         DEMO_SECRET_ARN: demoSecret.secretArn,
         RESEND_SECRET_ID: 'starticks/resend-api-key',
@@ -150,6 +169,39 @@ export class AppStack extends Stack {
     demoSecret.grantRead(seedFn);
     new Trigger(this, 'SeedDemoData', { handler: seedFn, executeAfter: [table], timeout: Duration.minutes(5) });
     media.grantPut(fn); // needed to sign presigned POSTs for media/*
+    docs.grantPut(fn); // presigned uploads into verification/<organizerId>/
+    docs.grantRead(fn); // existence check + presigned downloads for admin reviewers
+
+    // ---------------- Realtime (support chat, live notifications) ----------------
+    // API Gateway WebSocket API in the project Region. A small Lambda tracks connections in DynamoDB; the main API
+    // pushes events through the management API. Clients fall back to polling whenever the socket is down.
+    const wsFn = new Function(this, 'RealtimeFn', {
+      runtime: Runtime.NODEJS_22_X,
+      architecture: Architecture.ARM_64,
+      handler: 'lambda.wsHandler',
+      code: Code.fromAsset(path.join(ROOT, 'apps/api/dist')),
+      memorySize: 256,
+      timeout: Duration.seconds(10),
+      logGroup: new LogGroup(this, 'RealtimeLogs', { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
+      environment: { TABLE_NAME: table.tableName, NODE_OPTIONS: '--enable-source-maps' },
+    });
+    table.grantReadWriteData(wsFn);
+    const wsIntegration = (id: string) => new WebSocketLambdaIntegration(id, wsFn);
+    const wsApi = new WebSocketApi(this, 'RealtimeApi', {
+      connectRouteOptions: { integration: wsIntegration('WsConnect') },
+      disconnectRouteOptions: { integration: wsIntegration('WsDisconnect') },
+      defaultRouteOptions: { integration: wsIntegration('WsDefault') },
+    });
+    const wsStage = new WebSocketStage(this, 'RealtimeStage', {
+      webSocketApi: wsApi,
+      stageName: 'live',
+      autoDeploy: true,
+      throttle: { rateLimit: 50, burstLimit: 100 },
+    });
+    wsStage.grantManagementApiAccess(wsFn); // pong + typing relays
+    wsStage.grantManagementApiAccess(fn); // pushes from the REST API
+    fn.addEnvironment('REALTIME_URL', wsStage.url);
+    fn.addEnvironment('REALTIME_ENDPOINT', wsStage.callbackUrl);
 
     const api = new HttpApi(this, 'HttpApi', {
       defaultIntegration: new HttpLambdaIntegration('ApiIntegration', fn),
@@ -261,5 +313,7 @@ function handler(event) {
     new CfnOutput(this, 'DemoPasswordSecret', { value: demoSecret.secretName });
     new CfnOutput(this, 'TableName', { value: table.tableName });
     new CfnOutput(this, 'ApiLogGroup', { value: fnLogs.logGroupName });
+    new CfnOutput(this, 'RealtimeUrl', { value: wsStage.url });
+    new CfnOutput(this, 'VerificationDocsBucket', { value: docs.bucketName });
   }
 }

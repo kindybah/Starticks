@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORY_IDS } from './categories';
+import type { OrganizerProfile, UserProfile, VerificationStatus } from './community';
 
 /** Money is always integer minor units (cents) to avoid floating point errors. */
 export const Money = z.number().int().min(0).max(10_000_000);
@@ -22,7 +23,7 @@ export const BecomeOrganizerInput = z.object({ organizerName: z.string().trim().
 
 export type UserRole = 'user' | 'admin';
 
-export interface User {
+export interface User extends UserProfile {
   id: string;
   name: string;
   email: string;
@@ -33,6 +34,11 @@ export interface User {
   suspended?: boolean;
   /** Created by the demo seed; removable from the admin CMS. */
   isDemo?: boolean;
+  /** 0–100, see profileCompletion(). */
+  profileCompletion: number;
+  /** Organizers only. Events can be published only when 'approved'. */
+  organizerVerification?: VerificationStatus;
+  organizerProfile?: OrganizerProfile;
   createdAt: string;
 }
 
@@ -104,6 +110,8 @@ export interface EventRecord extends Omit<EventInput, 'tiers'> {
   /** Highlighted on the home page; set by admins. */
   featured?: boolean;
   isDemo?: boolean;
+  /** When followers were notified (first publish only). */
+  announcedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

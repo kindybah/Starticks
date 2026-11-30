@@ -258,3 +258,57 @@ ${button(`${ctx.site.replace('://', '://organizer.')}/payouts`, 'View payouts')}
     text: `Hi ${name}, we've sent ${money} to your connected Stripe account.\nPayouts: ${ctx.site.replace('://', '://organizer.')}/payouts${footerText(reason)}`,
   };
 }
+
+const organizerSite = (ctx: EmailContext) => ctx.site.replace('://', '://organizer.');
+
+export function verificationApprovedEmail(ctx: EmailContext, name: string, organizerName: string): Omit<EmailMessage, 'to'> {
+  const reason = 'You received this email because you applied to sell tickets on Starticks.';
+  return {
+    tag: 'organizer_verified',
+    subject: `${organizerName} is verified ✓`,
+    html: layout(ctx, {
+      preheader: 'Your organizer account is verified. You can publish events now.',
+      heading: 'You’re verified ✓',
+      reason,
+      body: `<p style="margin:0 0 12px">Hi ${esc(name.split(' ')[0] ?? name)}, we've reviewed your details and <strong>${esc(organizerName)}</strong> is now a verified organizer. Your events can go live, and your page shows the verified badge.</p>
+${button(`${organizerSite(ctx)}/events`, 'Publish an event')}`,
+    }),
+    text: `Hi ${name}, ${organizerName} is now a verified organizer. Publish your events: ${organizerSite(ctx)}/events${footerText(reason)}`,
+  };
+}
+
+export function verificationRejectedEmail(ctx: EmailContext, name: string, reasonText: string): Omit<EmailMessage, 'to'> {
+  const reason = 'You received this email because you applied to sell tickets on Starticks.';
+  return {
+    tag: 'verification_rejected',
+    subject: 'Action needed: your organizer verification',
+    html: layout(ctx, {
+      preheader: 'We need a few changes before we can verify your account.',
+      heading: 'We need a few changes',
+      reason,
+      body: `<p style="margin:0 0 12px">Hi ${esc(name.split(' ')[0] ?? name)}, we couldn't verify your organizer account yet. Here's what to fix:</p>
+<p style="margin:0 0 16px;padding:12px 14px;background:#FFF6DD;border-radius:10px">${esc(reasonText)}</p>
+<p style="margin:0 0 12px">Update your details and submit again. Most reviews take 1–2 business days.</p>
+${button(`${organizerSite(ctx)}/verification`, 'Update and resubmit')}`,
+    }),
+    text: `Hi ${name}, we couldn't verify your organizer account yet.\n\n${reasonText}\n\nUpdate and resubmit: ${organizerSite(ctx)}/verification${footerText(reason)}`,
+  };
+}
+
+export function supportReplyEmail(ctx: EmailContext, o: { name: string; ref: string; subject: string; preview: string; organizer: boolean }): Omit<EmailMessage, 'to'> {
+  const reason = 'You received this email because you contacted Starticks support.';
+  const url = `${o.organizer ? organizerSite(ctx) : ctx.site}/support`;
+  return {
+    tag: 'support_reply',
+    subject: `Re: ${o.subject} [${o.ref}]`,
+    html: layout(ctx, {
+      preheader: o.preview.slice(0, 120),
+      heading: 'Support replied',
+      reason,
+      body: `<p style="margin:0 0 12px">Hi ${esc(o.name.split(' ')[0] ?? o.name)}, there's a new reply on your request <strong>${esc(o.ref)}</strong>:</p>
+<p style="margin:0 0 16px;padding:12px 14px;background:#F4F4F5;border-radius:10px;white-space:pre-wrap">${esc(o.preview.slice(0, 600))}${o.preview.length > 600 ? '…' : ''}</p>
+${button(url, 'Open the conversation')}`,
+    }),
+    text: `Hi ${o.name}, new reply on ${o.ref}:\n\n${o.preview}\n\nReply in the app: ${url}${footerText(reason)}`,
+  };
+}

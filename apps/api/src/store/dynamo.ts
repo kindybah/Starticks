@@ -11,11 +11,12 @@ import {
   UpdateCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { AppNotification, Order, Payout, SiteSettings, Ticket, TicketTemplate } from '@starticks/shared';
+import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
   SoldOutError,
   type Reservation,
+  type SocketConnection,
   type Store,
   type StoredEvent,
   type StoredUser,
@@ -37,6 +38,13 @@ import {
  *  meta record   META#key           META
  *  notification  USER#uid           NOTIF#createdAt#id
  *  payout        PAYOUT#id          META                                          ORGPAYOUT#orgId / createdAt
+ *  verification  USER#orgId         VERIFICATION                                  VERIFQ#<status> / updatedAt
+ *  follow        USER#uid           FOLLOW#orgId                                  FOLLOWERS#orgId / uid
+ *  rating        ORGRATINGS#orgId   RATING#uid
+ *  support tkt   SUPPORT#id         META          USERSUPPORT#uid / lastMsgAt     SUPPORTQ#<status> / lastMsgAt
+ *  support msg   SUPPORT#ticketId   MSG#createdAt#id
+ *  help article  HELP#id            META
+ *  ws connection WSCONN#connId      META          USERWS#uid / connectedAt        AGENTWS / connId     (ttl)
  *
  *  Admin listings (all users / events / orders) use a filtered Scan on `type`; fine at MVP scale.
  */
@@ -311,36 +319,23 @@ export class DynamoStore implements Store {
   async updateUser(id: string, patch: UserPatch) {
     const sets: string[] = [];
     const removes: string[] = [];
+    const names: Record<string, string> = {};
     const values: Record<string, unknown> = {};
-    if (patch.role !== undefined) {
-      sets.push('#role = :role');
-      values[':role'] = patch.role;
-    }
-    if (patch.emailVerified !== undefined) {
-      sets.push('emailVerified = :ev');
-      values[':ev'] = patch.emailVerified;
-    }
-    if (patch.stripeAccountId !== undefined) {
-      sets.push('stripeAccountId = :sa');
-      values[':sa'] = patch.stripeAccountId;
-    }
-    if (patch.tokenVersion !== undefined) {
-      sets.push('tokenVersion = :tv');
-      values[':tv'] = patch.tokenVersion;
-    }
-    if (patch.passwordHash !== undefined) {
-      sets.push('passwordHash = :ph');
-      values[':ph'] = patch.passwordHash;
-    }
-    if (patch.suspended !== undefined) {
-      sets.push('suspended = :s');
-      values[':s'] = patch.suspended;
-    }
-    if (patch.organizerName === null) removes.push('organizerName');
-    else if (patch.organizerName !== undefined) {
-      sets.push('organizerName = :o');
-      values[':o'] = patch.organizerName;
-    }
+    let n = 0;
+    const set = (attr: string, v: unknown) => {
+      n++;
+      names[`#a${n}`] = attr;
+      if (v === undefined || v === null) removes.push(`#a${n}`);
+      else {
+        values[`:v${n}`] = v;
+        sets.push(`#a${n} = :v${n}`);
+      }
+    };
+    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification'] as const)
+      if (patch[k] !== undefined) set(k, patch[k]);
+    if (patch.organizerName !== undefined) set('organizerName', patch.organizerName);
+    if (patch.profile)
+      for (const k of ['avatarUrl', 'phone', 'bio', 'city', 'country', 'birthday', 'interests'] as const) set(k, patch.profile[k]);
     if (!sets.length && !removes.length) return;
     await this.db.send(
       new UpdateCommand({
@@ -348,7 +343,7 @@ export class DynamoStore implements Store {
         Key: { PK: `USER#${id}`, SK: 'PROFILE' },
         UpdateExpression: [sets.length ? `SET ${sets.join(', ')}` : '', removes.length ? `REMOVE ${removes.join(', ')}` : ''].join(' ').trim(),
         ConditionExpression: 'attribute_exists(PK)',
-        ExpressionAttributeNames: patch.role !== undefined ? { '#role': 'role' } : undefined,
+        ExpressionAttributeNames: names,
         ExpressionAttributeValues: Object.keys(values).length ? values : undefined,
       }),
     );
@@ -356,8 +351,8 @@ export class DynamoStore implements Store {
   async deleteUser(id: string) {
     const u = await this.getUser(id);
     if (!u) return;
-    // Likes and notifications live under the user's partition; remove them with the account.
-    for (const prefix of ['LIKE#', 'NOTIF#']) {
+    // Likes, follows, notifications and the verification record live under the user's partition; remove them with the account.
+    for (const prefix of ['LIKE#', 'NOTIF#', 'FOLLOW#', 'VERIFICATION']) {
       const rows = await this.queryAll<{ SK: string }>({
         KeyConditionExpression: 'PK = :pk AND begins_with(SK, :p)',
         ExpressionAttributeValues: { ':pk': `USER#${id}`, ':p': prefix },
@@ -539,5 +534,211 @@ export class DynamoStore implements Store {
         ).map((i) => DynamoStore.strip<Payout>(i)!)
       : await this.scanType<Payout>('payout');
     return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  // ---------------- Organizer verification ----------------
+  async getVerification(organizerId: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `USER#${organizerId}`, SK: 'VERIFICATION' } }));
+    return DynamoStore.strip<OrganizerVerification>(r.Item);
+  }
+  async putVerification(v: OrganizerVerification) {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: { PK: `USER#${v.organizerId}`, SK: 'VERIFICATION', type: 'verification', GSI2PK: `VERIFQ#${v.status}`, GSI2SK: v.updatedAt, ...v },
+      }),
+    );
+  }
+  async listVerifications(status?: VerificationStatus) {
+    if (!status) return this.scanType<OrganizerVerification>('verification');
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': `VERIFQ#${status}` },
+    });
+    return items.map((i) => DynamoStore.strip<OrganizerVerification>(i)!);
+  }
+
+  // ---------------- Follows ----------------
+  async setFollow(userId: string, organizerId: string, following: boolean, at: string) {
+    const Key = { PK: `USER#${userId}`, SK: `FOLLOW#${organizerId}` };
+    if (following)
+      await this.db.send(
+        new PutCommand({ TableName: this.table, Item: { ...Key, type: 'follow', userId, organizerId, createdAt: at, GSI2PK: `FOLLOWERS#${organizerId}`, GSI2SK: userId } }),
+      );
+    else await this.db.send(new DeleteCommand({ TableName: this.table, Key }));
+  }
+  async listFollowing(userId: string) {
+    const items = await this.queryAll<{ organizerId: string }>({
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :f)',
+      ExpressionAttributeValues: { ':pk': `USER#${userId}`, ':f': 'FOLLOW#' },
+    });
+    return items.map((i) => i.organizerId);
+  }
+  async listFollowers(organizerId: string) {
+    const items = await this.queryAll<{ userId: string }>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': `FOLLOWERS#${organizerId}` },
+    });
+    return items.map((i) => i.userId);
+  }
+  async countFollowers(organizerId: string) {
+    let count = 0;
+    let ExclusiveStartKey: Record<string, unknown> | undefined;
+    do {
+      const r = await this.db.send(
+        new QueryCommand({
+          TableName: this.table,
+          IndexName: 'GSI2',
+          KeyConditionExpression: 'GSI2PK = :pk',
+          ExpressionAttributeValues: { ':pk': `FOLLOWERS#${organizerId}` },
+          Select: 'COUNT',
+          ExclusiveStartKey,
+        }),
+      );
+      count += r.Count ?? 0;
+      ExclusiveStartKey = r.LastEvaluatedKey;
+    } while (ExclusiveStartKey);
+    return count;
+  }
+
+  // ---------------- Ratings ----------------
+  async putRating(r: OrganizerRating) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { PK: `ORGRATINGS#${r.organizerId}`, SK: `RATING#${r.userId}`, type: 'rating', ...r } }));
+  }
+  async getRating(organizerId: string, userId: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `ORGRATINGS#${organizerId}`, SK: `RATING#${userId}` } }));
+    return DynamoStore.strip<OrganizerRating>(r.Item);
+  }
+  async deleteRating(organizerId: string, userId: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `ORGRATINGS#${organizerId}`, SK: `RATING#${userId}` } }));
+  }
+  async listRatings(organizerId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :r)',
+      ExpressionAttributeValues: { ':pk': `ORGRATINGS#${organizerId}`, ':r': 'RATING#' },
+    });
+    return items.map((i) => DynamoStore.strip<OrganizerRating>(i)!).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+  async listAllRatings() {
+    return (await this.scanType<OrganizerRating>('rating')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  // ---------------- Support ----------------
+  async putSupportTicket(t: SupportTicket) {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: {
+          PK: `SUPPORT#${t.id}`,
+          SK: 'META',
+          type: 'supportTicket',
+          GSI1PK: `USERSUPPORT#${t.userId}`,
+          GSI1SK: t.lastMessageAt,
+          GSI2PK: `SUPPORTQ#${t.status}`,
+          GSI2SK: t.lastMessageAt,
+          ...t,
+        },
+      }),
+    );
+  }
+  async getSupportTicket(id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `SUPPORT#${id}`, SK: 'META' } }));
+    return DynamoStore.strip<SupportTicket>(r.Item);
+  }
+  async listUserSupportTickets(userId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI1',
+      KeyConditionExpression: 'GSI1PK = :pk',
+      ExpressionAttributeValues: { ':pk': `USERSUPPORT#${userId}` },
+      ScanIndexForward: false,
+    });
+    return items.map((i) => DynamoStore.strip<SupportTicket>(i)!);
+  }
+  async listSupportTickets(status?: SupportTicket['status']) {
+    const statuses = status ? [status] : (['open', 'pending', 'resolved'] as const);
+    const all: SupportTicket[] = [];
+    for (const st of statuses) {
+      const items = await this.queryAll<Record<string, unknown>>({
+        IndexName: 'GSI2',
+        KeyConditionExpression: 'GSI2PK = :pk',
+        ExpressionAttributeValues: { ':pk': `SUPPORTQ#${st}` },
+        ScanIndexForward: false,
+      });
+      all.push(...items.map((i) => DynamoStore.strip<SupportTicket>(i)!));
+    }
+    return all.sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+  }
+  async putSupportMessage(m: SupportMessage) {
+    await this.db.send(
+      new PutCommand({ TableName: this.table, Item: { PK: `SUPPORT#${m.ticketId}`, SK: `MSG#${m.createdAt}#${m.id}`, type: 'supportMessage', ...m } }),
+    );
+  }
+  async listSupportMessages(ticketId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :m)',
+      ExpressionAttributeValues: { ':pk': `SUPPORT#${ticketId}`, ':m': 'MSG#' },
+    });
+    return items.map((i) => DynamoStore.strip<SupportMessage>(i)!);
+  }
+
+  // ---------------- Help centre ----------------
+  async listHelpArticles() {
+    return this.scanType<HelpArticle>('help');
+  }
+  async getHelpArticle(id: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `HELP#${id}`, SK: 'META' } }));
+    return DynamoStore.strip<HelpArticle>(r.Item);
+  }
+  async putHelpArticle(a: HelpArticle) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { PK: `HELP#${a.id}`, SK: 'META', type: 'help', ...a } }));
+  }
+  async deleteHelpArticle(id: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `HELP#${id}`, SK: 'META' } }));
+  }
+
+  // ---------------- Realtime connections ----------------
+  async putConnection(c: SocketConnection) {
+    await this.db.send(
+      new PutCommand({
+        TableName: this.table,
+        Item: {
+          PK: `WSCONN#${c.connectionId}`,
+          SK: 'META',
+          type: 'socket',
+          GSI1PK: `USERWS#${c.userId}`,
+          GSI1SK: c.connectedAt,
+          ...(c.agent ? { GSI2PK: 'AGENTWS', GSI2SK: c.connectionId } : {}),
+          ...c,
+        },
+      }),
+    );
+  }
+  async getConnection(connectionId: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `WSCONN#${connectionId}`, SK: 'META' } }));
+    const c = DynamoStore.strip<SocketConnection>(r.Item);
+    return c && c.ttl > Date.now() / 1000 ? c : null;
+  }
+  async deleteConnection(connectionId: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `WSCONN#${connectionId}`, SK: 'META' } }));
+  }
+  async listUserConnections(userId: string) {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI1',
+      KeyConditionExpression: 'GSI1PK = :pk',
+      ExpressionAttributeValues: { ':pk': `USERWS#${userId}` },
+    });
+    const now = Date.now() / 1000;
+    return items.map((i) => DynamoStore.strip<SocketConnection>(i)!).filter((c) => c.ttl > now);
+  }
+  async listAgentConnections() {
+    const items = await this.queryAll<Record<string, unknown>>({
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk',
+      ExpressionAttributeValues: { ':pk': 'AGENTWS' },
+    });
+    const now = Date.now() / 1000;
+    return items.map((i) => DynamoStore.strip<SocketConnection>(i)!).filter((c) => c.ttl > now);
   }
 }
