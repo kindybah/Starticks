@@ -106,3 +106,80 @@ export function LanguageSwitch({ className, label = 'Language' }: { className?: 
     </div>
   );
 }
+
+/* ---------------------------------------------------------------- Built-in UI kit labels */
+
+const UI_EN = {
+  optional: '(optional)',
+  loading: 'Loading',
+  close: 'Close',
+  fewer: 'Fewer {label}',
+  more: 'More {label}',
+  justNow: 'just now',
+  minAgo: '{n} min ago',
+  hAgo: '{n} h ago',
+  yesterday: 'Yesterday',
+  unread: 'Unread',
+  notifications: 'Notifications',
+  notificationsUnread: 'Notifications, {n} unread',
+  newCount: '{n} new',
+  markAll: 'Mark all as read',
+  caughtUp: 'You’re all caught up',
+  caughtUpBody: 'Order updates, sales and reminders will show up here.',
+  digit: 'Digit {i} of {n}',
+  verificationCode: 'Verification code',
+  checkEmail: 'Check your email',
+  useDifferentEmail: 'Use a different email',
+  later: 'Do this later',
+  emailConfirmed: 'Email confirmed. You’re all set!',
+  sentCode: 'We sent a 6-digit code to {email}. Enter it below. It expires in 10 minutes.',
+  verifyEmail: 'Verify email',
+  didntGet: 'Didn’t get it? Check spam, or',
+  sending: 'Sending…',
+  resendIn: 'resend in {n}s',
+  resend: 'resend code',
+  codeFailed: 'That code didn’t work. Try again.',
+  resendFailed: 'Couldn’t send a new code. Try again shortly.',
+};
+const UI_FR: typeof UI_EN = {
+  optional: '(facultatif)',
+  loading: 'Chargement',
+  close: 'Fermer',
+  fewer: 'Moins de {label}',
+  more: 'Plus de {label}',
+  justNow: 'à l’instant',
+  minAgo: 'il y a {n} min',
+  hAgo: 'il y a {n} h',
+  yesterday: 'Hier',
+  unread: 'Non lu',
+  notifications: 'Notifications',
+  notificationsUnread: 'Notifications, {n} non lues',
+  newCount: '{n} nouvelles',
+  markAll: 'Tout marquer comme lu',
+  caughtUp: 'Vous êtes à jour',
+  caughtUpBody: 'Les mises à jour de commandes, ventes et rappels apparaîtront ici.',
+  digit: 'Chiffre {i} sur {n}',
+  verificationCode: 'Code de vérification',
+  checkEmail: 'Consultez vos e-mails',
+  useDifferentEmail: 'Utiliser une autre adresse',
+  later: 'Plus tard',
+  emailConfirmed: 'E-mail confirmé. Tout est prêt !',
+  sentCode: 'Nous avons envoyé un code à 6 chiffres à {email}. Saisissez-le ci-dessous. Il expire dans 10 minutes.',
+  verifyEmail: 'Vérifier l’e-mail',
+  didntGet: 'Rien reçu ? Vérifiez vos spams, ou',
+  sending: 'Envoi…',
+  resendIn: 'renvoyer dans {n} s',
+  resend: 'renvoyer le code',
+  codeFailed: 'Ce code ne fonctionne pas. Réessayez.',
+  resendFailed: 'Impossible d’envoyer un nouveau code. Réessayez dans un instant.',
+};
+const UI_DICTS = { en: UI_EN, fr: UI_FR };
+export type UiKey = keyof typeof UI_EN;
+/** Labels built into the shared components, in the active language. */
+export const useUiT = (): ((key: UiKey, vars?: Record<string, string | number>) => string) => {
+  const lang = useLanguage();
+  return useMemo(() => makeT(lang, UI_DICTS), [lang]);
+};
+/** Same, outside React (plain helpers such as relativeTime). */
+export const uiT = (key: UiKey, vars?: Record<string, string | number>) => makeT(current, UI_DICTS)(key, vars);
+export const currentLanguage = () => current;

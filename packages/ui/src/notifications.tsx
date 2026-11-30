@@ -8,6 +8,8 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Alert, Button, Icon, cx, type IconName } from './index';
+import { currentLanguage, uiT } from './i18n';
+import { localeFor } from '@starticks/shared';
 
 /* ------------------------------------------------------------------ Types (structural; mirrors @starticks/shared) */
 
@@ -152,15 +154,15 @@ const KIND: Record<string, { icon: IconName; tone: 'teal' | 'yellow' | 'ink' | '
 export function relativeTime(iso: string, now = Date.now()): string {
   const t = Date.parse(iso);
   const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 45) return 'just now';
+  if (s < 45) return uiT('justNow');
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return uiT('minAgo', { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return uiT('hAgo', { n: h });
   const d = Math.floor(h / 24);
-  if (d === 1) return 'Yesterday';
-  if (d < 7) return new Date(t).toLocaleDateString('en-US', { weekday: 'short' });
-  return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (d === 1) return uiT('yesterday');
+  if (d < 7) return new Date(t).toLocaleDateString(localeFor(currentLanguage()), { weekday: 'short' });
+  return new Date(t).toLocaleDateString(localeFor(currentLanguage()), { month: 'short', day: 'numeric' });
 }
 
 function BellIcon({ size = 22 }: { size?: number }) {
@@ -303,8 +305,8 @@ export function NotificationList({
         <span className="nl__emptyicon">
           <BellIcon size={24} />
         </span>
-        <strong>You’re all caught up</strong>
-        <span>Order updates, sales and reminders will show up here.</span>
+        <strong>{uiT('caughtUp')}</strong>
+        <span>{uiT('caughtUpBody')}</span>
       </div>
     );
   return (
@@ -320,7 +322,7 @@ export function NotificationList({
               <span className="nl__text">
                 <span className="nl__title">
                   <span>{n.title}</span>
-                  <time className="nl__time" dateTime={n.createdAt} title={new Date(n.createdAt).toLocaleString()}>
+                  <time className="nl__time" dateTime={n.createdAt} title={new Date(n.createdAt).toLocaleString(localeFor(currentLanguage()))}>
                     {relativeTime(n.createdAt, now)}
                   </time>
                 </span>
@@ -328,7 +330,7 @@ export function NotificationList({
                   {n.body}
                 </span>
               </span>
-              {!n.readAt && <span className="nl__dot" aria-label="Unread" />}
+              {!n.readAt && <span className="nl__dot" aria-label={uiT('unread')} />}
             </button>
           </li>
         );
@@ -379,14 +381,14 @@ export function NotificationBell({
     };
   }, [open]);
 
-  const label = unread ? `Notifications, ${unread} unread` : 'Notifications';
+  const label = unread ? uiT('notificationsUnread', { n: unread }) : uiT('notifications');
   return (
     <div className="nb" ref={ref}>
       <button
         type="button"
         className="nb__btn"
         aria-label={label}
-        title="Notifications"
+        title={uiT('notifications')}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -400,12 +402,12 @@ export function NotificationBell({
         {unread > 0 && <span className="nb__badge">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="nb__panel" id={panelId} role="dialog" aria-label="Notifications">
+        <div className="nb__panel" id={panelId} role="dialog" aria-label={uiT('notifications')}>
           <div className="nb__head">
-            <strong>Notifications</strong>
-            {unread > 0 && <span className="nb__count">{unread} new</span>}
+            <strong>{uiT('notifications')}</strong>
+            {unread > 0 && <span className="nb__count">{uiT('newCount', { n: unread })}</span>}
             <button type="button" className="nb__mark" onClick={onMarkAll} disabled={!unread}>
-              Mark all as read
+              {uiT('markAll')}
             </button>
           </div>
           <div className="nb__body">
@@ -439,7 +441,7 @@ export function OtpInput({
   disabled,
   invalid,
   autoFocus,
-  label = 'Verification code',
+  label = uiT('verificationCode'),
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -479,7 +481,7 @@ export function OtpInput({
             value={d}
             disabled={disabled}
             aria-invalid={invalid || undefined}
-            aria-label={`Digit ${i + 1} of ${length}`}
+            aria-label={uiT('digit', { i: i + 1, n: length })}
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete={i === 0 ? 'one-time-code' : 'off'}
@@ -531,11 +533,11 @@ export function VerifyEmailCard({
   onVerify,
   onResend,
   onChangeEmail,
-  changeLabel = 'Use a different email',
+  changeLabel = uiT('useDifferentEmail'),
   onLater,
-  laterLabel = 'Do this later',
+  laterLabel = uiT('later'),
   initialCooldown = 60,
-  title = 'Check your email',
+  title = uiT('checkEmail'),
   reason,
 }: {
   email: string;
@@ -575,7 +577,7 @@ export function VerifyEmailCard({
       await onVerify(c);
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'That code didn’t work. Try again.');
+      setError(err instanceof Error && err.message ? err.message : uiT('codeFailed'));
       setCode('');
       setFocusKey((k) => k + 1);
     } finally {
@@ -594,7 +596,7 @@ export function VerifyEmailCard({
       setCode('');
       setFocusKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Couldn’t send a new code. Try again shortly.');
+      setError(err instanceof Error && err.message ? err.message : uiT('resendFailed'));
     } finally {
       setResending(false);
     }
@@ -604,7 +606,7 @@ export function VerifyEmailCard({
     return (
       <div className="vec">
         <div className="vec__ok" role="status">
-          <Icon name="check" size={18} /> Email confirmed. You’re all set!
+          <Icon name="check" size={18} /> {uiT('emailConfirmed')}
         </div>
       </div>
     );
@@ -627,19 +629,20 @@ export function VerifyEmailCard({
       <div>
         <h2 className="vec__title">{title}</h2>
         <p className="vec__desc">
-          {reason ? `${reason} ` : ''}We sent a 6-digit code to <strong>{email}</strong>. Enter it below. It expires in 10 minutes.
+          {reason ? `${reason} ` : ''}
+          {uiT('sentCode', { email })}
         </p>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       {notice && !error && <Alert tone="info">{notice}</Alert>}
       <OtpInput key={focusKey} value={code} onChange={setCode} onComplete={(c) => void submit(c)} disabled={busy} invalid={!!error} autoFocus />
       <Button type="submit" size="lg" block loading={busy} disabled={code.length !== 6}>
-        Verify email
+        {uiT('verifyEmail')}
       </Button>
       <div className="vec__row">
-        <span>Didn’t get it? Check spam, or</span>
+        <span>{uiT('didntGet')}</span>
         <button type="button" className="vec__link" onClick={resend} disabled={cooldown > 0 || resending}>
-          {resending ? 'Sending…' : cooldown > 0 ? `resend in ${cooldown}s` : 'resend code'}
+          {resending ? uiT('sending') : cooldown > 0 ? uiT('resendIn', { n: cooldown }) : uiT('resend')}
         </button>
       </div>
       {(onChangeEmail || onLater) && (

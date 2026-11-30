@@ -196,7 +196,7 @@ export function Field({
     <div className="field">
       <label className="field__label" htmlFor={id}>
         {label}
-        {optional && <span className="muted" style={{ fontWeight: 500 }}> (optional)</span>}
+        {optional && <span className="muted" style={{ fontWeight: 500 }}> {uiT('optional')}</span>}
       </label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
       {error ? (
@@ -277,7 +277,8 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   );
 }
 
-export function Spinner({ label = 'Loading' }: { label?: string }) {
+export function Spinner({ label }: { label?: string }) {
+  label ??= uiT('loading');
   return (
     <span role="status" style={{ color: 'var(--c-brand)', display: 'inline-flex' }}>
       <span className="spinner" />
@@ -346,13 +347,13 @@ export function Tabs<T extends string>({ items, value, onChange, label }: { item
 export function QtyStepper({ value, min = 0, max, onChange, label }: { value: number; min?: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
     <div className="qty" role="group" aria-label={label}>
-      <button className="qty__btn" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`Fewer ${label}`}>
+      <button className="qty__btn" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={uiT('fewer', { label })}>
         <Icon name="minus" size={16} />
       </button>
       <span className="qty__val" aria-live="polite">
         {value}
       </span>
-      <button className="qty__btn" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`More ${label}`}>
+      <button className="qty__btn" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={uiT('more', { label })}>
         <Icon name="plus" size={16} />
       </button>
     </div>
@@ -399,7 +400,7 @@ export function Modal({ open, onClose, title, children, width, footer }: { open:
         <div className="modal__head">
           <div className="modal__title">{title}</div>
           <span className="spacer" />
-          <Button variant="ghost" icon="x" aria-label="Close" onClick={onClose} />
+          <Button variant="ghost" icon="x" aria-label={uiT('close')} onClick={onClose} />
         </div>
         <div className="modal__body">{children}</div>
         {footer && <div style={{ padding: '16px 24px', borderTop: '1px solid var(--c-line)' }}>{footer}</div>}
@@ -459,4 +460,5 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
 /* ---------------------------------------------------------------- Theme */
 export { applyTheme, currentTheme, initTheme, ThemePicker, ThemeSelect, useTheme, useThemeSetting, DEFAULT_THEME, THEME_STORAGE_KEY } from './theme';
 export type { ThemeOption, ThemeSaveStatus } from './theme';
-export { I18nProvider, LanguageSwitch, applyLanguage, hasChosenLanguage, useI18n, useLanguage, useT } from './i18n';
+import { uiT } from './i18n';
+export { uiT, useUiT, currentLanguage, I18nProvider, LanguageSwitch, applyLanguage, hasChosenLanguage, useI18n, useLanguage, useT } from './i18n';
