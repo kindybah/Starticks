@@ -1089,7 +1089,6 @@ export const en = {
   'templateEditor.ticketKind': "Ticket kind",
   'templateEditor.onlineTicket': "Online ticket",
   'templateEditor.printedTicket': "Printed ticket",
-  'templateEditor.lengthContrastIssueValue': "{length} contrast issue{value}",
   'templateEditor.contrastOk': "Contrast OK",
   'templateEditor.fieldPlaceholders': "Field placeholders",
   'templateEditor.printedTicket1Serial': "Printed ticket #1 (serial and printed mark)",

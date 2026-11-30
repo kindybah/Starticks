@@ -48,6 +48,9 @@ importers:
       vite:
         specifier: 8.4.0
         version: 8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/node@22.20.7)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)
 
   apps/api:
     dependencies:
@@ -255,6 +258,9 @@ importers:
       vite:
         specifier: 8.4.0
         version: 8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/node@22.20.7)(lightningcss@1.33.0)(terser@5.51.4)(tsx@4.23.15)
 
   apps/web:
     dependencies:
