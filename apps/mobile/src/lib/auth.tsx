@@ -12,6 +12,8 @@ interface AuthState {
   refresh: () => Promise<void>;
   /** Replaces the cached user, e.g. after verifying the email. */
   updateUser: (u: User) => void;
+  /** Sets a new password with the emailed code and signs in on this device (token persisted securely). */
+  resetPassword: (input: { email: string; code: string; password: string }) => Promise<User>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -55,6 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return r.user;
       },
       updateUser: (u) => setUser(u),
+      resetPassword: async (input) => {
+        const r = await api.resetPassword(input); // the client stores the new token (→ SecureStore via onTokenChange)
+        setUser(r.user);
+        return r.user;
+      },
       logout: () => {
         api.setToken(null);
         setUser(null);

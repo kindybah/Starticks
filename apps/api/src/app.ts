@@ -552,7 +552,12 @@ export function createApp({
   /** Releases the seats of an unpaid checkout. Safe to call repeatedly. */
   const expireOrder = async (o: Order) => {
     if (o.status !== 'pending') return o;
-    if (o.stripeSessionId && payments) await payments.expireCheckout(o.stripeSessionId);
+    if (o.stripeSessionId && payments) {
+      // The buyer may have paid seconds ago with the webhook still in flight: confirm instead of cancelling.
+      const sess = await payments.getCheckout(o.stripeSessionId).catch(() => null);
+      if (sess?.paid) return (await confirmPaid(o.id, sess.paymentIntentId)) ?? o;
+      await payments.expireCheckout(o.stripeSessionId);
+    }
     const fresh = await store.getOrder(o.id);
     if (!fresh || fresh.status !== 'pending') return fresh ?? o; // the webhook confirmed it meanwhile
     await store.releaseInventory(o.eventId, reservationsOf(o));

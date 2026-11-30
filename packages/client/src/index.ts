@@ -165,7 +165,7 @@ export function createClient(opts: {
     },
     orders: () => request<OrderWithEvent[]>('GET', '/me/orders'),
 
-    site: () => request<{ settings: SiteSettings; featured: PublicEvent[] }>('GET', '/site'),
+    site: () => request<{ settings: SiteSettings; featured: PublicEvent[]; pricing: PublicPricing; payments: 'test' | 'live' | 'off' }>('GET', '/site'),
     ticketTemplate: (eventId: string) => request<TicketTemplate>('GET', `/events/${eventId}/ticket-template`),
 
     admin: {

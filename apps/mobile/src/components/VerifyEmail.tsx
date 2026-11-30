@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Platform, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { ApiError } from '@starticks/client';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -92,7 +92,52 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
         Enter the 6-digit code we sent to <Text variant="bodyBold">{user?.email ?? 'your email'}</Text>. It expires in 10 minutes.
       </Text>
 
-      <Pressable onPress={() => input.current?.focus()} accessibilityRole="none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+      <CodeInput ref={input} value={code} onChangeText={onChange} error={!!error} busy={busy} />
+
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {sentNote ? <Notice tone="success">{sentNote}</Notice> : null}
+
+      <Button title="Verify email" size="lg" loading={busy} disabled={code.length !== LEN} onPress={() => submit()} />
+      <Pressable onPress={cooldown > 0 ? undefined : resend} disabled={cooldown > 0} accessibilityRole="button" accessibilityState={{ disabled: cooldown > 0 }} style={{ alignSelf: 'center', padding: 10 }}>
+        <Text variant="smallBold" color={cooldown > 0 ? colors.ink3 : colors.tealInk}>
+          {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Didn’t get it? Resend code'}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Six-digit code entry. A single hidden TextInput drives six visual boxes, so iOS "From Mail" autofill
+ * (textContentType="oneTimeCode"), Android autofill and pasting a whole code all work. Used for email
+ * verification and password reset.
+ */
+export function CodeInput({
+  ref: input,
+  value: code,
+  onChangeText,
+  error,
+  busy,
+  autoFocus = true,
+  label = '6-digit verification code',
+}: {
+  ref?: RefObject<ComponentRef<typeof TextInput> | null>;
+  value: string;
+  onChangeText: (digits: string) => void;
+  error?: boolean;
+  busy?: boolean;
+  autoFocus?: boolean;
+  label?: string;
+}) {
+  const own = useRef<ComponentRef<typeof TextInput>>(null);
+  const { width } = useWindowDimensions();
+  // Six boxes fit a 320pt-wide phone with gutters.
+  const box = Math.max(38, Math.min(52, Math.floor((Math.min(width, 520) - 32 - 40) / 6)));
+  const ref = input ?? own;
+  const onChange = (t: string) => onChangeText(t.replace(/\D/g, '').slice(0, LEN));
+  return (
+    <View>
+      <Pressable onPress={() => ref.current?.focus()} accessibilityRole="none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
         {Array.from({ length: LEN }, (_, i) => {
           const filled = i < code.length;
           const active = i === code.length && !busy;
@@ -100,8 +145,8 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
             <View
               key={i}
               style={{
-                width: 46,
-                height: 56,
+                width: box,
+                height: box + 10,
                 borderRadius: radius.md,
                 borderWidth: active ? 2 : 1,
                 borderColor: error ? colors.danger : active ? colors.teal : filled ? colors.black : colors.line,
@@ -116,30 +161,21 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
         })}
       </Pressable>
       <TextInput
-        ref={input}
+        ref={ref}
         value={code}
         onChangeText={onChange}
-        autoFocus
+        autoFocus={autoFocus}
         keyboardType="number-pad"
         inputMode="numeric"
         textContentType="oneTimeCode"
         autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
         maxLength={LEN}
-        accessibilityLabel="6-digit verification code"
+        accessibilityLabel={label}
         caretHidden
         // Kept in the layout (not display:none) so it can receive focus, paste and autofill.
         style={{ position: 'absolute', opacity: 0.01, height: 1, width: 1, left: 0, top: 0 }}
       />
 
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {sentNote ? <Notice tone="success">{sentNote}</Notice> : null}
-
-      <Button title="Verify email" size="lg" loading={busy} disabled={code.length !== LEN} onPress={() => submit()} />
-      <Pressable onPress={cooldown > 0 ? undefined : resend} disabled={cooldown > 0} accessibilityRole="button" accessibilityState={{ disabled: cooldown > 0 }} style={{ alignSelf: 'center', padding: 10 }}>
-        <Text variant="smallBold" color={cooldown > 0 ? colors.ink3 : colors.tealInk}>
-          {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Didn’t get it? Resend code'}
-        </Text>
-      </Pressable>
     </View>
   );
 }

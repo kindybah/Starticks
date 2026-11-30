@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { PressableScale } from '../lib/motion';
 import { formatCardDate, priceLabel, type PublicEvent } from '@starticks/shared';
 import { colors, fonts, radius, space } from '../lib/theme';
 import { Badge, Cover, IconButton, Skeleton, Text } from './ui';
@@ -21,11 +22,12 @@ function almostFull(e: PublicEvent) {
 /** Vertical card for lists and grids. */
 export function EventCard({ event, liked, onToggleLike, width }: { event: PublicEvent; liked?: boolean; onToggleLike?: () => void; width?: number }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={() => router.push(`/event/${event.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`${event.title}, ${formatCardDate(event.startsAt, event.timezone)}, ${priceText(event)}`}
-      style={({ pressed }) => ({ width, opacity: pressed ? 0.9 : 1 })}
+      scaleTo={0.975}
+      style={{ width }}
     >
       <Cover uri={event.coverUrl} seed={event.id}>
         <View style={{ position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6 }}>
@@ -51,18 +53,19 @@ export function EventCard({ event, liked, onToggleLike, width }: { event: Public
           {priceText(event)}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 /** Compact horizontal row for search results and likes. */
 export function EventRow({ event }: { event: PublicEvent }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={() => router.push(`/event/${event.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`${event.title}, ${formatCardDate(event.startsAt, event.timezone)}`}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: space(3), paddingVertical: space(3), opacity: pressed ? 0.85 : 1 })}
+      scaleTo={0.98}
+      style={{ flexDirection: 'row', gap: space(3), paddingVertical: space(3) }}
     >
       <Cover uri={event.coverUrl} seed={event.id} ratio={1} radius={radius.md} style={{ width: 92 }} />
       <View style={{ flex: 1, gap: 3, justifyContent: 'center' }}>
@@ -79,7 +82,7 @@ export function EventRow({ event }: { event: PublicEvent }) {
           {event.soldOut ? 'Sold out' : priceText(event)}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

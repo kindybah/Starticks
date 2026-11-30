@@ -48,6 +48,9 @@ function Root() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="event/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="checkout/[id]" options={{ presentation: 'modal', title: 'Get tickets' }} />
+        <Stack.Screen name="checkout/complete" options={{ headerShown: false, animation: 'none', presentation: 'transparentModal' }} />
+        <Stack.Screen name="checkout/cancelled" options={{ headerShown: false, animation: 'none', presentation: 'transparentModal' }} />
+        <Stack.Screen name="forgot-password" options={{ presentation: 'modal', title: 'Reset password' }} />
         <Stack.Screen
           name="order/[id]"
           options={{ title: 'Your tickets', headerStyle: { backgroundColor: colors.black }, headerTintColor: colors.white, contentStyle: { backgroundColor: colors.black } }}

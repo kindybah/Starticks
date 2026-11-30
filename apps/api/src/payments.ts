@@ -19,6 +19,8 @@ export interface Payments {
     expiresAt: Date;
   }): Promise<{ id: string; url: string }>;
   expireCheckout(sessionId: string): Promise<void>;
+  /** Current state of a Checkout session, used to avoid cancelling an order whose payment webhook hasn't arrived yet. */
+  getCheckout(sessionId: string): Promise<{ paid: boolean; paymentIntentId?: string }>;
   refund(paymentIntentId: string, amount?: number): Promise<{ id: string }>;
   createConnectAccount(o: { email: string; businessName: string; organizerId: string }): Promise<{ id: string }>;
   onboardingLink(accountId: string, returnUrl: string, refreshUrl: string): Promise<{ url: string }>;
@@ -114,6 +116,10 @@ export class StripePayments implements Payments {
   async expireCheckout(sessionId: string) {
     await this.call('POST', `/checkout/sessions/${sessionId}/expire`).catch(() => undefined); // already expired/complete is fine
   }
+  async getCheckout(sessionId: string) {
+    const sess = await this.call<any>('GET', `/checkout/sessions/${sessionId}`);
+    return { paid: sess.payment_status === 'paid' || sess.payment_status === 'no_payment_required', paymentIntentId: (sess.payment_intent as string) ?? undefined };
+  }
   async refund(paymentIntentId: string, amount?: number) {
     return this.call<{ id: string }>('POST', '/refunds', { payment_intent: paymentIntentId, amount }, `refund-${paymentIntentId}-${amount ?? 'full'}`);
   }
@@ -170,7 +176,12 @@ export class FakePayments implements Payments {
     this.sessions.set(id, { orderId: o.orderId, amount: o.lines.reduce((s, l) => s + l.unitAmount * l.quantity, 0), url, successUrl: o.successUrl, cancelUrl: o.cancelUrl });
     return { id, url };
   }
+  /** Session ids marked as paid at Stripe whose webhook "hasn't arrived" (tests the cancel race). */
+  paidSessions = new Set<string>();
   async expireCheckout() {}
+  async getCheckout(sessionId: string) {
+    return { paid: this.paidSessions.has(sessionId), paymentIntentId: this.paidSessions.has(sessionId) ? `pi_${sessionId}` : undefined };
+  }
   async refund(paymentIntentId: string, amount?: number) {
     this.refunds.push({ paymentIntentId, amount });
     return { id: `re_${++this.n}` };

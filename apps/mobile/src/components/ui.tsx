@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -15,6 +15,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { PressableScale, haptic, useReduceMotion } from '../lib/motion';
 import { colors, fonts, radius, space } from '../lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -74,13 +75,14 @@ export function Button({
   const h = size === 'lg' ? 54 : size === 'sm' ? 38 : 48;
   const off = disabled || loading;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={off}
+      hapticOnPress={kind === 'accent' || kind === 'primary' ? 'light' : 'tap'}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
-      style={({ pressed }) => [
+      style={[
         {
           height: h,
           paddingHorizontal: title ? space(5) : 0,
@@ -93,8 +95,7 @@ export function Button({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          opacity: off ? 0.5 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
+          opacity: off ? 0.5 : 1,
         },
         style,
       ]}
@@ -105,32 +106,36 @@ export function Button({
           {title}
         </Text>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
 export function IconButton({ icon, onPress, label, color = colors.black, bg = colors.white, size = 40 }: { icon: IconName; onPress: () => void; label: string; color?: string; bg?: string; size?: number }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
-      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+      scaleTo={0.88}
+      hapticOnPress="tap"
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
     >
       <Ionicons name={icon} size={size * 0.5} color={color} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
 /* ------------------------------------------------------------------ Chip / Badge */
 export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress: () => void; icon?: string }) {
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!active }}
-      style={({ pressed }) => ({
+      scaleTo={0.94}
+      hapticOnPress="tap"
+      style={{
         height: 38,
         paddingHorizontal: 14,
         borderRadius: radius.pill,
@@ -140,14 +145,13 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        opacity: pressed ? 0.8 : 1,
-      })}
+      }}
     >
       {icon ? <RNText style={{ fontSize: 15 }}>{icon}</RNText> : null}
       <Text variant="smallBold" color={active ? colors.white : colors.ink2}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -205,20 +209,43 @@ export function Cover({ uri, seed, ratio = 2, radius: r = radius.lg, style, chil
 }
 
 /* ------------------------------------------------------------------ States */
+/** Loading placeholder with a soft shimmer sweep (a gentle pulse when reduced motion is on). */
 export function Skeleton({ h = 16, w = '100%', r = 8, style }: { h?: number; w?: number | `${number}%`; r?: number; style?: StyleProp<ViewStyle> }) {
-  const a = useRef(new Animated.Value(0.5)).current;
+  const reduce = useReduceMotion();
+  const a = useRef(new Animated.Value(0)).current;
+  const [bw, setBw] = useState(0);
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(a, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(a, { toValue: 0.5, duration: 700, useNativeDriver: true }),
-      ]),
-    );
+    a.setValue(0);
+    const loop = reduce
+      ? Animated.loop(
+          Animated.sequence([
+            Animated.timing(a, { toValue: 1, duration: 800, useNativeDriver: true }),
+            Animated.timing(a, { toValue: 0, duration: 800, useNativeDriver: true }),
+          ]),
+        )
+      : Animated.loop(Animated.timing(a, { toValue: 1, duration: 1300, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [a]);
-  return <Animated.View style={[{ height: h, width: w, borderRadius: r, backgroundColor: colors.surface3, opacity: a }, style]} />;
+  }, [a, reduce]);
+  const sweep = Math.max(bw, 80);
+  return (
+    <View
+      onLayout={(e) => setBw(e.nativeEvent.layout.width)}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ height: h, width: w, borderRadius: r, backgroundColor: colors.surface3, overflow: 'hidden' }, style]}
+    >
+      {reduce ? (
+        <Animated.View style={{ ...StyleSheetFill, backgroundColor: colors.surface2, opacity: a }} />
+      ) : (
+        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, width: sweep, transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [-sweep, sweep] }) }] }}>
+          <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.65)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+        </Animated.View>
+      )}
+    </View>
+  );
 }
+const StyleSheetFill = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 export function EmptyState({ icon = 'sparkles', title, body, action }: { icon?: IconName; title: string; body?: string; action?: ReactNode }) {
   return (
@@ -261,12 +288,13 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 
 }
 
 /* ------------------------------------------------------------------ Form */
-export function Field({ label, error, hint, ...input }: TextInputProps & { label: string; error?: string; hint?: string }) {
+export function Field({ label, error, hint, ref, ...input }: TextInputProps & { label: string; error?: string; hint?: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const [focus, setFocus] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text variant="smallBold">{label}</Text>
       <TextInput
+        ref={ref}
         placeholderTextColor="#9A9AA3"
         accessibilityLabel={label}
         {...input}
@@ -309,7 +337,10 @@ export function Field({ label, error, hint, ...input }: TextInputProps & { label
 export function QtyStepper({ value, max, onChange, label }: { value: number; max: number; onChange: (n: number) => void; label: string }) {
   const btn = (icon: IconName, delta: number, disabled: boolean, a11y: string) => (
     <Pressable
-      onPress={() => onChange(value + delta)}
+      onPress={() => {
+        haptic.tap();
+        onChange(value + delta);
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={a11y}

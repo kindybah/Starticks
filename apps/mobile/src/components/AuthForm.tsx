@@ -76,6 +76,18 @@ export function AuthForm({ onDone, compact, verifyInline }: { onDone?: () => voi
         onSubmitEditing={submit}
         returnKeyType="go"
       />
+      {mode === 'login' ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/forgot-password', params: email.trim() ? { email: email.trim() } : {} })}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={{ alignSelf: 'flex-end', marginTop: -space(2) }}
+        >
+          <Text variant="smallBold" color={colors.tealInk}>
+            Forgot password?
+          </Text>
+        </Pressable>
+      ) : null}
       <Button title={mode === 'login' ? 'Log in' : 'Create account'} size="lg" loading={busy} onPress={submit} />
       <Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')} accessibilityRole="button" style={{ alignSelf: 'center', padding: 8 }}>
         <Text variant="smallBold">

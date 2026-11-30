@@ -447,6 +447,15 @@ describe('payments, finance and payouts', () => {
     expect((await call('GET', '/admin/payouts', { token: admin })).json.map((p: any) => p.status).sort()).toEqual(['failed', 'paid']);
   });
 
+  it('does not cancel an order that Stripe already charged when the webhook is late', async () => {
+    const { buyer, ev } = await setup(2);
+    const order = await call('POST', '/orders', { token: buyer, body: { eventId: ev.id, items: [{ tierId: ev.tiers[0].id, quantity: 1 }], buyer: { name: 'Buyer One', email: 'buyer@example.com' } } });
+    payments.paidSessions.add(order.json.stripeSessionId ?? [...payments.sessions.keys()].pop()!);
+    expect((await call('POST', `/me/orders/${order.json.id}/cancel`, { token: buyer })).json.status).toBe('paid');
+    expect(payments.refunds).toHaveLength(0);
+    expect((await call('GET', `/me/orders/${order.json.id}`, { token: buyer })).json.tickets).toHaveLength(1);
+  });
+
   it('verifies real Stripe webhook signatures', async () => {
     const { createHmac } = await import('node:crypto');
     const secret = 'whsec_test_secret';
