@@ -41,8 +41,13 @@ export interface AdsFlags {
   pixel: boolean;
   /** Use Meta split tests for experiments when available. */
   metaSplitTests: boolean;
+  /**
+   * Allow the in-memory Meta fixture to stand in for Meta when metaLive is off (tests and local dev only). In production
+   * this is false, so social channels are simply unavailable until ADS_META_LIVE is turned on.
+   */
+  metaFixture: boolean;
 }
-export const DEFAULT_FLAGS: AdsFlags = { enabled: true, liveCharges: false, metaLive: false, pixel: false, metaSplitTests: false };
+export const DEFAULT_FLAGS: AdsFlags = { enabled: true, liveCharges: false, metaLive: false, pixel: false, metaSplitTests: false, metaFixture: true };
 
 export interface AdsDeps {
   store: Store;
@@ -391,7 +396,7 @@ export class AdsEngine {
     const st = c.channels.find((x) => x.channel === ch);
     if (!st?.enabled) return 'Channel not enabled';
     if ((controls ?? (await this.controls())).killed[ch]) return 'Paused by Starticks (delivery switch)';
-    if (isMetaChannel(ch) && !this.d.flags.metaLive && this.d.meta.cfg.mode === 'live') return 'Meta delivery is not enabled';
+    if (isMetaChannel(ch) && !this.socialAvailable()) return 'Facebook and Instagram delivery is not enabled';
     if (['paused', 'ended', 'canceled', 'draft', 'awaiting_payment', 'rejected'].includes(c.status)) return `Campaign ${c.status}`;
     if (!this.funded(c)) return 'Payment not confirmed';
     if (!c.liveCreativeId) return 'Creative not approved';
@@ -404,6 +409,10 @@ export class AdsEngine {
     if (Date.parse(ev.startsAt) <= now) return 'Event has started';
     if (now < Date.parse(c.schedule.start) || now > Date.parse(c.schedule.end)) return 'Outside schedule';
     return null;
+  }
+  /** Social delivery needs live Meta access, or the fixture in tests/dev. */
+  socialAvailable() {
+    return this.d.flags.metaLive || this.d.flags.metaFixture;
   }
   funded(c: AdCampaign) {
     return c.funding.model === 'postpaid' ? !!c.funding.authorizedAt : c.funding.payments.some((p) => p.kind === 'package' && p.status === 'paid');

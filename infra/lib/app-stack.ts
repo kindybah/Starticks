@@ -28,6 +28,8 @@ import { BlockPublicAccess, Bucket, BucketEncryption, HttpMethods, ObjectOwnersh
 import { BucketDeployment, CacheControl, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Trigger } from 'aws-cdk-lib/triggers';
+import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
+import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import type { Construct } from 'constructs';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -120,6 +122,37 @@ export class AppStack extends Stack {
 
     // ---------------- API ----------------
     const fnLogs = new LogGroup(this, 'ApiLogs', { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY });
+    // Shared by the API and the ads worker.
+    const apiEnv: Record<string, string> = {
+      TABLE_NAME: table.tableName,
+      JWT_SECRET_ARN: jwtSecret.secretArn,
+      MEDIA_BUCKET: media.bucketName,
+      DOCS_BUCKET: docs.bucketName,
+      MEDIA_BASE_URL: domain ? `https://${domain.name}` : '',
+      DEMO_SECRET_ARN: demoSecret.secretArn,
+      RESEND_SECRET_ID: 'starticks/resend-api-key',
+      // Stripe: the key is pasted into Secrets Manager by the owner (test mode = sk_test_…); payments stay off until then.
+      STRIPE_SECRET_ID: 'starticks/stripe-secret-key',
+      STRIPE_WEBHOOK_SECRET_ID: 'starticks/stripe-webhook-secret',
+      // New sign-ups confirm their email with a 6-digit code before buying tickets or publishing events.
+      EMAIL_VERIFICATION: 'on',
+      PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
+      // Starticks Ads. Live charges, Meta delivery and the Pixel stay OFF until accounts, identities and
+      // reconciliation are verified (docs/ADS_SETUP.md). Turn on by changing these values and redeploying.
+      ADS_ENABLED: 'on',
+      ADS_LIVE_CHARGES: 'off',
+      ADS_META_LIVE: 'off',
+      ADS_META_PIXEL: 'off',
+      ADS_META_SPLIT_TESTS: 'off',
+      ADS_SETTLEMENT_DAYS: '3',
+      META_API_VERSION: 'v27.0',
+      META_AD_ACCOUNT_ID: '',
+      META_PAGE_ID: '',
+      META_IG_USER_ID: '',
+      META_PIXEL_ID: '',
+      META_TOKEN_SECRET_ID: 'starticks/meta-system-user-token',
+      NODE_OPTIONS: '--enable-source-maps',
+    };
     const fn = new Function(this, 'ApiFn', {
       runtime: Runtime.NODEJS_22_X,
       architecture: Architecture.ARM_64,
@@ -129,22 +162,7 @@ export class AppStack extends Stack {
       memorySize: 512,
       timeout: Duration.seconds(10),
       logGroup: fnLogs,
-      environment: {
-        TABLE_NAME: table.tableName,
-        JWT_SECRET_ARN: jwtSecret.secretArn,
-        MEDIA_BUCKET: media.bucketName,
-        DOCS_BUCKET: docs.bucketName,
-        MEDIA_BASE_URL: domain ? `https://${domain.name}` : '',
-        DEMO_SECRET_ARN: demoSecret.secretArn,
-        RESEND_SECRET_ID: 'starticks/resend-api-key',
-        // Stripe: the key is pasted into Secrets Manager by the owner (test mode = sk_test_…); payments stay off until then.
-        STRIPE_SECRET_ID: 'starticks/stripe-secret-key',
-        STRIPE_WEBHOOK_SECRET_ID: 'starticks/stripe-webhook-secret',
-        // New sign-ups confirm their email with a 6-digit code before buying tickets or publishing events.
-        EMAIL_VERIFICATION: 'on',
-        PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
-        NODE_OPTIONS: '--enable-source-maps',
-      },
+      environment: apiEnv,
     });
     table.grantReadWriteData(fn);
     jwtSecret.grantRead(fn);
@@ -153,6 +171,9 @@ export class AppStack extends Stack {
     Secret.fromSecretNameV2(this, 'ResendKey', 'starticks/resend-api-key').grantRead(fn);
     Secret.fromSecretNameV2(this, 'StripeKey', 'starticks/stripe-secret-key').grantRead(fn);
     Secret.fromSecretNameV2(this, 'StripeWebhookSecret', 'starticks/stripe-webhook-secret').grantRead(fn);
+    // Meta system-user token: created by the owner in Secrets Manager when Meta is set up (docs/ADS_SETUP.md).
+    const metaToken = Secret.fromSecretNameV2(this, 'MetaToken', 'starticks/meta-system-user-token');
+    metaToken.grantRead(fn);
 
     // One-time demo seed on deploy (idempotent: a marker record makes re-runs no-ops).
     const seedFn = new Function(this, 'SeedFn', {
@@ -200,8 +221,35 @@ export class AppStack extends Stack {
     });
     wsStage.grantManagementApiAccess(wsFn); // pong + typing relays
     wsStage.grantManagementApiAccess(fn); // pushes from the REST API
+    apiEnv.REALTIME_URL = wsStage.url;
+    apiEnv.REALTIME_ENDPOINT = wsStage.callbackUrl;
     fn.addEnvironment('REALTIME_URL', wsStage.url);
     fn.addEnvironment('REALTIME_ENDPOINT', wsStage.callbackUrl);
+
+    // ---------------- Ads worker ----------------
+    // Every minute: schedule transitions, Meta provisioning/sync with backoff, spend posting, settlement and refunds.
+    // One instance at a time (reserved concurrency 1) so job runs never overlap.
+    const adsWorker = new Function(this, 'AdsWorkerFn', {
+      runtime: Runtime.NODEJS_22_X,
+      architecture: Architecture.ARM_64,
+      handler: 'lambda.workerHandler',
+      code: Code.fromAsset(path.join(ROOT, 'apps/api/dist')),
+      memorySize: 512,
+      timeout: Duration.seconds(55),
+      reservedConcurrentExecutions: 1,
+      logGroup: new LogGroup(this, 'AdsWorkerLogs', { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
+      environment: apiEnv, // same configuration as the API
+    });
+    table.grantReadWriteData(adsWorker);
+    jwtSecret.grantRead(adsWorker);
+    demoSecret.grantRead(adsWorker);
+    for (const id of ['starticks/resend-api-key', 'starticks/stripe-secret-key', 'starticks/stripe-webhook-secret', 'starticks/meta-system-user-token'])
+      Secret.fromSecretNameV2(this, `Worker${id.replace(/\W/g, '')}`, id).grantRead(adsWorker);
+    media.grantPut(adsWorker);
+    docs.grantPut(adsWorker);
+    docs.grantRead(adsWorker);
+    wsStage.grantManagementApiAccess(adsWorker);
+    new Rule(this, 'AdsWorkerSchedule', { schedule: Schedule.rate(Duration.minutes(1)), targets: [new LambdaFunction(adsWorker)] });
 
     const api = new HttpApi(this, 'HttpApi', {
       defaultIntegration: new HttpLambdaIntegration('ApiIntegration', fn),

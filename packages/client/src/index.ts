@@ -46,7 +46,70 @@ import type {
   SupportTicket,
   VerificationInput,
   VerificationStatus,
+  AdActivity,
+  AdCampaign,
+  AdPackage,
+  AdPackageInput,
+  AdSuggestion,
+  AdsControls,
+  AdChannel,
+  AspectRatioId,
+  Attribution,
+  CampaignFunds,
+  CampaignInput,
+  CampaignPerformance,
+  CreativeInput,
+  Experiment,
+  LedgerEntry,
+  PlacementConfig,
+  ProviderHealth,
+  ReportSnapshot,
+  SponsoredUnit,
+  StarticksPlacement,
 } from '@starticks/shared';
+
+export interface CampaignRow {
+  id: string;
+  name: string;
+  eventId: string;
+  eventTitle: string;
+  status: AdCampaign['status'];
+  objective: AdCampaign['objective'];
+  tier: string;
+  schedule: { start: string; end: string };
+  channels: { channel: AdChannel; status: string; reason?: string }[];
+  approvedBudgetCents: number;
+  spendCents: number;
+  impressions: number;
+  clicks: number;
+  attributedOrders: number;
+  costPerOrderCents: number | null;
+  previous?: CampaignPerformance['totals'];
+}
+export interface CampaignView {
+  campaign: AdCampaign;
+  funds: CampaignFunds;
+  experimentResult?: Experiment['result'];
+  jobs: { type: string; status: string; channel?: AdChannel; runAt: string; lastError?: string }[];
+  actions: string[];
+}
+export interface CampaignBilling {
+  funding: 'prepaid' | 'postpaid';
+  package?: AdCampaign['funding'] extends infer F ? (F extends { package: infer P } ? P : never) : never;
+  payments: import('@starticks/shared').AdPayment[];
+  funds: CampaignFunds;
+  ledger: Omit<LedgerEntry, 'idempotencyKey'>[];
+  absorbedByStarticksCents: number;
+  settledAt?: string;
+}
+export interface AdsCatalogue {
+  packages: AdPackage[];
+  aspectRatios: { id: AspectRatioId; label: string; ratio: number; minWidth: number; use: string }[];
+  placements: StarticksPlacement[];
+  controls: Record<AdChannel, boolean>;
+  socialAvailable: boolean;
+  mode: { payments: 'test' | 'live' | 'off'; meta: 'live' | 'test' | 'off' };
+}
 export { connectRealtime, type RealtimeConnection, type RealtimeOptions } from './realtime';
 
 export interface VerificationQueueRow {
@@ -116,6 +179,9 @@ export function createClient(opts: {
   let token: string | null = read();
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    return requestWith<T>(method, path, body);
+  }
+  async function requestWith<T>(method: string, path: string, body?: unknown, viewerId?: string): Promise<T> {
     let res: Response;
     try {
       res = await fetch(base + path, {
@@ -123,6 +189,7 @@ export function createClient(opts: {
         headers: {
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...(viewerId ? { 'x-viewer-id': viewerId } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -262,6 +329,15 @@ export function createClient(opts: {
     realtimeTicket: (agent = false) => request<{ url: string | null; ticket: string | null }>('POST', '/realtime/ticket', { agent }),
     ticketTemplate: (eventId: string) => request<TicketTemplate>('GET', `/events/${eventId}/ticket-template`),
 
+    /** Starticks Ads: public serving + tracking (viewerId = stable anonymous id kept by the client). */
+    ads: {
+      serve: (q: { placement: StarticksPlacement; q?: string; city?: string; category?: string; eventId?: string }, viewerId?: string) =>
+        requestWith<SponsoredUnit[]>('GET', `/ads/serve${qs(q)}`, undefined, viewerId),
+      /** Report units that were ≥50% visible for ≥1 s. */
+      impressions: (tokens: string[], viewerId?: string) => requestWith<{ accepted: number; billed: number }>('POST', '/ads/impressions', { tokens }, viewerId),
+      config: () => request<{ pixelId: string | null; sponsoredLabel: string }>('GET', '/ads/config'),
+    },
+
     admin: {
       stats: () => request<AdminStats>('GET', '/admin/stats'),
       users: (q?: string) => request<AdminUser[]>('GET', `/admin/users${qs({ q })}`),
@@ -300,11 +376,72 @@ export function createClient(opts: {
       createHelpArticle: (b: HelpArticleInput) => request<HelpArticle>('POST', '/admin/help', b),
       updateHelpArticle: (id: string, b: HelpArticleInput) => request<HelpArticle>('PUT', `/admin/help/${id}`, b),
       deleteHelpArticle: (id: string) => request<{ deleted: boolean }>('DELETE', `/admin/help/${id}`),
+      ads: {
+        overview: () => request<{ campaigns: Record<string, number>; money: Record<string, number>; pendingSettlement: number; health: ProviderHealth; controls: AdsControls; flags: Record<string, boolean> }>('GET', '/admin/ads/overview'),
+        packages: () => request<{ latest: AdPackage[]; versions: AdPackage[] }>('GET', '/admin/ads/packages'),
+        savePackage: (b: AdPackageInput & { reason?: string }) => request<AdPackage>('POST', '/admin/ads/packages', b),
+        placements: () => request<PlacementConfig[]>('GET', '/admin/ads/placements'),
+        savePlacements: (b: PlacementConfig[]) => request<PlacementConfig[]>('PUT', '/admin/ads/placements', b),
+        controls: () => request<AdsControls>('GET', '/admin/ads/controls'),
+        saveControls: (killed: AdsControls['killed'], reason: string) => request<AdsControls>('PUT', '/admin/ads/controls', { killed, reason }),
+        provider: () => request<ProviderHealth>('GET', '/admin/ads/provider'),
+        checkProvider: () => request<{ ok: boolean; message?: string; health: ProviderHealth }>('POST', '/admin/ads/provider/check'),
+        moderation: () => request<{ campaign: AdCampaign; pending: AdCampaign['creatives']; live?: AdCampaign['creatives'][number] }[]>('GET', '/admin/ads/moderation'),
+        review: (id: string, b: { decision: 'approve'; creativeId: string } | { decision: 'reject'; creativeId: string; reason: string }) => request<AdCampaign>('POST', `/admin/ads/campaigns/${id}/review`, b),
+        campaigns: () => request<(AdCampaign & { funds: CampaignFunds })[]>('GET', '/admin/ads/campaigns'),
+        campaign: (id: string) => request<{ campaign: AdCampaign; funds: CampaignFunds; ledger: LedgerEntry[]; activity: AdActivity[]; jobs: unknown[]; snapshots: ReportSnapshot[] }>('GET', `/admin/ads/campaigns/${id}`),
+        override: (id: string, action: 'pause' | 'resume' | 'end', reason: string) => request<AdCampaign>('POST', `/admin/ads/campaigns/${id}/override`, { action, reason }),
+        spend: () => request<{ campaignId: string; campaign: string; orgId: string; channel: AdChannel; rawProviderCents: number; postedLedgerCents: number; differenceCents: number; snapshotVersions: number; lastSyncAt?: string }[]>('GET', '/admin/ads/spend'),
+        settlements: () => request<{ campaignId: string; campaign: string; endedAt?: string; settledAt?: string; settleAt?: string; funds: CampaignFunds; overage: number }[]>('GET', '/admin/ads/settlements'),
+        settle: (id: string) => request<CampaignFunds>('POST', `/admin/ads/campaigns/${id}/settle`),
+        adjust: (id: string, b: { channel: AdChannel; direction: 'credit_organizer' | 'debit_spend'; amountCents: number; reason: string }) => request<CampaignFunds>('POST', `/admin/ads/campaigns/${id}/adjustments`, b),
+        refund: (id: string, amountCents: number, reason: string) => request<CampaignFunds>('POST', `/admin/ads/campaigns/${id}/refund`, { amountCents, reason }),
+        audit: (limit = 200) => request<{ id: string; at: string; actor: string; permission?: string; action: string; target: string; reason?: string; before?: unknown; after?: unknown }[]>('GET', `/admin/ads/audit${qs({ limit })}`),
+        jobs: () => request<{ id: string; type: string; campaignId: string; channel?: AdChannel; status: string; runAt: string; attempts: number; lastError?: { at: string; code?: number; message: string; transient: boolean }; updatedAt: string }[]>('GET', '/admin/ads/jobs'),
+        retryJob: (id: string) => request<{ ran: number; failed: number }>('POST', `/admin/ads/jobs/${encodeURIComponent(id)}/retry`),
+        runWorker: () => request<{ ran: number; failed: number }>('POST', '/admin/ads/worker/run'),
+        setPermissions: (userId: string, permissions: ('finance' | 'moderation' | 'ops')[]) => request<{ id: string; permissions: string[] }>('PUT', `/admin/ads/users/${userId}/permissions`, { permissions }),
+      },
       seedDemo: (force = false) => request<DemoSeedResult>('POST', '/admin/demo/seed', { force }),
       removeDemo: () => request<{ users: number; events: number; orders: number }>('DELETE', '/admin/demo'),
     },
 
     organizer: {
+      ads: {
+        catalogue: () => request<AdsCatalogue>('GET', '/organizer/ads/packages'),
+        validate: (b: CampaignInput) => request<{ ok: boolean; issues: string[]; minDailyCents?: number; days?: number }>('POST', '/organizer/ads/validate', b),
+        audience: (cities: string[], categories: string[]) => request<{ dailyImpressions: { low: number; high: number }; basis: string; matchingEvents: number }>('GET', `/organizer/ads/audience${qs({ cities: cities.join(','), categories: categories.join(',') })}`),
+        importEvent: (eventId: string) => request<{ headline: string; primaryText: string; cta: string; imageUrl?: string; city?: string; category: string; startsAt: string }>('GET', `/organizer/ads/import/${eventId}`),
+        campaigns: (q: { eventId?: string; channel?: AdChannel; status?: string; objective?: string; from?: string; to?: string; compare?: '1' } = {}) => request<CampaignRow[]>('GET', `/organizer/ads/campaigns${qs(q)}`),
+        create: (b: CampaignInput) => request<AdCampaign>('POST', '/organizer/ads/campaigns', b),
+        get: (id: string) => request<CampaignView>('GET', `/organizer/ads/campaigns/${id}`),
+        update: (id: string, b: CampaignInput) => request<AdCampaign>('PUT', `/organizer/ads/campaigns/${id}`, b),
+        addCreative: (id: string, b: CreativeInput) => request<AdCampaign>('POST', `/organizer/ads/campaigns/${id}/creatives`, b),
+        /** Prepaid → returns Stripe checkoutUrl. Postpaid → pass consent: true. */
+        submit: (id: string, consent?: boolean) => request<{ campaign: AdCampaign; checkoutUrl?: string }>('POST', `/organizer/ads/campaigns/${id}/submit`, consent ? { consent: true } : {}),
+        retryPayment: (id: string) => request<{ checkoutUrl: string }>('POST', `/organizer/ads/campaigns/${id}/retry-payment`),
+        topUp: (id: string, amounts: { starticks: number; meta: number }) => request<{ checkoutUrl: string }>('POST', `/organizer/ads/campaigns/${id}/topups`, { amounts, consent: true }),
+        pause: (id: string) => request<AdCampaign>('POST', `/organizer/ads/campaigns/${id}/pause`),
+        resume: (id: string) => request<AdCampaign>('POST', `/organizer/ads/campaigns/${id}/resume`),
+        end: (id: string) => request<AdCampaign>('POST', `/organizer/ads/campaigns/${id}/end`),
+        duplicate: (id: string) => request<AdCampaign>('POST', `/organizer/ads/campaigns/${id}/duplicate`),
+        channel: (id: string, channel: AdChannel, action: 'pause' | 'resume') => request<AdCampaign>('POST', `/organizer/ads/campaigns/${id}/channels/${channel}/${action}`),
+        performance: (id: string, q: { from?: string; to?: string; compare?: '1' } = {}) => request<CampaignPerformance>('GET', `/organizer/ads/campaigns/${id}/performance${qs(q)}`),
+        billing: (id: string) => request<CampaignBilling>('GET', `/organizer/ads/campaigns/${id}/billing`),
+        /** Downloads the printable HTML receipt (fetched with the session token). */
+        receipt: async (id: string, paymentId: string) => {
+          const res = await fetch(`${base}/organizer/ads/campaigns/${id}/receipts/${paymentId}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+          if (!res.ok) throw new ApiError(res.status, 'Receipt not available');
+          return res.text();
+        },
+        activity: (id: string) => request<AdActivity[]>('GET', `/organizer/ads/campaigns/${id}/activity`),
+        setExperiment: (id: string, b: { variantA: string; variantB: string; primaryMetric: string; allocationBps: number; start: string; end: string }) => request<AdCampaign>('PUT', `/organizer/ads/campaigns/${id}/experiment`, b),
+        endExperiment: (id: string) => request<AdCampaign>('DELETE', `/organizer/ads/campaigns/${id}/experiment`),
+        suggestions: (id: string) => request<{ enabled: boolean; reason?: string; items: AdSuggestion[] }>('GET', `/organizer/ads/campaigns/${id}/suggestions`),
+        applySuggestion: (id: string, sid: string, consent?: boolean) => request<{ ok: boolean }>('POST', `/organizer/ads/campaigns/${id}/suggestions/${encodeURIComponent(sid)}/apply`, { consent }),
+        dismissSuggestion: (id: string, sid: string) => request<{ ok: boolean }>('POST', `/organizer/ads/campaigns/${id}/suggestions/${encodeURIComponent(sid)}/dismiss`),
+        setAutoRule: (id: string, rule: { allowMetaReallocationBps: number } | null) => request<AdCampaign>('PUT', `/organizer/ads/campaigns/${id}/auto-rule`, rule),
+      },
       updateProfile: (b: OrganizerProfileInput) => request<User>('PUT', '/organizer/profile', b),
       verification: () => request<OrganizerVerificationView>('GET', '/organizer/verification'),
       saveVerificationDraft: (b: { business?: Record<string, unknown>; contact?: Record<string, unknown>; documents?: Record<string, unknown> }) =>

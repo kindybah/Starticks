@@ -159,6 +159,7 @@ export function registerAds(app: Hono<Env>, d: AdRouteDeps) {
   const providerCheck = async (camp: AdCampaign) => {
     const meta = camp.channels.filter((x) => x.enabled && isMetaChannel(x.channel));
     if (!meta.length) return { ok: true, issues: [] as string[] };
+    if (!ads.socialAvailable()) return { ok: false, issues: ['Facebook and Instagram ads are coming soon. Turn them off to continue with Starticks placements.'] };
     const controls = await ads.controls();
     const issues: string[] = [];
     for (const m of meta) if (controls.killed[m.channel]) issues.push(`${label(m.channel)} ads are temporarily unavailable. Turn ${label(m.channel)} off to continue.`);
@@ -172,7 +173,7 @@ export function registerAds(app: Hono<Env>, d: AdRouteDeps) {
   app.get('/organizer/ads/packages', async (c) => {
     enabled();
     requireOrganizer(c);
-    return c.json({ packages: await ads.latestPackages(), aspectRatios: ASPECT_RATIOS, placements: (await ads.placements()).filter((p) => p.enabled).map((p) => p.placement), controls: (await ads.controls()).killed });
+    return c.json({ packages: await ads.latestPackages(), aspectRatios: ASPECT_RATIOS, placements: (await ads.placements()).filter((p) => p.enabled).map((p) => p.placement), controls: (await ads.controls()).killed, socialAvailable: ads.socialAvailable(), mode: { payments: ads.d.payments?.mode ?? 'off', meta: ads.d.flags.metaLive ? 'live' : ads.d.flags.metaFixture ? 'test' : 'off' } });
   });
 
   app.post('/organizer/ads/validate', async (c) => {

@@ -7,6 +7,8 @@ import { Tokens } from './auth';
 import { S3Media } from './media';
 import { seedDemo } from './seed';
 import { ApiGatewaySender, handleSocket } from './realtime';
+import { HttpGraphTransport } from './ads/meta';
+import { createHmac } from 'node:crypto';
 import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda';
 import { DynamoStore } from './store/dynamo';
 
@@ -28,7 +30,7 @@ const demoPassword = process.env.DEMO_SECRET_ARN ? () => secret(process.env.DEMO
 
 // Built lazily on the first API request and reused across invocations. Lazy on purpose: the seed
 // handler shares this bundle and must not need the JWT secret (it has no permission to read it).
-let ready: Promise<ReturnType<typeof handle>> | undefined;
+let ready: Promise<{ handler: ReturnType<typeof handle>; app: ReturnType<typeof createApp> }> | undefined;
 /** Stripe is on only when a real key is stored: sk_/rk_ test keys = test mode (sandbox), live keys = live. Restricted keys need the permissions listed in docs/PAYMENTS.md. */
 async function stripe() {
   if (!process.env.STRIPE_SECRET_ID || !process.env.STRIPE_WEBHOOK_SECRET_ID) return undefined;
@@ -38,11 +40,37 @@ async function stripe() {
   return new StripePayments(async () => key, webhook, /_live_/.test(key.slice(0, 8)) ? 'live' : 'test');
 }
 
+const flag = (name: string, def = false) => (process.env[name] ? process.env[name] === 'on' : def);
+
 const build = async () => {
+  const jwt = await secret(env('JWT_SECRET_ARN'));
+  const metaLive = flag('ADS_META_LIVE');
+  const metaToken = process.env.META_TOKEN_SECRET_ID ? once(() => secret(process.env.META_TOKEN_SECRET_ID!)) : undefined;
   const app = createApp({
+    ads: {
+      flags: {
+        enabled: flag('ADS_ENABLED', true),
+        liveCharges: flag('ADS_LIVE_CHARGES'),
+        metaLive,
+        pixel: flag('ADS_META_PIXEL'),
+        metaSplitTests: flag('ADS_META_SPLIT_TESTS'),
+        metaFixture: false, // production never fakes Meta
+      },
+      // Signing key for ad tokens and tracked links, derived from the session secret (never stored separately).
+      secret: createHmac('sha256', jwt).update('starticks-ads-v1').digest('hex'),
+      meta: {
+        apiVersion: process.env.META_API_VERSION || 'v27.0',
+        adAccountId: process.env.META_AD_ACCOUNT_ID ?? '',
+        pageId: process.env.META_PAGE_ID ?? '',
+        instagramUserId: process.env.META_IG_USER_ID || undefined,
+        pixelId: process.env.META_PIXEL_ID || undefined,
+      },
+      graph: metaLive && metaToken ? new HttpGraphTransport({ version: process.env.META_API_VERSION || 'v27.0', token: metaToken }) : undefined,
+      settlementDays: Number(process.env.ADS_SETTLEMENT_DAYS ?? 3),
+    },
     payments: await stripe(),
     store: new DynamoStore(env('TABLE_NAME')),
-    tokens: new Tokens(await secret(env('JWT_SECRET_ARN'))),
+    tokens: new Tokens(jwt),
     media: new S3Media(env('MEDIA_BUCKET'), process.env.MEDIA_BASE_URL ?? '', process.env.DOCS_BUCKET),
     // Realtime support chat + notifications over the API Gateway WebSocket API (same Region).
     realtimeSender: process.env.REALTIME_ENDPOINT ? new ApiGatewaySender(process.env.REALTIME_ENDPOINT) : undefined,
@@ -54,7 +82,7 @@ const build = async () => {
     emailVerification: process.env.EMAIL_VERIFICATION === 'on',
     emailContext: { site: process.env.PUBLIC_SITE_URL || 'https://starticks.com', api: `${process.env.PUBLIC_SITE_URL || 'https://starticks.com'}/api` },
   });
-  return handle(app);
+  return { handler: handle(app), app };
 };
 
 export const handler = async (event: LambdaEvent, context: LambdaContext) => {
@@ -62,7 +90,18 @@ export const handler = async (event: LambdaEvent, context: LambdaContext) => {
     ready = undefined; // let the next request retry instead of caching a failed cold start
     throw err;
   });
-  return (await ready)(event, context);
+  return (await ready).handler(event, context);
+};
+
+/** Ads worker (EventBridge, every minute): time-based transitions + due jobs (Meta sync, spend posting, settlement). */
+export const workerHandler = async () => {
+  ready ??= build().catch((err) => {
+    ready = undefined;
+    throw err;
+  });
+  const r = await (await ready).app.ads.tick();
+  if (r.ran) console.log('ads worker', JSON.stringify(r));
+  return r;
 };
 
 /** Invoked once per deploy by a CDK Trigger. Idempotent: does nothing if demo data already exists. */

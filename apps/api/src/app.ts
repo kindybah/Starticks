@@ -1295,7 +1295,8 @@ export function createApp({
     app.post('/dev-checkout/:sid/pay', async (c) => {
       const sess = fake.sessions.get(c.req.param('sid'));
       if (!sess) return c.text('Unknown checkout session', 404);
-      await confirmPaid(sess.orderId, `pi_dev_${c.req.param('sid')}`);
+      if (sess.orderId.startsWith('adpay_')) await adsEngine.handleStripe('checkout.session.completed', { metadata: { orderId: sess.orderId }, payment_status: 'paid', payment_intent: `pi_dev_${c.req.param('sid')}` });
+      else await confirmPaid(sess.orderId, `pi_dev_${c.req.param('sid')}`);
       return c.redirect(sess.successUrl, 303);
     });
   }

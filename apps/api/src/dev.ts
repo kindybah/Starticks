@@ -45,6 +45,9 @@ const app = createApp({
   emailContext: { site: `http://localhost:${port}`, api: `http://localhost:${port}/api` },
 });
 
+// Local stand-in for the scheduled ads worker (production: EventBridge every minute).
+setInterval(() => void app.ads.tick().catch((e) => console.error('ads worker', e)), 15_000);
+
 serve({ fetch: app.fetch, port }, () => {
   console.log(`Starticks API (in-memory, demo data) → http://localhost:${port}/api/health · realtime ws://localhost:${wsPort}`);
   for (const [role, a] of Object.entries(DEMO_ACCOUNTS)) console.log(`  ${role.padEnd(9)} ${a.email} / ${DEV_DEMO_PASSWORD}`);
