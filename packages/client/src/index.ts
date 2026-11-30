@@ -288,6 +288,12 @@ export function createClient(opts: {
       request<AuthResult>('POST', '/auth/signup', b),
     login: (b: { email: string; password: string }) => request<AuthResult>('POST', '/auth/login', b),
     me: () => request<User>('GET', '/me'),
+    /** Saves the colour theme to the account (follows the user across devices). */
+    setPreferences: (b: { theme: import('@starticks/shared').ThemeId }) => request<User>('PUT', '/me/preferences', b),
+    /** Guest checkout: no account. The response carries `guestToken` (keep it to view the order). */
+    createGuestOrder: (b: OrderInput & { successUrl?: string; cancelUrl?: string }) => request<OrderWithEvent & { guestToken: string }>('POST', '/orders/guest', b),
+    guestOrder: (id: string, token: string) => request<OrderWithEvent>('GET', `/guest/orders/${id}${qs({ token })}`),
+    cancelGuestOrder: (id: string, token: string) => request<{ status: string }>('POST', `/guest/orders/${id}/cancel${qs({ token })}`),
     /** Confirms the 6-digit code emailed at sign-up; returns the updated user. */
     verifyEmail: (code: string) => request<User>('POST', '/auth/verify-email', { code }),
     resendCode: () => request<{ sent: boolean }>('POST', '/auth/resend-code'),

@@ -66,6 +66,7 @@ import {
   type OrgPermission,
   type OrgRole,
   type PrintBatch,
+  PreferencesInput,
   MAX_DOC_BYTES,
 } from '@starticks/shared';
 import { createHash, randomInt } from 'node:crypto';
@@ -111,6 +112,9 @@ import {
 
 export { ApiError } from './http';
 
+/** Guest buyers without an account share a stable id per email until they sign up (then their orders move over). */
+export const guestUserId = (email: string) => `guest_${createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 24)}`;
+
 /** Sales figures count confirmed orders only (old orders have no status nuance and are paid). */
 /** Online sales only: printed (physical) ticket batches reserve seats but aren't sales Starticks collected. */
 export const isPaid = (o: Order) => o.status === 'paid' && o.source !== 'print';
@@ -136,6 +140,7 @@ export function toUser(u: StoredUser): User {
     organizerVerification: u.organizerName ? (u.isDemo ? 'approved' : (u.organizerVerification ?? 'unverified')) : undefined,
     organizerProfile: u.organizerName ? (u.organizerProfile ?? {}) : undefined,
     adminPermissions: u.role === 'admin' ? (u.adminPermissions ?? ['finance', 'moderation', 'ops']) : undefined,
+    theme: u.theme,
     createdAt: u.createdAt,
   };
 }
@@ -427,6 +432,11 @@ export function createApp({
   };
   let adsServer: import('./ads/serving').AdServer;
 
+  /** Moves orders placed as a guest with this (now verified) email into the account. */
+  const claimGuestOrders = async (u: StoredUser) => {
+    for (const o of await store.listUserOrders(guestUserId(u.email))) await store.updateOrder({ ...o, userId: u.id });
+  };
+
   // ---------- Email verification (6-digit code) ----------
   interface OtpState { hash: string; expiresAt: number; attempts: number; sentAt: number; day: string; sentToday: number }
   const OTP_TTL = 10 * 60_000;
@@ -483,7 +493,10 @@ export function createApp({
       throw e;
     }
     if (emailVerification) await issueCode(user, { enforceLimits: false });
-    else await sendEmail(user.email, welcomeEmail(emailContext, user.name));
+    else {
+      await claimGuestOrders(user);
+      await sendEmail(user.email, welcomeEmail(emailContext, user.name));
+    }
     return c.json({ token: await tokens.sign(user.id, user.tokenVersion ?? 0), user: toUser(user) }, 201);
   });
 
@@ -500,6 +513,7 @@ export function createApp({
     }
     await store.updateUser(u.id, { emailVerified: true });
     await store.deleteMeta(otpKey(u.id));
+    await claimGuestOrders(u);
     await notify(u.id, 'account_verified', 'Email confirmed', 'Your account is ready. Find your next night out.', '/search');
     await sendEmail(u.email, welcomeEmail(emailContext, u.name));
     return c.json(toUser({ ...u, emailVerified: true }));
@@ -545,6 +559,14 @@ export function createApp({
   });
 
   app.get('/me', (c) => c.json(toUser(requireUser(c))));
+
+  /** Personal preferences (theme) — shared by the customer site, organizer app and mobile app. */
+  app.put('/me/preferences', async (c) => {
+    const u = requireUser(c);
+    const { theme } = parse(PreferencesInput, await body(c));
+    await store.updateUser(u.id, { theme });
+    return c.json(toUser({ ...u, theme }));
+  });
 
   /**
    * Account deletion (required by the App Store and Google Play). Removes the profile, likes and templates and
@@ -633,7 +655,8 @@ export function createApp({
       const e = cache.get(o.eventId);
       if (!e) continue;
       const { id, title, startsAt, endsAt, timezone, coverUrl, format, venue, onlineUrl, organizerName } = e;
-      out.push({ ...o, event: { id, title, startsAt, endsAt, timezone, coverUrl, format, venue, onlineUrl, organizerName } });
+      const { guestTokenHash: _gth, ...pub } = o; // never sent to clients
+      out.push({ ...pub, event: { id, title, startsAt, endsAt, timezone, coverUrl, format, venue, onlineUrl, organizerName } });
     }
     return out;
   };
@@ -707,10 +730,13 @@ export function createApp({
     return c.json({ ...pub, payments: payments ? payments.mode : 'off' });
   });
 
-  app.post('/orders', async (c) => {
-    const u = requireUser(c);
-    requireVerified(u);
-    const input = parse(OrderInput.extend({ successUrl: z.string().url().max(500).optional(), cancelUrl: z.string().url().max(500).optional() }), await body(c));
+  const OrderBody = OrderInput.extend({ successUrl: z.string().url().max(500).optional(), cancelUrl: z.string().url().max(500).optional() });
+  /**
+   * Places an order for a signed-in buyer or a guest. Guests get a one-time access token (only its hash is stored)
+   * for the confirmation page; their tickets are also emailed.
+   */
+  const placeOrder = async (c: Context<Env>, buyerId: string, input: z.infer<typeof OrderBody>, guest = false) => {
+    const guestToken = guest ? randomBytes(24).toString('hex') : undefined;
     const qty = new Map<string, number>();
     for (const i of input.items) qty.set(i.tierId, (qty.get(i.tierId) ?? 0) + i.quantity);
     const totalQty = [...qty.values()].reduce((a, b) => a + b, 0);
@@ -739,7 +765,9 @@ export function createApp({
       const order: Order = {
         id: orderId,
         eventId: e.id,
-        userId: u.id,
+        userId: buyerId,
+        guest: guest || undefined,
+        guestTokenHash: guestToken ? createHash('sha256').update(guestToken).digest('hex') : undefined,
         buyerName: input.buyer.name,
         buyerEmail: input.buyer.email,
         currency: e.currency,
@@ -768,12 +796,12 @@ export function createApp({
 
       if (!paid) {
         const n = order.tickets.length;
-        await notify(u.id, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
+        await notify(buyerId, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
         await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${input.buyer.name} registered ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
         await sendEmail(input.buyer.email, orderConfirmationEmail(emailContext, order, e));
         await adsOnPaid(order, { ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(), userAgent: c.req.header('user-agent'), fbc: input.fbc, fbp: input.fbp });
         const [full] = await withEvent([order]);
-        return c.json(full, 201);
+        return c.json(guestToken ? { ...full, guestToken } : full, 201);
       }
 
       // Stripe Checkout: one line per ticket type, then fees and tax as their own lines so the receipt is clear.
@@ -790,14 +818,14 @@ export function createApp({
           lines,
           customerEmail: input.buyer.email,
           // Apps pass return URLs containing {ORDER_ID}; it's filled in here because the id doesn't exist until now.
-          successUrl: safeReturnUrl(input.successUrl, `${emailContext.site}/checkout/complete?order={ORDER_ID}`).replaceAll('{ORDER_ID}', orderId),
-          cancelUrl: safeReturnUrl(input.cancelUrl, `${emailContext.site}/checkout/cancelled?order={ORDER_ID}`).replaceAll('{ORDER_ID}', orderId),
+          successUrl: safeReturnUrl(input.successUrl, `${emailContext.site}/checkout/complete?order={ORDER_ID}`).replaceAll('{ORDER_ID}', orderId).replaceAll('{GUEST_TOKEN}', guestToken ?? ''),
+          cancelUrl: safeReturnUrl(input.cancelUrl, `${emailContext.site}/checkout/cancelled?order={ORDER_ID}`).replaceAll('{ORDER_ID}', orderId).replaceAll('{GUEST_TOKEN}', guestToken ?? ''),
           expiresAt: new Date(Date.parse(order.expiresAt!)),
         });
         const pending: Order = { ...order, stripeSessionId: session.id, checkoutUrl: session.url };
         await store.updateOrder(pending);
         const [full] = await withEvent([pending]);
-        return c.json(full, 201);
+        return c.json(guestToken ? { ...full, guestToken } : full, 201);
       } catch (err) {
         await store.releaseInventory(e.id, reservationsOf(order));
         await store.updateOrder({ ...order, status: 'expired' });
@@ -805,6 +833,41 @@ export function createApp({
         throw new ApiError(400, 'We couldn’t start the payment. Please try again.');
       }
     }
+  };
+
+  app.post('/orders', async (c) => {
+    const u = requireUser(c);
+    requireVerified(u);
+    return placeOrder(c, u.id, parse(OrderBody, await body(c)));
+  });
+
+  /** Guest checkout: no account needed. Orders attach to an existing account with that email, or wait for one. */
+  app.post('/orders/guest', async (c) => {
+    const input = parse(OrderBody, await body(c));
+    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    if (!(await store.ads.bump(`guestorder:${ip}:${now().toISOString().slice(0, 13)}`, 20, 7200)))
+      throw new ApiError(429, 'Too many orders from this network. Try again in an hour, or sign in.');
+    const existing = await store.getUserByEmail(input.buyer.email);
+    const buyerId = existing && !existing.suspended ? existing.id : guestUserId(input.buyer.email);
+    return placeOrder(c, buyerId, input, true);
+  });
+
+  const guestOrder = async (c: Context<Env>) => {
+    const o = await store.getOrder(c.req.param('id')!);
+    const token = c.req.query('token') ?? '';
+    const ok = o?.guestTokenHash && token.length >= 20 && createHash('sha256').update(token).digest('hex') === o.guestTokenHash;
+    if (!o || !ok) throw new ApiError(404, 'Order not found');
+    return o;
+  };
+  /** Guest confirmation page polls this until payment is confirmed. */
+  app.get('/guest/orders/:id', async (c) => {
+    const [full] = await withEvent([await expireIfStale(await guestOrder(c))]);
+    if (!full) throw new ApiError(404, 'Order not found');
+    return c.json(full);
+  });
+  app.post('/guest/orders/:id/cancel', async (c) => {
+    const r = await expireOrder(await guestOrder(c));
+    return c.json({ status: r.status });
   });
 
   app.get('/me/orders', async (c) => {
@@ -1048,13 +1111,42 @@ export function createApp({
     return c.json(stats);
   });
 
+  /**
+   * A clearer reason for a failed scan: the code belongs to a checkout that was never paid, to another organizer
+   * account's event, or doesn't exist at all.
+   */
+  const explainMissingTicket = async (code: string, orgId: string, otherEvent: StoredEvent | null) => {
+    if (otherEvent && otherEvent.organizerId !== orgId)
+      return new ApiError(404, 'This ticket is for an event on a different organizer account. Check you’re signed in to the right account.', { code: 'other_organizer' });
+    for (const ev of await store.listOrganizerEvents(orgId)) {
+      const o = (await store.listEventOrders(ev.id)).find((x) => x.tickets.some((tk) => tk.code === code));
+      if (!o) continue;
+      if (o.status === 'pending') return new ApiError(404, `Not paid yet: this checkout for ${ev.title} hasn’t been completed, so the ticket isn’t valid.`, { code: 'unpaid' });
+      if (o.status === 'expired') return new ApiError(404, `Not valid: this checkout for ${ev.title} was never paid and the seats were released.`, { code: 'unpaid' });
+      if (o.status === 'refunded') return new ApiError(404, `Refunded: this ticket for ${ev.title} was refunded and is no longer valid.`, { code: 'refunded' });
+      return new ApiError(404, `Voided: this ticket for ${ev.title} was cancelled.`, { code: 'voided' });
+    }
+    return new ApiError(404, 'No ticket with that code. Check the code, or that the ticket is for one of your events.', { code: 'not_found' });
+  };
+
+  /** Releases seats held by checkouts that were never paid (the worker runs this; reads also expire lazily). */
+  const sweepExpiredHolds = async () => {
+    let released = 0;
+    for (const o of await store.listAllOrders()) {
+      if (o.status !== 'pending' || !o.expiresAt || Date.parse(o.expiresAt) >= now().getTime()) continue;
+      const r = await expireOrder(o).catch((err) => (console.error('hold sweep failed', o.id, err), o));
+      if (r.status === 'expired') released++;
+    }
+    return { released };
+  };
+
   app.post('/organizer/checkin', async (c) => {
     const u = requireOrganizer(c);
     const input = parse(CheckInInput, await body(c));
     const code = input.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const t = await store.getTicket(code);
     const e = t ? await store.getEvent(t.eventId) : null;
-    if (!t || !e || e.organizerId !== u.id) throw new ApiError(404, 'No ticket with that code');
+    if (!t || !e || e.organizerId !== u.id) throw await explainMissingTicket(code, u.id, t ? e : null);
     const scope = orgCtx(c)?.eventIds;
     if (scope && !scope.includes(e.id)) throw new ApiError(403, 'This ticket is for an event you’re not scanning', { event: 'other_event' });
     if (input.eventId && input.eventId !== e.id) throw new ApiError(400, `This ticket is for "${e.title}"`, { event: 'other_event' });
@@ -1761,5 +1853,5 @@ export function createApp({
     });
   }
 
-  return Object.assign(app, { ads: adsEngine });
+  return Object.assign(app, { ads: adsEngine, sweepExpiredHolds });
 }

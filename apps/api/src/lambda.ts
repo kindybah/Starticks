@@ -99,9 +99,12 @@ export const workerHandler = async () => {
     ready = undefined;
     throw err;
   });
-  const r = await (await ready).app.ads.tick();
-  if (r.ran) console.log('ads worker', JSON.stringify(r));
-  return r;
+  const { app } = await ready;
+  const r = await app.ads.tick();
+  // Every 5 minutes: release seats held by checkouts that were never paid.
+  const holds = new Date().getUTCMinutes() % 5 === 0 ? await app.sweepExpiredHolds() : { released: 0 };
+  if (r.ran || holds.released) console.log('worker', JSON.stringify({ ...r, ...holds }));
+  return { ...r, ...holds };
 };
 
 /** Invoked once per deploy by a CDK Trigger. Idempotent: does nothing if demo data already exists. */

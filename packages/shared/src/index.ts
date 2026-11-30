@@ -9,3 +9,4 @@ export * from './community';
 export * from './support';
 export * from './ads';
 export * from './team';
+export * from './themes';

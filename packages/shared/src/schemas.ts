@@ -39,6 +39,8 @@ export interface User extends UserProfile {
   /** Organizers only. Events can be published only when 'approved'. */
   organizerVerification?: VerificationStatus;
   organizerProfile?: OrganizerProfile;
+  /** Colour theme chosen in Settings → Appearance (absent = auto). */
+  theme?: import('./themes').ThemeId;
   /** Admins only: finance / moderation / ops (absent = all, for existing admins). */
   adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   createdAt: string;
@@ -209,6 +211,10 @@ export interface Order {
   /** 'print' = physical tickets issued by the organizer (no online payment; $0 order, inventory reserved). */
   source?: 'online' | 'print';
   print?: { label: string; note?: string; templateId?: string; createdBy: string; voided?: number };
+  /** Placed via guest checkout (no account at the time). */
+  guest?: boolean;
+  /** Server-only: hash of the guest's order access token. */
+  guestTokenHash?: string;
   createdAt: string;
 }
 
