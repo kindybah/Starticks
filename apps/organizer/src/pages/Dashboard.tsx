@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Alert, Icon, Progress, Skeleton, buttonClass, useAsync } from '@starticks/ui';
-import { formatCardDate, formatMoney } from '@starticks/shared';
+import { ORG_ROLES, formatCardDate, formatMoney } from '@starticks/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useOrg } from '../org';
 import { Section, usePageHeader } from '../components/Shell';
 import { Kpi, StatusBadge, Thumb } from '../components/bits';
 import { SalesChart } from '../components/SalesChart';
@@ -10,6 +11,7 @@ import { useVerificationStatus } from '../components/verification';
 import { Stars } from './Reviews';
 import { DAY_MS, num, usd, ymd } from '../marketing-shared';
 
+const ROLE_LABEL = Object.fromEntries(ORG_ROLES.map((r) => [r.id, r.label])) as Record<string, string>;
 const money = (c: number, cur: string) => (c === 0 ? formatMoney(0, cur).replace('Free', '$0') : formatMoney(c, cur));
 
 function greeting() {
@@ -20,6 +22,9 @@ function greeting() {
 export function Dashboard() {
   usePageHeader({ title: 'Home' });
   const { user } = useAuth();
+  const { current, can } = useOrg();
+  const owner = current?.role === 'owner';
+  const write = can('events.write');
   const stats = useAsync(() => api.organizer.stats(), []);
   const events = useAsync(() => api.organizer.events(), []);
   const s = stats.data;
@@ -36,7 +41,10 @@ export function Dashboard() {
         <h2 className="greeting">
           {greeting()}, {user!.name.split(' ')[0]}
         </h2>
-        <p className="muted">Here’s how {user!.organizerName} is doing.</p>
+        <p className="muted">
+          Here’s how {current?.orgName ?? user!.organizerName} is doing.
+          {!owner && current && <> You’re signed in as <strong>{ROLE_LABEL[current.role]}</strong>.</>}
+        </p>
       </div>
 
       {(stats.error || events.error) && (
@@ -45,9 +53,10 @@ export function Dashboard() {
         </Alert>
       )}
 
-      <VerificationCard />
+      {/* Verification belongs to the owner's own login; team members don't act on it. */}
+      {owner && <VerificationCard />}
 
-      {noEvents && <Onboarding />}
+      {noEvents && write && <Onboarding />}
 
       <div className="kpis">
         {s ? (
@@ -68,9 +77,9 @@ export function Dashboard() {
         )}
       </div>
 
-      <CommunityStrip />
+      {can('settings') && current && <CommunityStrip orgId={current.orgId} />}
 
-      <MarketingCard />
+      {can('marketing') && <MarketingCard />}
 
       <div className="dash-grid">
         <Section title="Sales">
@@ -83,7 +92,7 @@ export function Dashboard() {
           ) : upcoming.length === 0 ? (
             <div className="empty" style={{ padding: '32px 0' }}>
               <p className="muted">No upcoming events.</p>
-              <Link to="/events/new" className={buttonClass('secondary', 'sm')}>Create an event</Link>
+              {write && <Link to="/events/new" className={buttonClass('secondary', 'sm')}>Create an event</Link>}
             </div>
           ) : (
             <ul className="uplist">
@@ -92,7 +101,7 @@ export function Dashboard() {
                 const cap = e.tiers.reduce((a, t) => a + t.capacity, 0);
                 return (
                   <li key={e.id}>
-                    <Link to={`/events/${e.id}/edit`} className="uplist__row">
+                    <Link to={write ? `/events/${e.id}/edit` : can('orders') ? `/events/${e.id}/attendees` : '/events'} className="uplist__row">
                       <Thumb event={e} size={48} />
                       <span className="uplist__main">
                         <span className="uplist__date">{formatCardDate(e.startsAt, e.timezone)}</span>
@@ -201,10 +210,9 @@ function VerificationCard() {
   );
 }
 
-function CommunityStrip() {
-  const { user } = useAuth();
+function CommunityStrip({ orgId }: { orgId: string }) {
   const ratings = useAsync(() => api.organizer.ratings(), []);
-  const page = useAsync(() => api.organizerPage(user!.id), [user!.id]);
+  const page = useAsync(() => api.organizerPage(orgId), [orgId]);
   const r = ratings.data?.summary;
   const unreplied = (ratings.data?.items ?? []).filter((x) => !x.reply && !x.hidden).length;
   if (ratings.error && page.error) return null;

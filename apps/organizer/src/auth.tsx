@@ -41,6 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const logout = useCallback(() => {
     api.setToken(null);
+    // Don't carry the organization choice over to whoever signs in next on this browser.
+    api.setOrg(null);
     setUser(null);
   }, []);
   const refresh = useCallback(async () => {

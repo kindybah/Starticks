@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
-import { api, restoreToken, setUnauthorizedHandler } from './api';
+import { api, restoreToken, saveOrg, setUnauthorizedHandler } from './api';
 
 interface AuthState {
   user: User | null;
@@ -32,7 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler(() => {
+      void saveOrg(null);
+      setUser(null);
+    });
     (async () => {
       await restoreToken();
       await refresh();
@@ -64,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       logout: () => {
         api.setToken(null);
+        // The next person to sign in on this device must not act for this user's organizer account.
+        void saveOrg(null);
         setUser(null);
       },
     }),

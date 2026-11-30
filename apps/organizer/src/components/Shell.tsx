@@ -1,26 +1,29 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import type { OrgPermission } from '@starticks/shared';
 import { Button, Icon, Logo, buttonClass, type IconName } from '@starticks/ui';
-import { useAuth } from '../auth';
 import { CUSTOMER_URL } from '../api';
+import { isDoorStaff, useOrg } from '../org';
 import { useSupport } from '../support';
 import { OrgBell, OrgVerifyBanner } from './OrgNotifications';
-import { STATUS_META, StatusDot, VerifiedSeal, useVerificationStatus } from './verification';
-import { UserAvatar } from './bits';
+import { OrgSwitcher } from './OrgSwitcher';
+import { STATUS_META, StatusDot, useVerificationStatus } from './verification';
 
-const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: '/', label: 'Home', icon: 'home', end: true },
-  { to: '/events', label: 'Events', icon: 'calendar' },
-  { to: '/orders', label: 'Orders', icon: 'list' },
-  { to: '/payouts', label: 'Payouts', icon: 'dollar' },
-  { to: '/check-in', label: 'Check-in', icon: 'qr' },
-  { to: '/studio', label: 'Print studio', icon: 'ticket' },
+type NavItem = { to: string; label: string; icon: IconName; end?: boolean; perm?: OrgPermission[] };
+const NAV: NavItem[] = [
+  { to: '/', label: 'Home', icon: 'home', end: true, perm: ['events.read', 'orders', 'finance'] },
+  { to: '/events', label: 'Events', icon: 'calendar', perm: ['events.read', 'events.write'] },
+  { to: '/orders', label: 'Orders', icon: 'list', perm: ['orders'] },
+  { to: '/payouts', label: 'Payouts', icon: 'dollar', perm: ['finance'] },
+  { to: '/check-in', label: 'Check-in', icon: 'qr', perm: ['checkin'] },
+  { to: '/studio', label: 'Print studio', icon: 'ticket', perm: ['print'] },
 ];
-const NAV_MARKETING: { to: string; label: string; icon: IconName }[] = [{ to: '/marketing/campaigns', label: 'Campaigns', icon: 'spark' }];
-const NAV_ACCOUNT: { to: string; label: string; icon: IconName }[] = [
-  { to: '/profile', label: 'Profile', icon: 'user' },
-  { to: '/reviews', label: 'Reviews', icon: 'star' },
-  { to: '/verification', label: 'Verification', icon: 'shield' },
+const NAV_MARKETING: NavItem[] = [{ to: '/marketing/campaigns', label: 'Campaigns', icon: 'spark', perm: ['marketing'] }];
+const NAV_ACCOUNT: NavItem[] = [
+  { to: '/team', label: 'Team', icon: 'users', perm: ['team'] },
+  { to: '/profile', label: 'Profile', icon: 'user', perm: ['settings'] },
+  { to: '/reviews', label: 'Reviews', icon: 'star', perm: ['settings'] },
+  { to: '/verification', label: 'Verification', icon: 'shield', perm: ['settings'] },
   { to: '/help', label: 'Help & support', icon: 'help' },
 ];
 
@@ -42,32 +45,53 @@ export function usePageHeader(h: Header) {
 }
 
 export function Shell() {
-  const { user, logout } = useAuth();
+  const { current } = useOrg();
+  if (isDoorStaff(current)) return <ScannerShell />;
+  return <FullShell />;
+}
+
+/** Door staff: no sidebar, just the scanner (and the organization/account menu). */
+function ScannerShell() {
+  const [header, setHeader] = useState<Header>({ title: '' });
+  return (
+    <HeaderCtx.Provider value={setHeader}>
+      <div className="scanshell">
+        <header className="scanshell__top">
+          <Link to="/check-in" aria-label="Check-in" className="scanshell__brand">
+            <Logo product="Check-in" size={26} onDark />
+          </Link>
+          <span className="spacer" />
+          <OrgBell />
+          <OrgSwitcher placement="down" compact />
+        </header>
+        <main className="scanshell__main">
+          {header.back && (
+            <Link to={header.back.to} className="topbar__back">
+              <Icon name="arrowLeft" size={16} /> {header.back.label}
+            </Link>
+          )}
+          <h1 className="sr-only">{header.title}</h1>
+          <Outlet />
+        </main>
+      </div>
+    </HeaderCtx.Provider>
+  );
+}
+
+function FullShell() {
+  const { current, can } = useOrg();
   const [header, setHeader] = useState<Header>({ title: '' });
   const [drawer, setDrawer] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [, rerender] = useState(0);
   const loc = useLocation();
   const vstatus = useVerificationStatus();
   const { unread } = useSupport();
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Close the account menu on outside click or Escape.
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', key);
-    };
-  }, [menu]);
+  const owner = current?.role === 'owner';
+  const allowed = (n: NavItem) => !n.perm || can(...n.perm);
+  const marketing = NAV_MARKETING.filter(allowed);
 
   useEffect(() => {
     setDrawer(false);
-    setMenu(false);
   }, [loc.pathname]);
 
   return (
@@ -81,16 +105,18 @@ export function Shell() {
             <Button className="sidebar__close" variant="ghost" icon="x" aria-label="Close menu" onClick={() => setDrawer(false)} />
           </div>
           <nav className="sidebar__nav">
-            {NAV.map((n) => (
+            {NAV.filter(allowed).map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className="navlink">
                 <Icon name={n.icon} size={20} />
                 {n.label}
               </NavLink>
             ))}
-            <span className="sidebar__group" aria-hidden="true">
-              Marketing
-            </span>
-            {NAV_MARKETING.map((n) => (
+            {marketing.length > 0 && (
+              <span className="sidebar__group" aria-hidden="true">
+                Marketing
+              </span>
+            )}
+            {marketing.map((n) => (
               <NavLink key={n.to} to={n.to} className="navlink">
                 <Icon name={n.icon} size={20} />
                 {n.label}
@@ -99,9 +125,10 @@ export function Shell() {
             <span className="sidebar__group" aria-hidden="true">
               Account
             </span>
-            {NAV_ACCOUNT.map((n) => {
+            {NAV_ACCOUNT.filter(allowed).map((n) => {
               const help = n.to === '/help';
-              const verify = n.to === '/verification';
+              // Verification status belongs to the account owner's own login.
+              const verify = n.to === '/verification' && owner;
               return (
                 <NavLink
                   key={n.to}
@@ -129,32 +156,7 @@ export function Shell() {
               <Icon name="external" size={20} />
               View customer site
             </a>
-            <div className="usermenu" ref={menuRef}>
-              <button className="usermenu__btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu">
-                <UserAvatar name={user!.organizerName ?? user!.name} url={user!.organizerProfile?.logoUrl ?? user!.avatarUrl} size={36} />
-                <span className="usermenu__text">
-                  <span className="usermenu__name">
-                    <strong className="truncate">{user!.organizerName}</strong>
-                    {vstatus === 'approved' && <VerifiedSeal size={15} />}
-                  </span>
-                  {vstatus === 'approved' ? <span className="usermenu__verified text-xs">Verified organizer</span> : <span className="muted text-xs">{user!.email}</span>}
-                </span>
-                <Icon name="chevronDown" size={16} />
-              </button>
-              {menu && (
-                <div className="menu menu--up" role="menu">
-                  <Link role="menuitem" className="menu__item" to="/profile">
-                    <Icon name="user" size={18} /> Profile
-                  </Link>
-                  <Link role="menuitem" className="menu__item" to="/support">
-                    <Icon name="message" size={18} /> My support requests
-                  </Link>
-                  <button role="menuitem" className="menu__item" onClick={logout}>
-                    <Icon name="logout" size={18} /> Log out
-                  </button>
-                </div>
-              )}
-            </div>
+            <OrgSwitcher />
           </div>
         </aside>
         {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
@@ -181,14 +183,14 @@ export function Shell() {
             </div>
             <span className="spacer" />
             <OrgBell />
-            {!header.hideCreate && (
+            {!header.hideCreate && can('events.write') && (
               <Link to="/events/new" className={buttonClass('primary')}>
                 <Icon name="plus" size={18} />
                 <span className="hide-sm">Create event</span>
               </Link>
             )}
           </header>
-          <OrgVerifyBanner onDismiss={() => rerender((n) => n + 1)} />
+          {owner && <OrgVerifyBanner onDismiss={() => rerender((n) => n + 1)} />}
           <main className="content">
             <Outlet />
           </main>

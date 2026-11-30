@@ -6,15 +6,19 @@ import '@starticks/ui/styles.css';
 import './app.css';
 import './community.css';
 import './marketing.css';
+import './team.css';
 import { App } from './App';
 import { AuthProvider } from './auth';
+import { OrgProvider } from './org';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <OrgProvider>
+            <App />
+          </OrgProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

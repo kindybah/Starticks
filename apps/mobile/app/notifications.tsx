@@ -53,8 +53,10 @@ const idFrom = (seg: string) => seg.slice(seg.lastIndexOf('-') + 1);
 export function openNotificationLink(link: string | undefined, app?: string) {
   link = link ?? '';
   if (/^https?:\/\//.test(link)) return void WebBrowser.openBrowserAsync(link);
-  const [path = ''] = link.split(/[?#]/);
+  const [path = '', query = ''] = link.split(/[?#]/);
   const seg = path.split('/').filter(Boolean);
+  // Team invites (kind team_invite) link to /join?token=… on the organizer app: accept them in the app.
+  if (seg[0] === 'join') return router.push({ pathname: '/join', params: { token: decodeURIComponent(/(?:^|&)token=([^&]*)/.exec(query)?.[1] ?? '') } });
   // Support replies link to /support (or /support/:id) on every app.
   if (seg[0] === 'support') return router.push(seg[1] ? `/support/${seg[1]}` : '/support');
   if (seg[0] === 'help') return router.push(seg[1] ? `/help/${seg[1]}` : '/help');

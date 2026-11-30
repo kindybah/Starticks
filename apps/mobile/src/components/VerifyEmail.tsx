@@ -131,12 +131,13 @@ export function CodeInput({
 }) {
   const own = useRef<ComponentRef<typeof TextInput>>(null);
   const { width } = useWindowDimensions();
-  // Six boxes fit a 320pt-wide phone with gutters.
-  const box = Math.max(38, Math.min(52, Math.floor((Math.min(width, 520) - 32 - 40) / 6)));
+  // Six boxes fit the space they're given (inside cards too), else a 320pt-wide phone with gutters.
+  const [avail, setAvail] = useState(0);
+  const box = Math.max(34, Math.min(52, Math.floor(((avail || Math.min(width, 520) - 32) - 40) / 6)));
   const ref = input ?? own;
   const onChange = (t: string) => onChangeText(t.replace(/\D/g, '').slice(0, LEN));
   return (
-    <View>
+    <View onLayout={(e) => setAvail(Math.round(e.nativeEvent.layout.width))}>
       <Pressable onPress={() => ref.current?.focus()} accessibilityRole="none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
         {Array.from({ length: LEN }, (_, i) => {
           const filled = i < code.length;

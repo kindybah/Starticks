@@ -8,11 +8,24 @@ import { colors, space } from '../lib/theme';
 import { Button, Field, Notice, Text } from './ui';
 
 /** Login / sign-up form used by the Account tab, the login sheet and inline in checkout. */
-export function AuthForm({ onDone, compact, verifyInline }: { onDone?: () => void; compact?: boolean; verifyInline?: boolean }) {
+export function AuthForm({
+  onDone,
+  compact,
+  verifyInline,
+  initialEmail = '',
+  initialMode = 'login',
+}: {
+  onDone?: () => void;
+  compact?: boolean;
+  verifyInline?: boolean;
+  /** Prefills the email (e.g. the address a team invite was sent to). */
+  initialEmail?: string;
+  initialMode?: 'login' | 'signup';
+}) {
   const { login, signup } = useAuth();
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/lib/auth';
 import { LikesProvider } from '../src/lib/likes';
 import { NotificationsProvider } from '../src/lib/notifications';
+import { OrgProvider } from '../src/lib/org';
 import { RealtimeProvider } from '../src/lib/realtime';
 import { colors, fonts } from '../src/lib/theme';
 
@@ -63,6 +64,8 @@ function Root() {
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="organizer/index" options={{ title: 'Organizer tools' }} />
         <Stack.Screen name="organizer/scan/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="organizer/switch" options={{ presentation: 'modal', title: 'Organizer accounts' }} />
+        <Stack.Screen name="join" options={{ title: 'Join a team' }} />
         <Stack.Screen name="profile/edit" options={{ title: 'Edit profile' }} />
         <Stack.Screen name="o/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="following" options={{ title: 'Following' }} />
@@ -80,13 +83,15 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <LikesProvider>
-          <NotificationsProvider>
-            <RealtimeProvider>
-              <Root />
-            </RealtimeProvider>
-          </NotificationsProvider>
-        </LikesProvider>
+        <OrgProvider>
+          <LikesProvider>
+            <NotificationsProvider>
+              <RealtimeProvider>
+                <Root />
+              </RealtimeProvider>
+            </NotificationsProvider>
+          </LikesProvider>
+        </OrgProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

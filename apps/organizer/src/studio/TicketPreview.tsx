@@ -4,15 +4,18 @@ import type { PrintableTicket, TicketTemplate, TicketTemplateInput } from '@star
 import { MM_TO_PX, TicketFace } from '@starticks/ui/ticket';
 import { specFor } from './lib';
 
-export function TicketQr({ value }: { value: string }) {
+export function TicketQr({ value, fg = '#000000', bg = '#FFFFFF' }: { value: string; fg?: string; bg?: string }) {
   // Level M survives smudges and folds; the SVG scales crisply to any print size.
-  return <QRCodeSVG value={value} level="M" marginSize={0} style={{ width: '100%', height: '100%', display: 'block' }} />;
+  return <QRCodeSVG value={value} level="M" marginSize={0} fgColor={fg} bgColor={bg} title={`Ticket QR code ${value}`} style={{ width: '100%', height: '100%', display: 'block' }} />;
 }
+
+/** QR renderer for TicketFace: draws in the colours the design asks for (white frame or transparent). */
+export const qrFor = (value: string) => (c: { fg: string; bg: string }) => <TicketQr value={value} fg={c.fg} bg={c.bg} />;
 
 /** A ticket at true size (for printing). */
 export function PrintTicket({ template, ticket }: { template: TicketTemplate | TicketTemplateInput; ticket: PrintableTicket }) {
   const spec = specFor(template);
-  return <TicketFace template={template} ticket={ticket} qr={<TicketQr value={ticket.code} />} widthMm={spec.widthMm} heightMm={spec.heightMm} />;
+  return <TicketFace template={template} ticket={ticket} qr={qrFor(ticket.code)} widthMm={spec.widthMm} heightMm={spec.heightMm} />;
 }
 
 /** A ticket scaled to fit its container's width (capped at true size). */
@@ -46,7 +49,7 @@ export function TicketPreview({
     <div ref={ref} className="tprev">
       {scale > 0 && (
         <div className={shadow ? 'tprev__paper' : undefined} style={{ width: natural * scale }}>
-          <TicketFace template={template} ticket={ticket} qr={<TicketQr value={ticket.code} />} widthMm={spec.widthMm} heightMm={spec.heightMm} scale={scale} />
+          <TicketFace template={template} ticket={ticket} qr={qrFor(ticket.code)} widthMm={spec.widthMm} heightMm={spec.heightMm} scale={scale} />
         </div>
       )}
     </div>

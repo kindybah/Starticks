@@ -9,11 +9,13 @@ import { AuthForm } from '../../src/components/AuthForm';
 import { LogoMark } from '../../src/components/Logo';
 import { VerifyBanner } from '../../src/components/VerifyEmail';
 import { useNotifications } from '../../src/lib/notifications';
-import { Badge, Button, Divider, Ionicons, Text, type IconName } from '../../src/components/ui';
+import { Badge, Button, Divider, Ionicons, Notice, Text, type IconName } from '../../src/components/ui';
 import { FadeIn, PressableScale, useResponsive } from '../../src/lib/motion';
 import { useRealtime } from '../../src/lib/realtime';
 import { API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { useOrg } from '../../src/lib/org';
+import { OrgSwitcher } from '../../src/components/OrgSwitcher';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
 const SITE = API_URL.replace(/\/api$/, '');
@@ -135,6 +137,7 @@ export default function Account() {
   const { user, logout } = useAuth();
   const { unread } = useNotifications();
   const { supportUnread } = useRealtime();
+  const org = useOrg();
   const r = useResponsive();
 
   if (!user)
@@ -181,20 +184,41 @@ export default function Account() {
         <Row icon="heart-outline" label="Liked events" onPress={() => router.push('/likes')} />
       </View>
 
-      {user.organizerName ? (
+      {org.current || user.organizerName ? (
         <View style={{ marginTop: space(6) }}>
           <Text variant="eyebrow" color={colors.ink3}>
             Organizer
           </Text>
-          <Row icon="scan" label="Organizer tools" detail="Check-in" tint={colors.yellow} onPress={() => router.push('/organizer')} />
-          <Divider />
-          <Row icon="open-outline" label="Organizer dashboard" onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
+          {org.notice ? (
+            <View style={{ marginTop: space(3) }}>
+              <Notice tone="warning">{org.notice}</Notice>
+            </View>
+          ) : null}
+          {org.current && (org.orgs.length > 1 || org.current.role !== 'owner') ? (
+            <View style={{ marginTop: space(3) }}>
+              <OrgSwitcher />
+            </View>
+          ) : null}
+          {org.isDoorStaff ? (
+            <Row icon="scan" label="Scan tickets" detail="Door check-in" tint={colors.yellow} onPress={() => router.push('/organizer')} />
+          ) : (
+            <>
+              <Row icon="scan" label="Organizer tools" detail={org.can('checkin') ? 'Check-in' : undefined} tint={colors.yellow} onPress={() => router.push('/organizer')} />
+              <Divider />
+              <Row icon="open-outline" label="Organizer dashboard" onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
+            </>
+          )}
         </View>
       ) : (
         <View style={{ marginTop: space(6) }}>
           <Text variant="eyebrow" color={colors.ink3}>
             Host
           </Text>
+          {org.notice ? (
+            <View style={{ marginVertical: space(3) }}>
+              <Notice tone="warning">{org.notice}</Notice>
+            </View>
+          ) : null}
           <Row icon="megaphone-outline" label="Host your own event" tint={colors.yellow} onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
         </View>
       )}
