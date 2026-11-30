@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '@starticks/client';
 import {
@@ -19,6 +19,8 @@ import { AuthForm } from './AuthForm';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { isUnverified, resendCooldown } from '../lib';
 import { financeFrom, useSite } from '../site';
+import { guestOrderPath, guestReturnUrls, saveGuestOrder } from '../pages/GuestOrder';
+import '../guest.css';
 
 const HOLD_SECONDS = 10 * 60;
 const MAX_TOTAL = 10;
@@ -38,6 +40,10 @@ function useCountdown(active: boolean) {
 }
 
 type Step = 'tickets' | 'details' | 'done';
+/** Signed-out visitors choose between a guest checkout and signing in. */
+type GuestMode = 'choose' | 'guest' | 'auth';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function CheckoutModal({ event, open, onClose, onPurchased }: { event: PublicEvent; open: boolean; onClose: () => void; onPurchased?: () => void }) {
   const { user, verifyEmail, resendCode, logout, refresh } = useAuth();
@@ -51,6 +57,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const [error, setError] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
+  const [guestMode, setGuestMode] = useState<GuestMode>('choose');
+  const [confirmEmail, setConfirmEmail] = useState('');
+  const navigate = useNavigate();
 
   const site = useSite();
   const finance = financeFrom(site.data?.pricing);
@@ -74,6 +83,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       setError('');
       setIssues({});
       setOrder(null);
+      setGuestMode('choose');
       // Preselect one ticket when there's only a single tier: one less tap.
       const only = tiers.length === 1 ? tiers[0] : undefined;
       setQty(only && remaining(only) > 0 ? { [only.id]: 1 } : {});
@@ -89,6 +99,14 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     }
   }, [user]);
 
+  function guestIssues() {
+    const v: Record<string, string> = {};
+    if (name.trim().length < 2) v.name = 'Enter the attendee name';
+    if (!EMAIL_RE.test(email.trim())) v.email = 'Enter a valid email';
+    else if (confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase()) v.confirmEmail = 'The emails don’t match';
+    return v;
+  }
+
   async function place(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -96,6 +114,34 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     setIssues({});
     try {
       const origin = window.location.origin;
+      if (!user) {
+        const v = guestIssues();
+        if (Object.keys(v).length) {
+          setIssues(v);
+          setBusy(false);
+          return;
+        }
+        const o = await api.createGuestOrder({
+          eventId: event.id,
+          items: Object.entries(qty)
+            .filter(([, n]) => n > 0)
+            .map(([tierId, quantity]) => ({ tierId, quantity })),
+          buyer: { name: name.trim(), email: email.trim() },
+          attributionClickId: attributionFor(event.id),
+          ...marketingFields(),
+          // The API fills {ORDER_ID} and {GUEST_TOKEN}; the token is the guest's only key to the confirmation page.
+          ...guestReturnUrls(origin),
+        });
+        saveGuestOrder(o.id, o.guestToken);
+        if (o.status === 'pending' && o.checkoutUrl) {
+          window.location.assign(o.checkoutUrl);
+          return;
+        }
+        // Free order: confirmed already, show the tickets on the guest confirmation page.
+        onClose();
+        navigate(guestOrderPath(o.id, o.guestToken));
+        return;
+      }
       const o = await api.createOrder({
         eventId: event.id,
         items: Object.entries(qty)
@@ -144,16 +190,71 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     ) : (
       <span className="co-title">
         {step === 'details' && (
-          <button className="co-back" onClick={() => setStep('tickets')} aria-label="Back to tickets">
+          <button
+            className="co-back"
+            onClick={() => (!user && guestMode !== 'choose' ? setGuestMode('choose') : setStep('tickets'))}
+            aria-label={!user && guestMode !== 'choose' ? 'Back to checkout options' : 'Back to tickets'}
+          >
             <Icon name="arrowLeft" size={18} />
           </button>
         )}
         <span>
-          <span className="co-title__main">{step === 'tickets' ? (free ? 'Reserve a spot' : 'Select tickets') : 'Contact information'}</span>
+          <span className="co-title__main">
+            {step === 'tickets'
+              ? free
+                ? 'Reserve a spot'
+                : 'Select tickets'
+              : !user && guestMode === 'choose'
+                ? 'How would you like to check out?'
+                : !user && guestMode === 'auth'
+                  ? 'Sign in or create an account'
+                  : 'Contact information'}
+          </span>
           <span className="co-title__sub">{formatCardDate(event.startsAt, event.timezone)}</span>
         </span>
       </span>
     );
+
+  // Payment notes, terms and the submit button: shared by the signed-in and guest forms.
+  const payment = (
+    <>
+      {paymentsOff ? (
+        <Alert tone="warning">
+          <Icon name="shield" size={18} />
+          <span>
+            <strong>Card payments are temporarily unavailable.</strong> Free tickets can still be reserved. Please try again soon.
+          </span>
+        </Alert>
+      ) : (
+        total > 0 && (
+          <div className="co-secure">
+            <Icon name="shield" size={18} />
+            <span>
+              You’ll pay on Stripe’s secure checkout. Cards, Apple Pay and Google Pay accepted. Your seats are held while you pay.
+            </span>
+          </div>
+        )
+      )}
+      {total > 0 && paymentsMode === 'test' && (
+        <p className="co-testmode" role="note">
+          <strong>Test mode</strong> — use card <code>4242 4242 4242 4242</code>, any future date, any CVC. No real money moves.
+        </p>
+      )}
+      <p className="text-xs muted">
+        By placing this order you agree to the organizer’s refund policy and Starticks <Link to="/terms">terms</Link>.
+      </p>
+      <div className="co-actions">
+        <div className="co-actions__total">
+          <span className="text-xs muted">Total</span>
+          <strong>{total ? formatMoney(total, event.currency) : 'Free'}</strong>
+        </div>
+        <Button type="submit" size="lg" loading={busy} disabled={paymentsOff}>
+          {total ? 'Continue to secure payment' : 'Register'}
+          {total > 0 && !busy && <Icon name="arrowRight" size={18} />}
+        </Button>
+      </div>
+    </>
+  );
 
   const summary = (
     <aside className="co-summary">
@@ -274,11 +375,66 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
 
       {step === 'details' && (
         <div className="co-grid">
-          {!user ? (
+          {!user && guestMode === 'choose' ? (
+            <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
+              <div className="guest-choice" role="group" aria-label="Checkout options">
+                <button type="button" className="guest-choice__opt guest-choice__opt--primary" onClick={() => setGuestMode('guest')}>
+                  <span className="guest-choice__icon"><Icon name="ticket" size={22} /></span>
+                  <span className="guest-choice__text">
+                    <span className="guest-choice__title">Continue as guest</span>
+                    <span className="guest-choice__desc">No account needed. We’ll email your tickets.</span>
+                  </span>
+                  <Icon name="chevronRight" size={20} className="guest-choice__chev" />
+                </button>
+                <button type="button" className="guest-choice__opt" onClick={() => setGuestMode('auth')}>
+                  <span className="guest-choice__icon"><Icon name="user" size={22} /></span>
+                  <span className="guest-choice__text">
+                    <span className="guest-choice__title">Sign in / create account</span>
+                    <span className="guest-choice__desc">Keep all your tickets in one place and check out faster next time.</span>
+                  </span>
+                  <Icon name="chevronRight" size={20} className="guest-choice__chev" />
+                </button>
+              </div>
+            </div>
+          ) : !user && guestMode === 'auth' ? (
             <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
               <p className="text-sm muted">Log in or create an account to keep your tickets in one place.</p>
               <AuthForm onDone={() => {}} />
+              <p className="text-sm muted guest-switch">
+                Rather not sign in?{' '}
+                <button type="button" className="link-btn" onClick={() => setGuestMode('guest')}>
+                  Continue as guest
+                </button>
+              </p>
             </div>
+          ) : !user ? (
+            <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={place} noValidate>
+              <p className="text-sm muted guest-switch">
+                Checking out as a guest.{' '}
+                <button type="button" className="link-btn" onClick={() => setGuestMode('auth')}>
+                  Sign in instead
+                </button>
+              </p>
+              {error && <Alert tone="error">{error}</Alert>}
+              <div className="guest-fields">
+                <Field label="Attendee name" error={issues.name}>
+                  {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
+                </Field>
+                <Field label="Email" error={issues.email}>
+                  {(p) => <Input {...p} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
+                </Field>
+                <Field label="Confirm email" error={issues.confirmEmail}>
+                  {(p) => <Input {...p} type="email" inputMode="email" autoComplete="email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} />}
+                </Field>
+              </div>
+              <div className="guest-note">
+                <Icon name="mail" size={18} />
+                <span>
+                  Your tickets are emailed to this address. Create an account later with the same email and they’ll be added to it automatically.
+                </span>
+              </div>
+              {payment}
+            </form>
           ) : user.emailVerified === false ? (
             <VerifyEmailCard
               email={user.email}
@@ -306,41 +462,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                   {(p) => <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
                 </Field>
               </div>
-              {paymentsOff ? (
-                <Alert tone="warning">
-                  <Icon name="shield" size={18} />
-                  <span>
-                    <strong>Card payments are temporarily unavailable.</strong> Free tickets can still be reserved. Please try again soon.
-                  </span>
-                </Alert>
-              ) : (
-                total > 0 && (
-                  <div className="co-secure">
-                    <Icon name="shield" size={18} />
-                    <span>
-                      You’ll pay on Stripe’s secure checkout. Cards, Apple Pay and Google Pay accepted. Your seats are held while you pay.
-                    </span>
-                  </div>
-                )
-              )}
-              {total > 0 && paymentsMode === 'test' && (
-                <p className="co-testmode" role="note">
-                  <strong>Test mode</strong> — use card <code>4242 4242 4242 4242</code>, any future date, any CVC. No real money moves.
-                </p>
-              )}
-              <p className="text-xs muted">
-                By placing this order you agree to the organizer’s refund policy and Starticks <Link to="/terms">terms</Link>.
-              </p>
-              <div className="co-actions">
-                <div className="co-actions__total">
-                  <span className="text-xs muted">Total</span>
-                  <strong>{total ? formatMoney(total, event.currency) : 'Free'}</strong>
-                </div>
-                <Button type="submit" size="lg" loading={busy} disabled={paymentsOff}>
-                  {total ? 'Continue to secure payment' : 'Register'}
-                  {total > 0 && !busy && <Icon name="arrowRight" size={18} />}
-                </Button>
-              </div>
+              {payment}
             </form>
           )}
           {summary}

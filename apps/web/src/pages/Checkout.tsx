@@ -8,6 +8,7 @@ import { api } from '../api';
 import { downloadIcs, shortLocation } from '../lib';
 import { RequireAuth } from './Misc';
 import { TicketQrList } from './Tickets';
+import { GuestOrderPage } from './GuestOrder';
 
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 60_000;
@@ -23,6 +24,9 @@ export function CheckoutComplete() {
   const [params] = useSearchParams();
   const orderId = params.get('order') ?? '';
   if (params.get('app') === '1') return <AppReturn orderId={orderId} />;
+  // Guest checkout: the order is read with its one-time token, so no sign-in is needed.
+  if (params.get('guest') === '1')
+    return <GuestOrderPage orderId={orderId} urlToken={params.get('token') ?? ''} cancelled={params.get('cancelled') === '1'} />;
   return (
     <RequireAuth>
       <CheckoutStatus orderId={orderId} />

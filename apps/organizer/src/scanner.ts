@@ -123,3 +123,29 @@ export function feedback(kind: Outcome, sound: boolean) {
 }
 
 export const serialLabel = (n?: number) => (n ? `#${String(n).padStart(4, '0')}` : '');
+
+/* ---------------------------------------------------------------- Results */
+
+/** What the door sees for one scan: admit, already in, or stop. */
+export type Verdict = 'valid' | 'duplicate' | 'invalid';
+
+export const outcomeOf = (v: Verdict): Outcome => (v === 'valid' ? 'ok' : v === 'duplicate' ? 'dupe' : 'error');
+
+/** Short labels for why a scan was refused (server `issues.code` / scan-history `reason`). */
+const REASONS: Record<string, string> = {
+  not_found: 'Not found',
+  unpaid: 'Not paid',
+  refunded: 'Refunded',
+  voided: 'Voided',
+  other_organizer: 'Different organizer account',
+  other_event: 'Wrong event',
+  not_assigned: 'Not your event',
+  offline: 'No connection',
+};
+export const reasonLabel = (r?: string) => (r ? (REASONS[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : '');
+
+/** Ticket codes read in groups of four at the door: 7KQ2 MX9P LA. */
+export const groupCode = (code: string) => code.replace(/(.{4})(?=.)/g, '$1 ');
+
+/** Order ids are long: the tail is enough to find it in Orders. */
+export const shortOrder = (id?: string) => (id ? `#${id.slice(-6).toUpperCase()}` : '');

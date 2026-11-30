@@ -455,3 +455,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { ...state, reload, setData: (data: T) => setState({ data, loading: false }) };
 }
+
+/* ---------------------------------------------------------------- Theme */
+export { applyTheme, currentTheme, initTheme, ThemePicker, ThemeSelect, useTheme, useThemeSetting, DEFAULT_THEME, THEME_STORAGE_KEY } from './theme';
+export type { ThemeOption, ThemeSaveStatus } from './theme';

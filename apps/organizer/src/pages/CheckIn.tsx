@@ -1,33 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { Alert, Button, EmptyState, Icon, PageSpinner, Select, buttonClass, cx, useAsync, type IconName } from '@starticks/ui';
-import { formatCardDate, type Attendee, type Ticket } from '@starticks/shared';
+import { Alert, Button, EmptyState, Icon, Modal, PageSpinner, Select, buttonClass, cx, useAsync, type IconName } from '@starticks/ui';
+import { formatCardDate, type ScanRecord, type Ticket } from '@starticks/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { isDoorStaff, useOrg } from '../org';
 import { usePageHeader } from '../components/Shell';
-import { FrameDecoder, codeFromQr, feedback, nativeDetector, primeAudio, serialLabel, type Outcome } from '../scanner';
-import { shortDateTime } from '../lib';
+import { FrameDecoder, codeFromQr, feedback, groupCode, nativeDetector, outcomeOf, primeAudio, reasonLabel, serialLabel, shortOrder, type Verdict } from '../scanner';
+import { downloadCsv } from '../lib';
+import '../checkin.css';
 
-type Result =
-  | { kind: 'ok'; ticket: Ticket; code: string }
-  | { kind: 'dupe'; ticket: Ticket; code: string }
-  | { kind: 'error'; code: string; title: string; message: string };
-
-interface Scan {
+/** One scan on screen. Nothing else is scanned until the staff member continues. */
+interface Result {
   id: number;
-  at: number;
+  verdict: Verdict;
   code: string;
-  kind: Outcome;
-  label: string;
-  physical?: boolean;
+  title: string;
+  ticket?: Ticket;
+  reason?: string;
+  message?: string;
+  source: 'camera' | 'manual';
 }
 
-const RESUME_MS = 1500;
+interface History {
+  scans: ScanRecord[];
+  totals: { admitted: number; total: number; physicalAdmitted: number };
+  at: number;
+}
+
+type Tab = 'scan' | 'history';
+type Filter = 'all' | Verdict;
+
+/** Valid scans move on by themselves after this long; duplicates and invalid ones wait for a tap. */
+const AUTO_NEXT_MS = 2500;
+/** After resuming, the ticket that was just scanned is ignored while it's still in frame. */
 const SAME_CODE_MS = 3000;
 const FPS = 10;
-const REFRESH_MS = 15_000;
+const REFRESH_MS = 10_000;
 const SOUND_KEY = 'starticks.checkin.sound';
 const AUTO_KEY = 'starticks.checkin.camera';
 
@@ -48,13 +58,33 @@ const store = {
   },
 };
 
-function classify(err: unknown, code: string): Result {
-  if (!(err instanceof ApiError)) return { kind: 'error', code, title: 'Check-in failed', message: 'Something went wrong. Try again.' };
-  if (err.status === 0) return { kind: 'error', code, title: 'No connection', message: err.message };
-  if (err.status === 403 && /not scanning/i.test(err.message)) return { kind: 'error', code, title: 'Not your event', message: 'This ticket is for an event you’re not scanning. Don’t admit.' };
-  if (err.status === 400 && /for "/.test(err.message)) return { kind: 'error', code, title: 'Wrong event', message: `${err.message}. Don’t admit to this event.` };
-  if (err.status === 404) return { kind: 'error', code, title: 'Ticket not found', message: 'No ticket with that code. Check it, or send them to the box office.' };
-  return { kind: 'error', code, title: 'Can’t check in', message: err.message };
+const clock = (iso: string | number) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const when = (iso: string) => {
+  const d = new Date(iso);
+  const today = d.toDateString() === new Date().toDateString();
+  return today ? clock(iso) : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+};
+const ago = (iso: string) => {
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86_400)} d ago`;
+};
+
+/** Turns the API's refusal into what the door needs to know. */
+function classify(err: unknown, code: string, source: Result['source'], id: number): Result {
+  const base = { id, code, source, verdict: 'invalid' as const };
+  if (!(err instanceof ApiError)) return { ...base, title: 'Check-in failed', reason: 'error', message: 'Something went wrong. Try again.' };
+  if (err.status === 409 && err.data?.ticket) return { ...base, verdict: 'duplicate', title: 'Already checked in', ticket: err.data.ticket as Ticket };
+  if (err.status === 0) return { ...base, title: 'No connection', reason: 'offline', message: err.message };
+  if (err.status === 400 && err.issues?.event === 'other_event') return { ...base, title: 'Wrong event', reason: 'other_event', message: `${err.message}. Don’t admit to this event.` };
+  if (err.status === 403 && err.issues?.event === 'other_event') return { ...base, title: 'Not your event', reason: 'not_assigned', message: 'This ticket is for an event you’re not scanning. Don’t admit.' };
+  if (err.status === 404) {
+    const reason = err.issues?.code ?? 'not_found';
+    return { ...base, title: reason === 'not_found' ? 'Ticket not found' : 'Invalid ticket', reason, message: err.message };
+  }
+  return { ...base, title: 'Can’t check in', reason: 'error', message: err.message };
 }
 
 export function CheckIn() {
@@ -71,71 +101,98 @@ export function CheckIn() {
   const eventId = params.get('event') && live.some((e) => e.id === params.get('event')) ? params.get('event')! : (live[0]?.id ?? '');
   const event = live.find((e) => e.id === eventId);
 
-  const [attendees, setAttendees] = useState<Attendee[] | null>(null);
+  const [tab, setTab] = useState<Tab>('scan');
+  const [history, setHistory] = useState<History | null>(null);
+  const [historyError, setHistoryError] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const [scans, setScans] = useState<Scan[]>([]);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
   const [sound, setSound] = useState(() => store.get(SOUND_KEY) !== 'off');
   const [announce, setAnnounce] = useState('');
+  const [camLive, setCamLive] = useState(false);
   const busyRef = useRef(false);
+  const shownRef = useRef(false);
+  shownRef.current = !!result;
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const seq = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const eventRef = useRef(eventId);
+  eventRef.current = eventId;
 
-  // Live counters for the selected event: attendees list, refreshed now and then (other doors scan too).
-  const loadCounts = useCallback(async () => {
-    if (!eventId) return;
+  /** Scan history and the admitted counter, for every door scanning this event. */
+  const loadHistory = useCallback(async () => {
+    const id = eventRef.current;
+    if (!id) return;
     try {
-      setAttendees(await api.organizer.attendees(eventId));
+      const h = await api.organizer.scanHistory(id, 200);
+      if (eventRef.current !== id) return;
+      setHistory({ scans: h.scans, totals: h.totals, at: Date.now() });
+      setHistoryError(false);
     } catch {
-      /* keep the last numbers */
+      setHistoryError(true); // keep the last numbers
     }
-  }, [eventId]);
+  }, []);
   useEffect(() => {
-    setAttendees(null);
-    void loadCounts();
-    const id = window.setInterval(() => document.visibilityState === 'visible' && void loadCounts(), REFRESH_MS);
-    return () => window.clearInterval(id);
-  }, [loadCounts]);
+    setHistory(null);
+    void loadHistory();
+    const t = window.setInterval(() => document.visibilityState === 'visible' && void loadHistory(), REFRESH_MS);
+    const onVis = () => document.visibilityState === 'visible' && void loadHistory();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [eventId, loadHistory]);
 
+  /** Checks one code. Returns false when it was ignored (a result is on screen or a check is in flight). */
   const submit = useCallback(
-    async (raw: string) => {
+    async (raw: string, source: Result['source']): Promise<boolean> => {
       const c = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!c || busyRef.current) return;
+      if (!c || busyRef.current || shownRef.current) return false;
       busyRef.current = true;
       setBusy(true);
+      const id = ++seq.current;
       let r: Result;
       try {
-        const res = await api.organizer.checkIn(c, eventId || undefined);
-        r = { kind: 'ok', ticket: res.ticket, code: c };
-        setAttendees((xs) => xs?.map((a) => (a.code === res.ticket.code ? { ...a, ...res.ticket } : a)) ?? xs);
+        const res = await api.organizer.checkIn(c, eventRef.current || undefined);
+        r = { id, verdict: 'valid', code: c, title: 'Valid ticket', ticket: res.ticket, source };
       } catch (err) {
-        if (err instanceof ApiError && err.status === 409 && err.data?.ticket) r = { kind: 'dupe', ticket: err.data.ticket as Ticket, code: c };
-        else r = classify(err, c);
+        r = classify(err, c, source, id);
       }
-      feedback(r.kind, soundRef.current);
+      feedback(outcomeOf(r.verdict), soundRef.current);
+      shownRef.current = true;
       setResult(r);
-      const label = r.kind === 'error' ? r.title : `${r.ticket.holderName} · ${r.ticket.tierName}`;
-      setAnnounce(r.kind === 'ok' ? `Checked in. ${label}.` : r.kind === 'dupe' ? `Already checked in. ${label}.` : `${r.title}. ${r.message}`);
-      setScans((s) => [{ id: ++seq.current, at: Date.now(), code: c, kind: r.kind, label, physical: r.kind !== 'error' ? !!r.ticket.physical : undefined }, ...s.slice(0, 29)]);
+      const who = r.ticket ? `${r.ticket.holderName}, ${r.ticket.tierName}.` : '';
+      setAnnounce(r.verdict === 'valid' ? `Valid. Admit. ${who}` : r.verdict === 'duplicate' ? `Already checked in. ${who}` : `${r.title}. ${r.message ?? ''}`);
       busyRef.current = false;
       setBusy(false);
+      void loadHistory();
+      return true;
     },
-    [eventId],
+    [loadHistory],
   );
 
+  const next = useCallback(() => {
+    const r = result;
+    shownRef.current = false;
+    setResult(null);
+    setAnnounce('Ready to scan');
+    if (r?.source === 'manual' || !camLive) window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
+  }, [result, camLive]);
+
   const toggleSound = () => {
-    const next = !sound;
-    setSound(next);
-    store.set(SOUND_KEY, next ? 'on' : 'off');
-    if (next) primeAudio();
+    const on = !sound;
+    setSound(on);
+    store.set(SOUND_KEY, on ? 'on' : 'off');
+    if (on) primeAudio();
   };
 
   const onManual = (e: FormEvent) => {
     e.preventDefault();
     primeAudio();
-    void submit(code).then(() => setCode(''));
+    const value = code;
+    void submit(value, 'manual').then((took) => took && setCode(''));
   };
 
   if (events.loading && !events.data) return <PageSpinner />;
@@ -152,25 +209,24 @@ export function CheckIn() {
       </div>
     );
 
-  const all = attendees ?? [];
-  const checked = all.filter((a) => a.checkedInAt).length;
-  const physical = all.filter((a) => a.physical);
-  const physicalIn = physical.filter((a) => a.checkedInAt).length;
-  const online = all.length - physical.length;
-  const onlineIn = checked - physicalIn;
+  const totals = history?.totals;
+  const pct = totals?.total ? Math.round((totals.admitted / totals.total) * 100) : 0;
+  const paused = busy || !!result;
 
   return (
-    <div className={cx('ci', door && 'ci--door')}>
+    <div className={cx('chk', door && 'chk--door')} data-tab={tab}>
       <div className="sr-only" aria-live="assertive" aria-atomic="true">
         {announce}
       </div>
-      <div className="ci__bar card">
-        <label className="ci__event">
-          <span className="field__label">Event</span>
+
+      <header className="chk-top">
+        <label className="chk-event">
+          <span className="chk-eyebrow">Event</span>
           <Select
             value={eventId}
             onChange={(e) => {
               setParams({ event: e.target.value }, { replace: true });
+              shownRef.current = false;
               setResult(null);
             }}
             aria-label="Event to check in"
@@ -182,100 +238,412 @@ export function CheckIn() {
             ))}
           </Select>
         </label>
-        <div className="ci__counts" aria-label="Check-in progress">
-          <div className="ci__count">
-            <span className="ci__big" aria-live="off">
-              {attendees ? checked : '–'}
-              <span className="ci__of">/{attendees ? all.length : '–'}</span>
+        <div className="chk-counter" aria-label={totals ? `Admitted ${totals.admitted} of ${totals.total}. ${totals.physicalAdmitted} physical.` : 'Loading check-in count'} role="group">
+          <div className="chk-counter__nums">
+            <span className="chk-eyebrow">Admitted</span>
+            <span className="chk-counter__big" data-testid="admitted">
+              {totals ? totals.admitted : '–'}
+              <span className="chk-counter__of"> / {totals ? totals.total : '–'}</span>
             </span>
-            <span className="text-xs ci__countlabel">checked in</span>
           </div>
-          <div className="ci__meter" role="progressbar" aria-label="Checked in" aria-valuemin={0} aria-valuemax={all.length || 1} aria-valuenow={checked}>
-            <span className="ci__meter-online" style={{ width: `${all.length ? (onlineIn / all.length) * 100 : 0}%` }} />
-            <span className="ci__meter-physical" style={{ width: `${all.length ? (physicalIn / all.length) * 100 : 0}%` }} />
+          <div className="chk-counter__side">
+            <span className="chk-counter__pct">{pct}%</span>
+            <span className="chk-tag chk-tag--physical">
+              <Icon name="ticket" size={13} /> {totals ? totals.physicalAdmitted : 0} physical
+            </span>
           </div>
-          <div className="ci__split text-xs">
-            <span>
-              <i className="dot dot--online" aria-hidden="true" /> Online <strong>{onlineIn}/{online}</strong>
-            </span>
-            <span>
-              <i className="dot dot--physical" aria-hidden="true" /> Physical <strong>{physicalIn}/{physical.length}</strong>
-            </span>
+          <div className="chk-meter" role="progressbar" aria-label="Admitted" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+            <span style={{ width: `${pct}%` }} />
           </div>
         </div>
+      </header>
+
+      <div className="chk-tabs" role="tablist" aria-label="Check-in views">
+        <button type="button" role="tab" aria-selected={tab === 'scan'} className="chk-tabs__btn" onClick={() => setTab('scan')}>
+          <Icon name="qr" size={16} /> Scan
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'history'} className="chk-tabs__btn" onClick={() => setTab('history')}>
+          <Icon name="list" size={16} /> History
+          {history && <span className="chk-tabs__count">{history.scans.length}</span>}
+        </button>
       </div>
 
-      <div className="ci__grid">
-        <div className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
-          <Camera onCode={submit} busy={busy} result={result} eventTitle={event?.title ?? ''} sound={sound} onToggleSound={toggleSound} />
-        </div>
+      <div className="chk-grid">
+        <section className="chk-stage" aria-label="Scanner" data-pane="scan">
+          <div className="chk-stage__head">
+            <StatusPill busy={busy} result={result} camLive={camLive} />
+            <span className="spacer" />
+            <button type="button" className={cx('chk-iconbtn', sound && 'is-on')} aria-pressed={sound} onClick={toggleSound} title={sound ? 'Mute beeps' : 'Turn beeps on'}>
+              <SoundIcon on={sound} />
+              <span className="sr-only">Sound</span>
+            </button>
+          </div>
 
-        <aside className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
-          {result ? (
-            <ResultCard key={scans[0]?.id} result={result} eventTitle={event?.title ?? ''} you={user?.email} isOwner={current?.role === 'owner'} />
-          ) : (
-            <div className="result result--idle">
-              <span className="result__icon" aria-hidden="true">
-                <Icon name="qr" size={30} />
-              </span>
-              <div className="stack" style={{ '--gap': '4px' } as React.CSSProperties}>
-                <strong className="result__title">Ready to scan</strong>
-                <span className="text-sm">Results show here: green to admit, amber if already in, red to stop.</span>
-              </div>
-            </div>
-          )}
-          <form onSubmit={onManual} className="card panel ci__manual">
-            <label className="field__label" htmlFor="code">
-              Type a code
+          <Camera onCode={(c) => submit(c, 'camera')} paused={paused} busy={busy} verdict={result?.verdict ?? null} eventTitle={event?.title ?? ''} onLive={setCamLive} />
+
+          <form onSubmit={onManual} className="chk-manual">
+            <label className="chk-eyebrow" htmlFor="code">
+              Type a ticket ID
             </label>
-            <div className="checkin__entry">
+            <div className="chk-manual__row">
               <input
                 id="code"
-                className="input checkin__input"
+                ref={inputRef}
+                className="input chk-manual__input"
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
                 placeholder="e.g. 7KQ2MX9PLA"
                 value={code}
                 maxLength={40}
+                disabled={paused}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 aria-describedby="code-hint"
               />
-              <Button type="submit" size="lg" loading={busy} disabled={!code.trim()}>
+              <Button type="submit" size="lg" loading={busy && result === null} disabled={!code.trim() || paused}>
                 Check in
               </Button>
             </div>
-            <span className="field__hint" id="code-hint">
-              The code is printed under the QR. USB and Bluetooth scanners work here too.
+            <span className="chk-hint" id="code-hint">
+              The ID is printed under the QR. USB and Bluetooth scanners work here too.
             </span>
           </form>
 
-          <section className="card panel ci__recent" aria-labelledby="recent-title">
-            <h2 className="h3" id="recent-title">
-              Recent scans
-            </h2>
-            {scans.length === 0 ? (
-              <p className="muted text-sm">Scans from this device will show up here.</p>
-            ) : (
-              <ul className="scans">
-                {scans.map((s) => (
-                  <li key={s.id} className={`scanrow scanrow--${s.kind}`}>
-                    <span className="scanrow__dot" aria-hidden="true" />
-                    <span className="stack" style={{ '--gap': '0px', minWidth: 0, flex: 1 } as React.CSSProperties}>
-                      <strong className="truncate">{s.label}</strong>
-                      <span className="text-xs muted">
-                        <code>{s.code}</code> · {new Date(s.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}
-                      </span>
-                    </span>
-                    {s.physical !== undefined && <span className={cx('ttag', s.physical ? 'ttag--physical' : 'ttag--online')}>{s.physical ? 'Physical' : 'Online'}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </aside>
+          {result && <ResultPanel key={result.id} result={result} onNext={next} you={user?.email} isOwner={current?.role === 'owner'} />}
+        </section>
+
+        <HistoryPanel history={history} error={historyError} eventId={eventId} eventTitle={event?.title ?? ''} you={user?.email} onRefresh={loadHistory} />
       </div>
     </div>
+  );
+}
+
+function StatusPill({ busy, result, camLive }: { busy: boolean; result: Result | null; camLive: boolean }) {
+  const [tone, label] = busy ? ['busy', 'Checking…'] : result ? ['paused', 'Paused · tap Scan next'] : ['ready', camLive ? 'Ready to scan' : 'Ready · type or start camera'];
+  return (
+    <span className={`chk-status chk-status--${tone}`} data-testid="scan-status">
+      <i aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+/* ================================================================ Result */
+
+const VERDICT: Record<Verdict, { icon: IconName; eyebrow: string }> = {
+  valid: { icon: 'check', eyebrow: 'Admit' },
+  duplicate: { icon: 'clock', eyebrow: 'Don’t admit twice' },
+  invalid: { icon: 'x', eyebrow: 'Don’t admit' },
+};
+
+function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext: () => void; you?: string; isOwner?: boolean }) {
+  const v = VERDICT[result.verdict];
+  const t = result.ticket;
+  const auto = result.verdict === 'valid';
+  const [left, setLeft] = useState(AUTO_NEXT_MS);
+  const ref = useRef<HTMLDivElement>(null);
+  const nextRef = useRef(onNext);
+  nextRef.current = onNext;
+
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (auto) ref.current?.querySelector<HTMLButtonElement>('.chk-next')?.focus({ preventScroll: true });
+    else ref.current?.focus({ preventScroll: true });
+    if (!auto) return;
+    const end = Date.now() + AUTO_NEXT_MS;
+    const tick = window.setInterval(() => {
+      const ms = end - Date.now();
+      if (ms <= 0) {
+        window.clearInterval(tick);
+        nextRef.current();
+      } else setLeft(ms);
+    }, 100);
+    return () => window.clearInterval(tick);
+  }, [auto]);
+
+  // No checkedInBy means the account owner scanned it.
+  const by = (email?: string) => (email ? (you && email.toLowerCase() === you.toLowerCase() ? 'you' : email) : isOwner ? 'you' : 'the account owner');
+  const title = result.verdict === 'valid' ? 'Valid ticket' : result.title;
+
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      className={cx('chk-result', `chk-result--${result.verdict}`)}
+      data-testid="scan-result"
+      data-kind={result.verdict}
+      role="region"
+      aria-label={`${title}. Ticket ${result.code}`}
+    >
+      <div className="chk-result__hero">
+        <span className="chk-result__icon" aria-hidden="true">
+          <Icon name={v.icon} size={40} />
+        </span>
+        <div className="chk-result__titles">
+          <span className="chk-result__eyebrow">{v.eyebrow}</span>
+          <strong className="chk-result__title">{title}</strong>
+          {result.reason && result.verdict === 'invalid' && <span className="chk-reason">{reasonLabel(result.reason)}</span>}
+        </div>
+      </div>
+
+      {result.verdict === 'invalid' && result.message && <p className="chk-result__msg">{result.message}</p>}
+      {result.verdict === 'duplicate' && t?.checkedInAt && (
+        <p className="chk-result__msg">
+          First checked in <strong>{when(t.checkedInAt)}</strong> ({ago(t.checkedInAt)}) by <strong>{by(t.checkedInBy)}</strong>.
+        </p>
+      )}
+
+      <div className="chk-result__id">
+        <span className="chk-eyebrow">Ticket ID</span>
+        <code className="chk-code" data-testid="scan-code">
+          {groupCode(result.code)}
+        </code>
+      </div>
+
+      {t && (
+        <dl className="chk-facts">
+          <div>
+            <dt>Holder</dt>
+            <dd>{t.holderName}</dd>
+          </div>
+          <div>
+            <dt>Tier</dt>
+            <dd>{t.tierName}</dd>
+          </div>
+          <div>
+            <dt>Order</dt>
+            <dd title={t.orderId}>{shortOrder(t.orderId)}</dd>
+          </div>
+          <div>
+            <dt>Type</dt>
+            <dd>
+              <KindTag physical={t.physical} serial={t.serial} />
+            </dd>
+          </div>
+        </dl>
+      )}
+
+      <div className="chk-result__foot">
+        <button type="button" className="chk-next" onClick={onNext}>
+          {auto && <Ring ms={left} total={AUTO_NEXT_MS} />}
+          <span>{auto ? `Scan next · ${Math.ceil(left / 1000)}s` : 'Scan next'}</span>
+          <Icon name="arrowRight" size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Ring({ ms, total }: { ms: number; total: number }) {
+  const r = 10;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg className="chk-ring" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <circle cx="13" cy="13" r={r} className="chk-ring__track" />
+      <circle cx="13" cy="13" r={r} className="chk-ring__bar" strokeDasharray={c} strokeDashoffset={c * (1 - ms / total)} transform="rotate(-90 13 13)" />
+    </svg>
+  );
+}
+
+function KindTag({ physical, serial }: { physical?: boolean; serial?: number }) {
+  return physical ? (
+    <span className="chk-tag chk-tag--physical">
+      <Icon name="ticket" size={13} /> Physical ticket {serialLabel(serial)}
+    </span>
+  ) : (
+    <span className="chk-tag chk-tag--online">
+      <Icon name="phone" size={13} /> Online ticket
+    </span>
+  );
+}
+
+/* ================================================================ History */
+
+const RESULT_CHIP: Record<ScanRecord['result'], { label: string; verdict: Verdict }> = {
+  valid: { label: 'Valid', verdict: 'valid' },
+  duplicate: { label: 'Duplicate', verdict: 'duplicate' },
+  invalid: { label: 'Invalid', verdict: 'invalid' },
+  wrong_event: { label: 'Wrong event', verdict: 'invalid' },
+};
+const verdictOf = (s: ScanRecord) => RESULT_CHIP[s.result]?.verdict ?? 'invalid';
+
+function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: { history: History | null; error: boolean; eventId: string; eventTitle: string; you?: string; onRefresh: () => Promise<void> }) {
+  const [filter, setFilter] = useState<Filter>('all');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<ScanRecord | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [, rerender] = useState(0);
+  // "Updated 4s ago" stays honest between refreshes.
+  useEffect(() => {
+    const t = window.setInterval(() => rerender((n) => n + 1), 5000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const scans = history?.scans ?? [];
+  const counts = useMemo(() => {
+    const c = { all: scans.length, valid: 0, duplicate: 0, invalid: 0 };
+    for (const s of scans) c[verdictOf(s)]++;
+    return c;
+  }, [scans]);
+  const shown = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    const nc = n.replace(/[^a-z0-9]/g, '');
+    return scans.filter(
+      (s) =>
+        (filter === 'all' || verdictOf(s) === filter) &&
+        (!n || (nc && s.code.toLowerCase().includes(nc)) || (s.holderName ?? '').toLowerCase().includes(n) || (s.orderId ?? '').toLowerCase().includes(nc) || s.scannedBy.toLowerCase().includes(n)),
+    );
+  }, [scans, filter, q]);
+
+  const who = (email: string) => (you && email.toLowerCase() === you.toLowerCase() ? 'You' : email);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const h = await api.organizer.scanHistory(eventId, 500);
+      downloadCsv(`scan-history-${eventTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || eventId}.csv`, [
+        ['Scanned at', 'Result', 'Reason', 'Message', 'Ticket ID', 'Holder', 'Tier', 'Order', 'Type', 'Serial', 'First checked in', 'Scanned by'],
+        ...h.scans.map((s) => [
+          s.scannedAt,
+          RESULT_CHIP[s.result]?.label ?? s.result,
+          reasonLabel(s.reason),
+          s.message ?? '',
+          s.code,
+          s.holderName ?? '',
+          s.tierName ?? '',
+          s.orderId ?? '',
+          s.holderName ? (s.physical ? 'Physical' : 'Online') : '',
+          s.serial ?? '',
+          s.firstCheckedInAt ?? '',
+          s.scannedBy,
+        ]),
+      ]);
+    } catch {
+      /* the button stays; try again */
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const filters: { v: Filter; label: string }[] = [
+    { v: 'all', label: 'All' },
+    { v: 'valid', label: 'Valid' },
+    { v: 'duplicate', label: 'Duplicate' },
+    { v: 'invalid', label: 'Invalid' },
+  ];
+
+  return (
+    <section className="chk-history" aria-labelledby="hist-title" data-pane="history">
+      <div className="chk-history__head">
+        <div>
+          <h2 className="chk-history__title" id="hist-title">
+            Scan history
+          </h2>
+          <span className="chk-live">
+            <i aria-hidden="true" className={cx(error && 'is-off')} />
+            {error ? 'Offline · retrying' : history ? `Live · updated ${ago(new Date(history.at).toISOString())}` : 'Loading…'}
+          </span>
+        </div>
+        <span className="spacer" />
+        <button type="button" className="chk-iconbtn" onClick={() => void onRefresh()} title="Refresh">
+          <RefreshIcon />
+          <span className="sr-only">Refresh</span>
+        </button>
+        <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} loading={exporting} disabled={!scans.length}>
+          Export CSV
+        </Button>
+      </div>
+
+      <div className="chk-seg" role="group" aria-label="Filter scans">
+        {filters.map((f) => (
+          <button key={f.v} type="button" aria-pressed={filter === f.v} className={cx('chk-seg__btn', f.v !== 'all' && `chk-seg__btn--${f.v}`)} onClick={() => setFilter(f.v)}>
+            {f.label} <span>{counts[f.v]}</span>
+          </button>
+        ))}
+      </div>
+
+      <label className="chk-search">
+        <Icon name="search" size={18} />
+        <input className="input" type="search" placeholder="Search ticket ID, name or order" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search scans" />
+      </label>
+
+      {!history ? (
+        <div className="chk-history__empty">{error ? 'Couldn’t load scan history. Retrying…' : 'Loading scans…'}</div>
+      ) : shown.length === 0 ? (
+        <div className="chk-history__empty">
+          <Icon name="qr" size={26} />
+          <span>{scans.length ? 'No scans match.' : 'No scans yet. Every attempt at the door, valid or not, shows up here for all staff.'}</span>
+        </div>
+      ) : (
+        <ul className="chk-log" data-testid="scan-history">
+          {shown.map((s) => {
+            const chip = RESULT_CHIP[s.result] ?? RESULT_CHIP.invalid;
+            return (
+              <li key={s.id}>
+                <button type="button" className={cx('chk-log__row', `chk-log__row--${chip.verdict}`)} onClick={() => setOpen(s)}>
+                  <span className="chk-log__time">{clock(s.scannedAt)}</span>
+                  <span className="chk-log__main">
+                    <span className="chk-log__line">
+                      <span className={`chk-chip chk-chip--${chip.verdict}`}>{chip.label}</span>
+                      <code className="chk-log__code">{groupCode(s.code)}</code>
+                      {s.physical && (
+                        <span className="chk-tag chk-tag--physical chk-tag--sm">
+                          <Icon name="ticket" size={12} /> {s.serial ? serialLabel(s.serial) : 'Physical'}
+                        </span>
+                      )}
+                    </span>
+                    <span className="chk-log__who">
+                      {s.holderName ? (
+                        <>
+                          <strong>{s.holderName}</strong>
+                          {s.tierName && <> · {s.tierName}</>}
+                        </>
+                      ) : (
+                        <span className="chk-log__reason">{reasonLabel(s.reason) || 'Unknown ticket'}</span>
+                      )}
+                      {s.holderName && chip.verdict === 'invalid' && s.reason && <span className="chk-log__reason"> · {reasonLabel(s.reason)}</span>}
+                    </span>
+                    <span className="chk-log__by">by {who(s.scannedBy)}</span>
+                  </span>
+                  <Icon name="chevronRight" size={16} className="chk-log__chev" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Modal open={!!open} onClose={() => setOpen(null)} title="Scan details" width={460}>
+        {open && <ScanDetails s={open} who={who} />}
+      </Modal>
+    </section>
+  );
+}
+
+function ScanDetails({ s, who }: { s: ScanRecord; who: (e: string) => string }) {
+  const chip = RESULT_CHIP[s.result] ?? RESULT_CHIP.invalid;
+  const rows: [string, React.ReactNode][] = [
+    ['Result', <span className={`chk-chip chk-chip--${chip.verdict}`}>{chip.label}</span>],
+    ...(s.reason ? ([['Reason', reasonLabel(s.reason)]] as [string, string][]) : []),
+    ...(s.message && s.result !== 'valid' ? ([['Message', s.message]] as [string, string][]) : []),
+    ['Ticket ID', <code className="chk-code chk-code--sm">{groupCode(s.code)}</code>],
+    ...(s.holderName ? ([['Holder', s.holderName]] as [string, string][]) : []),
+    ...(s.tierName ? ([['Tier', s.tierName]] as [string, string][]) : []),
+    ...(s.orderId ? ([['Order', <span title={s.orderId}>{shortOrder(s.orderId)} <span className="chk-muted">({s.orderId})</span></span>]] as [string, React.ReactNode][]) : []),
+    ...(s.holderName ? ([['Type', <KindTag physical={s.physical} serial={s.serial} />]] as [string, React.ReactNode][]) : []),
+    ...(s.firstCheckedInAt ? ([['First checked in', `${new Date(s.firstCheckedInAt).toLocaleString('en-US')} (${ago(s.firstCheckedInAt)})`]] as [string, string][]) : []),
+    ['Scanned at', new Date(s.scannedAt).toLocaleString('en-US')],
+    ['Scanned by', who(s.scannedBy)],
+  ];
+  return (
+    <dl className={cx('chk-details', `chk-details--${chip.verdict}`)}>
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -283,7 +651,21 @@ export function CheckIn() {
 
 type CamState = 'idle' | 'starting' | 'live' | 'denied' | 'nocamera' | 'busy' | 'insecure' | 'error';
 
-function Camera({ onCode, busy, result, eventTitle, sound, onToggleSound }: { onCode: (c: string) => Promise<void>; busy: boolean; result: Result | null; eventTitle: string; sound: boolean; onToggleSound: () => void }) {
+function Camera({
+  onCode,
+  paused,
+  busy,
+  verdict,
+  eventTitle,
+  onLive,
+}: {
+  onCode: (c: string) => Promise<boolean>;
+  paused: boolean;
+  busy: boolean;
+  verdict: Verdict | null;
+  eventTitle: string;
+  onLive: (live: boolean) => void;
+}) {
   const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   const secure = typeof window !== 'undefined' && window.isSecureContext;
   const [state, setState] = useState<CamState>(!secure ? 'insecure' : 'idle');
@@ -291,16 +673,18 @@ function Camera({ onCode, busy, result, eventTitle, sound, onToggleSound }: { on
   const [torch, setTorch] = useState<{ supported: boolean; on: boolean }>({ supported: false, on: false });
   const [cams, setCams] = useState(0);
   const [engine, setEngine] = useState('');
-  const [flash, setFlash] = useState<Outcome | null>(null);
-  const [paused, setPaused] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<MediaStreamTrack | null>(null);
-  /** Decoding is skipped until this time (a result is on screen). */
-  const pauseUntil = useRef(0);
+  /** True from the moment a code is handed over until the staff member continues. */
+  const hold = useRef(false);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const last = useRef({ code: '', at: 0 });
   const cb = useRef(onCode);
   cb.current = onCode;
   const want = state === 'starting' || state === 'live';
+
+  useEffect(() => onLive(state === 'live'), [state, onLive]);
 
   // Auto-start for people who used the camera here before (door staff open the app and scan).
   useEffect(() => {
@@ -308,18 +692,12 @@ function Camera({ onCode, busy, result, eventTitle, sound, onToggleSound }: { on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Flash the frame and pause decoding while a result is on screen, then resume automatically.
+  // Resumed: start the "same ticket still in frame" window now, so it isn't scanned again.
   useEffect(() => {
-    if (!result) return;
-    setFlash(result.kind);
-    pauseUntil.current = Date.now() + RESUME_MS;
-    setPaused(true);
-    const t = window.setTimeout(() => {
-      setPaused(false);
-      setFlash(null);
-    }, RESUME_MS);
-    return () => window.clearTimeout(t);
-  }, [result]);
+    if (paused) return;
+    hold.current = false;
+    if (last.current.code) last.current.at = Date.now();
+  }, [paused]);
 
   useEffect(() => {
     if (!want) return;
@@ -370,17 +748,19 @@ function Camera({ onCode, busy, result, eventTitle, sound, onToggleSound }: { on
       const tick = async () => {
         if (stopped) return;
         const started = performance.now();
-        if (Date.now() >= pauseUntil.current && v.readyState >= 2) {
+        // One at a time: no decoding while a result is on screen or a check is in flight.
+        if (!pausedRef.current && !hold.current && v.readyState >= 2) {
           try {
             const raw = await decoder.decode(v);
-            if (raw && !stopped) {
-              const c = codeFromQr(raw);
+            const c = raw && !stopped ? codeFromQr(raw) : '';
+            if (c && !pausedRef.current && !hold.current) {
               const now = Date.now();
-              // The same code stays in view for a while: ignore it for a few seconds after a scan.
-              if (c && (c !== last.current.code || now - last.current.at > SAME_CODE_MS)) {
+              if (c === last.current.code && now - last.current.at < SAME_CODE_MS) {
+                last.current.at = now; // still in frame: keep ignoring until it's been away for a few seconds
+              } else {
                 last.current = { code: c, at: now };
-                await cb.current(c);
-                pauseUntil.current = Date.now() + RESUME_MS;
+                hold.current = true;
+                if (!(await cb.current(c))) hold.current = false;
               }
             }
           } catch {
@@ -421,55 +801,50 @@ function Camera({ onCode, busy, result, eventTitle, sound, onToggleSound }: { on
     }
   };
 
-  const tone = flash ?? (busy ? 'busy' : null);
+  const tone = verdict ?? (busy ? 'busy' : null);
 
   return (
-    <section className={cx('cam', state === 'live' && 'cam--live', tone && `cam--${tone}`)} aria-label="Camera scanner">
-      <div className="cam__view">
-        <video ref={video} className={cx('cam__video', facing === 'user' && 'cam__video--mirror')} muted playsInline autoPlay aria-hidden="true" />
+    <div className={cx('chk-cam', state === 'live' && 'chk-cam--live', tone && `chk-cam--${tone}`)} aria-label="Camera scanner" role="group">
+      <div className="chk-cam__view">
+        <video ref={video} className={cx('chk-cam__video', facing === 'user' && 'chk-cam__video--mirror')} muted playsInline autoPlay aria-hidden="true" />
         {state === 'live' && (
           <>
-            <div className="cam__frame" aria-hidden="true">
-              <span className="cam__corner cam__corner--tl" />
-              <span className="cam__corner cam__corner--tr" />
-              <span className="cam__corner cam__corner--bl" />
-              <span className="cam__corner cam__corner--br" />
-              {!paused && !busy && <span className="cam__laser" />}
+            <div className="chk-finder" aria-hidden="true">
+              <span className="chk-finder__c chk-finder__c--tl" />
+              <span className="chk-finder__c chk-finder__c--tr" />
+              <span className="chk-finder__c chk-finder__c--bl" />
+              <span className="chk-finder__c chk-finder__c--br" />
+              {!paused && <span className="chk-finder__laser" />}
             </div>
-            <div className="cam__hint" aria-hidden="true">
-              {busy ? 'Checking…' : paused ? 'Next ticket in a moment…' : `Point at a ticket QR · ${eventTitle}`}
+            <div className="chk-cam__hint" aria-hidden="true">
+              {busy ? 'Checking…' : paused ? 'Paused' : `Point at a ticket QR · ${eventTitle}`}
             </div>
-            {flash && result && <FlashBadge result={result} />}
           </>
         )}
         {state !== 'live' && <CameraIdle state={state} onStart={start} />}
       </div>
-      <div className="cam__controls">
-        {state === 'live' || state === 'starting' ? (
-          <Button variant="ghost" size="sm" icon="x" onClick={stop}>
-            Stop camera
-          </Button>
-        ) : (
-          <span className="text-xs cam__engine">Camera off</span>
-        )}
-        <span className="spacer" />
-        {state === 'live' && torch.supported && (
-          <button type="button" className={cx('camctl', torch.on && 'is-on')} aria-pressed={torch.on} onClick={toggleTorch}>
-            <TorchIcon /> <span>Torch</span>
+      {(state === 'live' || state === 'starting') && (
+        <div className="chk-cam__controls">
+          <button type="button" className="chk-camctl" onClick={stop}>
+            <Icon name="x" size={16} /> <span>Stop camera</span>
           </button>
-        )}
-        {state === 'live' && cams > 1 && (
-          <button type="button" className="camctl" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} aria-label={facing === 'environment' ? 'Switch to front camera' : 'Switch to back camera'}>
-            <FlipIcon /> <span>{facing === 'environment' ? 'Front' : 'Back'}</span>
-          </button>
-        )}
-        <button type="button" className={cx('camctl', sound && 'is-on')} aria-pressed={sound} onClick={onToggleSound}>
-          <SoundIcon on={sound} /> <span>Sound</span>
-        </button>
-      </div>
-      {state === 'live' && engine && <span className="sr-only">Decoder: {engine}</span>}
-      <span hidden data-testid="scan-engine">{engine}</span>
-    </section>
+          <span className="spacer" />
+          {state === 'live' && torch.supported && (
+            <button type="button" className={cx('chk-camctl', torch.on && 'is-on')} aria-pressed={torch.on} onClick={toggleTorch}>
+              <TorchIcon /> <span>Torch</span>
+            </button>
+          )}
+          {state === 'live' && cams > 1 && (
+            <button type="button" className="chk-camctl" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} aria-label={facing === 'environment' ? 'Switch to front camera' : 'Switch to back camera'}>
+              <FlipIcon /> <span>{facing === 'environment' ? 'Front' : 'Back'}</span>
+            </button>
+          )}
+        </div>
+      )}
+      <span hidden data-testid="scan-engine">
+        {engine}
+      </span>
+    </div>
   );
 }
 
@@ -477,38 +852,54 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent);
   if (state === 'starting')
     return (
-      <div className="cam__idle">
+      <div className="chk-cam__idle">
         <span className="spinner" />
         <p>Starting camera…</p>
-        <p className="text-xs cam__muted">If your browser asks, allow camera access.</p>
+        <p className="chk-cam__muted">If your browser asks, allow camera access.</p>
       </div>
     );
   if (state === 'insecure')
     return (
-      <div className="cam__idle">
-        <span className="cam__idleicon" aria-hidden="true"><Icon name="lock" size={28} /></span>
-        <p><strong>Camera scanning needs a secure connection</strong></p>
-        <p className="text-sm cam__muted">Open the organizer app over https to use the camera. You can still type codes.</p>
+      <div className="chk-cam__idle">
+        <span className="chk-cam__idleicon" aria-hidden="true">
+          <Icon name="lock" size={26} />
+        </span>
+        <p>
+          <strong>Camera scanning needs a secure connection</strong>
+        </p>
+        <p className="chk-cam__muted">Open the organizer app over https to use the camera. You can still type ticket IDs below.</p>
       </div>
     );
   if (state === 'denied')
     return (
-      <div className="cam__idle cam__idle--left" role="alert">
-        <span className="cam__idleicon" aria-hidden="true"><Icon name="camera" size={28} /></span>
-        <p><strong>Camera access is blocked</strong></p>
-        <ol className="cam__steps text-sm">
+      <div className="chk-cam__idle chk-cam__idle--left" role="alert">
+        <span className="chk-cam__idleicon" aria-hidden="true">
+          <Icon name="camera" size={26} />
+        </span>
+        <p>
+          <strong>Camera access is blocked</strong>
+        </p>
+        <ol className="chk-cam__steps">
           {ios ? (
             <>
-              <li>Open the <strong>Settings</strong> app, then <strong>Safari</strong> (or your browser) → <strong>Camera</strong>.</li>
-              <li>Choose <strong>Allow</strong> (or Ask), then come back and reload this page.</li>
+              <li>
+                Open the <strong>Settings</strong> app, then <strong>Safari</strong> (or your browser) → <strong>Camera</strong>.
+              </li>
+              <li>
+                Choose <strong>Allow</strong> (or Ask), then come back and reload this page.
+              </li>
             </>
           ) : (
             <>
-              <li>Tap the <strong>lock</strong> or <strong>camera</strong> icon in the address bar.</li>
-              <li>Set Camera to <strong>Allow</strong>, then try again.</li>
+              <li>
+                Tap the <strong>lock</strong> or <strong>camera</strong> icon in the address bar.
+              </li>
+              <li>
+                Set Camera to <strong>Allow</strong>, then try again.
+              </li>
             </>
           )}
-          <li>Or type the code under the QR below.</li>
+          <li>Or type the ticket ID below.</li>
         </ol>
         <Button variant="accent" icon="camera" onClick={onStart}>
           Try again
@@ -516,88 +907,29 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
       </div>
     );
   const msg: Partial<Record<CamState, [string, string]>> = {
-    nocamera: ['No camera found', 'This device doesn’t have a camera we can use. Type codes instead, or plug in a scanner.'],
+    nocamera: ['No camera found', 'This device doesn’t have a camera we can use. Type ticket IDs instead, or plug in a scanner.'],
     busy: ['Camera is in use', 'Another app or tab is using the camera. Close it and try again.'],
-    error: ['Camera didn’t start', 'Something went wrong starting the camera. Try again, or type codes.'],
+    error: ['Camera didn’t start', 'Something went wrong starting the camera. Try again, or type ticket IDs.'],
   };
   const m = msg[state];
   return (
-    <div className="cam__idle">
-      <span className="cam__idleicon cam__idleicon--go" aria-hidden="true"><Icon name={m ? 'x' : 'qr'} size={30} /></span>
-      <p><strong>{m ? m[0] : 'Scan tickets with your camera'}</strong></p>
-      <p className="text-sm cam__muted">{m ? m[1] : 'Works on iPhone and Android. Hold the QR inside the frame; it checks in automatically.'}</p>
-      <Button variant="accent" size="lg" icon="camera" onClick={onStart}>
-        {m ? 'Try again' : 'Start scanning'}
-      </Button>
-    </div>
-  );
-}
-
-function FlashBadge({ result }: { result: Result }) {
-  const icon: IconName = result.kind === 'ok' ? 'check' : result.kind === 'dupe' ? 'clock' : 'x';
-  return (
-    <div className={cx('cam__flash', `cam__flash--${result.kind}`)} aria-hidden="true">
-      <Icon name={icon} size={56} />
-      <strong>{result.kind === 'ok' ? 'Admit' : result.kind === 'dupe' ? 'Already in' : result.title}</strong>
-    </div>
-  );
-}
-
-/* ================================================================ Result */
-
-function TicketKind({ t }: { t: Ticket }) {
-  return t.physical ? (
-    <span className="ttag ttag--physical">
-      <Icon name="ticket" size={14} /> Physical ticket {serialLabel(t.serial)}
-    </span>
-  ) : (
-    <span className="ttag ttag--online">
-      <Icon name="phone" size={14} /> Online ticket
-    </span>
-  );
-}
-
-function ResultCard({ result, eventTitle, you, isOwner }: { result: Result; eventTitle: string; you?: string; isOwner?: boolean }) {
-  const tone = result.kind === 'ok' ? 'ok' : result.kind === 'dupe' ? 'dupe' : 'bad';
-  // No checkedInBy means the account owner scanned it.
-  const by = (t: Ticket) => (t.checkedInBy ? (t.checkedInBy === you ? 'you' : t.checkedInBy) : isOwner ? 'you' : 'the account owner');
-  return (
-    <div className={cx('result', `result--${tone}`)} data-testid="scan-result" data-kind={result.kind}>
-      <span className="result__icon" aria-hidden="true">
-        <Icon name={result.kind === 'ok' ? 'check' : result.kind === 'dupe' ? 'clock' : 'x'} size={36} />
-      </span>
-      <div className="stack" style={{ '--gap': '6px', minWidth: 0 } as React.CSSProperties}>
-        {result.kind === 'error' ? (
-          <>
-            <strong className="result__title">{result.title}</strong>
-            <span className="result__line">{result.message}</span>
-            <span className="text-sm">
-              Code <code>{result.code}</code>
-            </span>
-          </>
-        ) : (
-          <>
-            <strong className="result__title">{result.kind === 'ok' ? 'Checked in' : 'Already checked in'}</strong>
-            <span className="result__line">
-              {result.ticket.holderName} · {result.ticket.tierName}
-            </span>
-            <span className="row result__meta" style={{ '--gap': '8px', flexWrap: 'wrap' } as React.CSSProperties}>
-              <TicketKind t={result.ticket} />
-              <code className="text-xs">{result.ticket.code}</code>
-            </span>
-            <span className="text-sm">
-              {result.kind === 'ok' ? (
-                <>Checked in by {by(result.ticket)} · {eventTitle}</>
-              ) : (
-                <>
-                  Checked in by {by(result.ticket)}
-                  {result.ticket.checkedInAt ? ` at ${shortDateTime(result.ticket.checkedInAt)}` : ''}. Don’t admit twice.
-                </>
-              )}
-            </span>
-          </>
-        )}
+    <div className="chk-cam__idle">
+      <div className="chk-finder chk-finder--idle" aria-hidden="true">
+        <span className="chk-finder__c chk-finder__c--tl" />
+        <span className="chk-finder__c chk-finder__c--tr" />
+        <span className="chk-finder__c chk-finder__c--bl" />
+        <span className="chk-finder__c chk-finder__c--br" />
       </div>
+      <span className="chk-cam__idleicon chk-cam__idleicon--go" aria-hidden="true">
+        <Icon name={m ? 'x' : 'qr'} size={28} />
+      </span>
+      <p>
+        <strong>{m ? m[0] : 'Ready to scan'}</strong>
+      </p>
+      <p className="chk-cam__muted">{m ? m[1] : 'Start the camera and hold a ticket QR inside the frame. One ticket at a time.'}</p>
+      <Button variant="accent" size="lg" icon="camera" onClick={onStart}>
+        {m ? 'Try again' : 'Start camera'}
+      </Button>
     </div>
   );
 }
@@ -626,6 +958,13 @@ function SoundIcon({ on }: { on: boolean }) {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M11 5 6 9H3v6h3l5 4z" />
       {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 5 6M21 9l-5 6" />}
+    </svg>
+  );
+}
+function RefreshIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4" />
     </svg>
   );
 }
