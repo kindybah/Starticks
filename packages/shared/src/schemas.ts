@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COUNTRY_CODES, CURRENCY_CODES, currencyDecimals, isStripeCurrency } from './money';
 import { CATEGORY_IDS } from './categories';
 import type { OrganizerProfile, UserProfile, VerificationStatus } from './community';
 
@@ -88,7 +89,19 @@ export const EventInput = z
     format: z.enum(['in_person', 'online']),
     venue: Venue.optional(),
     onlineUrl: z.string().url().or(z.literal('')).optional(),
-    currency: z.string().length(3).default('USD'),
+    /** ISO 3166-1 alpha-2 country the event takes place in (or is aimed at, for online events). */
+    country: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((c) => COUNTRY_CODES.includes(c), 'Choose a country')
+      .optional(),
+    currency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((c) => CURRENCY_CODES.includes(c), 'Choose a currency')
+      .default('USD'),
     refundPolicy: z.enum(['none', '1_day', '7_days', '30_days']).default('7_days'),
     /** Ticket print template: a built-in id ("builtin:classic") or one of the organizer's custom template ids. */
     ticketTemplateId: z.string().max(60).optional(),
@@ -101,6 +114,14 @@ export const EventInput = z
   .refine((e) => e.format === 'online' || !!e.venue, {
     message: 'Add a venue for in-person events',
     path: ['venue'],
+  })
+  .refine((e) => isStripeCurrency(e.currency) || e.tiers.every((t) => t.price === 0), {
+    message: 'Card payments aren’t available in this currency yet. Use free tickets or choose another currency.',
+    path: ['currency'],
+  })
+  .refine((e) => currencyDecimals(e.currency) !== 3 || e.tiers.every((t) => t.price % 10 === 0), {
+    message: 'Prices in this currency can have at most 2 decimals',
+    path: ['tiers'],
   });
 export type EventInput = z.infer<typeof EventInput>;
 
@@ -231,9 +252,12 @@ export interface OrganizerStats {
   liveEvents: number;
   draftEvents: number;
   checkInRate: number;
+  /** Currency of grossSales and salesByDay: the one most of the organizer's events use. */
   currency: string;
+  /** Gross sales of events priced in other currencies, by currency (not included in grossSales). */
+  otherCurrencyGross?: Record<string, number>;
   salesByDay: { date: string; amount: number; tickets: number }[];
-  topEvents: { id: string; title: string; startsAt: string; sold: number; capacity: number; gross: number; status: EventStatus }[];
+  topEvents: { id: string; title: string; startsAt: string; sold: number; capacity: number; gross: number; currency?: string; status: EventStatus }[];
 }
 
 export interface Attendee extends Ticket {

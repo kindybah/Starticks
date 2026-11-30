@@ -1,3 +1,4 @@
+import { currencyDecimals } from './money';
 /**
  * Formatting follows the app's interface language: apps call setFormatLanguage() when the language changes,
  * so every existing formatMoney/formatCardDate/... call localises without threading a locale through.
@@ -13,11 +14,18 @@ export const formatLocale = () => LOC;
 
 export function formatMoney(cents: number, currency = 'USD'): string {
   if (cents === 0) return WORDS[LANG].free;
-  return new Intl.NumberFormat(LOC, {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
+  const d = currencyDecimals(currency);
+  const major = cents / 10 ** d;
+  try {
+    return new Intl.NumberFormat(LOC, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: Number.isInteger(major) ? 0 : d,
+      maximumFractionDigits: d,
+    }).format(major);
+  } catch {
+    return `${major.toFixed(Number.isInteger(major) ? 0 : d)} ${currency}`;
+  }
 }
 
 export function priceLabel(min: number, max: number, currency = 'USD'): string {
@@ -73,5 +81,10 @@ export function idFromEventParam(param: string): string {
 
 /** Like formatMoney, but prints $0 instead of "Free" (balances, payouts, refunds). */
 export function formatAmount(cents: number, currency = 'USD'): string {
-  return cents === 0 ? formatMoney(1, currency).replace(/[\d.,]+/, '0') : formatMoney(cents, currency);
+  if (cents !== 0) return formatMoney(cents, currency);
+  try {
+    return new Intl.NumberFormat(LOC, { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(0);
+  } catch {
+    return `0 ${currency}`;
+  }
 }

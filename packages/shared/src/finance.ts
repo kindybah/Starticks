@@ -21,6 +21,11 @@ export const FinanceSettingsInput = z.object({
   /** Minimum payout amount, minor units. */
   minPayout: z.number().int().min(0).max(1_000_000).default(1000),
   currency: z.literal('USD').default('USD'),
+  /**
+   * Fixed fee per paid ticket for events priced in other currencies, in that currency's minor units
+   * (e.g. { GNF: 5000, EUR: 99 }). Currencies not listed pay the percentage fee only.
+   */
+  feeFixedByCurrency: z.record(z.string().length(3), z.number().int().min(0).max(100_000_000)).default({}),
 });
 export type FinanceSettingsInput = z.infer<typeof FinanceSettingsInput>;
 export type FinanceSettings = FinanceSettingsInput & { updatedAt: string; updatedBy?: string };
@@ -36,6 +41,7 @@ export const DEFAULT_FINANCE: FinanceSettings = {
   payoutDelayDays: 2,
   minPayout: 1000,
   currency: 'USD',
+  feeFixedByCurrency: {},
   updatedAt: '1970-01-01T00:00:00.000Z',
 };
 
@@ -61,9 +67,19 @@ export interface OrderTotals {
 }
 
 /** Single source of truth for checkout maths, used by the API, the web checkout and the mobile app. */
-export function computeTotals(ticketPrices: number[], f: FinanceSettings): OrderTotals {
+/**
+ * The fee rules for an event's currency. The fixed fee and per-ticket cap are set in the platform currency (USD);
+ * other currencies use their own fixed fee from feeFixedByCurrency (none if unset) and no cap.
+ */
+export function feesFor(f: Pick<FinanceSettings, 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'currency'> & { feeFixedByCurrency?: Record<string, number> }, currency?: string) {
+  if (!currency || currency.toUpperCase() === f.currency) return { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket };
+  return { feePercentBps: f.feePercentBps, feeFixed: f.feeFixedByCurrency?.[currency.toUpperCase()] ?? 0, feeMaxPerTicket: 0 };
+}
+
+export function computeTotals(ticketPrices: number[], f: FinanceSettings | PublicPricing, currency?: string): OrderTotals {
   const subtotal = ticketPrices.reduce((s, p) => s + p, 0);
-  const feeTotal = ticketPrices.reduce((s, p) => s + ticketFee(p, f), 0);
+  const rules = feesFor(f, currency);
+  const feeTotal = ticketPrices.reduce((s, p) => s + ticketFee(p, rules), 0);
   const buyerFees = f.feePaidBy === 'buyer' ? feeTotal : 0;
   const taxable = subtotal + (f.taxOnFees ? buyerFees : 0);
   const tax = Math.round((taxable * f.taxRateBps) / 10_000);
@@ -79,7 +95,7 @@ export function computeTotals(ticketPrices: number[], f: FinanceSettings): Order
 }
 
 /** Public, non-sensitive subset shown at checkout. */
-export type PublicPricing = Pick<FinanceSettings, 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'feePaidBy' | 'taxRateBps' | 'taxLabel' | 'taxOnFees' | 'currency'>;
+export type PublicPricing = Pick<FinanceSettings, 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'feePaidBy' | 'taxRateBps' | 'taxLabel' | 'taxOnFees' | 'currency'> & { feeFixedByCurrency?: Record<string, number> };
 
 /* ------------------------------------------------------------------ Admin finance views */
 
@@ -110,6 +126,16 @@ export interface OrganizerBalance {
   paidOut: number;
   refunded: number;
   connect: { accountId?: string; status: 'not_connected' | 'onboarding' | 'active' | 'restricted' };
+  /** Earnings from events priced in other currencies (kept separate; never added to the amounts above). */
+  otherCurrencies?: CurrencyBalance[];
+}
+
+export interface CurrencyBalance {
+  currency: string;
+  available: number;
+  pending: number;
+  paidOut: number;
+  refunded: number;
 }
 
 export type PayoutStatus = 'paid' | 'failed';
@@ -121,6 +147,8 @@ export interface Payout {
   currency: string;
   status: PayoutStatus;
   stripeTransferId?: string;
+  /** stripe = Connect transfer; manual = paid outside Stripe (bank or mobile money), recorded by an admin. */
+  method?: 'stripe' | 'manual';
   failureReason?: string;
   note?: string;
   createdAt: string;
@@ -130,6 +158,8 @@ export interface Payout {
 export const CreatePayoutInput = z.object({
   organizerId: z.string().min(1).max(40),
   amount: z.number().int().min(1),
+  /** Balance to pay from. Non-USD balances are paid manually (bank / mobile money) and recorded here. */
+  currency: z.string().length(3).toUpperCase().default('USD'),
   note: z.string().trim().max(200).optional(),
 });
 

@@ -21,6 +21,7 @@ import {
   ResetPasswordInput,
   type FinanceSummary,
   type OrganizerBalance,
+  type CurrencyBalance,
   type OrganizerPayoutView,
   type Payout,
   computeTotals,
@@ -755,7 +756,7 @@ export function createApp({
 
   app.get('/pricing', async (c) => {
     const f = await financeSettings();
-    const pub: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency };
+    const pub: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency, feeFixedByCurrency: f.feeFixedByCurrency ?? {} };
     return c.json({ ...pub, payments: payments ? payments.mode : 'off' });
   });
 
@@ -788,7 +789,7 @@ export function createApp({
         for (let k = 0; k < n; k++)
           tickets.push({ code: newTicketCode(), orderId, eventId: e.id, tierId, tierName: tier.name, holderName: input.buyer.name, holderEmail: input.buyer.email, price: tier.price });
       }
-      const totals = computeTotals(tickets.map((t) => t.price), finance);
+      const totals = computeTotals(tickets.map((t) => t.price), finance, e.currency);
       const paid = totals.total > 0;
       if (paid && !payments) throw new ApiError(400, 'Card payments aren’t available yet. Please try again later.');
       const order: Order = {
@@ -1101,10 +1102,27 @@ export function createApp({
     let ordersCount = 0;
     let checkedIn = 0;
     const topEvents: OrganizerStats['topEvents'] = [];
-    for (const e of events) {
-      const [allOrders, tickets] = await Promise.all([store.listEventOrders(e.id), store.listEventTickets(e.id)]);
-      const orders = allOrders.filter(isPaid);
+    // Money totals are in the organizer's main currency (the one most of their events use); sales in other
+    // currencies are reported separately instead of being added up as if they were the same money.
+    // Main currency: the one with the most tickets sold, then the most events, then the newest event.
+    const loaded = await Promise.all(events.map(async (e) => ({ e, orders: (await store.listEventOrders(e.id)).filter(isPaid), tickets: await store.listEventTickets(e.id) })));
+    const counts = new Map<string, { sold: number; n: number; latest: string }>();
+    for (const { e, tickets } of loaded) {
+      const c = counts.get(e.currency) ?? { sold: 0, n: 0, latest: '' };
+      counts.set(e.currency, { sold: c.sold + tickets.length, n: c.n + 1, latest: e.createdAt > c.latest ? e.createdAt : c.latest });
+    }
+    const mainCurrency = [...counts].sort((x, y) => y[1].sold - x[1].sold || y[1].n - x[1].n || y[1].latest.localeCompare(x[1].latest))[0]?.[0] ?? u.organizerProfile?.currency ?? 'USD';
+    const otherGross: Record<string, number> = {};
+    for (const { e, orders, tickets } of loaded) {
       const gross = orders.reduce((s, o) => s + o.subtotal, 0);
+      if (e.currency !== mainCurrency) {
+        otherGross[e.currency] = (otherGross[e.currency] ?? 0) + gross;
+        ordersCount += orders.length;
+        ticketsSold += tickets.length;
+        checkedIn += tickets.filter((t) => t.checkedInAt).length;
+        topEvents.push({ id: e.id, title: e.title, startsAt: e.startsAt, sold: e.tiers.reduce((n, t) => n + t.sold, 0), capacity: e.tiers.reduce((n, t) => n + t.capacity, 0), gross, currency: e.currency, status: e.status });
+        continue;
+      }
       grossSales += gross;
       ordersCount += orders.length;
       ticketsSold += tickets.length;
@@ -1122,6 +1140,7 @@ export function createApp({
         startsAt: e.startsAt,
         status: e.status,
         gross,
+        currency: e.currency,
         sold: e.tiers.reduce((s, t) => s + t.sold, 0),
         capacity: e.tiers.reduce((s, t) => s + t.capacity, 0),
       });
@@ -1133,7 +1152,8 @@ export function createApp({
       liveEvents: events.filter((e) => e.status === 'published' && Date.parse(e.endsAt) >= now().getTime()).length,
       draftEvents: events.filter((e) => e.status === 'draft').length,
       checkInRate: ticketsSold ? checkedIn / ticketsSold : 0,
-      currency: events[0]?.currency ?? 'USD',
+      currency: mainCurrency,
+      otherCurrencyGross: otherGross,
       salesByDay: [...days].map(([date, v]) => ({ date, ...v })),
       topEvents: topEvents.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
     };
@@ -1275,7 +1295,7 @@ export function createApp({
     const pinned = settings.featuredEventIds.map((id) => byId.get(id)).filter((e): e is StoredEvent => !!e);
     const flagged = upcoming.filter((e) => e.featured && !settings.featuredEventIds.includes(e.id));
     const f = await financeSettings();
-    const pricing: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency };
+    const pricing: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency, feeFixedByCurrency: f.feeFixedByCurrency ?? {} };
     return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic), pricing, payments: payments ? payments.mode : 'off', realtimeUrl: realtimeUrl ?? null });
   });
 
@@ -1677,10 +1697,21 @@ export function createApp({
         connect: { accountId: u.stripeAccountId, status: u.stripeAccountId ? 'onboarding' : 'not_connected' },
       });
     }
+    /** Non-USD earnings, kept per currency (never mixed into the USD balance). */
+    const other = new Map<string, Map<string, CurrencyBalance>>();
+    const bucket = (organizerId: string, currency: string) => {
+      let m = other.get(organizerId);
+      if (!m) other.set(organizerId, (m = new Map()));
+      let b = m.get(currency);
+      if (!b) m.set(currency, (b = { currency, available: 0, pending: 0, paidOut: 0, refunded: 0 }));
+      return b;
+    };
     for (const o of orders) {
       const e = eventById.get(o.eventId);
-      const row = e && rows.get(e.organizerId);
-      if (!row) continue;
+      const base = e && rows.get(e.organizerId);
+      if (!base) continue;
+      const cur = (o.currency || 'USD').toUpperCase();
+      const row = cur === f.currency ? base : bucket(e!.organizerId, cur);
       const share = o.organizerShare ?? o.subtotal;
       if (o.status === 'refunded') row.refunded += share;
       if (o.status !== 'paid') continue;
@@ -1688,12 +1719,17 @@ export function createApp({
       else row.pending += share;
     }
     for (const p of payouts) {
-      const row = rows.get(p.organizerId);
-      if (row && p.status === 'paid') row.paidOut += p.amount;
+      if (p.status !== 'paid' || !rows.has(p.organizerId)) continue;
+      const cur = (p.currency || 'USD').toUpperCase();
+      (cur === f.currency ? rows.get(p.organizerId)! : bucket(p.organizerId, cur)).paidOut += p.amount;
     }
     // Postpaid ad spend ("pay from ticket sales") is deducted from the organizer's balance.
     const deductions = await adsEngine.payoutDeductions(onlyOrganizerId);
-    for (const row of rows.values()) row.available = Math.max(0, row.available - row.paidOut - (deductions.get(row.organizerId) ?? 0));
+    for (const row of rows.values()) {
+      row.available = Math.max(0, row.available - row.paidOut - (deductions.get(row.organizerId) ?? 0));
+      const m = other.get(row.organizerId);
+      if (m) row.otherCurrencies = [...m.values()].map((b) => ({ ...b, available: Math.max(0, b.available - b.paidOut) })).sort((a, b) => a.currency.localeCompare(b.currency));
+    }
     return [...rows.values()].sort((a, b) => b.available + b.pending - (a.available + a.pending));
   };
   const connectStatus = async (accountId?: string): Promise<OrganizerBalance['connect']['status']> => {
@@ -1812,28 +1848,34 @@ export function createApp({
   /** Admin-approved payout: a Stripe transfer from the platform balance to the organizer's Connect account. */
   app.post('/admin/payouts', async (c) => {
     const me = requireAdmin(c);
-    if (!payments) throw new ApiError(400, 'Stripe isn’t configured');
     const input = parse(CreatePayoutInput, await body(c));
     const f = await financeSettings();
+    const manual = input.currency !== f.currency;
+    if (!manual && !payments) throw new ApiError(400, 'Stripe isn’t configured');
     const organizer = await store.getUser(input.organizerId);
     if (!organizer?.organizerName) throw new ApiError(404, 'Organizer not found');
     const [bal] = await computeBalances(organizer.id);
-    if (!bal || input.amount > bal.available) throw new ApiError(400, `Only ${formatAmount(bal?.available ?? 0, f.currency)} is available to pay out`);
-    if (input.amount < f.minPayout) throw new ApiError(400, `The minimum payout is ${formatAmount(f.minPayout, f.currency)}`);
-    if ((await connectStatus(organizer.stripeAccountId)) !== 'active') throw new ApiError(400, 'This organizer hasn’t finished connecting their bank account with Stripe');
+    const available = manual ? (bal?.otherCurrencies?.find((b) => b.currency === input.currency)?.available ?? 0) : (bal?.available ?? 0);
+    if (input.amount > available) throw new ApiError(400, `Only ${formatAmount(available, input.currency)} is available to pay out`);
+    if (!manual && input.amount < f.minPayout) throw new ApiError(400, `The minimum payout is ${formatAmount(f.minPayout, f.currency)}`);
+    if (!manual && (await connectStatus(organizer.stripeAccountId)) !== 'active') throw new ApiError(400, 'This organizer hasn’t finished connecting their bank account with Stripe');
     const payout: Payout = {
       id: newId(),
       organizerId: organizer.id,
       organizerName: organizer.organizerName,
       amount: input.amount,
-      currency: f.currency,
+      currency: input.currency,
       status: 'paid',
+      method: manual ? 'manual' : 'stripe',
       note: input.note,
       createdAt: now().toISOString(),
       createdBy: me.email,
     };
+    // Card sales in other currencies settle to the platform in USD, so those balances are paid outside Stripe
+    // (bank or mobile money) and only recorded here.
+    if (!manual)
     try {
-      payout.stripeTransferId = (await payments.transfer({ amount: input.amount, currency: f.currency, destination: organizer.stripeAccountId!, payoutId: payout.id })).id;
+      payout.stripeTransferId = (await payments!.transfer({ amount: input.amount, currency: f.currency, destination: organizer.stripeAccountId!, payoutId: payout.id })).id;
     } catch (err) {
       payout.status = 'failed';
       payout.failureReason = err instanceof Error ? err.message : 'Transfer failed';
