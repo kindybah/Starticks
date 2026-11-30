@@ -134,6 +134,29 @@ describe('team members and roles', () => {
     // Only door staff can be event-scoped.
     expect((await invite(owner.token, 'fin@example.com', 'finance', [e.id])).status).toBe(400);
   });
+
+  it('resending an invite cancels the older link; scans report other-event and who scanned', async () => {
+    const owner = await signup('owner@example.com', 'Pulse');
+    const e1 = await event(owner.token, 'Jazz Night');
+    const e2 = await event(owner.token, 'Rock Night');
+    const inv = await invite(owner.token, 'late@example.com', 'event_manager');
+    const first = inviteToken('late@example.com');
+    await call('POST', `/organizer/team/${inv.json.id}/resend`, { token: owner.token });
+    const second = inviteToken('late@example.com');
+    expect(second).not.toBe(first);
+    expect((await call('GET', `/team/invites/${first}`)).status).toBe(404);
+    const late = await signup('late@example.com');
+    expect((await call('POST', '/team/accept', { token: late.token, body: { token: first } })).status).toBe(404);
+    expect((await call('POST', '/team/accept', { token: late.token, body: { token: second } })).status).toBe(200);
+    expect((await call('GET', '/organizer/team', { token: owner.token })).json.members[0].inviteNonce).toBeUndefined();
+
+    const b = await call('POST', `/organizer/events/${e1.id}/print-batches`, { token: owner.token, body: { tierId: e1.tiers[0].id, quantity: 1 } });
+    const wrong = await call('POST', '/organizer/checkin', { token: owner.token, body: { code: b.json.codes[0], eventId: e2.id } });
+    expect(wrong.status).toBe(400);
+    expect(wrong.json.issues.event).toBe('other_event');
+    const ok = await call('POST', '/organizer/checkin', { token: owner.token, body: { code: b.json.codes[0] } });
+    expect(ok.json.ticket.checkedInBy).toBe('owner@example.com');
+  });
 });
 
 describe('printed (physical) tickets', () => {

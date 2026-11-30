@@ -42,9 +42,9 @@ export function TeamPage() {
   if (team.loading && !team.data) return <PageSpinner />;
   if (team.error || !team.data)
     return (
-      <Alert tone="error">
+      <Alert tone="error"><span>
         {team.error?.message ?? 'Couldn’t load your team.'} <button className="linkbtn" onClick={team.reload}>Try again</button>
-      </Alert>
+      </span></Alert>
     );
 
   const { owner, members, permissions, you } = team.data;
@@ -139,9 +139,9 @@ export function TeamPage() {
                         <UserAvatar name={m.name ?? m.email} size={36} />
                         <span className="stack" style={{ '--gap': '0px', minWidth: 0 } as React.CSSProperties}>
                           <strong className="truncate">
-                            {m.name ?? m.email.split('@')[0]} {self && <span className="text-xs muted">(you)</span>}
+                            {m.name ?? m.email} {self && <span className="text-xs muted">(you)</span>}
                           </strong>
-                          <span className="text-xs muted truncate">{m.email}</span>
+                          <span className="text-xs muted truncate">{m.name ? m.email : 'Hasn’t joined yet'}</span>
                         </span>
                       </div>
                     </td>
@@ -393,7 +393,8 @@ function InviteDialog({ open, onClose, youRole, events, eventsLoading, onDone }:
       onClose();
     } catch (err) {
       if (err instanceof ApiError) {
-        setIssues(err.issues);
+        // Validation issues are short field hints; conflicts carry a fuller sentence from the server.
+        setIssues(err.issues.email && err.status !== 400 ? { ...err.issues, email: err.message } : err.issues);
         if (!err.issues.email) setError(err.message);
       } else setError('Couldn’t send the invite');
     } finally {
@@ -409,7 +410,7 @@ function InviteDialog({ open, onClose, youRole, events, eventsLoading, onDone }:
         </Field>
         <RolePicker value={role} onChange={setRole} youRole={youRole} />
         {role === 'box_office' && <EventScope key={scopeKey} events={events} value={eventIds} onChange={setEventIds} loading={eventsLoading} />}
-        {error && <Alert tone="error">{error}</Alert>}
+        {error && <Alert tone="error"><span>{error}</span></Alert>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
             Cancel
@@ -460,7 +461,7 @@ function EditDialog({ member, onClose, youRole, events, onDone }: { member: Memb
         <form className="stack" style={{ '--gap': '20px' } as React.CSSProperties} onSubmit={save}>
           <RolePicker value={role} onChange={setRole} youRole={youRole} />
           {role === 'box_office' && <EventScope key={member.id} events={events} value={eventIds} onChange={setEventIds} />}
-          {error && <Alert tone="error">{error}</Alert>}
+          {error && <Alert tone="error"><span>{error}</span></Alert>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={onClose}>
               Cancel
@@ -522,7 +523,7 @@ function RemoveDialog({ member, onClose, onDone }: { member: Member | null; onCl
               ? `The link we emailed to ${member.email} will stop working.`
               : `${member.name ?? member.email} will lose access to this account straight away, including any scanner they have open.`}
           </p>
-          {error && <Alert tone="error">{error}</Alert>}
+          {error && <Alert tone="error"><span>{error}</span></Alert>}
         </div>
       )}
     </Modal>

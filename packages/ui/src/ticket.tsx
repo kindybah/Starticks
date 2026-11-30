@@ -126,7 +126,13 @@ export function ensureTicketFonts(): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve();
   if (fontLink) return fontLink;
   const existing = document.querySelector<HTMLLinkElement>('link[data-ticket-fonts]');
-  if (existing) return (fontLink = Promise.resolve());
+  if (existing)
+    return (fontLink = existing.sheet
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          existing.addEventListener('load', () => resolve(), { once: true });
+          existing.addEventListener('error', () => resolve(), { once: true });
+        }));
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = TICKET_FONTS_HREF;
@@ -710,10 +716,10 @@ function Decor({ c }: { c: Ctx }) {
             position: 'absolute',
             inset: 0,
             mixBlendMode: dark ? 'screen' : 'multiply',
-            opacity: dark ? 0.55 : 0.4,
+            opacity: dark ? 0.34 : 0.28,
             backgroundImage: [
               'repeating-linear-gradient(115deg, rgba(255,255,255,0.18) 0 0.6mm, rgba(255,255,255,0) 0.6mm 2.4mm)',
-              'linear-gradient(115deg, rgba(255,90,205,0) 8%, rgba(255,90,205,0.9) 26%, rgba(90,220,255,0.9) 42%, rgba(160,255,140,0.85) 56%, rgba(255,230,90,0.9) 70%, rgba(190,120,255,0.85) 84%, rgba(190,120,255,0) 98%)',
+              'linear-gradient(115deg, rgba(255,90,205,0) 18%, rgba(255,90,205,0.85) 34%, rgba(90,220,255,0.85) 48%, rgba(160,255,140,0.8) 60%, rgba(255,230,90,0.85) 72%, rgba(190,120,255,0.8) 84%, rgba(190,120,255,0) 96%)',
             ].join(', '),
           }}
         />
@@ -1200,7 +1206,7 @@ export function ticketPrintCss(spec: TicketPrintSpec, rootId = 'ticket-print-roo
   const multi = spec.perPage > 1;
   return `
 #${rootId} { display: none; }
-@page { size: ${spec.pageCss}; margin: ${multi ? '10mm' : '0'}; }
+@page { size: ${spec.pageCss}; margin: ${multi ? '8mm' : '0'}; }
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
   body > *:not(#${rootId}) { display: none !important; }
@@ -1209,7 +1215,7 @@ export function ticketPrintCss(spec: TicketPrintSpec, rootId = 'ticket-print-roo
   #${rootId} .tp-page {
     display: flex; flex-direction: column; align-items: center;
     justify-content: ${multi ? 'flex-start' : 'center'};
-    gap: ${multi ? '6mm' : '0'};
+    gap: ${multi ? '4mm' : '0'};
     ${multi ? '' : `width: 100vw; height: 100vh; overflow: hidden;`}
     break-after: page; page-break-after: always;
   }

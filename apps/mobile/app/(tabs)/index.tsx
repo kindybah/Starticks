@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CATEGORIES } from '@starticks/shared';
+import { CATEGORY_GLOW, CategoryIcon } from '../../src/components/CategoryIcon';
 import { EventCard, EventCardSkeleton } from '../../src/components/EventCard';
 import { HeroCarousel, heroSlidesFrom } from '../../src/components/HeroCarousel';
 import { Logo } from '../../src/components/Logo';
@@ -172,8 +173,26 @@ export default function Discover() {
                 hapticOnPress="tap"
                 style={{ alignItems: 'center', width: 76, gap: 6 }}
               >
-                <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 26 }}>{c.icon}</Text>
+                <View
+                  style={{
+                    width: 66,
+                    height: 66,
+                    borderRadius: 22,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    backgroundColor: colors.white,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    shadowColor: CATEGORY_GLOW[c.id],
+                    shadowOpacity: 0.18,
+                    shadowRadius: 10,
+                    shadowOffset: { width: 0, height: 6 },
+                  }}
+                >
+                  {/* Soft tint of the category colour, like the glass tiles on the website. */}
+                  <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 34, backgroundColor: CATEGORY_GLOW[c.id], opacity: 0.1 }} />
+                  <CategoryIcon id={c.id} size={44} animated />
                 </View>
                 <Text variant="caption" numberOfLines={2} style={{ textAlign: 'center', fontFamily: fonts.bold }}>
                   {c.label}

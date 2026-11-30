@@ -97,14 +97,14 @@ export function JoinTeam() {
               </div>
 
               {p.expired ? (
-                <Alert tone="warning">
+                <Alert tone="warning"><span>
                   <strong>This invite has expired.</strong> Ask {p.invitedBy} to resend it from their Team page; the new email will have a fresh link.
-                </Alert>
+                </span></Alert>
               ) : !user ? (
                 <SignInForEmail email={p.email} />
               ) : sameEmail ? (
                 <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-                  {error && <Alert tone="error">{error}</Alert>}
+                  {error && <Alert tone="error"><span>{error}</span></Alert>}
                   <Button size="lg" block loading={accepting} onClick={accept}>
                     Accept and join {p.orgName}
                   </Button>
@@ -114,9 +114,9 @@ export function JoinTeam() {
                 </div>
               ) : (
                 <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-                  <Alert tone="warning">
+                  <Alert tone="warning"><span>
                     You’re signed in as <strong>{user.email}</strong>, but this invite is for <strong>{p.email}</strong>. Invites are personal, so only that email can accept it.
-                  </Alert>
+                  </span></Alert>
                   <Button size="lg" block variant="secondary" icon="logout" onClick={logout}>
                     Sign out and switch account
                   </Button>
@@ -182,7 +182,7 @@ function SignInForEmail({ email }: { email: string }) {
           I have an account
         </button>
       </div>
-      {error && <Alert tone={mode === 'login' && !issues.password ? 'info' : 'error'}>{error}</Alert>}
+      {error && <Alert tone={mode === 'login' && !issues.password ? 'info' : 'error'}><span>{error}</span></Alert>}
       <Field label="Email" hint="Invites are personal, so this is fixed.">
         {(p) => <Input {...p} type="email" value={email} readOnly aria-readonly="true" className="join__email" />}
       </Field>

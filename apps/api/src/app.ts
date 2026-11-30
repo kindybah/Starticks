@@ -1056,13 +1056,13 @@ export function createApp({
     const e = t ? await store.getEvent(t.eventId) : null;
     if (!t || !e || e.organizerId !== u.id) throw new ApiError(404, 'No ticket with that code');
     const scope = orgCtx(c)?.eventIds;
-    if (scope && !scope.includes(e.id)) throw new ApiError(403, 'This ticket is for an event you’re not scanning');
-    if (input.eventId && input.eventId !== e.id) throw new ApiError(400, `This ticket is for "${e.title}"`);
+    if (scope && !scope.includes(e.id)) throw new ApiError(403, 'This ticket is for an event you’re not scanning', { event: 'other_event' });
+    if (input.eventId && input.eventId !== e.id) throw new ApiError(400, `This ticket is for "${e.title}"`, { event: 'other_event' });
     if (t.checkedInAt)
       return c.json({ error: 'Already checked in', ticket: t, event: { id: e.id, title: e.title } }, 409);
     try {
       const actor = orgCtx(c)?.actor;
-      const ticket = await store.checkIn(code, now().toISOString(), actor && actor.id !== u.id ? actor.email : undefined);
+      const ticket = await store.checkIn(code, now().toISOString(), actor?.email ?? u.email);
       const order = (await store.listEventOrders(e.id)).find((o) => o.id === ticket.orderId);
       // Physical tickets belong to the organizer's own print order: nobody to notify.
       if (order && !ticket.physical) await notify(order.userId, 'ticket_checked_in', 'Checked in ✓', `Enjoy ${e.title}! ${ticket.holderName}'s ${ticket.tierName} ticket was scanned.`, '/tickets');

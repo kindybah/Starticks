@@ -192,7 +192,7 @@ function LeaveDialog({ org, onClose }: { org: OrgMembership | null; onClose: () 
           <p>
             You’ll lose your <strong>{roleMeta(org.role).label}</strong> access to {org.orgName} straight away. To come back, someone on the team has to invite you again.
           </p>
-          {error && <Alert tone="error">{error}</Alert>}
+          {error && <Alert tone="error"><span>{error}</span></Alert>}
         </div>
       )}
     </Modal>
@@ -229,16 +229,16 @@ export function OrgPicker() {
           </p>
           {notice && (
             <div className="orgpick__notice" role="status">
-              <Alert tone="warning">{notice}</Alert>
+              <Alert tone="warning"><span>{notice}</span></Alert>
               <button className="linkbtn text-sm" onClick={dismissNotice}>
                 Dismiss
               </button>
             </div>
           )}
           {error && (
-            <Alert tone="error">
+            <Alert tone="error"><span>
               {error} <button className="linkbtn" onClick={() => void reload()}>Try again</button>
-            </Alert>
+            </span></Alert>
           )}
           <ul className="orgpick__list">
             {(orgs ?? []).map((m) => (

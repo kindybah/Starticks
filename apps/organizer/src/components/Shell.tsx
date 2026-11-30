@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { OrgPermission } from '@starticks/shared';
-import { Button, Icon, Logo, buttonClass, type IconName } from '@starticks/ui';
+import { Button, Icon, Logo, LogoMark, buttonClass, type IconName } from '@starticks/ui';
 import { CUSTOMER_URL } from '../api';
 import { isDoorStaff, useOrg } from '../org';
 import { useSupport } from '../support';
@@ -58,7 +58,12 @@ function ScannerShell() {
       <div className="scanshell">
         <header className="scanshell__top">
           <Link to="/check-in" aria-label="Check-in" className="scanshell__brand">
-            <Logo product="Check-in" size={26} onDark />
+            <span className="hide-sm">
+              <Logo product="Check-in" size={26} onDark />
+            </span>
+            <span className="scanshell__mark">
+              <LogoMark size={30} onDark />
+            </span>
           </Link>
           <span className="spacer" />
           <OrgBell />

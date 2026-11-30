@@ -244,7 +244,7 @@ export default function JoinTeam() {
               <Notice tone="warning">
                 This invite is for {inv.email}, but you’re signed in as {user.email}. Log out and sign in with {inv.email} to accept.
               </Notice>
-              <Button title={`Log out and use ${inv.email}`} icon="log-out-outline" kind="primary" size="lg" onPress={logout} />
+              <Button title="Log out and switch account" accessibilityLabel={`Log out and sign in as ${inv.email}`} icon="log-out-outline" kind="primary" size="lg" onPress={logout} />
             </>
           ) : user.emailVerified === false ? (
             <>

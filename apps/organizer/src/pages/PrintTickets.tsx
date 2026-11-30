@@ -1,20 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { Alert, Badge, Button, EmptyState, Icon, PageSpinner, Select, buttonClass, useToast } from '@starticks/ui';
+import { Alert, Badge, Button, EmptyState, Icon, PageSpinner, Select, Tabs, buttonClass, useToast } from '@starticks/ui';
 import { formatDateRange, type Attendee, type EventInput, type PrintableTicket, type PublicEvent, type TicketTemplate } from '@starticks/shared';
-import { ticketPrintCss } from '@starticks/ui/ticket';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { usePageHeader } from '../components/Shell';
 import { SearchBox } from '../components/bits';
 import { fromEvent, toPayload } from './builder-model';
 import { LAYOUT_META, SIZE_SHORT, sampleTicket, specFor, toPrintable, useTemplates } from '../studio/lib';
-import { PrintTicket, TicketPreview } from '../studio/TicketPreview';
+import { TicketPreview } from '../studio/TicketPreview';
+import { usePrintSheet } from '../studio/print';
+import { PhysicalTickets } from '../studio/PhysicalTickets';
+import '../studio/studio.css';
 
-const ROOT_ID = 'ticket-print-root';
 const PREVIEW_LIMIT = 6;
+type Mode = 'attendees' | 'physical';
 
 export function PrintTickets() {
   const { id } = useParams();
@@ -29,8 +30,13 @@ export function PrintTickets() {
   const [status, setStatus] = useState<'all' | 'in' | 'out'>('all');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [printing, setPrinting] = useState<PrintableTicket[] | null>(null);
   const [savingDefault, setSavingDefault] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const mode: Mode = params.get('tab') === 'physical' ? 'physical' : 'attendees';
+  const setMode = (m: Mode) => setParams(m === 'physical' ? { tab: 'physical' } : {}, { replace: true });
+  const printer = usePrintSheet();
+  const attendeesRef = useRef<Attendee[] | null>(null);
+  attendeesRef.current = attendees;
   usePageHeader({ title: 'Print tickets', back: { to: id ? `/events/${id}/attendees` : '/events', label: 'Attendees' }, hideCreate: true });
 
   useEffect(() => {
@@ -46,6 +52,17 @@ export function PrintTickets() {
     );
   }, [id]);
 
+  /** After a print batch is created or voided: fresh tier counts and attendee list (new codes are selectable too). */
+  const refresh = useCallback(async () => {
+    if (!id) return;
+    const [e, a] = await Promise.all([api.organizer.event(id), api.organizer.attendees(id)]);
+    const known = new Set((attendeesRef.current ?? []).map((x) => x.code));
+    const live = new Set(a.map((x) => x.code));
+    setEvent(e);
+    setAttendees(a);
+    setPicked((s) => new Set([...[...s].filter((c) => live.has(c)), ...a.filter((x) => !known.has(x.code)).map((x) => x.code)]));
+  }, [id]);
+
   const template: TicketTemplate = tpl.find(templateId);
   const spec = specFor(template);
 
@@ -58,13 +75,6 @@ export function PrintTickets() {
         (!needle || `${a.holderName} ${a.holderEmail} ${a.code}`.toLowerCase().includes(needle)),
     );
   }, [attendees, tier, status, q]);
-
-  // After the print dialog closes, drop the print sheet.
-  useEffect(() => {
-    const done = () => setPrinting(null);
-    window.addEventListener('afterprint', done);
-    return () => window.removeEventListener('afterprint', done);
-  }, []);
 
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!event || !attendees || tpl.loading) return <PageSpinner />;
@@ -90,11 +100,8 @@ export function PrintTickets() {
       return n;
     });
 
-  function print(list: PrintableTicket[]) {
-    // Render the sheet synchronously so the print dialog captures it.
-    flushSync(() => setPrinting(list));
-    window.print();
-  }
+  // Waits for the ticket fonts and images, then opens the print dialog.
+  const print = (list: PrintableTicket[]) => void printer.print(template, list);
 
   async function makeDefault() {
     if (!event) return;
@@ -110,12 +117,6 @@ export function PrintTickets() {
     }
   }
 
-  const pages: PrintableTicket[][] = [];
-  for (const [i, t] of (printing ?? []).entries()) {
-    if (i % spec.perPage === 0) pages.push([]);
-    pages[pages.length - 1]!.push(t);
-  }
-
   return (
     <div className="printpage">
       <section className="card printhead">
@@ -123,15 +124,31 @@ export function PrintTickets() {
           <h1 className="h3 truncate">{event.title}</h1>
           <p className="muted text-sm">{formatDateRange(event.startsAt, event.endsAt, event.timezone)}</p>
         </div>
-        <div className="printhead__actions">
-          <Button variant="secondary" icon="eye" onClick={() => print([sampleTicket(user?.organizerName), sampleTicket(user?.organizerName, 1), sampleTicket(user?.organizerName, 2)].slice(0, spec.perPage))}>
-            Print sample
-          </Button>
-          <Button icon="download" disabled={!tickets.length} onClick={() => print(tickets)}>
-            Print {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
-          </Button>
-        </div>
+        {mode === 'attendees' && (
+          <div className="printhead__actions">
+            <Button variant="secondary" icon="eye" loading={printer.preparing} onClick={() => print([sampleTicket(user?.organizerName), sampleTicket(user?.organizerName, 1), sampleTicket(user?.organizerName, 2)].slice(0, spec.perPage))}>
+              Print sample
+            </Button>
+            <Button icon="download" disabled={!tickets.length || printer.preparing} onClick={() => print(tickets)}>
+              Print {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
+            </Button>
+          </div>
+        )}
       </section>
+
+      <Tabs
+        label="What to print"
+        value={mode}
+        onChange={setMode}
+        items={[
+          { value: 'attendees', label: 'Attendee tickets', count: attendees.length },
+          { value: 'physical', label: 'Physical tickets' },
+        ]}
+      />
+
+      {mode === 'physical' ? (
+        <PhysicalTickets event={event} attendees={attendees} tpl={tpl} printer={printer} onChanged={refresh} />
+      ) : (
 
       <div className="printgrid">
         <div className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
@@ -278,21 +295,9 @@ export function PrintTickets() {
         </section>
       </div>
 
-      {createPortal(
-        <div id={ROOT_ID}>
-          <style>{ticketPrintCss(spec, ROOT_ID)}</style>
-          {pages.map((page, i) => (
-            <div key={i} className="tp-page">
-              {page.map((t) => (
-                <div key={t.code} className="tp-cut">
-                  <PrintTicket template={template} ticket={t} />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>,
-        document.body,
       )}
+
+      {printer.sheet}
     </div>
   );
 }

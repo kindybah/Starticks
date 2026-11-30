@@ -58,6 +58,8 @@ export interface TeamMember {
   acceptedAt?: string;
   /** Invite links expire after 14 days. */
   expiresAt: string;
+  /** Server-only: identifies the current invite link (resending replaces it). */
+  inviteNonce?: string;
 }
 
 /** An organization the signed-in user can act for (their own, or one they're a member of). */

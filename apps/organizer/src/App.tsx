@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import type { OrgPermission } from '@starticks/shared';
-import { PageSpinner } from '@starticks/ui';
+import { PageSpinner, useToast } from '@starticks/ui';
 import { useAuth } from './auth';
 import { homeFor, isDoorStaff, useOrg } from './org';
 import { Shell } from './components/Shell';
@@ -56,6 +56,15 @@ function SignedIn() {
   const { user } = useAuth();
   const org = useOrg();
   const [, rerender] = useState(0);
+  const toast = useToast();
+  const hasCurrent = !!org.current;
+  // Removed from a team but there's still somewhere to land (e.g. their own account): tell them once.
+  useEffect(() => {
+    if (hasCurrent && org.notice) {
+      toast(org.notice, 'info');
+      org.dismissNotice();
+    }
+  }, [hasCurrent, org.notice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Owners confirm their email before they can publish; team members act for someone else's account, so skip the gate.
   if (user!.organizerName && user!.emailVerified === false && !verifyDeferred(user!.id)) return <VerifyEmailPage onLater={() => rerender((n) => n + 1)} />;

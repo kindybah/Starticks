@@ -34,12 +34,33 @@ const dist = (a: string, b: string) => {
  * pixels skipped, and near-duplicates merged. Rejects if the image can't be read (e.g. no CORS on its host).
  */
 export async function dominantColors(url: string, max = 5): Promise<string[]> {
+  // Uploaded images can come back as an absolute API URL without CORS headers; the same path through this app's own
+  // origin (the /api proxy) is readable, so try that as a fallback.
+  const candidates = [url];
+  try {
+    const u = new URL(url, window.location.href);
+    if (u.origin !== window.location.origin && u.pathname.startsWith('/api/')) candidates.push(`${window.location.origin}${u.pathname}${u.search}`);
+  } catch {
+    /* not a URL */
+  }
+  let lastError: Error = new Error('Couldn’t load the logo');
+  for (const src of candidates) {
+    try {
+      return await sampleImage(src, max);
+    } catch (e) {
+      lastError = e instanceof Error ? e : lastError;
+    }
+  }
+  throw lastError;
+}
+
+async function sampleImage(url: string, max: number): Promise<string[]> {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.decoding = 'async';
   await new Promise<void>((resolve, reject) => {
     img.onload = () => resolve();
-    img.onerror = () => reject(new Error('Couldn’t load the logo'));
+    img.onerror = () => reject(new Error('Couldn’t load the logo. If it’s hosted elsewhere, upload the file instead.'));
     img.src = url;
   });
   const size = 64;

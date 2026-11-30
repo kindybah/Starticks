@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Linking, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CATEGORIES, ProfileInput, profileCompletion, type User } from '@starticks/shared';
+import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { ApiError } from '@starticks/client';
 import { Avatar, ProgressRing } from '../../src/components/community';
 import { Sheet } from '../../src/components/Sheet';
@@ -46,7 +47,7 @@ function formatBirthday(raw: string) {
   return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
 }
 
-function InterestChip({ label, icon, on, onPress }: { label: string; icon: string; on: boolean; onPress: () => void }) {
+function InterestChip({ id, label, on, onPress }: { id: string; label: string; on: boolean; onPress: () => void }) {
   const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => {
@@ -68,7 +69,7 @@ function InterestChip({ label, icon, on, onPress }: { label: string; icon: strin
           gap: 6,
         }}
       >
-        <Text style={{ fontSize: 15 }}>{icon}</Text>
+        <CategoryIcon id={id} size={20} />
         <Text variant="smallBold" color={on ? colors.white : colors.ink2}>
           {label}
         </Text>
@@ -299,7 +300,7 @@ export default function EditProfile() {
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
               {CATEGORIES.map((c) => (
-                <InterestChip key={c.id} label={c.label} icon={c.icon} on={form.interests.includes(c.id)} onPress={() => toggleInterest(c.id)} />
+                <InterestChip key={c.id} id={c.id} label={c.label} on={form.interests.includes(c.id)} onPress={() => toggleInterest(c.id)} />
               ))}
             </View>
             {errors.interests ? (

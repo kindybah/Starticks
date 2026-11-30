@@ -69,6 +69,12 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     try {
       const list = await api.myOrgs();
+      const stored = api.orgId;
+      // The team they were working with dropped them while they were away: say so instead of silently moving on.
+      if (stored && stored !== userRef.current?.id && !list.some((o) => o.orgId === stored)) {
+        api.setOrg(null);
+        setNotice('You’re no longer a member of the team you were working with. Ask them for a new invite if that’s a mistake.');
+      }
       setOrgs(list);
       setError('');
       apply(pick(list, userRef.current?.id));

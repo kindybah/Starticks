@@ -118,7 +118,7 @@ export function CheckIn() {
       setResult(r);
       const label = r.kind === 'error' ? r.title : `${r.ticket.holderName} · ${r.ticket.tierName}`;
       setAnnounce(r.kind === 'ok' ? `Checked in. ${label}.` : r.kind === 'dupe' ? `Already checked in. ${label}.` : `${r.title}. ${r.message}`);
-      setScans((s) => [{ id: ++seq.current, at: Date.now(), code: c, kind: r.kind, label, physical: r.kind !== 'error' ? r.ticket.physical : undefined }, ...s.slice(0, 29)]);
+      setScans((s) => [{ id: ++seq.current, at: Date.now(), code: c, kind: r.kind, label, physical: r.kind !== 'error' ? !!r.ticket.physical : undefined }, ...s.slice(0, 29)]);
       busyRef.current = false;
       setBusy(false);
     },
@@ -208,10 +208,22 @@ export function CheckIn() {
       <div className="ci__grid">
         <div className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
           <Camera onCode={submit} busy={busy} result={result} eventTitle={event?.title ?? ''} sound={sound} onToggleSound={toggleSound} />
-          {result && <ResultCard result={result} eventTitle={event?.title ?? ''} you={user?.email} />}
         </div>
 
         <aside className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
+          {result ? (
+            <ResultCard key={scans[0]?.id} result={result} eventTitle={event?.title ?? ''} you={user?.email} isOwner={current?.role === 'owner'} />
+          ) : (
+            <div className="result result--idle">
+              <span className="result__icon" aria-hidden="true">
+                <Icon name="qr" size={30} />
+              </span>
+              <div className="stack" style={{ '--gap': '4px' } as React.CSSProperties}>
+                <strong className="result__title">Ready to scan</strong>
+                <span className="text-sm">Results show here: green to admit, amber if already in, red to stop.</span>
+              </div>
+            </div>
+          )}
           <form onSubmit={onManual} className="card panel ci__manual">
             <label className="field__label" htmlFor="code">
               Type a code
@@ -545,11 +557,12 @@ function TicketKind({ t }: { t: Ticket }) {
   );
 }
 
-function ResultCard({ result, eventTitle, you }: { result: Result; eventTitle: string; you?: string }) {
+function ResultCard({ result, eventTitle, you, isOwner }: { result: Result; eventTitle: string; you?: string; isOwner?: boolean }) {
   const tone = result.kind === 'ok' ? 'ok' : result.kind === 'dupe' ? 'dupe' : 'bad';
-  const by = (t: Ticket) => (t.checkedInBy ? (t.checkedInBy === you ? 'you' : t.checkedInBy) : 'the account owner');
+  // No checkedInBy means the account owner scanned it.
+  const by = (t: Ticket) => (t.checkedInBy ? (t.checkedInBy === you ? 'you' : t.checkedInBy) : isOwner ? 'you' : 'the account owner');
   return (
-    <div className={cx('result', `result--${tone}`)} role="status" data-testid="scan-result" data-kind={result.kind}>
+    <div className={cx('result', `result--${tone}`)} data-testid="scan-result" data-kind={result.kind}>
       <span className="result__icon" aria-hidden="true">
         <Icon name={result.kind === 'ok' ? 'check' : result.kind === 'dupe' ? 'clock' : 'x'} size={36} />
       </span>

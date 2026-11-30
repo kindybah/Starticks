@@ -1219,3 +1219,98 @@
     min-width: 150px;
   }
 }
+
+.team__table .badge {
+  align-self: flex-start;
+}
+.scanshell__top .nb__btn {
+  color: #fff;
+}
+.scanshell__top .nb__btn:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.scanshell__top .nb__panel {
+  color: var(--c-ink);
+}
+.ci__manual .checkin__entry {
+  flex-direction: column;
+}
+@media (max-width: 1024px) and (min-width: 641px) {
+  .ci__manual .checkin__entry {
+    flex-direction: row;
+  }
+}
+.scanshell__top > * {
+  min-width: 0;
+}
+.orgswitch--compact {
+  flex: 0 1 auto;
+}
+.orgswitch--compact .usermenu__btn {
+  width: auto;
+  max-width: 100%;
+}
+.orgswitch--compact .usermenu__text {
+  flex: 0 1 auto;
+}
+@media (max-width: 480px) {
+  .scanshell__top {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+.orgswitch__menu {
+  color: var(--c-ink);
+}
+.cam__view {
+  overflow: hidden;
+}
+@media (min-width: 1025px) {
+  .cam__view {
+    max-height: calc(100vh - 290px);
+    min-height: 380px;
+  }
+  .ci--door .cam__view {
+    max-height: calc(100vh - 240px);
+  }
+}
+.result--idle {
+  background: var(--c-surface);
+  border-color: var(--c-line);
+  border-style: dashed;
+  color: var(--c-ink-2);
+}
+.result--idle .result__icon {
+  background: var(--c-surface-3);
+  color: var(--c-ink);
+}
+.ci .result {
+  align-items: flex-start;
+}
+@media (max-width: 1024px) {
+  .result--idle {
+    display: none;
+  }
+}
+.ci .result {
+  gap: 16px;
+}
+.ci .result__icon {
+  width: 48px;
+  height: 48px;
+}
+.ci .result__icon svg {
+  width: 28px;
+  height: 28px;
+}
+.ci .result__line {
+  font-size: var(--fs-md, 1rem);
+}
+.scanshell__mark {
+  display: none;
+}
+@media (max-width: 640px) {
+  .scanshell__mark {
+    display: inline-flex;
+  }
+}

@@ -26,6 +26,8 @@ interface InviteRecord {
   orgId: string;
   memberId: string;
   expiresAt: string;
+  /** Must match the member's current nonce: resending an invite invalidates older links. */
+  nonce: string;
 }
 
 /** Organizer team members: invites by email, roles, event-scoped door staff, and switching organizations. */
@@ -36,7 +38,9 @@ export function registerTeam(app: Hono<Env>, d: TeamDeps) {
 
   const issueInvite = async (org: StoredUser, m: TeamMember, inviter: StoredUser) => {
     const token = randomBytes(24).toString('hex');
-    await store.putMeta<InviteRecord>(tokenKey(token), { orgId: org.id, memberId: m.id, expiresAt: m.expiresAt });
+    const nonce = randomBytes(8).toString('hex');
+    await store.putTeamMember({ ...m, inviteNonce: nonce });
+    await store.putMeta<InviteRecord>(tokenKey(token), { orgId: org.id, memberId: m.id, expiresAt: m.expiresAt, nonce });
     const link = `${organizerSite}/join?token=${token}`;
     await sendEmail(m.email, teamInviteEmail(emailContext, { orgName: org.organizerName!, inviter: inviter.name, roleLabel: roleLabel(m.role), link, expiresAt: m.expiresAt }));
     const existing = await store.getUserByEmail(m.email);
@@ -52,7 +56,7 @@ export function registerTeam(app: Hono<Env>, d: TeamDeps) {
     const members = await store.listTeamMembers(org.id);
     return c.json({
       owner: { id: org.id, name: org.name, email: org.email, avatarUrl: org.avatarUrl },
-      members: members.map((m) => ({ ...m, expired: m.status === 'invited' && m.expiresAt < iso() })),
+      members: members.map(({ inviteNonce: _n, ...m }) => ({ ...m, expired: m.status === 'invited' && m.expiresAt < iso() })),
       roles: ORG_ROLES,
       permissions: ROLE_PERMISSIONS,
       you: { role: orgCtx(c)!.role, userId: orgCtx(c)!.actor.id },
@@ -126,7 +130,7 @@ export function registerTeam(app: Hono<Env>, d: TeamDeps) {
     const rec = await store.getMeta<InviteRecord>(tokenKey(token));
     const m = rec ? await store.getTeamMember(rec.orgId, rec.memberId) : null;
     const org = rec ? await store.getUser(rec.orgId) : null;
-    if (!rec || !m || !org?.organizerName || m.status !== 'invited') throw new ApiError(404, 'This invite isn’t valid any more. Ask for a new one.');
+    if (!rec || !m || !org?.organizerName || m.status !== 'invited' || (m.inviteNonce && rec.nonce !== m.inviteNonce)) throw new ApiError(404, 'This invite isn’t valid any more. Ask for a new one.');
     return { rec, m, org };
   };
 
@@ -144,7 +148,8 @@ export function registerTeam(app: Hono<Env>, d: TeamDeps) {
     // Invites are personal: only the invited address can accept.
     if (u.email.toLowerCase() !== m.email.toLowerCase()) throw new ApiError(403, `This invite is for ${m.email}. Sign in with that email to accept.`, { email: 'mismatch' });
     if (u.id === org.id) throw new ApiError(400, 'You already own this account');
-    const next: TeamMember = { ...m, status: 'active', userId: u.id, name: u.name, acceptedAt: iso() };
+    if (u.emailVerified === false) throw new ApiError(403, 'Confirm your email first: enter the 6-digit code we sent you.', { email: 'unverified' });
+    const next: TeamMember = { ...m, status: 'active', userId: u.id, name: u.name, acceptedAt: iso(), inviteNonce: undefined };
     await store.putTeamMember(next);
     await store.deleteMeta(tokenKey(token));
     void rec;

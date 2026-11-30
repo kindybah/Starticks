@@ -120,7 +120,7 @@ export function Toggle({ label, checked, onChange, hint }: { label: ReactNode; c
           </span>
         )}
       </span>
-      <button type="button" role="st-switch" aria-checked={checked} aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined} className="st-switch" onClick={() => onChange(!checked)}>
+      <button type="button" role="switch" aria-checked={checked} aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined} className="st-switch" onClick={() => onChange(!checked)}>
         <span className="st-switch__knob" />
       </button>
     </div>
