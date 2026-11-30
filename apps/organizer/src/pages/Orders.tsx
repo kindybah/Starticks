@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, EmptyState, PageSpinner, buttonClass, useAsync } from '@starticks/ui';
-import { formatMoney, type Attendee, type PublicEvent } from '@starticks/shared';
+import { formatAmount, formatMoney, type Attendee, type PublicEvent } from '@starticks/shared';
 import { api } from '../api';
 import { usePageHeader } from '../components/Shell';
 import { SearchBox, Thumb } from '../components/bits';
 import { downloadCsv, shortDateTime } from '../lib';
+import { t } from '../i18n';
 
 interface OrderRow {
   orderId: string;
@@ -32,7 +33,7 @@ async function loadOrders(): Promise<OrderRow[]> {
 }
 
 export function Orders() {
-  usePageHeader({ title: 'Orders' });
+  usePageHeader({ title: t('common.orders') });
   const data = useAsync(loadOrders, []);
   const [q, setQ] = useState('');
   const rows = useMemo(() => {
@@ -41,7 +42,7 @@ export function Orders() {
   }, [data.data, q]);
 
   if (data.loading && !data.data) return <PageSpinner />;
-  if (data.error) return <Alert tone="error">Couldn’t load orders. {data.error.message}</Alert>;
+  if (data.error) return <Alert tone="error">{t('orders.couldntLoadOrdersMessage', { message: data.error.message })}</Alert>;
 
   const all = data.data!;
   const total = all.reduce((s, o) => s + o.amount, 0);
@@ -50,7 +51,7 @@ export function Orders() {
   if (!all.length)
     return (
       <div className="card">
-        <EmptyState icon="ticket" title="No orders yet" body="Orders show up here as soon as someone buys a ticket." action={<Link to="/events" className={buttonClass('secondary')}>Go to events</Link>} />
+        <EmptyState icon="ticket" title={t('orders.noOrders')} body={t('orders.ordersShowUpHere')} action={<Link to="/events" className={buttonClass('secondary')}>{t('orders.goEvents')}</Link>} />
       </div>
     );
 
@@ -58,34 +59,33 @@ export function Orders() {
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <div className="toolbar">
         <p className="text-sm">
-          <strong>{all.length}</strong> orders · <strong>{total ? formatMoney(total, currency) : '$0'}</strong> <span className="muted">gross</span>
+          <strong>{all.length}</strong> {t('orders.orders')}{' '}<strong>{formatAmount(total, currency)}</strong> <span className="muted">{t('orders.gross')}</span>
         </p>
         <span className="spacer" />
-        <SearchBox value={q} onChange={setQ} placeholder="Search buyer, email, event or order" />
+        <SearchBox value={q} onChange={setQ} placeholder={t('orders.searchBuyerEmailEvent')} />
         <button
           className={buttonClass('secondary')}
           onClick={() =>
             downloadCsv('orders.csv', [
-              ['Order ID', 'Buyer', 'Email', 'Event', 'Tickets', 'Amount', 'Date'],
+              [t('orders.orderId'), 'Buyer', 'Email', 'Event', 'Tickets', 'Amount', 'Date'],
               ...rows.map((o) => [o.orderId, o.buyer, o.email, o.event.title, o.tickets.length, (o.amount / 100).toFixed(2), o.createdAt]),
             ])
           }
         >
-          Export CSV
-        </button>
+          {t('common.exportCsv')}</button>
       </div>
       {rows.length === 0 ? (
-        <div className="card"><EmptyState icon="search" title="No matching orders" /></div>
+        <div className="card"><EmptyState icon="search" title={t('orders.noMatchingOrders')} /></div>
       ) : (
         <div className="table-wrap card">
           <table className="table">
             <thead>
               <tr>
-                <th>Buyer</th>
-                <th className="hide-md">Event</th>
-                <th>Tickets</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
-                <th className="hide-sm" style={{ textAlign: 'right' }}>Date</th>
+                <th>{t('orders.buyer')}</th>
+                <th className="hide-md">{t('common.event')}</th>
+                <th>{t('common.tickets')}</th>
+                <th style={{ textAlign: 'right' }}>{t('common.amount')}</th>
+                <th className="hide-sm" style={{ textAlign: 'right' }}>{t('common.date')}</th>
               </tr>
             </thead>
             <tbody>
@@ -104,7 +104,7 @@ export function Orders() {
                   <td>
                     {o.tickets.length} × <span className="muted">{[...new Set(o.tickets.map((t) => t.tierName))].join(', ')}</span>
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{o.amount ? formatMoney(o.amount, o.event.currency) : 'Free'}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{o.amount ? formatMoney(o.amount, o.event.currency) : t('orders.free')}</td>
                   <td className="hide-sm muted" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{o.createdAt ? shortDateTime(o.createdAt) : ''}</td>
                 </tr>
               ))}

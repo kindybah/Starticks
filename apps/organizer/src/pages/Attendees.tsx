@@ -9,13 +9,14 @@ import { useOrg } from '../org';
 import { serialLabel } from '../scanner';
 import { Kpi, SearchBox, StatusBadge, Thumb } from '../components/bits';
 import { capacity, downloadCsv, shortDateTime, sold } from '../lib';
+import { t } from '../i18n';
 
 type Filter = 'all' | 'in' | 'out';
 type Kind = 'all' | 'online' | 'physical';
 
 export function Attendees() {
   const { id } = useParams();
-  usePageHeader({ title: 'Attendees', back: { to: '/events', label: 'Events' } });
+  usePageHeader({ title: t('attendees.attendees'), back: { to: '/events', label: t('common.events') } });
   const toast = useToast();
   const data = useAsync(() => Promise.all([api.organizer.event(id!), api.organizer.attendees(id!)]), [id]);
   const [q, setQ] = useState('');
@@ -36,7 +37,7 @@ export function Attendees() {
   }, [attendees, q, filter, kind]);
 
   if (data.loading && !data.data) return <PageSpinner />;
-  if (data.error || !event) return <Alert tone="error">Couldn’t load attendees. {data.error?.message}</Alert>;
+  if (data.error || !event) return <Alert tone="error">{t('attendees.couldntLoadAttendeesMessage', { message: data.error?.message })}</Alert>;
 
   // Counts follow the Online / Physical tab, so "Checked in" means checked in among the tickets shown.
   const ofKind = kind === 'all' ? attendees : attendees.filter((a) => (kind === 'physical' ? !!a.physical : !a.physical));
@@ -49,12 +50,12 @@ export function Attendees() {
     try {
       const r = await api.organizer.checkIn(a.code, event!.id);
       data.setData([event!, attendees.map((x) => (x.code === a.code ? { ...x, checkedInAt: r.ticket.checkedInAt, checkedInBy: r.ticket.checkedInBy } : x))]);
-      toast(`${a.holderName} checked in`);
+      toast(t('attendees.holdernameChecked', { holderName: a.holderName }));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.data?.ticket) {
         data.setData([event!, attendees.map((x) => (x.code === a.code ? { ...x, checkedInAt: err.data.ticket.checkedInAt, checkedInBy: err.data.ticket.checkedInBy } : x))]);
       }
-      toast(err instanceof ApiError ? err.message : 'Check-in failed', 'error');
+      toast(err instanceof ApiError ? err.message : t('attendees.checkFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -62,8 +63,8 @@ export function Attendees() {
 
   function exportCsv() {
     downloadCsv(`${event!.slug}-attendees.csv`, [
-      ['Name', 'Email', 'Ticket type', 'Kind', 'Serial', 'Code', 'Price', 'Order ID', 'Ordered at', 'Checked in at', 'Checked in by'],
-      ...attendees.map((a) => [a.holderName, a.holderEmail, a.tierName, a.physical ? 'Physical' : 'Online', a.serial ?? '', a.code, (a.price / 100).toFixed(2), a.orderId, a.orderCreatedAt, a.checkedInAt ?? '', a.checkedInAt ? (a.checkedInBy ?? 'Owner') : '']),
+      [t('attendees.csvName'), t('common.email'), t('common.ticketType'), t('attendees.csvKind'), t('attendees.csvSerial'), t('attendees.csvCode'), t('attendees.csvPrice'), t('attendees.orderId'), t('attendees.ordered'), t('attendees.checked'), t('attendees.checked2')],
+      ...attendees.map((a) => [a.holderName, a.holderEmail, a.tierName, a.physical ? t('attendees.physical') : t('attendees.online'), a.serial ?? '', a.code, (a.price / 100).toFixed(2), a.orderId, a.orderCreatedAt, a.checkedInAt ?? '', a.checkedInAt ? (a.checkedInBy ?? t('attendees.owner')) : '']),
     ]);
   }
 
@@ -80,68 +81,66 @@ export function Attendees() {
         </div>
         <span className="spacer" />
         <div className="row evhead__actions">
-          {can('events.write') && <Link to={`/events/${event.id}/edit`} className={buttonClass('secondary', 'sm')}>Edit event</Link>}
-          {can('checkin') && <Link to={`/check-in?event=${event.id}`} className={buttonClass('primary', 'sm')}>Open check-in</Link>}
+          {can('events.write') && <Link to={`/events/${event.id}/edit`} className={buttonClass('secondary', 'sm')}>{t('attendees.editEvent')}</Link>}
+          {can('checkin') && <Link to={`/check-in?event=${event.id}`} className={buttonClass('primary', 'sm')}>{t('attendees.openCheck')}</Link>}
         </div>
       </div>
 
       <div className="kpis kpis--3">
-        <Kpi icon="ticket" label="Sold" value={`${sold(event)} / ${capacity(event)}`} />
+        <Kpi icon="ticket" label={t('attendees.sold')} value={`${sold(event)} / ${capacity(event)}`} />
         <Kpi
           icon="check"
-          label={kind === 'all' ? 'Checked in' : `Checked in · ${kind === 'online' ? 'Online' : 'Physical'}`}
+          label={kind === 'all' ? t('attendees.checked3') : t('attendees.checkedInKind', { kind: kind === 'online' ? t('attendees.online') : t('attendees.physical') })}
           value={`${kindIn} / ${ofKind.length}`}
-          sub={ofKind.length ? `${Math.round((kindIn / ofKind.length) * 100)}% of ${kind === 'all' ? 'attendees' : `${kind} tickets`}` : undefined}
+          sub={ofKind.length ? t(kind === 'all' ? 'attendees.pctOfAttendees' : kind === 'online' ? 'attendees.pctOfOnline' : 'attendees.pctOfPhysical', { pct: Math.round((kindIn / ofKind.length) * 100) }) : undefined}
         />
-        <Kpi icon="users" label="Remaining capacity" value={Math.max(0, capacity(event) - sold(event))} />
+        <Kpi icon="users" label={t('attendees.remainingCapacity')} value={Math.max(0, capacity(event) - sold(event))} />
       </div>
 
       <div className="toolbar">
         <Tabs
-          label="Ticket kind"
+          label={t('attendees.ticketKind')}
           value={kind}
           onChange={setKind}
           items={[
-            { value: 'all', label: 'All', count: attendees.length },
-            { value: 'online', label: 'Online', count: attendees.length - physicalCount },
-            { value: 'physical', label: 'Physical', count: physicalCount },
+            { value: 'all', label: t('common.all'), count: attendees.length },
+            { value: 'online', label: t('common.online'), count: attendees.length - physicalCount },
+            { value: 'physical', label: t('attendees.physical'), count: physicalCount },
           ]}
         />
         <label className="att-filter">
-          <span className="sr-only">Check-in status</span>
+          <span className="sr-only">{t('attendees.checkStatus')}</span>
           <select className="input" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
-            <option value="all">Any status ({ofKind.length})</option>
-            <option value="in">Checked in ({kindIn})</option>
-            <option value="out">Not checked in ({ofKind.length - kindIn})</option>
+            <option value="all">{t('attendees.anyStatusLength', { length: ofKind.length })}</option>
+            <option value="in">{t('attendees.checkedKindin', { kindIn })}</option>
+            <option value="out">{t('attendees.notCheckedLength', { length: ofKind.length - kindIn })}</option>
           </select>
         </label>
         <span className="spacer" />
-        <SearchBox value={q} onChange={setQ} placeholder="Search name, email or code" />
+        <SearchBox value={q} onChange={setQ} placeholder={t('attendees.searchNameEmailCode')} />
         <Button variant="secondary" icon="download" onClick={exportCsv} disabled={!attendees.length}>
-          Export CSV
-        </Button>
+          {t('common.exportCsv')}</Button>
         {can('print') && (
           <Link to={`/events/${event!.id}/print`} className={buttonClass('primary')}>
-            <Icon name="ticket" size={18} /> Print tickets
-          </Link>
+            <Icon name="ticket" size={18} /> {t('common.printTickets')}</Link>
         )}
       </div>
 
       {rows.length === 0 ? (
         <div className="card">
-          <EmptyState icon="users" title={attendees.length ? 'No matching attendees' : 'No attendees yet'} body={attendees.length ? 'Try a different search or filter.' : 'When people buy tickets they’ll show up here.'} />
+          <EmptyState icon="users" title={attendees.length ? t('attendees.noMatchingAttendees') : t('attendees.noAttendees')} body={attendees.length ? t('attendees.tryDifferentSearchFilter') : t('attendees.whenPeopleBuyTickets')} />
         </div>
       ) : (
         <div className="table-wrap card">
           <table className="table">
             <thead>
               <tr>
-                <th>Attendee</th>
-                <th>Ticket</th>
-                <th>Code</th>
-                <th className="hide-md">Ordered</th>
-                <th className="hide-sm">Checked in by</th>
-                <th style={{ textAlign: 'right' }}>Check-in</th>
+                <th>{t('attendees.attendee')}</th>
+                <th>{t('attendees.ticket')}</th>
+                <th>{t('attendees.code')}</th>
+                <th className="hide-md">{t('attendees.ordered2')}</th>
+                <th className="hide-sm">{t('attendees.checked2')}</th>
+                <th style={{ textAlign: 'right' }}>{t('common.check')}</th>
               </tr>
             </thead>
             <tbody>
@@ -154,16 +153,16 @@ export function Attendees() {
                   <td>
                     <div>{a.tierName}</div>
                     {a.physical ? (
-                      <span className="ttag ttag--physical" title="Printed ticket">
-                        <Icon name="ticket" size={12} /> Physical {serialLabel(a.serial)}
+                      <span className="ttag ttag--physical" title={t('attendees.printedTicket')}>
+                        <Icon name="ticket" size={12} /> {t('attendees.physicalSeriallabel', { serialLabel: serialLabel(a.serial) })}
                       </span>
                     ) : (
-                      <span className="ttag ttag--online">Online</span>
+                      <span className="ttag ttag--online">{t('common.online')}</span>
                     )}
                   </td>
                   <td><code className="code">{a.code}</code></td>
-                  <td className="hide-md muted">{a.physical ? 'Printed' : a.orderCreatedAt ? shortDateTime(a.orderCreatedAt) : ''}</td>
-                  <td className="hide-sm text-sm">{a.checkedInAt ? (a.checkedInBy ?? <span className="muted">Owner</span>) : <span className="muted">–</span>}</td>
+                  <td className="hide-md muted">{a.physical ? t('attendees.printed') : a.orderCreatedAt ? shortDateTime(a.orderCreatedAt) : ''}</td>
+                  <td className="hide-sm text-sm">{a.checkedInAt ? (a.checkedInBy ?? <span className="muted">{t('attendees.owner')}</span>) : <span className="muted">–</span>}</td>
                   <td style={{ textAlign: 'right' }}>
                     {a.checkedInAt ? (
                       <Badge tone="success" dot>
@@ -171,8 +170,7 @@ export function Attendees() {
                       </Badge>
                     ) : (
                       <Button size="sm" variant="secondary" loading={busy === a.code} onClick={() => checkIn(a)}>
-                        Check in
-                      </Button>
+                        {t('attendees.check')}</Button>
                     )}
                   </td>
                 </tr>

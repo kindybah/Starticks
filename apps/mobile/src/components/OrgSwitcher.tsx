@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { roleLabel, type OrgMembership } from '@starticks/shared';
+import type { OrgMembership } from '@starticks/shared';
+import { roleName, useT } from '../lib/i18n';
 import { PressableScale } from '../lib/motion';
 import { useOrg } from '../lib/org';
 import { colors, radius, space } from '../lib/theme';
@@ -26,8 +27,8 @@ export function OrgIdentity({ org, dark, size = 44 }: { org: OrgMembership; dark
           {org.orgName}
         </Text>
         <Text variant="caption" color={dark ? 'rgba(255,255,255,0.7)' : colors.ink3} numberOfLines={1}>
-          {org.role === 'owner' ? 'Your account · Owner' : roleLabel(org.role)}
-          {scoped ? ` · ${org.eventIds!.length} event${org.eventIds!.length === 1 ? '' : 's'}` : ''}
+          {org.role === 'owner' ? t('orgs.ownerLine') : roleName(org.role)}
+          {scoped ? ` · ${t('search.events', { count: org.eventIds!.length })}` : ''}
         </Text>
       </View>
     </View>
@@ -37,6 +38,7 @@ export function OrgIdentity({ org, dark, size = 44 }: { org: OrgMembership; dark
 /** The current organizer account; opens the switcher when the user can act for more than one. */
 export function OrgSwitcher({ dark }: { dark?: boolean }) {
   const { current, orgs } = useOrg();
+  const t = useT();
   if (!current) return null;
   const many = orgs.length > 1;
   return (
@@ -46,7 +48,7 @@ export function OrgSwitcher({ dark }: { dark?: boolean }) {
       scaleTo={0.98}
       hapticOnPress="tap"
       accessibilityRole={many ? 'button' : undefined}
-      accessibilityLabel={`Acting for ${current.orgName} as ${roleLabel(current.role)}${many ? '. Switch organizer account' : ''}`}
+      accessibilityLabel={`${t('orgs.actingFor', { name: current.orgName, role: roleName(current.role) })}${many ? `. ${t('orgs.switchA11y')}` : ''}`}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -72,7 +74,7 @@ export function OrgSwitcher({ dark }: { dark?: boolean }) {
           }}
         >
           <Ionicons name="swap-horizontal" size={14} color={colors.black} />
-          <Text variant="smallBold">Switch</Text>
+          <Text variant="smallBold">{t('orgs.switch')}</Text>
         </View>
       ) : null}
     </PressableScale>

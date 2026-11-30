@@ -5,6 +5,7 @@ import { ApiError } from '@starticks/client';
 import type { OrgMembership } from '@starticks/shared';
 import { OrgIdentity } from '../../src/components/OrgSwitcher';
 import { EmptyState, Ionicons, Notice, Text } from '../../src/components/ui';
+import { roleName, useT } from '../../src/lib/i18n';
 import { haptic } from '../../src/lib/motion';
 import { useOrg } from '../../src/lib/org';
 import { colors, radius, space } from '../../src/lib/theme';
@@ -13,6 +14,7 @@ import { colors, radius, space } from '../../src/lib/theme';
 export default function SwitchOrg() {
   const { orgs, current, switchOrg, leave, ready } = useOrg();
   const [error, setError] = useState<string>();
+  const t = useT();
 
   const pick = async (o: OrgMembership) => {
     haptic.light();
@@ -27,22 +29,22 @@ export default function SwitchOrg() {
       try {
         await leave(o.orgId);
       } catch (e) {
-        setError(e instanceof ApiError ? e.message : 'Couldn’t leave the team. Try again.');
+        setError(e instanceof ApiError ? e.message : t('orgs.leaveFailed'));
       }
     };
     if (Platform.OS === 'web') return void go();
-    Alert.alert(`Leave ${o.orgName}?`, 'You’ll lose access to its organizer tools until you’re invited again.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Leave team', style: 'destructive', onPress: go },
+    Alert.alert(t('orgs.leaveTitle', { name: o.orgName }), t('orgs.leaveBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('orgs.leaveTeam'), style: 'destructive', onPress: go },
     ]);
   };
 
-  if (ready && !orgs.length) return <EmptyState icon="people-outline" title="No organizer accounts" body="When someone invites you to their team, it shows up here." />;
+  if (ready && !orgs.length) return <EmptyState icon="people-outline" title={t('orgs.none')} body={t('orgs.noneBody')} />;
 
   return (
     <ScrollView style={{ backgroundColor: colors.surface2 }} contentContainerStyle={{ padding: space(5), gap: space(3) }}>
       <Text variant="small" color={colors.ink3}>
-        Choose which organizer account to work in. Your choice is remembered on this device.
+        {t('orgs.chooseIntro')}
       </Text>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {orgs.map((o) => {
@@ -62,7 +64,7 @@ export default function SwitchOrg() {
               onPress={() => pick(o)}
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
-              accessibilityLabel={`${o.orgName}, ${o.role === 'owner' ? 'your account' : o.role}`}
+              accessibilityLabel={`${o.orgName}, ${o.role === 'owner' ? t('orgs.yourAccount') : roleName(o.role)}`}
               style={({ pressed }) => ({
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -78,7 +80,7 @@ export default function SwitchOrg() {
               <Pressable
                 onPress={() => confirmLeave(o)}
                 accessibilityRole="button"
-                accessibilityLabel={`Leave ${o.orgName}`}
+                accessibilityLabel={t('orgs.leaveA11y', { name: o.orgName })}
                 style={({ pressed }) => ({
                   borderTopWidth: 1,
                   borderTopColor: colors.line,
@@ -88,7 +90,7 @@ export default function SwitchOrg() {
                 })}
               >
                 <Text variant="smallBold" color={colors.danger}>
-                  Leave team
+                  {t('orgs.leaveTeam')}
                 </Text>
               </Pressable>
             ) : null}

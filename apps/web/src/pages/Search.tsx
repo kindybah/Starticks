@@ -1,28 +1,30 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CATEGORIES, categoryLabel } from '@starticks/shared';
-import { Button, EmptyState, Icon, Modal, buttonClass, useAsync } from '@starticks/ui';
+import { CATEGORIES } from '@starticks/shared';
+import { Button, EmptyState, Icon, Modal, buttonClass, useAsync, useT } from '@starticks/ui';
 import { filterAccept, useSponsored } from '../ads';
 import { api } from '../api';
 import { EventGrid } from '../components/EventCard';
+import { categoryName } from '../i18n';
 
+// [value, message key]
 const WHEN = [
-  ['', 'Any date'],
-  ['today', 'Today'],
-  ['tomorrow', 'Tomorrow'],
-  ['weekend', 'This weekend'],
-  ['week', 'This week'],
-  ['month', 'Next 30 days'],
+  ['', 'filter.anyDate'],
+  ['today', 'filter.today'],
+  ['tomorrow', 'filter.tomorrow'],
+  ['weekend', 'filter.weekend'],
+  ['week', 'filter.week'],
+  ['month', 'filter.month'],
 ] as const;
 const PRICE = [
-  ['', 'Any price'],
-  ['free', 'Free'],
-  ['paid', 'Paid'],
+  ['', 'filter.anyPrice'],
+  ['free', 'filter.free'],
+  ['paid', 'filter.paid'],
 ] as const;
 const FORMAT = [
-  ['', 'Any format'],
-  ['in_person', 'In person'],
-  ['online', 'Online'],
+  ['', 'filter.anyFormat'],
+  ['in_person', 'filter.inPerson'],
+  ['online', 'filter.online'],
 ] as const;
 const KEYS = ['q', 'city', 'category', 'when', 'price', 'format'] as const;
 
@@ -42,6 +44,8 @@ function Group({ title, name, options, value, onChange }: { title: string; name:
 
 export function Search() {
   const [params, setParams] = useSearchParams();
+  const t = useT();
+  const tr = (opts: readonly (readonly [string, string])[]) => opts.map(([v, k]) => [v, t(k)] as const);
   const [sheet, setSheet] = useState(false);
   const closeSheet = useCallback(() => setSheet(false), []);
   const q = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? ''])) as Record<(typeof KEYS)[number], string>;
@@ -64,10 +68,10 @@ export function Search() {
 
   const filters = (
     <div className="stack" style={{ '--gap': '24px' } as React.CSSProperties}>
-      <Group title="Category" name="category" options={[['', 'All categories'], ...CATEGORIES.map((c) => [c.id, c.label] as const)]} value={q.category} onChange={(v) => set('category', v)} />
-      <Group title="Date" name="when" options={WHEN} value={q.when} onChange={(v) => set('when', v)} />
-      <Group title="Price" name="price" options={PRICE} value={q.price} onChange={(v) => set('price', v)} />
-      <Group title="Format" name="format" options={FORMAT} value={q.format} onChange={(v) => set('format', v)} />
+      <Group title={t('filter.category')} name="category" options={[['', t('filter.allCategories')], ...CATEGORIES.map((c) => [c.id, categoryName(t, c.id)] as const)]} value={q.category} onChange={(v) => set('category', v)} />
+      <Group title={t('filter.date')} name="when" options={tr(WHEN)} value={q.when} onChange={(v) => set('when', v)} />
+      <Group title={t('filter.price')} name="price" options={tr(PRICE)} value={q.price} onChange={(v) => set('price', v)} />
+      <Group title={t('filter.format')} name="format" options={tr(FORMAT)} value={q.format} onChange={(v) => set('format', v)} />
     </div>
   );
 
@@ -75,22 +79,26 @@ export function Search() {
     const v = q[k];
     if (k === 'q') return `“${v}”`;
     if (k === 'city') return v;
-    if (k === 'category') return categoryLabel(v);
-    if (k === 'when') return WHEN.find((w) => w[0] === v)?.[1] ?? v;
-    if (k === 'price') return PRICE.find((w) => w[0] === v)?.[1] ?? v;
-    return FORMAT.find((w) => w[0] === v)?.[1] ?? v;
+    if (k === 'category') return categoryName(t, v);
+    const opts = k === 'when' ? WHEN : k === 'price' ? PRICE : FORMAT;
+    const key = opts.find((w) => w[0] === v)?.[1];
+    return key ? t(key) : v;
   };
 
-  const heading = q.q ? `Results for “${q.q}”` : q.category ? `${categoryLabel(q.category)} events` : 'All events';
+  const heading = q.q ? t('search.resultsFor', { q: q.q }) : q.category ? t('search.categoryEvents', { category: categoryName(t, q.category) }) : t('search.allEvents');
+
+  useEffect(() => {
+    document.title = `${heading}${q.city ? ` · ${q.city}` : ''} · Starticks`;
+  }, [heading, q.city]);
 
   return (
     <div className="container search-page">
-      <aside className="search-side" aria-label="Filters">
+      <aside className="search-side" aria-label={t('filter.filters')}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
-          <h2 className="search-side__title">Filters</h2>
+          <h2 className="search-side__title">{t('filter.filters')}</h2>
           {active.length > 0 && (
             <button className="link-btn text-sm" onClick={clear}>
-              Clear all
+              {t('filter.clearAll')}
             </button>
           )}
         </div>
@@ -102,21 +110,21 @@ export function Search() {
           <div>
             <h1 className="search-title">
               {heading}
-              {q.city && <span className="muted"> in {q.city}</span>}
+              {q.city && <span className="muted"> {t('search.inCity', { city: q.city })}</span>}
             </h1>
             <p className="text-sm muted" aria-live="polite">
-              {result.loading ? 'Searching…' : `${result.data?.total ?? 0} event${result.data?.total === 1 ? '' : 's'}`}
+              {result.loading ? t('common.searching') : t('search.count', { count: result.data?.total ?? 0 })}
             </p>
           </div>
           <Button variant="secondary" icon="filter" className="search-filter-btn" onClick={() => setSheet(true)}>
-            Filters{active.length ? ` (${active.length})` : ''}
+            {t('filter.filters')}{active.length ? ` (${active.length})` : ''}
           </Button>
         </div>
 
         {active.length > 0 && (
           <div className="chips chips--wrap" style={{ marginBottom: 20 }}>
             {active.map((k) => (
-              <button key={k} className="chip chip--active" onClick={() => set(k, '')} aria-label={`Remove filter ${chipLabel(k)}`}>
+              <button key={k} className="chip chip--active" onClick={() => set(k, '')} aria-label={t('filter.remove', { label: chipLabel(k) })}>
                 {chipLabel(k)} <Icon name="x" size={14} />
               </button>
             ))}
@@ -124,15 +132,15 @@ export function Search() {
         )}
 
         {result.error ? (
-          <EmptyState icon="x" title="Couldn’t load events" body={result.error.message} action={<button className={buttonClass('secondary')} onClick={result.reload}>Try again</button>} />
+          <EmptyState icon="x" title={t('events.loadError')} body={result.error.message} action={<button className={buttonClass('secondary')} onClick={result.reload}>{t('common.tryAgain')}</button>} />
         ) : result.data && result.data.events.length === 0 ? (
           <EmptyState
             icon="search"
-            title="No events match your search"
-            body="Try fewer filters, a different date range or a nearby city."
+            title={t('search.emptyTitle')}
+            body={t('search.emptyBody')}
             action={
               <Button variant="secondary" onClick={clear}>
-                Clear filters
+                {t('filter.clearFilters')}
               </Button>
             }
           />
@@ -144,14 +152,14 @@ export function Search() {
       <Modal
         open={sheet}
         onClose={closeSheet}
-        title="Filters"
+        title={t('filter.filters')}
         footer={
           <div className="row">
             <Button variant="ghost" onClick={clear}>
-              Clear all
+              {t('filter.clearAll')}
             </Button>
             <span className="spacer" />
-            <Button onClick={() => setSheet(false)}>Show {result.data?.total ?? ''} results</Button>
+            <Button onClick={() => setSheet(false)}>{t('search.showResults', { count: result.data?.total ?? 0 })}</Button>
           </div>
         }
       >

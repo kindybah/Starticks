@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import type { OrganizerRating, PublicOrganizer, RatingList } from '@starticks/shared';
-import { Alert, Button, Cover, EmptyState, Field, Icon, Modal, PageSpinner, Skeleton, Textarea, buttonClass, useAsync, useToast } from '@starticks/ui';
+import type { OrganizerRating, PublicOrganizer, RatingList, TFunction } from '@starticks/shared';
+import { Alert, Button, Cover, EmptyState, Field, Icon, Modal, PageSpinner, Skeleton, Textarea, buttonClass, useAsync, useI18n, useT, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { EventGrid } from '../components/EventCard';
-import { FollowButton, OrgLogo, RatingBreakdown, StarInput, Stars, UserAvatar, VerifiedBadge, plural, relTime, useFollow } from '../components/Community';
+import { FollowButton, OrgLogo, RatingBreakdown, StarInput, Stars, UserAvatar, VerifiedBadge, countText, relTime, useFollow } from '../components/Community';
+import { Opt } from '../components/Opt';
 
 const handle = (v: string) => v.trim().replace(/^@/, '');
 const isUrl = (v: string) => /^https?:\/\//i.test(v.trim());
 
 /** Turns the organizer's website and social handles into safe outbound links. */
-function socialLinks(o: PublicOrganizer) {
+function socialLinks(o: PublicOrganizer, t: TFunction) {
   const out: { label: string; href: string; text: string }[] = [];
   const clean = (u: string) => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
-  if (o.website && isUrl(o.website)) out.push({ label: 'Website', href: o.website, text: clean(o.website) });
+  if (o.website && isUrl(o.website)) out.push({ label: t('org.website'), href: o.website, text: clean(o.website) });
   if (o.instagram) out.push({ label: 'Instagram', href: isUrl(o.instagram) ? o.instagram : `https://instagram.com/${encodeURIComponent(handle(o.instagram))}`, text: `@${handle(o.instagram).replace(/^.*\//, '')}` });
   if (o.x) out.push({ label: 'X', href: isUrl(o.x) ? o.x : `https://x.com/${encodeURIComponent(handle(o.x))}`, text: `@${handle(o.x).replace(/^.*\//, '')}` });
   if (o.tiktok) out.push({ label: 'TikTok', href: isUrl(o.tiktok) ? o.tiktok : `https://www.tiktok.com/@${encodeURIComponent(handle(o.tiktok))}`, text: `@${handle(o.tiktok).replace(/^.*\//, '')}` });
@@ -24,6 +25,7 @@ function socialLinks(o: PublicOrganizer) {
 }
 
 function ReviewItem({ r, orgName, mine, onEdit }: { r: OrganizerRating; orgName: string; mine?: boolean; onEdit?: () => void }) {
+  const { t, locale } = useI18n();
   return (
     <li className={`review${mine ? ' review--mine' : ''}`}>
       <div className="review__head">
@@ -31,21 +33,21 @@ function ReviewItem({ r, orgName, mine, onEdit }: { r: OrganizerRating; orgName:
         <div className="review__who">
           <strong>
             {r.userName}
-            {mine && <span className="badge badge--brand review__you">You</span>}
+            {mine && <span className="badge badge--brand review__you">{t('review.you')}</span>}
           </strong>
           <span className="text-xs muted">
-            {r.eventTitle ? `Attended ${r.eventTitle} · ` : ''}
-            <time dateTime={r.updatedAt}>{relTime(r.updatedAt)}</time>
+            {r.eventTitle ? `${t('review.attended', { title: r.eventTitle })} · ` : ''}
+            <time dateTime={r.updatedAt}>{relTime(r.updatedAt, t, locale)}</time>
           </span>
         </div>
         <span className="spacer" />
-        <Stars value={r.stars} size={16} label={`${r.stars} out of 5 stars`} />
+        <Stars value={r.stars} size={16} label={t('stars.outOf', { n: r.stars })} />
       </div>
       {r.comment && <p className="review__body">{r.comment}</p>}
       {r.reply && (
         <div className="review__reply">
           <span className="text-xs review__reply-head">
-            <Icon name="message" size={14} /> Reply from {orgName}
+            <Icon name="message" size={14} /> {t('review.replyFrom', { name: orgName })}
           </span>
           <p>{r.reply.body}</p>
         </div>
@@ -53,7 +55,7 @@ function ReviewItem({ r, orgName, mine, onEdit }: { r: OrganizerRating; orgName:
       {mine && onEdit && (
         <div className="review__actions">
           <Button variant="ghost" size="sm" icon="edit" onClick={onEdit}>
-            Edit your review
+            {t('review.edit')}
           </Button>
         </div>
       )}
@@ -75,6 +77,7 @@ function RateDialog({
   onSaved: (r: OrganizerRating | null) => void;
 }) {
   const toast = useToast();
+  const t = useT();
   const [stars, setStars] = useState(mine?.stars ?? 0);
   const [comment, setComment] = useState(mine?.comment ?? '');
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -94,16 +97,16 @@ function RateDialog({
   async function save(e: FormEvent) {
     e.preventDefault();
     setError('');
-    if (!stars) return setIssues({ stars: 'Pick 1 to 5 stars' });
+    if (!stars) return setIssues({ stars: t('review.errStars') });
     setBusy('save');
     try {
       const r = await api.rate(org.id, { stars, comment: comment.trim() || undefined });
       onSaved(r.rating);
-      toast(mine ? 'Review updated' : 'Thanks for your review');
+      toast(mine ? t('review.updated') : t('review.thanks'));
       onClose();
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.issues).length) setIssues(err.issues);
-      else setError(err instanceof ApiError ? err.message : 'Couldn’t save your review. Try again.');
+      else setError(err instanceof ApiError ? err.message : t('review.saveFailed'));
     } finally {
       setBusy(null);
     }
@@ -114,29 +117,29 @@ function RateDialog({
     try {
       await api.deleteRating(org.id);
       onSaved(null);
-      toast('Review deleted');
+      toast(t('review.deleted'));
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Couldn’t delete your review. Try again.');
+      setError(err instanceof ApiError ? err.message : t('review.deleteFailed'));
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={mine ? 'Edit your review' : `Rate ${org.name}`} width={520}>
+    <Modal open={open} onClose={onClose} title={mine ? t('review.edit') : t('review.rate', { name: org.name })} width={520}>
       <form className="stack" style={{ '--gap': '18px' } as React.CSSProperties} onSubmit={save} noValidate>
-        <p className="text-sm muted">How was your experience at their events? Your name and photo appear with your review.</p>
+        <p className="text-sm muted">{t('review.intro')}</p>
         {error && <Alert tone="error">{error}</Alert>}
         <StarInput value={stars} onChange={(n) => (setStars(n), setIssues(({ stars: _s, ...rest }) => rest))} error={issues.stars} />
-        <Field label="Your review" optional error={issues.comment} hint={`${comment.length}/1000`}>
+        <Field label={<>{t('review.yours')}<Opt /></>} error={issues.comment} hint={`${comment.length}/1000`}>
           {(p) => (
             <Textarea
               {...p}
               rows={4}
               value={comment}
               onChange={(e) => setComment(e.target.value.slice(0, 1000))}
-              placeholder="What stood out? Sound, venue, entry, the crowd…"
+              placeholder={t('review.placeholder')}
             />
           )}
         </Field>
@@ -144,25 +147,25 @@ function RateDialog({
           {mine &&
             (confirmDelete ? (
               <span className="rate-actions__confirm">
-                <span className="text-sm">Delete your review?</span>
+                <span className="text-sm">{t('review.confirmDelete')}</span>
                 <Button variant="danger" size="sm" onClick={remove} loading={busy === 'delete'}>
-                  Yes, delete
+                  {t('review.yesDelete')}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                  Keep it
+                  {t('review.keep')}
                 </Button>
               </span>
             ) : (
               <Button variant="ghost" icon="trash" onClick={() => setConfirmDelete(true)} disabled={!!busy}>
-                Delete
+                {t('common.delete')}
               </Button>
             ))}
           <span className="spacer" />
           <Button variant="secondary" onClick={onClose} disabled={!!busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" loading={busy === 'save'} disabled={busy === 'delete'}>
-            {mine ? 'Save changes' : 'Post review'}
+            {mine ? t('common.saveChanges') : t('review.post')}
           </Button>
         </div>
       </form>
@@ -174,10 +177,11 @@ function Reviews({ org, ratings, mine, onRate, loading }: { org: PublicOrganizer
   const canRate = !!org.viewer?.canRate;
   const others = (ratings?.items ?? []).filter((r) => r.userId !== mine?.userId);
   const summary = ratings?.summary ?? org.rating;
+  const t = useT();
   return (
     <section className="org-section" aria-labelledby="reviews-h">
       <div className="section__head">
-        <h2 id="reviews-h">Ratings and reviews</h2>
+        <h2 id="reviews-h">{t('review.title')}</h2>
       </div>
       <div className="reviews-layout">
         <div className="reviews-side">
@@ -186,10 +190,10 @@ function Reviews({ org, ratings, mine, onRate, loading }: { org: PublicOrganizer
           </div>
           {canRate && !mine && (
             <div className="card card--pad rate-cta">
-              <strong>Been to one of their events?</strong>
-              <p className="text-sm muted">Share how it went to help others pick their next night out.</p>
+              <strong>{t('review.been')}</strong>
+              <p className="text-sm muted">{t('review.beenBody')}</p>
               <Button icon="star" onClick={onRate} block>
-                Rate this organizer
+                {t('review.rateOrganizer')}
               </Button>
             </div>
           )}
@@ -201,7 +205,7 @@ function Reviews({ org, ratings, mine, onRate, loading }: { org: PublicOrganizer
               <Skeleton h={88} r={16} />
             </div>
           ) : !mine && others.length === 0 ? (
-            <EmptyState icon="star" title="No reviews yet" body={canRate ? 'Be the first to share how their event went.' : 'Reviews from people who attended will show up here.'} />
+            <EmptyState icon="star" title={t('review.none')} body={canRate ? t('review.beFirst') : t('review.noneBody')} />
           ) : (
             <ul className="reviews">
               {mine && <ReviewItem r={mine} orgName={org.name} mine onEdit={onRate} />}
@@ -220,6 +224,7 @@ export function OrganizerPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const toast = useToast();
+  const { t, locale } = useI18n();
   const res = useAsync(() => api.organizerPage(id), [id, user?.id]);
   const ratingsRes = useAsync(() => api.ratings(id), [id]);
   const [rateOpen, setRateOpen] = useState(false);
@@ -242,11 +247,11 @@ export function OrganizerPage() {
       <div className="container page">
         <EmptyState
           icon="users"
-          title="We couldn’t find that organizer"
-          body="The link may be wrong, or the organizer is no longer on Starticks."
+          title={t('org.notFound')}
+          body={t('org.notFoundBody')}
           action={
             <Link to="/search" className={buttonClass('primary')}>
-              Browse events
+              {t('common.browseEvents')}
             </Link>
           }
         />
@@ -254,16 +259,16 @@ export function OrganizerPage() {
     );
 
   const { upcoming, past } = res.data!;
-  const links = socialLinks(org);
+  const links = socialLinks(org, t);
   const isSelf = user?.id === org.id;
-  const since = new Date(org.memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const since = new Date(org.memberSince).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const pastShown = showAllPast ? past : past.slice(0, 4);
 
   const share = async () => {
     try {
       if (navigator.share) return await navigator.share({ title: org.name, url: location.href });
       await navigator.clipboard.writeText(location.href);
-      toast('Link copied to clipboard');
+      toast(t('common.linkCopied'));
     } catch {
       /* dismissed */
     }
@@ -290,20 +295,20 @@ export function OrganizerPage() {
                   </span>
                 )}
                 <span>
-                  <Icon name="calendar" size={16} /> On Starticks since {since}
+                  <Icon name="calendar" size={16} /> {t('org.since', { date: since })}
                 </span>
               </p>
               <dl className="org-stats">
                 <div>
-                  <dt>Followers</dt>
-                  <dd aria-live="polite">{follow.followers.toLocaleString('en-US')}</dd>
+                  <dt>{t('org.followersLabel')}</dt>
+                  <dd aria-live="polite">{follow.followers.toLocaleString(locale)}</dd>
                 </div>
                 <div>
-                  <dt>Rating</dt>
+                  <dt>{t('org.rating')}</dt>
                   <dd>
                     {org.rating.count ? (
                       <>
-                        <Icon name="star" size={16} filled className="org-stats__star" /> {(ratingsRes.data?.summary ?? org.rating).average.toFixed(1)}
+                        <Icon name="star" size={16} filled className="org-stats__star" /> {(ratingsRes.data?.summary ?? org.rating).average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                       </>
                     ) : (
                       '–'
@@ -311,14 +316,14 @@ export function OrganizerPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt>Events hosted</dt>
+                  <dt>{t('org.hosted')}</dt>
                   <dd>{org.eventsHosted}</dd>
                 </div>
               </dl>
             </div>
             <div className="org-head__actions">
               {!isSelf && <FollowButton following={follow.following} busy={follow.busy} onClick={follow.toggle} name={org.name} />}
-              <Button variant="secondary" icon="share" aria-label="Share organizer" onClick={share} />
+              <Button variant="secondary" icon="share" aria-label={t('org.share')} onClick={share} />
             </div>
           </div>
         </div>
@@ -326,14 +331,14 @@ export function OrganizerPage() {
 
       <div className="container org-body">
         {(org.bio || links.length > 0) && (
-          <section className="org-about" aria-label={`About ${org.name}`}>
+          <section className="org-about" aria-label={t('org.about', { name: org.name })}>
             {org.bio && <p className="org-about__bio">{org.bio}</p>}
             {links.length > 0 && (
               <ul className="org-links">
                 {links.map((l) => (
                   <li key={l.label}>
                     <a href={l.href} target="_blank" rel="noopener noreferrer nofollow" className="org-link">
-                      <Icon name={l.label === 'Website' ? 'globe' : 'external'} size={16} />
+                      <Icon name={l.label === t('org.website') ? 'globe' : 'external'} size={16} />
                       <span className="org-link__label">{l.label}</span>
                       <span className="org-link__text">{l.text}</span>
                     </a>
@@ -347,7 +352,7 @@ export function OrganizerPage() {
         <section className="org-section" aria-labelledby="upcoming-h">
           <div className="section__head">
             <h2 id="upcoming-h">
-              Upcoming events <span className="org-count">{upcoming.length}</span>
+              {t('org.upcomingTitle')} <span className="org-count">{upcoming.length}</span>
             </h2>
           </div>
           {upcoming.length ? (
@@ -356,7 +361,7 @@ export function OrganizerPage() {
               {upcoming.length > 8 && (
                 <div className="org-more">
                   <Button variant="secondary" onClick={() => setShowAllUpcoming((v) => !v)} aria-expanded={showAllUpcoming}>
-                    {showAllUpcoming ? 'Show fewer' : `Show all ${upcoming.length} events`}
+                    {showAllUpcoming ? t('org.showFewer') : t('org.showAll', { count: upcoming.length, n: upcoming.length })}
                   </Button>
                 </div>
               )}
@@ -364,8 +369,8 @@ export function OrganizerPage() {
           ) : (
             <EmptyState
               icon="calendar"
-              title="No upcoming events right now"
-              body={follow.following ? 'You’ll hear about it as soon as they announce something.' : 'Follow them to hear about new events first.'}
+              title={t('org.noUpcoming')}
+              body={follow.following ? t('org.noUpcomingFollowing') : t('org.noUpcomingBody')}
             />
           )}
         </section>
@@ -376,11 +381,11 @@ export function OrganizerPage() {
           <section className="org-section" aria-labelledby="past-h">
             <div className="section__head">
               <h2 id="past-h">
-                Past events <span className="org-count">{past.length}</span>
+                {t('org.past')} <span className="org-count">{past.length}</span>
               </h2>
               {past.length > 4 && (
                 <button className="link-btn see-all" onClick={() => setShowAllPast((v) => !v)} aria-expanded={showAllPast}>
-                  {showAllPast ? 'Show fewer' : `Show all ${plural(past.length, 'event')}`}
+                  {showAllPast ? t('org.showFewer') : countText(t, 'org.showAll', past.length, locale)}
                 </button>
               )}
             </div>

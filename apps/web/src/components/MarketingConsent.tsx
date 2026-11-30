@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button } from '@starticks/ui';
+import { Button, useT } from '@starticks/ui';
 import { getConsent, loadAdsConfig, loadPixel, setConsent, trackPageView } from '../ads';
 
 const OPEN_EVENT = 'starticks:consent-open';
@@ -31,6 +31,7 @@ export function MarketingConsent() {
   const pixelId = usePixelId();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const t = useT();
 
   useEffect(() => {
     if (!pixelId) return;
@@ -59,16 +60,15 @@ export function MarketingConsent() {
   };
   return (
     <section className="consent" role="dialog" aria-modal="false" aria-labelledby="consent-title" aria-describedby="consent-body">
-      <h2 id="consent-title">Help us measure our ads?</h2>
+      <h2 id="consent-title">{t('consent.title')}</h2>
       <p id="consent-body">
-        With your OK, Starticks uses the Meta Pixel to see which ads lead to ticket sales. We never sell your data. You can change this any time
-        in the footer. <Link to="/privacy">Privacy policy</Link>
+        {t('consent.body')} <Link to="/privacy">{t('consent.privacy')}</Link>
       </p>
       <div className="consent__actions">
         <Button variant="secondary" onClick={() => choose('denied')}>
-          Decline
+          {t('consent.decline')}
         </Button>
-        <Button onClick={() => choose('granted')}>Accept</Button>
+        <Button onClick={() => choose('granted')}>{t('consent.accept')}</Button>
       </div>
     </section>
   );

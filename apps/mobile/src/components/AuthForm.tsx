@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError } from '@starticks/client';
 import { useAuth } from '../lib/auth';
+import { useT } from '../lib/i18n';
 import { markCodeSent } from './VerifyEmail';
 import { colors, space } from '../lib/theme';
 import { Button, Field, Notice, Text } from './ui';
@@ -23,6 +24,7 @@ export function AuthForm({
   initialMode?: 'login' | 'signup';
 }) {
   const { login, signup } = useAuth();
+  const t = useT();
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState(initialEmail);
@@ -50,7 +52,7 @@ export function AuthForm({
       if (e instanceof ApiError) {
         setIssues(e.issues);
         setError(Object.keys(e.issues).length ? undefined : e.message);
-      } else setError('Something went wrong. Please try again.');
+      } else setError(t('common.genericError'));
     } finally {
       setBusy(false);
     }
@@ -60,14 +62,14 @@ export function AuthForm({
     <View style={{ gap: space(4) }}>
       {!compact && (
         <View style={{ gap: 4 }}>
-          <Text variant="h1">{mode === 'login' ? 'Welcome back' : 'Create your account'}</Text>
-          <Text color={colors.ink3}>{mode === 'login' ? 'Log in to see your tickets and saved events.' : 'Book tickets in seconds and keep them all in one place.'}</Text>
+          <Text variant="h1">{mode === 'login' ? t('auth.welcomeBack') : t('auth.createTitle')}</Text>
+          <Text color={colors.ink3}>{mode === 'login' ? t('auth.loginBody') : t('auth.signupBody')}</Text>
         </View>
       )}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {mode === 'signup' && <Field label="Full name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" error={issues.name} returnKeyType="next" />}
+      {mode === 'signup' && <Field label={t('auth.fullName')} value={name} onChangeText={setName} autoComplete="name" textContentType="name" error={issues.name} returnKeyType="next" />}
       <Field
-        label="Email"
+        label={t('auth.email')}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -78,14 +80,14 @@ export function AuthForm({
         error={issues.email}
       />
       <Field
-        label="Password"
+        label={t('auth.password')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
         textContentType={mode === 'login' ? 'password' : 'newPassword'}
         error={issues.password}
-        hint={mode === 'signup' ? 'At least 8 characters' : undefined}
+        hint={mode === 'signup' ? t('auth.passwordHint') : undefined}
         onSubmitEditing={submit}
         returnKeyType="go"
       />
@@ -97,16 +99,16 @@ export function AuthForm({
           style={{ alignSelf: 'flex-end', marginTop: -space(2) }}
         >
           <Text variant="smallBold" color={colors.tealInk}>
-            Forgot password?
+            {t('auth.forgot')}
           </Text>
         </Pressable>
       ) : null}
-      <Button title={mode === 'login' ? 'Log in' : 'Create account'} size="lg" loading={busy} onPress={submit} />
+      <Button title={mode === 'login' ? t('auth.login') : t('auth.createAccount')} size="lg" loading={busy} onPress={submit} />
       <Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')} accessibilityRole="button" style={{ alignSelf: 'center', padding: 8 }}>
         <Text variant="smallBold">
-          {mode === 'login' ? 'New to Starticks? ' : 'Already have an account? '}
+          {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
           <Text variant="smallBold" color={colors.tealInk}>
-            {mode === 'login' ? 'Sign up' : 'Log in'}
+            {mode === 'login' ? t('auth.signup') : t('auth.login')}
           </Text>
         </Text>
       </Pressable>

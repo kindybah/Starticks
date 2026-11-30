@@ -1,12 +1,13 @@
 import { DEFAULT_TEMPLATE_ID, EventInput, type CategoryId, type PublicEvent } from '@starticks/shared';
+import { t, locale } from '../i18n';
 
 export type StepId = 'basics' | 'when' | 'details' | 'tickets' | 'publish';
 export const STEPS: { id: StepId; label: string; hint: string }[] = [
-  { id: 'basics', label: 'Basics', hint: 'Title, summary, category' },
-  { id: 'when', label: 'Date & location', hint: 'When and where' },
-  { id: 'details', label: 'Details', hint: 'Cover image, description' },
-  { id: 'tickets', label: 'Tickets', hint: 'Types, prices, quantities' },
-  { id: 'publish', label: 'Publish', hint: 'Review and go live' },
+  { id: 'basics', get label() { return t('builderModel.basics'); }, get hint() { return t('builderModel.titleSummaryCategory'); } },
+  { id: 'when', get label() { return t('builderModel.dateLocation'); }, get hint() { return t('builderModel.whenWhere'); } },
+  { id: 'details', get label() { return t('builderModel.details'); }, get hint() { return t('builderModel.coverImageDescription'); } },
+  { id: 'tickets', get label() { return t('common.tickets'); }, get hint() { return t('builderModel.typesPricesQuantities'); } },
+  { id: 'publish', get label() { return t('builderModel.publish'); }, get hint() { return t('builderModel.reviewGoLive'); } },
 ];
 
 export interface TierDraft {
@@ -66,7 +67,7 @@ export const localTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone ||
 let k = 0;
 export const newTier = (over: Partial<TierDraft> = {}): TierDraft => ({
   key: `t${++k}`,
-  name: 'General admission',
+  name: t('common.generalAdmission'),
   description: '',
   free: false,
   price: '25',
@@ -78,7 +79,7 @@ export const newTier = (over: Partial<TierDraft> = {}): TierDraft => ({
 
 /* ---------- Time zone conversion (wall time in tz <-> UTC ISO) ---------- */
 function tzOffsetMs(utcMs: number, tz: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = new Intl.DateTimeFormat(locale(), {
     timeZone: tz,
     hourCycle: 'h23',
     year: 'numeric',
@@ -201,11 +202,11 @@ export function toPayload(d: Draft) {
 }
 
 const FRIENDLY: Record<string, string> = {
-  category: 'Choose a category',
-  startsAt: 'Choose a start date and time',
-  endsAt: 'Choose an end date and time',
-  onlineUrl: 'Enter a valid link, e.g. https://zoom.us/j/…',
-  coverUrl: 'Enter a valid image URL',
+  get category() { return t('builderModel.chooseCategory'); },
+  get startsAt() { return t('builderModel.chooseStartDateTime'); },
+  get endsAt() { return t('builderModel.chooseEndDateTime'); },
+  get onlineUrl() { return t('builderModel.enterValidLinkE'); },
+  get coverUrl() { return t('builderModel.enterValidImageUrl'); },
 };
 
 export function validate(d: Draft): Record<string, string> {
@@ -218,7 +219,7 @@ export function validate(d: Draft): Record<string, string> {
       const base = key.replace(/^tiers\.\d+\./, 'tiers.*.');
       out[key] =
         FRIENDLY[key] ??
-        (base === 'tiers.*.price' ? 'Enter a price, or mark it free' : base === 'tiers.*.capacity' ? 'Enter how many are available' : base === 'tiers.*.maxPerOrder' ? 'Between 1 and 10' : i.message);
+        (base === 'tiers.*.price' ? t('builderModel.enterPriceMarkFree') : base === 'tiers.*.capacity' ? t('builderModel.enterHowManyAvailable') : base === 'tiers.*.maxPerOrder' ? t('builderModel.between110') : i.message);
     }
   }
   if (d.format === 'in_person') {

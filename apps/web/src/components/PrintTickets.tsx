@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { TICKET_SIZE_SPECS, type OrderWithEvent, type TicketTemplate } from '@starticks/shared';
-import { Button, useToast } from '@starticks/ui';
+import { Button, useT, useToast } from '@starticks/ui';
 import { TicketFace, loadTicketFonts, ticketPrintCss } from '@starticks/ui/ticket';
 import { api } from '../api';
 
@@ -14,20 +14,21 @@ const ROOT_ID = 'ticket-print-root';
  */
 export function PrintTicketsButton({ order }: { order: OrderWithEvent }) {
   const toast = useToast();
+  const t = useT();
   const [template, setTemplate] = useState<TicketTemplate | null>(null);
   const [busy, setBusy] = useState(false);
 
   const print = async () => {
     setBusy(true);
     try {
-      const t = template ?? (await api.ticketTemplate(order.event.id));
+      const tpl = template ?? (await api.ticketTemplate(order.event.id));
       // Render the print root synchronously before opening the dialog.
-      flushSync(() => setTemplate(t));
+      flushSync(() => setTemplate(tpl));
       // Make sure the design's font is ready, or the first print can fall back to a system font.
-      await loadTicketFonts([t.font]);
+      await loadTicketFonts([tpl.font]);
       window.print();
     } catch {
-      toast('Couldn’t load the ticket design. Try again.', 'error');
+      toast(t('print.error'), 'error');
     } finally {
       setBusy(false);
     }
@@ -40,7 +41,7 @@ export function PrintTicketsButton({ order }: { order: OrderWithEvent }) {
   return (
     <>
       <Button size="sm" variant="secondary" icon="download" onClick={print} loading={busy}>
-        Print / PDF
+        {t('print.button')}
       </Button>
       {template &&
         spec &&

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Icon, Logo, buttonClass } from '@starticks/ui';
+import { Button, Icon, Logo, buttonClass, useT } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
 import { useAuth } from '../auth';
 import { useRealtime } from '../realtime';
@@ -9,16 +9,17 @@ import { HeaderBell } from './HeaderBell';
 
 /** Gentle nudge shown in the account menu and drawer until the profile is complete. */
 function ProfileNudge({ pct }: { pct: number }) {
+  const t = useT();
   return (
     <Link to="/account" className="nudge" role="menuitem">
       <span className="nudge__top">
-        <strong>Complete your profile</strong>
+        <strong>{t('profile.complete')}</strong>
         <span className="nudge__pct">{pct}%</span>
       </span>
       <span className="nudge__bar" aria-hidden="true">
         <span style={{ width: `${pct}%` }} />
       </span>
-      <span className="text-xs muted">Add a few details so organizers know who’s coming.</span>
+      <span className="text-xs muted">{t('nudge.body')}</span>
     </Link>
   );
 }
@@ -36,6 +37,7 @@ export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boole
   const [params] = useSearchParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const t = useT();
   const onSearch = pathname === '/search';
   const [q, setQ] = useState(onSearch ? params.get('q') ?? '' : '');
   const [city, setCity] = useState(onSearch ? params.get('city') ?? '' : '');
@@ -60,16 +62,16 @@ export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boole
     <form className={`searchbar${compact ? ' searchbar--compact' : ''}`} role="search" onSubmit={submit}>
       <label className="searchbar__part">
         <Icon name="search" size={18} />
-        <span className="sr-only">Search events</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events" autoFocus={autoFocus} />
+        <span className="sr-only">{t('search.events')}</span>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search.events')} autoFocus={autoFocus} />
       </label>
       <span className="searchbar__divider" aria-hidden="true" />
       <label className="searchbar__part searchbar__city">
         <Icon name="pin" size={18} />
-        <span className="sr-only">City</span>
-        <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Any city" />
+        <span className="sr-only">{t('search.city')}</span>
+        <input value={city} onChange={(e) => setCity(e.target.value)} placeholder={t('search.anyCity')} />
       </label>
-      <button type="submit" className="searchbar__go" aria-label="Search">
+      <button type="submit" className="searchbar__go" aria-label={t('search.submit')}>
         <Icon name="search" size={18} />
       </button>
     </form>
@@ -79,6 +81,7 @@ export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boole
 function UserMenu() {
   const { user, logout } = useAuth();
   const { supportUnread } = useRealtime();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
@@ -99,7 +102,7 @@ function UserMenu() {
   if (!user) return null;
   return (
     <div className="menu" ref={ref}>
-      <button className="menu__trigger" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${user.name}`} onClick={() => setOpen(!open)}>
+      <button className="menu__trigger" aria-haspopup="menu" aria-expanded={open} aria-label={t('nav.accountMenu', { name: user.name })} onClick={() => setOpen(!open)}>
         <span className="menu__avatar">
           <UserAvatar name={user.name} src={user.avatarUrl} size={34} />
           {(supportUnread > 0 || user.profileCompletion < 100) && <span className={`menu__dot${supportUnread > 0 ? ' menu__dot--alert' : ''}`} aria-hidden="true" />}
@@ -115,31 +118,31 @@ function UserMenu() {
           </div>
           {user.profileCompletion < 100 && <ProfileNudge pct={user.profileCompletion} />}
           <Link role="menuitem" to="/account">
-            <Icon name="user" size={18} /> Profile
+            <Icon name="user" size={18} /> {t('nav.profile')}
           </Link>
           <Link role="menuitem" to="/tickets">
-            <Icon name="ticket" size={18} /> My tickets
+            <Icon name="ticket" size={18} /> {t('nav.myTickets')}
           </Link>
           <Link role="menuitem" to="/likes">
-            <Icon name="heart" size={18} /> Liked events
+            <Icon name="heart" size={18} /> {t('nav.likedEvents')}
           </Link>
           <Link role="menuitem" to="/following">
-            <Icon name="users" size={18} /> Following
+            <Icon name="users" size={18} /> {t('nav.following')}
           </Link>
           <div className="menu__sep" role="separator" />
           <Link role="menuitem" to="/support">
-            <Icon name="message" size={18} /> Support requests
-            <CountBadge n={supportUnread} label="unread support replies" />
+            <Icon name="message" size={18} /> {t('nav.supportRequests')}
+            <CountBadge n={supportUnread} label={t('nav.unreadReplies')} />
           </Link>
           <Link role="menuitem" to="/help">
-            <Icon name="help" size={18} /> Help centre
+            <Icon name="help" size={18} /> {t('nav.helpCentre')}
           </Link>
           <a role="menuitem" href={ORGANIZER_URL}>
-            <Icon name="chart" size={18} /> Organizer dashboard
+            <Icon name="chart" size={18} /> {t('nav.organizerDashboard')}
           </a>
           <div className="menu__sep" role="separator" />
           <button role="menuitem" onClick={logout}>
-            <Icon name="logout" size={18} /> Log out
+            <Icon name="logout" size={18} /> {t('nav.logout')}
           </button>
         </div>
       )}
@@ -154,6 +157,7 @@ export function Header() {
   const { pathname, search } = useLocation();
   const { logout } = useAuth();
   const { supportUnread } = useRealtime();
+  const t = useT();
   useEffect(() => {
     setDrawer(false);
     setMobileSearch(false);
@@ -163,31 +167,31 @@ export function Header() {
   return (
     <header className="header">
       <div className="container header__inner">
-        <Link to="/" className="header__logo" aria-label="Starticks home">
+        <Link to="/" className="header__logo" aria-label={t('nav.home')}>
           <Logo size={30} />
         </Link>
         <div className="header__search">
           <SearchBar compact />
         </div>
-        <nav className="header__nav" aria-label="Main">
+        <nav className="header__nav" aria-label={t('nav.main')}>
           <NavLink to="/search" className="navlink">
-            Find events
+            {t('nav.findEvents')}
           </NavLink>
           <a href={ORGANIZER_URL} className="navlink">
-            Create events
+            {t('nav.createEvents')}
           </a>
           <NavLink to="/help" className="navlink">
-            Help
+            {t('nav.help')}
           </NavLink>
           {user && (
             <>
               <NavLink to="/likes" className="navlink navlink--icon">
                 <Icon name="heart" size={18} />
-                Likes
+                {t('nav.likes')}
               </NavLink>
               <NavLink to="/tickets" className="navlink navlink--icon">
                 <Icon name="ticket" size={18} />
-                Tickets
+                {t('nav.tickets')}
               </NavLink>
             </>
           )}
@@ -196,10 +200,10 @@ export function Header() {
           {ready && !user && (
             <>
               <Link to={`/login?next=${next}`} className={buttonClass('ghost')}>
-                Log in
+                {t('nav.login')}
               </Link>
               <Link to={`/signup?next=${next}`} className={buttonClass('primary')}>
-                Sign up
+                {t('nav.signup')}
               </Link>
             </>
           )}
@@ -208,8 +212,8 @@ export function Header() {
         </div>
         <div className="header__mobile">
           {user && <HeaderBell />}
-          <Button variant="ghost" icon="search" aria-label="Search" onClick={() => setMobileSearch((v) => !v)} />
-          <Button variant="ghost" icon={drawer ? 'x' : 'menu'} aria-label="Menu" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)} />
+          <Button variant="ghost" icon="search" aria-label={t('search.submit')} onClick={() => setMobileSearch((v) => !v)} />
+          <Button variant="ghost" icon={drawer ? 'x' : 'menu'} aria-label={t('nav.menu')} aria-expanded={drawer} onClick={() => setDrawer((v) => !v)} />
         </div>
       </div>
       {mobileSearch && (
@@ -218,7 +222,7 @@ export function Header() {
         </div>
       )}
       {drawer && (
-        <nav className="drawer" aria-label="Mobile">
+        <nav className="drawer" aria-label={t('nav.mobile')}>
           <div className="container stack" style={{ '--gap': '4px' } as React.CSSProperties}>
             {user && (
               <Link to="/account" className="row drawer__user">
@@ -233,42 +237,42 @@ export function Header() {
             )}
             {user && user.profileCompletion < 100 && <ProfileNudge pct={user.profileCompletion} />}
             <Link to="/search">
-              <Icon name="search" /> Find events
+              <Icon name="search" /> {t('nav.findEvents')}
             </Link>
             <a href={ORGANIZER_URL}>
-              <Icon name="plus" /> Create events
+              <Icon name="plus" /> {t('nav.createEvents')}
             </a>
             <Link to="/likes">
-              <Icon name="heart" /> Likes
+              <Icon name="heart" /> {t('nav.likes')}
             </Link>
             <Link to="/tickets">
-              <Icon name="ticket" /> Tickets
+              <Icon name="ticket" /> {t('nav.tickets')}
             </Link>
             {user && (
               <>
                 <Link to="/following">
-                  <Icon name="users" /> Following
+                  <Icon name="users" /> {t('nav.following')}
                 </Link>
                 <Link to="/support">
-                  <Icon name="message" /> Support requests
-                  <CountBadge n={supportUnread} label="unread support replies" />
+                  <Icon name="message" /> {t('nav.supportRequests')}
+                  <CountBadge n={supportUnread} label={t('nav.unreadReplies')} />
                 </Link>
               </>
             )}
             <Link to="/help">
-              <Icon name="help" /> Help centre
+              <Icon name="help" /> {t('nav.helpCentre')}
             </Link>
             {user ? (
               <button onClick={logout}>
-                <Icon name="logout" /> Log out
+                <Icon name="logout" /> {t('nav.logout')}
               </button>
             ) : (
               <div className="row" style={{ padding: '12px 0' }}>
                 <Link to={`/login?next=${next}`} className={buttonClass('secondary', 'md', { block: true })}>
-                  Log in
+                  {t('nav.login')}
                 </Link>
                 <Link to={`/signup?next=${next}`} className={buttonClass('primary', 'md', { block: true })}>
-                  Sign up
+                  {t('nav.signup')}
                 </Link>
               </div>
             )}

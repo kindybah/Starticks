@@ -4,12 +4,13 @@ import { ApiError } from '@starticks/client';
 import type { VerificationStatus } from '@starticks/shared';
 import { Button, Icon, Modal, buttonClass, cx } from '@starticks/ui';
 import { useAuth } from '../auth';
+import { t } from '../i18n';
 
 export const STATUS_META: Record<VerificationStatus, { label: string; tone: 'neutral' | 'warning' | 'success' | 'danger' }> = {
-  unverified: { label: 'Not verified', tone: 'neutral' },
-  pending: { label: 'Under review', tone: 'warning' },
-  approved: { label: 'Verified', tone: 'success' },
-  rejected: { label: 'Needs changes', tone: 'danger' },
+  unverified: { get label() { return t('componentsVerificationCtx.notVerified'); }, tone: 'neutral' },
+  pending: { get label() { return t('componentsVerificationCtx.underReview'); }, tone: 'warning' },
+  approved: { get label() { return t('componentsVerificationCtx.verified'); }, tone: 'success' },
+  rejected: { get label() { return t('common.needsChanges'); }, tone: 'danger' },
 };
 
 /** The signed-in organizer's verification status (demo accounts count as approved, like the API). */
@@ -19,7 +20,7 @@ export function useVerificationStatus(): VerificationStatus {
 }
 
 /** Small teal "verified" seal, shown next to the organizer name. */
-export function VerifiedSeal({ size = 16, label = 'Verified organizer' }: { size?: number; label?: string }) {
+export function VerifiedSeal({ size = 16, label = t('componentsVerificationCtx.verifiedOrganizer') }: { size?: number; label?: string }) {
   return (
     <span className="vseal" role="img" aria-label={label} title={label}>
       <Icon name="verified" size={size} />
@@ -41,21 +42,21 @@ export function StatusDot({ status }: { status: VerificationStatus }) {
 const COPY: Record<Exclude<VerificationStatus, 'approved'>, { icon: 'shield' | 'clock' | 'x'; title: string; body: string; cta: string }> = {
   unverified: {
     icon: 'shield',
-    title: 'Verify your organizer account to publish',
-    body: 'Before an event goes live, we confirm who’s behind it. It keeps attendees safe and makes sure you get paid. It takes about 5 minutes, and your event is saved as a draft in the meantime.',
-    cta: 'Start verification',
+    get title() { return t('componentsVerificationCtx.verifyOrganizerAccountPublish'); },
+    get body() { return t('componentsVerificationCtx.beforeEventGoesLive'); },
+    get cta() { return t('componentsVerificationCtx.startVerification'); },
   },
   rejected: {
     icon: 'x',
-    title: 'Your verification needs a few changes',
-    body: 'We couldn’t approve your organizer account yet. See what to fix, update your details and resubmit. Your event is saved as a draft.',
-    cta: 'Fix and resubmit',
+    get title() { return t('common.verificationNeedsFewChanges'); },
+    get body() { return t('componentsVerificationCtx.couldntApproveOrganizerAccount'); },
+    get cta() { return t('common.fixResubmit'); },
   },
   pending: {
     icon: 'clock',
-    title: 'Your verification is under review',
-    body: 'Thanks for submitting your details. Reviews usually take 1–2 business days. We’ll let you know as soon as you’re approved, and then you can publish. Your event is saved as a draft.',
-    cta: 'View status',
+    get title() { return t('common.verificationUnderReview'); },
+    get body() { return t('componentsVerificationCtx.thanksSubmittingDetailsReviews'); },
+    get cta() { return t('common.viewStatus'); },
   },
 };
 
@@ -88,7 +89,7 @@ export function useVerificationGate() {
       footer={
         <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={() => setStatus(null)}>
-            {status === 'pending' ? 'Got it' : 'Not now'}
+            {status === 'pending' ? t('componentsVerificationCtx.got') : t('componentsVerificationCtx.notNow')}
           </Button>
           <Link to="/verification" className={buttonClass('primary')} onClick={() => setStatus(null)} data-autofocus>
             {c?.cta} <Icon name="arrowRight" size={18} />

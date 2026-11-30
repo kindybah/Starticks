@@ -14,6 +14,8 @@ import { FadeIn, PressableScale, useResponsive } from '../../src/lib/motion';
 import { useRealtime } from '../../src/lib/realtime';
 import { API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { tr, useT } from '../../src/lib/i18n';
+import { LanguageRow } from '../../src/components/LanguagePicker';
 import { useOrg } from '../../src/lib/org';
 import { OrgSwitcher } from '../../src/components/OrgSwitcher';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
@@ -29,11 +31,12 @@ function CountBadge({ n }: { n: number }) {
 }
 
 function Row({ icon, label, onPress, detail, tint, count }: { icon: IconName; label: string; onPress: () => void; detail?: string; tint?: string; count?: number }) {
+  const t = useT();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={count ? `${label}, ${count} unread` : detail ? `${label}, ${detail}` : label}
+      accessibilityLabel={count ? `${label}, ${t('account.unread', { count })}` : detail ? `${label}, ${detail}` : label}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 60, paddingVertical: space(3), opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: tint ?? colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
@@ -56,17 +59,18 @@ function Row({ icon, label, onPress, detail, tint, count }: { icon: IconName; la
 /** What's still missing from the profile, in the same order as profileCompletion(). */
 function missing(u: User) {
   const out: string[] = [];
-  if (!u.avatarUrl) out.push('a photo');
-  if (!u.phone) out.push('your phone');
-  if (!u.bio) out.push('a short bio');
-  if (!u.city) out.push('your city');
-  if (!u.birthday) out.push('your birthday');
-  if (!u.interests?.length) out.push('your interests');
-  if (u.emailVerified === false) out.push('a confirmed email');
+  if (!u.avatarUrl) out.push(tr('account.missing.photo'));
+  if (!u.phone) out.push(tr('account.missing.phone'));
+  if (!u.bio) out.push(tr('account.missing.bio'));
+  if (!u.city) out.push(tr('account.missing.city'));
+  if (!u.birthday) out.push(tr('account.missing.birthday'));
+  if (!u.interests?.length) out.push(tr('account.missing.interests'));
+  if (u.emailVerified === false) out.push(tr('account.missing.email'));
   return out;
 }
 
 function ProfileHeader({ user }: { user: User }) {
+  const t = useT();
   const pct = user.profileCompletion ?? profileCompletion(user);
   return (
     <FadeIn>
@@ -74,7 +78,7 @@ function ProfileHeader({ user }: { user: User }) {
         onPress={() => router.push('/profile/edit')}
         scaleTo={0.985}
         accessibilityRole="button"
-        accessibilityLabel={`${user.name}, profile ${pct}% complete. Edit profile`}
+        accessibilityLabel={t('account.profileA11y', { name: user.name, pct })}
         style={{ marginTop: space(4), padding: space(5), borderRadius: radius.xl, backgroundColor: colors.black, overflow: 'hidden' }}
       >
         <View style={{ position: 'absolute', right: -46, top: -46, width: 150, height: 150, borderRadius: 75, borderWidth: 22, borderColor: colors.yellow, opacity: 0.16 }} />
@@ -91,10 +95,10 @@ function ProfileHeader({ user }: { user: User }) {
               {user.email}
             </Text>
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-              <Badge label={pct >= 100 ? 'Profile complete' : `${pct}% complete`} tone={pct >= 100 ? 'teal' : 'yellow'} />
+              <Badge label={pct >= 100 ? t('account.profileComplete') : t('account.pctComplete', { pct })} tone={pct >= 100 ? 'teal' : 'yellow'} />
               {user.organizerName ? <Badge label={user.organizerName} tone="neutral" /> : null}
-              {user.role === 'admin' ? <Badge label="Admin" tone="teal" /> : null}
-              {user.isDemo ? <Badge label="Demo account" tone="neutral" /> : null}
+              {user.role === 'admin' ? <Badge label={t('account.admin')} tone="teal" /> : null}
+              {user.isDemo ? <Badge label={t('account.demo')} tone="neutral" /> : null}
             </View>
           </View>
           <Ionicons name="create-outline" size={20} color="rgba(255,255,255,0.75)" />
@@ -105,10 +109,11 @@ function ProfileHeader({ user }: { user: User }) {
 }
 
 function CompleteCard({ user }: { user: User }) {
+  const t = useT();
   const pct = user.profileCompletion ?? profileCompletion(user);
   if (pct >= 100) return null;
   const todo = missing(user);
-  const list = todo.length > 2 ? `${todo.slice(0, 2).join(', ')} and ${todo.length - 2} more` : todo.join(' and ');
+  const list = todo.length > 2 ? t('account.andMore', { items: todo.slice(0, 2).join(', '), count: todo.length - 2 }) : todo.join(` ${t('account.and')} `);
   return (
     <FadeIn index={1}>
       <View style={{ marginTop: space(4), padding: space(4), borderRadius: radius.lg, backgroundColor: colors.yellowSoft, borderWidth: 1, borderColor: '#FFE29A', gap: space(3) }}>
@@ -117,16 +122,16 @@ function CompleteCard({ user }: { user: User }) {
             <Ionicons name="sparkles" size={20} color={colors.black} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text variant="bodyBold">Complete your profile</Text>
+            <Text variant="bodyBold">{t('account.completeTitle')}</Text>
             <Text variant="small" color={colors.ink2}>
-              Add {list} to get picks that fit you.
+              {t('account.completeBody', { list })}
             </Text>
           </View>
         </View>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
           <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: colors.black }} />
         </View>
-        <Button title="Finish profile" kind="primary" size="sm" icon="arrow-forward" onPress={() => router.push('/profile/edit')} style={{ alignSelf: 'flex-start' }} />
+        <Button title={t('account.finishProfile')} kind="primary" size="sm" icon="arrow-forward" onPress={() => router.push('/profile/edit')} style={{ alignSelf: 'flex-start' }} />
       </View>
     </FadeIn>
   );
@@ -135,6 +140,7 @@ function CompleteCard({ user }: { user: User }) {
 export default function Account() {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
+  const t = useT();
   const { unread } = useNotifications();
   const { supportUnread } = useRealtime();
   const org = useOrg();
@@ -144,14 +150,20 @@ export default function Account() {
     return (
       <ScrollView contentContainerStyle={{ padding: space(5), paddingTop: insets.top + space(8) }} keyboardShouldPersistTaps="handled">
         <AuthForm />
+        <View style={{ marginTop: space(8) }}>
+          <Text variant="eyebrow" color={colors.ink3}>
+            {t('account.settings')}
+          </Text>
+          <LanguageRow />
+        </View>
       </ScrollView>
     );
 
   const confirmLogout = () => {
     if (Platform.OS === 'web') return logout();
-    Alert.alert('Log out?', 'Your tickets stay safe in your account.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: logout },
+    Alert.alert(t('account.logoutTitle'), t('account.logoutBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('account.logout'), style: 'destructive', onPress: logout },
     ]);
   };
 
@@ -161,7 +173,7 @@ export default function Account() {
       contentContainerStyle={{ padding: r.gutter, paddingTop: insets.top + space(3), paddingBottom: space(12), width: '100%', maxWidth: r.readable, alignSelf: 'center' }}
     >
       <Text variant="h1" accessibilityRole="header">
-        Account
+        {t('tabs.account')}
       </Text>
       <View style={{ marginTop: space(4) }}>
         <VerifyBanner />
@@ -171,23 +183,23 @@ export default function Account() {
 
       <View style={{ marginTop: space(6) }}>
         <Text variant="eyebrow" color={colors.ink3}>
-          Your stuff
+          {t('account.yourStuff')}
         </Text>
-        <Row icon="person-outline" label="Edit profile" onPress={() => router.push('/profile/edit')} />
+        <Row icon="person-outline" label={t('account.editProfile')} onPress={() => router.push('/profile/edit')} />
         <Divider />
-        <Row icon="notifications-outline" label="Notifications" count={unread} onPress={() => router.push('/notifications')} />
+        <Row icon="notifications-outline" label={t('account.notifications')} count={unread} onPress={() => router.push('/notifications')} />
         <Divider />
-        <Row icon="people-outline" label="Following" onPress={() => router.push('/following')} />
+        <Row icon="people-outline" label={t('account.following')} onPress={() => router.push('/following')} />
         <Divider />
-        <Row icon="ticket-outline" label="My tickets" onPress={() => router.push('/tickets')} />
+        <Row icon="ticket-outline" label={t('account.myTickets')} onPress={() => router.push('/tickets')} />
         <Divider />
-        <Row icon="heart-outline" label="Liked events" onPress={() => router.push('/likes')} />
+        <Row icon="heart-outline" label={t('account.likedEvents')} onPress={() => router.push('/likes')} />
       </View>
 
       {org.current || user.organizerName ? (
         <View style={{ marginTop: space(6) }}>
           <Text variant="eyebrow" color={colors.ink3}>
-            Organizer
+            {t('account.organizer')}
           </Text>
           {org.notice ? (
             <View style={{ marginTop: space(3) }}>
@@ -200,44 +212,51 @@ export default function Account() {
             </View>
           ) : null}
           {org.isDoorStaff ? (
-            <Row icon="scan" label="Scan tickets" detail="Door check-in" tint={colors.yellow} onPress={() => router.push('/organizer')} />
+            <Row icon="scan" label={t('account.scanTickets')} detail={t('account.doorCheckin')} tint={colors.yellow} onPress={() => router.push('/organizer')} />
           ) : (
             <>
-              <Row icon="scan" label="Organizer tools" detail={org.can('checkin') ? 'Check-in' : undefined} tint={colors.yellow} onPress={() => router.push('/organizer')} />
+              <Row icon="scan" label={t('account.organizerTools')} detail={org.can('checkin') ? t('account.checkin') : undefined} tint={colors.yellow} onPress={() => router.push('/organizer')} />
               <Divider />
-              <Row icon="open-outline" label="Organizer dashboard" onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
+              <Row icon="open-outline" label={t('account.organizerDashboard')} onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
             </>
           )}
         </View>
       ) : (
         <View style={{ marginTop: space(6) }}>
           <Text variant="eyebrow" color={colors.ink3}>
-            Host
+            {t('account.host')}
           </Text>
           {org.notice ? (
             <View style={{ marginVertical: space(3) }}>
               <Notice tone="warning">{org.notice}</Notice>
             </View>
           ) : null}
-          <Row icon="megaphone-outline" label="Host your own event" tint={colors.yellow} onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
+          <Row icon="megaphone-outline" label={t('account.hostEvent')} tint={colors.yellow} onPress={() => WebBrowser.openBrowserAsync(SITE.replace('://', '://organizer.'))} />
         </View>
       )}
 
       <View style={{ marginTop: space(6) }}>
         <Text variant="eyebrow" color={colors.ink3}>
-          Support
+          {t('account.settings')}
         </Text>
-        <Row icon="help-buoy-outline" label="Help & support" tint={colors.tealSoft} count={supportUnread} onPress={() => router.push('/help')} />
+        <LanguageRow />
+      </View>
+
+      <View style={{ marginTop: space(6) }}>
+        <Text variant="eyebrow" color={colors.ink3}>
+          {t('account.support')}
+        </Text>
+        <Row icon="help-buoy-outline" label={t('account.help')} tint={colors.tealSoft} count={supportUnread} onPress={() => router.push('/help')} />
         <Divider />
-        <Row icon="globe-outline" label="Starticks on the web" onPress={() => WebBrowser.openBrowserAsync(SITE)} />
+        <Row icon="globe-outline" label={t('account.web')} onPress={() => WebBrowser.openBrowserAsync(SITE)} />
         <Divider />
-        <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/privacy`)} />
+        <Row icon="shield-checkmark-outline" label={t('account.privacy')} onPress={() => WebBrowser.openBrowserAsync(`${SITE}/privacy`)} />
         <Divider />
-        <Row icon="document-text-outline" label="Terms of service" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/terms`)} />
+        <Row icon="document-text-outline" label={t('account.terms')} onPress={() => WebBrowser.openBrowserAsync(`${SITE}/terms`)} />
         <Divider />
-        <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} />
+        <Row icon="log-out-outline" label={t('account.logout')} onPress={confirmLogout} />
         <Divider />
-        <Row icon="trash-outline" label="Delete account" tint={colors.danger} onPress={() => router.push('/delete-account')} />
+        <Row icon="trash-outline" label={t('account.delete')} tint={colors.danger} onPress={() => router.push('/delete-account')} />
       </View>
 
       <View style={{ alignItems: 'center', gap: 8, marginTop: space(10) }}>

@@ -30,6 +30,7 @@ import {
   type StepId,
 } from './wizard/model';
 import { gap, type WizardCtx } from './wizard/ui';
+import { t } from '../../i18n';
 
 const EDITABLE: AdCampaign['status'][] = ['draft', 'awaiting_payment'];
 
@@ -65,7 +66,7 @@ export default function CampaignWizard() {
   const prefilled = useRef(false);
   const pkgDefaulted = useRef(false);
 
-  usePageHeader({ title: campaignId ? 'Edit campaign' : 'Boost an event', back: { to: '/marketing/campaigns', label: 'Campaigns' }, hideCreate: true });
+  usePageHeader({ title: campaignId ? t('campaignWizard.editCampaign') : t('common.boostEvent'), back: { to: '/marketing/campaigns', label: t('common.campaigns') }, hideCreate: true });
 
   // Edit mode: load the campaign (drafts only).
   useEffect(() => {
@@ -178,19 +179,18 @@ export default function CampaignWizard() {
   }, [step, inputJson, localCount, recheck]);
 
   if (loadError) return <Alert tone="error">{loadError}</Alert>;
-  if (catalogue.error) return <Alert tone="error">Couldn’t load ad packages. {catalogue.error.message}</Alert>;
-  if (events.error) return <Alert tone="error">Couldn’t load your events. {events.error.message}</Alert>;
+  if (catalogue.error) return <Alert tone="error">{t('campaignWizard.couldntLoadAdPackages', { message: catalogue.error.message })}</Alert>;
+  if (events.error) return <Alert tone="error">{t('campaignWizard.couldntLoadEventsMessage', { message: events.error.message })}</Alert>;
   if (!draft || !catalogue.data || !events.data) return <PageSpinner />;
 
   if (campaign && !EDITABLE.includes(campaign.status))
     return (
       <div className="card panel wz-locked">
-        <h2>This campaign can’t be edited here</h2>
+        <h2>{t('campaignWizard.campaignCantEditedHere')}</h2>
         <p className="muted">
-          It’s {campaign.status.replace('_', ' ')}. Only drafts can be fully edited. To change the ad, use Creative in the campaign workspace, or add budget from Billing.
-        </p>
+          {t('campaignWizard.replaceOnlyDraftsFully', { replace: campaign.status.replace('_', ' ') })}</p>
         <Link to={`/marketing/campaigns/${campaign.id}`} className={buttonClass('primary')} style={{ alignSelf: 'flex-start' }}>
-          Open campaign <Icon name="arrowRight" size={18} />
+          {t('campaignWizard.openCampaign')}{' '}<Icon name="arrowRight" size={18} />
         </Link>
       </div>
     );
@@ -237,7 +237,7 @@ export default function CampaignWizard() {
       }
       if (err.issues.provider) setCheck({ status: 'issues', issues: [err.issues.provider] });
       setError(err.message);
-    } else setError('Something went wrong. Please try again.');
+    } else setError(t('common.somethingWentWrongPlease'));
   }
 
   async function persist(): Promise<AdCampaign | null> {
@@ -261,7 +261,7 @@ export default function CampaignWizard() {
     setBusy('save');
     const c = await persist();
     setBusy(null);
-    if (c) toast('Draft saved');
+    if (c) toast(t('common.draftSaved'));
   }
 
   async function pay() {
@@ -270,7 +270,7 @@ export default function CampaignWizard() {
     const first = Object.keys(localIssues)[0];
     if (first) {
       setStep(stepOf(first));
-      setError('A few details need your attention first.');
+      setError(t('campaignWizard.fewDetailsNeedAttention'));
       return;
     }
     setBusy('pay');
@@ -280,7 +280,7 @@ export default function CampaignWizard() {
       const v = await api.organizer.ads.validate(toInput(draft!, allowed));
       if (!v.ok) {
         setCheck({ status: 'issues', issues: v.issues });
-        setPayError('Fix the checks above before paying.');
+        setPayError(t('campaignWizard.fixChecksAboveBefore'));
         return;
       }
       const r = await api.organizer.ads.submit(c.id, isPostpaid(draft!) ? consent : undefined);
@@ -289,13 +289,13 @@ export default function CampaignWizard() {
         window.location.assign(r.checkoutUrl);
         return;
       }
-      toast('Submitted for review. We’ll let you know when it’s approved.');
+      toast(t('campaignWizard.submittedReviewWellLet'));
       nav(`/marketing/campaigns/${c.id}`);
     } catch (err) {
       if (gate.check(err)) return;
       if (err instanceof ApiError && err.issues.provider) setCheck({ status: 'issues', issues: [err.issues.provider] });
       if (err instanceof ApiError && Object.keys(err.issues).some((k) => k !== 'provider' && k !== 'verification' && k !== 'consent')) handleError(err);
-      else setPayError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+      else setPayError(err instanceof ApiError ? err.message : t('common.somethingWentWrongPlease'));
     } finally {
       if (!leaving.current) setBusy(null);
     }
@@ -314,7 +314,7 @@ export default function CampaignWizard() {
 
   return (
     <div className="builder wz">
-      <nav className="steps" aria-label="Campaign setup steps">
+      <nav className="steps" aria-label={t('campaignWizard.campaignSetupSteps')}>
         <ol>
           {STEPS.map((s, i) => {
             const err = touched.has(s.id) && stepHasIssue(s.id) && s.id !== step;
@@ -343,7 +343,7 @@ export default function CampaignWizard() {
         {campaign && (
           <div className="steps__meta">
             <CampaignStatusBadge status={campaign.status} />
-            <span className="text-xs muted">Saved as a draft. Only you can see it.</span>
+            <span className="text-xs muted">{t('campaignWizard.savedDraftOnlySee')}</span>
           </div>
         )}
       </nav>
@@ -355,18 +355,15 @@ export default function CampaignWizard() {
             <span className="vnotice__text">
               {verification === 'pending' ? (
                 <>
-                  <strong>Your verification is under review.</strong> Set up your campaign now and submit it once you’re approved.
-                </>
+                  <strong>{t('campaignWizard.verificationUnderReview')}</strong> {t('campaignWizard.setUpCampaignNow')}</>
               ) : (
                 <>
-                  <strong>Verify your organizer account to run ads.</strong> You can set up and save a draft in the meantime.
-                </>
+                  <strong>{t('campaignWizard.verifyOrganizerAccountRun')}</strong> {t('campaignWizard.setUpSaveDraft')}</>
               )}
             </span>
             {verification !== 'pending' && (
               <Link to="/verification" className="linkbtn nowrap">
-                Verify now
-              </Link>
+                {t('campaignWizard.verifyNow')}</Link>
             )}
           </div>
         )}
@@ -374,12 +371,11 @@ export default function CampaignWizard() {
           <div className="alert alert--warning">
             <Icon name="lock" size={18} />
             <span className="spacer">
-              {boostState(notice) === 'draft' ? `Publish “${notice.title}” to boost it.` : `“${notice.title}” can’t be boosted right now (${boostState(notice) === 'sold_out' ? 'it’s sold out' : 'it has started'}).`}
+              {boostState(notice) === 'draft' ? t('campaignWizard.publishTitleBoost', { title: notice.title }) : `“${notice.title}” can’t be boosted right now (${boostState(notice) === 'sold_out' ? 'it’s sold out' : 'it has started'}).`}
             </span>
             {boostState(notice) === 'draft' && (
               <Link to={`/events/${notice.id}/edit`} className="linkbtn nowrap">
-                Open event
-              </Link>
+                {t('campaignWizard.openEvent')}</Link>
             )}
           </div>
         )}
@@ -411,40 +407,39 @@ export default function CampaignWizard() {
 
         <div className="builder__nav">
           {prev ? (
-            <Button variant="ghost" icon="arrowLeft" onClick={() => go(prev.id)} aria-label={`Back to ${prev.label.toLowerCase()}`}>
-              <span className="hide-sm">Back</span>
+            <Button variant="ghost" icon="arrowLeft" onClick={() => go(prev.id)} aria-label={t('campaignWizard.backTolowercase', { toLowerCase: prev.label.toLowerCase() })}>
+              <span className="hide-sm">{t('campaignWizard.back')}</span>
             </Button>
           ) : (
             <span />
           )}
           <span className="spacer" />
           <span className="text-xs muted hide-sm nowrap" aria-live="polite">
-            {campaignId ? (dirty ? 'Unsaved changes' : 'All changes saved') : ''}
+            {campaignId ? (dirty ? t('common.unsavedChanges') : t('common.allChangesSaved')) : ''}
           </span>
           <Button variant="secondary" loading={busy === 'save'} disabled={!!busy || !draft.eventId} onClick={saveDraft}>
-            Save draft
-          </Button>
+            {t('campaignWizard.saveDraft')}</Button>
           {next && (
             <Button
               onClick={() => {
                 if (step === 'event' && !draft.eventId) {
                   setTouched((t) => new Set(t).add('event'));
-                  setError('Choose an event to continue.');
+                  setError(t('campaignWizard.chooseEventContinue'));
                   return;
                 }
                 go(next.id);
               }}
             >
-              Continue <Icon name="arrowRight" size={18} />
+              {t('common.continue')}{' '}<Icon name="arrowRight" size={18} />
             </Button>
           )}
         </div>
       </div>
 
-      <aside className="builder__preview wz-aside" aria-label={step === 'creative' ? 'Ad preview' : 'Campaign summary'}>
+      <aside className="builder__preview wz-aside" aria-label={step === 'creative' ? t('campaignWizard.adPreview') : t('campaignWizard.campaignSummary')}>
         {step === 'creative' ? (
           <div className="preview">
-            <span className="eyebrow">Live preview</span>
+            <span className="eyebrow">{t('common.livePreview')}</span>
             <AdPreviews c={draft.creative} event={event} organizer={ctx.organizer} kinds={previewKinds(draft, allowed)} />
           </div>
         ) : (
@@ -459,17 +454,17 @@ function Summary({ draft, ctx, event }: { draft: Draft; ctx: WizardCtx; event?: 
   const days = daysOf(draft);
   return (
     <div className="card wz-summary">
-      <span className="eyebrow">Summary</span>
+      <span className="eyebrow">{t('campaignWizard.summary')}</span>
       <div className="stack" style={gap(2)}>
-        <strong className="truncate">{event?.title ?? 'Choose an event'}</strong>
+        <strong className="truncate">{event?.title ?? t('campaignWizard.chooseEvent')}</strong>
         <span className="text-xs muted">
-          {isPostpaid(draft) ? 'Pay from ticket sales' : (ctx.pkg?.name ?? 'Choose a package')}
-          {days > 0 && ` · ${days} day${days === 1 ? '' : 's'}`}
+          {isPostpaid(draft) ? t('common.payTicketSales') : (ctx.pkg?.name ?? t('common.choosePackage'))}
+          {days > 0 && t('campaignWizard.daysDayValue', { count: days })}
         </span>
       </div>
       <BudgetBreakdown draft={draft} ctx={ctx} />
       <p className="text-xs muted">
-        {isPostpaid(draft) ? `You’re charged only for what’s delivered, up to ${usd(draft.capCents)}.` : 'Unused media budget is refunded after the campaign ends.'}
+        {isPostpaid(draft) ? t('campaignWizard.youreChargedOnlyWhats', { usd: usd(draft.capCents) }) : t('campaignWizard.unusedMediaBudgetRefunded')}
       </p>
     </div>
   );

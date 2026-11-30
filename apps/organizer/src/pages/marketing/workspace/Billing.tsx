@@ -5,12 +5,13 @@ import type { AdChannel, AdPayment } from '@starticks/shared';
 import { api } from '../../../api';
 import { CHANNEL_LABEL, dateTime, errMsg, ledgerText, money } from './format';
 import { SectionCard, StatusBadge } from './ui';
+import { t } from '../../../i18n';
 
 const PAY_STATUS: Record<AdPayment['status'], { label: string; tone: 'success' | 'warning' | 'danger' | undefined }> = {
-  paid: { label: 'Paid', tone: 'success' },
-  pending: { label: 'Waiting for payment', tone: 'warning' },
-  failed: { label: 'Failed', tone: 'danger' },
-  expired: { label: 'Expired', tone: undefined },
+  paid: { get label() { return t('billing.paid'); }, tone: 'success' },
+  pending: { get label() { return t('billing.waitingPayment'); }, tone: 'warning' },
+  failed: { get label() { return t('billing.failed'); }, tone: 'danger' },
+  expired: { get label() { return t('billing.expired'); }, tone: undefined },
 };
 
 export function BillingTab({ view, onChange }: { view: CampaignView; onChange: () => void }) {
@@ -18,7 +19,7 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
   const { data, error, reload } = useAsync(() => api.organizer.ads.billing(c.id), [c.id, c.version]);
   const [topUp, setTopUp] = useState(false);
 
-  if (error) return <EmptyState icon="x" title="Couldn’t load billing" body={error.message} action={<Button onClick={reload}>Try again</Button>} />;
+  if (error) return <EmptyState icon="x" title={t('billing.couldntLoadBilling')} body={error.message} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />;
   if (!data) return <Skeleton h={320} r={16} />;
   const f = data.funds;
   const approved = f.channels.reduce((n, x) => n + x.approved, 0);
@@ -31,18 +32,18 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
   if (data.funding === 'postpaid' && c.funding.model === 'postpaid')
     return (
       <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
-        <SectionCard title="Pay from ticket sales" id="bl-post" sub="Spend is deducted from your ticket sales, so there’s nothing to pay up front.">
+        <SectionCard title={t('common.payTicketSales')} id="bl-post" sub={t('billing.spendDeductedTicketSales')}>
           <dl className="ws-money">
             <Line
-              k="Spending limit"
+              k={t('common.spendingLimit')}
               v={money(c.funding.capCents)}
-              note={c.funding.authorizedAt ? `Authorised ${dateTime(c.funding.authorizedAt)}${c.funding.authorizedBy ? ` by ${c.funding.authorizedBy}` : ''}` : 'Not authorised yet'}
+              note={c.funding.authorizedAt ? t('billing.authorisedDatetimeValue', { dateTime: dateTime(c.funding.authorizedAt), value: c.funding.authorizedBy ? ` by ${c.funding.authorizedBy}` : '' }) : t('billing.notAuthorised')}
               strong
             />
-            <Line k="Spent so far (deducted from your ticket sales)" v={money(posted)} />
-            <Line k="Left before the limit" v={money(Math.max(0, c.funding.capCents - posted))} />
+            <Line k={t('billing.spentSoFarDeducted')} v={money(posted)} />
+            <Line k={t('billing.leftBeforeLimit')} v={money(Math.max(0, c.funding.capCents - posted))} />
           </dl>
-          <p className="text-sm muted ws-foot">Spend never goes above your limit. Deductions show on your Payouts page.</p>
+          <p className="text-sm muted ws-foot">{t('billing.spendNeverGoesAbove')}</p>
         </SectionCard>
         <Ledger data={data} />
       </div>
@@ -52,41 +53,40 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
     <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
       <div className="ws-grid2">
         <SectionCard
-          title="Money summary"
+          title={t('billing.moneySummary')}
           id="bl-sum"
           action={
             canTopUp ? (
               <Button size="sm" icon="plus" onClick={() => setTopUp(true)}>
-                Add budget
-              </Button>
+                {t('billing.addBudget')}</Button>
             ) : undefined
           }
         >
           <dl className="ws-money">
-            <Line k="Amount paid" v={money(f.paid)} strong />
-            <Line k="Service fee" v={f.fees ? money(f.fees) : 'None'} note={f.fees ? 'Earned by Starticks once delivery starts' : undefined} />
-            <Line k="Media budget approved" v={money(approved)} />
-            <Line k="Actual spend (posted)" v={money(posted)} note="Starticks spend is posted hourly; Facebook and Instagram when Meta reports" />
-            {est > 0 && <Line k="Estimated, not yet reported by Meta" v={`~${money(est)}`} note="An estimate. The real figure arrives with Meta’s next report." />}
-            {released > 0 && <Line k="Unused budget released after settlement" v={money(released)} />}
-            <Line k="Remaining to spend" v={money(remaining)} strong />
-            {f.pendingSettlement > 0 && <Line k="Pending settlement" v={money(f.pendingSettlement)} note="Unused budget on its way back to you" />}
-            {f.credits > 0 && <Line k="Kept as Starticks Ads credit" v={money(f.credits)} />}
-            {f.refunded > 0 && <Line k="Refunded to your card" v={money(f.refunded)} />}
+            <Line k={t('billing.amountPaid')} v={money(f.paid)} strong />
+            <Line k={t('common.serviceFee')} v={f.fees ? money(f.fees) : 'None'} note={f.fees ? t('billing.earnedStarticksOnceDelivery') : undefined} />
+            <Line k={t('billing.mediaBudgetApproved')} v={money(approved)} />
+            <Line k={t('billing.actualSpendPosted')} v={money(posted)} note="Starticks spend is posted hourly; Facebook and Instagram when Meta reports" />
+            {est > 0 && <Line k={t('billing.estimatedNotReportedMeta')} v={`~${money(est)}`} note={t('billing.estimateRealFigureArrives')} />}
+            {released > 0 && <Line k={t('billing.unusedBudgetReleasedAfter')} v={money(released)} />}
+            <Line k={t('billing.remainingSpend')} v={money(remaining)} strong />
+            {f.pendingSettlement > 0 && <Line k={t('billing.pendingSettlement')} v={money(f.pendingSettlement)} note={t('billing.unusedBudgetWayBack')} />}
+            {f.credits > 0 && <Line k={t('billing.keptStarticksAdsCredit')} v={money(f.credits)} />}
+            {f.refunded > 0 && <Line k={t('billing.refundedCard')} v={money(f.refunded)} />}
             {data.absorbedByStarticksCents > 0 && (
-              <Line k="Absorbed by Starticks" v={money(data.absorbedByStarticksCents)} note="Provider costs above your approved budget. You’re not charged for these." />
+              <Line k={t('billing.absorbedStarticks')} v={money(data.absorbedByStarticksCents)} note={t('billing.providerCostsAboveApproved')} />
             )}
           </dl>
           {data.settledAt ? (
-            <p className="text-sm muted ws-foot">Settled {dateTime(data.settledAt)}.</p>
+            <p className="text-sm muted ws-foot">{t('billing.settledDatetime', { dateTime: dateTime(data.settledAt) })}</p>
           ) : ['ended', 'canceled'].includes(c.status) ? (
-            <p className="text-sm muted ws-foot">Settles once provider costs are final, usually 3 days after the end.</p>
+            <p className="text-sm muted ws-foot">{t('billing.settlesOnceProviderCosts')}</p>
           ) : null}
         </SectionCard>
 
-        <SectionCard title="Budget by channel" id="bl-ch">
+        <SectionCard title={t('billing.budgetChannel')} id="bl-ch">
           {!f.channels.length ? (
-            <p className="muted text-sm">Budgets appear once payment is confirmed.</p>
+            <p className="muted text-sm">{t('billing.budgetsAppearOncePayment')}</p>
           ) : (
             <ul className="ws-chfunds">
               {f.channels.map((x) => (
@@ -94,23 +94,23 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
                   <strong>{CHANNEL_LABEL[x.channel]}</strong>
                   <dl>
                     <div>
-                      <dt>Approved</dt>
+                      <dt>{t('common.approved')}</dt>
                       <dd className="tnum">{money(x.approved)}</dd>
                     </div>
                     <div>
-                      <dt>Spent</dt>
+                      <dt>{t('billing.spent')}</dt>
                       <dd className="tnum">{money(x.posted)}</dd>
                     </div>
                     <div>
-                      <dt>Est. unreported</dt>
+                      <dt>{t('billing.estUnreported')}</dt>
                       <dd className="tnum">{x.channel === 'starticks' ? <span className="muted">n/a</span> : `~${money(x.estimatedUnposted)}`}</dd>
                     </div>
                     <div>
-                      <dt>{x.released ? 'Released' : 'Remaining'}</dt>
+                      <dt>{x.released ? t('billing.released') : t('billing.remaining')}</dt>
                       <dd className="tnum">{money(x.released ? x.released : x.remaining)}</dd>
                     </div>
                   </dl>
-                  {x.posted > x.approved && <p className="text-xs ws-over">Meta reported {money(x.posted - x.approved)} above the approved budget. You’re not charged for it.</p>}
+                  {x.posted > x.approved && <p className="text-xs ws-over">{t('billing.metaReportedPostedAbove', { posted: money(x.posted - x.approved) })}</p>}
                 </li>
               ))}
             </ul>
@@ -124,13 +124,13 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
       {data.package && (
         <details className="card ws-terms">
           <summary>
-            Package terms: {data.package.name} v{data.package.version} <span className="muted text-sm">({data.package.termsVersion})</span>
+            {t('billing.packageTermsNameV', { name: data.package.name, version: data.package.version })}{' '}<span className="muted text-sm">({data.package.termsVersion})</span>
           </summary>
           <div className="ws-terms__body">
-            <p className="text-sm muted">The terms you agreed to when you bought this package. They don’t change for this campaign.</p>
+            <p className="text-sm muted">{t('billing.termsAgreedWhenBought')}</p>
             <pre className="ws-terms__text">{data.package.termsText}</pre>
             <p className="text-xs muted">
-              Purchased {dateTime(data.package.purchasedAt)} · unused media is {data.package.unusedMedia === 'credit' ? 'kept as credit' : 'refunded to your card'}
+              {t('billing.purchasedDatetimeUnusedMedia', { dateTime: dateTime(data.package.purchasedAt) })}{' '}{data.package.unusedMedia === 'credit' ? t('billing.keptCredit') : t('billing.refundedCard2')}
             </p>
           </div>
         </details>
@@ -188,16 +188,16 @@ function Payments({ data, view, onChange }: { data: CampaignBilling; view: Campa
   };
   const payments = [...data.payments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
-    <SectionCard title="Payments" id="bl-pay">
+    <SectionCard title={t('billing.payments')} id="bl-pay">
       {!payments.length ? (
-        <p className="muted text-sm">No payments yet.</p>
+        <p className="muted text-sm">{t('billing.noPayments')}</p>
       ) : (
         <ul className="ws-payments">
           {payments.map((p) => {
             const s = PAY_STATUS[p.status];
             const parts = [
               p.amounts.starticks && `Starticks ${money(p.amounts.starticks)}`,
-              p.amounts.meta && `Facebook & Instagram ${money(p.amounts.meta)}`,
+              p.amounts.meta && t('billing.facebookInstagramMeta', { meta: money(p.amounts.meta) }),
               p.amounts.fee && `service fee ${money(p.amounts.fee)}`,
             ].filter(Boolean);
             return (
@@ -212,33 +212,30 @@ function Payments({ data, view, onChange }: { data: CampaignBilling; view: Campa
                       } as React.CSSProperties
                     }
                   >
-                    <strong>{p.kind === 'package' ? 'Package' : 'Top-up'}</strong>
+                    <strong>{p.kind === 'package' ? t('common.package') : t('billing.topUp')}</strong>
                     <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
                   </span>
                   <span className="text-xs muted">
                     {dateTime(p.paidAt ?? p.createdAt)} · {parts.join(' · ')}
                   </span>
-                  {p.refundedCents > 0 && <span className="text-xs">{money(p.refundedCents)} refunded to your card</span>}
-                  {p.consent && <span className="text-xs muted">You agreed: “{p.consent.text}”</span>}
+                  {p.refundedCents > 0 && <span className="text-xs">{t('billing.refundedcentsRefundedCard', { refundedCents: money(p.refundedCents) })}</span>}
+                  {p.consent && <span className="text-xs muted">{t('billing.agreedText', { text: p.consent.text })}</span>}
                 </div>
                 <strong className="tnum ws-payment__amt">{money(p.totalCents)}</strong>
                 <div className="ws-payment__act">
                   {p.status === 'paid' && (
-                    <Button size="sm" variant="secondary" icon="download" loading={busy === p.id} onClick={() => receipt(p)} aria-label={`Download receipt for ${money(p.totalCents)} payment`}>
-                      Receipt
-                    </Button>
+                    <Button size="sm" variant="secondary" icon="download" loading={busy === p.id} onClick={() => receipt(p)} aria-label={t('billing.downloadReceiptTotalcentsPayment', { totalCents: money(p.totalCents) })}>
+                      {t('billing.receipt')}</Button>
                   )}
                   {p.status === 'pending' && p.checkoutUrl && (
                     <a className="btn btn--sm btn--primary" href={p.checkoutUrl}>
-                      Continue payment
-                    </a>
+                      {t('billing.continuePayment')}</a>
                   )}
                   {(p.status === 'failed' || p.status === 'expired') && p.kind === 'package' && c.status === 'awaiting_payment' && (
                     <Button size="sm" loading={busy === p.id} onClick={() => retry(p)}>
-                      Retry payment
-                    </Button>
+                      {t('billing.retryPayment')}</Button>
                   )}
-                  {(p.status === 'failed' || p.status === 'expired') && p.kind === 'topup' && <span className="text-xs muted">Not charged. Add budget again to retry.</span>}
+                  {(p.status === 'failed' || p.status === 'expired') && p.kind === 'topup' && <span className="text-xs muted">{t('billing.notChargedAddBudget')}</span>}
                 </div>
               </li>
             );
@@ -252,22 +249,20 @@ function Payments({ data, view, onChange }: { data: CampaignBilling; view: Campa
 function Ledger({ data }: { data: CampaignBilling }) {
   const rows = [...data.ledger].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
-    <SectionCard title="Ledger" id="bl-ledger" sub="Every money movement on this campaign, newest first. Balances above are worked out from these lines.">
+    <SectionCard title={t('billing.ledger')} id="bl-ledger" sub={t('billing.everyMoneyMovementCampaign')}>
       {!rows.length ? (
-        <p className="muted text-sm">Nothing yet.</p>
+        <p className="muted text-sm">{t('billing.nothing')}</p>
       ) : (
         <div className="table-wrap ws-ledger">
           <table className="table ws-table">
-            <caption className="sr-only">Ledger</caption>
+            <caption className="sr-only">{t('billing.ledger')}</caption>
             <thead>
               <tr>
                 <th scope="col" className="hide-sm">
-                  When
-                </th>
-                <th scope="col">What happened</th>
+                  {t('billing.when')}</th>
+                <th scope="col">{t('billing.whatHappened')}</th>
                 <th scope="col" className="num">
-                  Amount
-                </th>
+                  {t('common.amount')}</th>
               </tr>
             </thead>
             <tbody>
@@ -317,7 +312,7 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
   const add: Partial<Record<AdChannel, number>> = { starticks: a.starticks };
   if (meta.length === 2) Object.assign(add, { facebook: fbShare, instagram: a.meta - fbShare });
   else if (meta.length === 1) add[meta[0]!] = a.meta;
-  const consentText = `I authorise Starticks to charge ${money(total)} to my card to add budget: Starticks ${money(a.starticks)}, Facebook & Instagram ${money(a.meta)}. There’s no extra service fee.`;
+  const consentText = t('billing.iAuthoriseStarticksCharge', { total: money(total), starticks: money(a.starticks), meta: money(a.meta) });
   const tooBig = a.starticks > 1_000_000 || a.meta > 1_000_000;
 
   const go = async () => {
@@ -336,50 +331,45 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
     <Modal
       open
       onClose={() => !busy && onClose()}
-      title="Add budget"
+      title={t('billing.addBudget')}
       width={520}
       footer={
         <div className="ws-modal-actions">
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
+            {t('common.cancel')}</Button>
           <Button disabled={!total || !ok || tooBig} loading={busy} onClick={go}>
-            <Icon name="lock" size={16} /> Pay {money(total)} securely
-          </Button>
+            <Icon name="lock" size={16} /> {t('billing.payTotalSecurely', { total: money(total) })}</Button>
         </div>
       }
     >
       <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
-        <p className="text-sm muted">Budget is added only after your payment is confirmed. It goes straight to delivery; there’s no fee on top-ups.</p>
+        <p className="text-sm muted">{t('billing.budgetAddedOnlyAfter')}</p>
         <div className="ws-grid2 ws-grid2--tight">
-          {hasStx && <MoneyInput id="tu-stx" label="Starticks placements" value={stx} onChange={(v) => (setStx(v), setOk(false))} />}
+          {hasStx && <MoneyInput id="tu-stx" label={t('common.starticksPlacements')} value={stx} onChange={(v) => (setStx(v), setOk(false))} />}
           {meta.length > 0 && (
             <MoneyInput
               id="tu-meta"
-              label={meta.length === 2 ? 'Facebook & Instagram' : CHANNEL_LABEL[meta[0]!]}
+              label={meta.length === 2 ? t('billing.facebookInstagram') : CHANNEL_LABEL[meta[0]!]}
               value={mt}
               onChange={(v) => (setMt(v), setOk(false))}
               hint={
-                meta.length === 2 ? (c.metaBudgetMode === 'split' ? `Split ${c.metaSplitFacebookBps / 100}% / ${100 - c.metaSplitFacebookBps / 100}%` : 'Shared evenly between the two') : undefined
+                meta.length === 2 ? (c.metaBudgetMode === 'split' ? t('billing.splitMetasplitfacebookbpsValue', { metaSplitFacebookBps: c.metaSplitFacebookBps / 100, value: 100 - c.metaSplitFacebookBps / 100 }) : t('billing.sharedEvenlyBetweenTwo')) : undefined
               }
             />
           )}
         </div>
         <div className="table-wrap">
           <table className="table ws-table ws-table--compact">
-            <caption className="ws-caption">Updated allocation</caption>
+            <caption className="ws-caption">{t('billing.updatedAllocation')}</caption>
             <thead>
               <tr>
-                <th scope="col">Channel</th>
+                <th scope="col">{t('common.channel')}</th>
                 <th scope="col" className="num">
-                  Now
-                </th>
+                  {t('billing.now')}</th>
                 <th scope="col" className="num">
-                  Adding
-                </th>
+                  {t('billing.adding')}</th>
                 <th scope="col" className="num">
-                  After
-                </th>
+                  {t('billing.after')}</th>
               </tr>
             </thead>
             <tbody>
@@ -402,7 +392,7 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
           <input type="checkbox" checked={ok} disabled={!total} onChange={(e) => setOk(e.target.checked)} />
           <span>{consentText}</span>
         </label>
-        {tooBig && <Alert tone="error">Top-ups are limited to $10,000 per channel at a time.</Alert>}
+        {tooBig && <Alert tone="error">{t('billing.topUpsLimited10')}</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
       </div>
     </Modal>

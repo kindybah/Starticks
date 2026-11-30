@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Icon } from '@starticks/ui';
+import { Icon, useT } from '@starticks/ui';
 import { useAuth } from '../auth';
 
 const KEY = 'starticks.verifyBanner.dismissed';
@@ -9,6 +9,7 @@ const KEY = 'starticks.verifyBanner.dismissed';
 export function VerifyBanner() {
   const { user, requireVerified } = useAuth();
   const { pathname } = useLocation();
+  const t = useT();
   const [, rerender] = useState(0);
   let dismissed = false;
   try {
@@ -28,18 +29,18 @@ export function VerifyBanner() {
     }
   };
   return (
-    <div className="verify-banner" role="region" aria-label="Confirm your email">
+    <div className="verify-banner" role="region" aria-label={t('auth.confirmTitle')}>
       <div className="container verify-banner__inner">
         <span className="verify-banner__icon" aria-hidden="true">
           <Icon name="shield" size={16} />
         </span>
         <span className="verify-banner__text">
-          <strong>Confirm your email to buy tickets.</strong> We sent a 6-digit code to {user.email}.
+          <strong>{t('verifyBanner.title')}</strong> {t('verifyBanner.body', { email: user.email })}
         </span>
         <button className="verify-banner__cta" onClick={() => void requireVerified()}>
-          Enter code
+          {t('verifyBanner.cta')}
         </button>
-        <button className="verify-banner__close" onClick={dismiss} aria-label="Dismiss for now">
+        <button className="verify-banner__close" onClick={dismiss} aria-label={t('common.dismissForNow')}>
           <Icon name="x" size={16} />
         </button>
       </div>

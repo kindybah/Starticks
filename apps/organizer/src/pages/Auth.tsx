@@ -7,11 +7,12 @@ import { resendCooldown } from '../lib';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { ForgotPassword } from '../components/ForgotPassword';
+import { t } from '../i18n';
 
 const PROPS: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'spark', title: 'Sell tickets in minutes', body: 'A guided builder takes you from idea to a live event page in one sitting.' },
-  { icon: 'dollar', title: 'Get paid fast', body: 'Track every sale in real time, with clear fees and no surprises.' },
-  { icon: 'qr', title: 'Check in at the door', body: 'Scan QR codes or type a code: one tap, no double entry.' },
+  { icon: 'spark', get title() { return t('pagesAuth.sellTicketsMinutes'); }, get body() { return t('pagesAuth.guidedBuilderTakesIdea'); } },
+  { icon: 'dollar', get title() { return t('pagesAuth.getPaidFast'); }, get body() { return t('pagesAuth.trackEverySaleReal'); } },
+  { icon: 'qr', get title() { return t('pagesAuth.checkDoor'); }, get body() { return t('pagesAuth.scanQrCodesType'); } },
 ];
 
 function BrandPanel() {
@@ -19,9 +20,8 @@ function BrandPanel() {
     <div className="auth__brand">
       <div className="auth__brandinner">
         <span className="eyebrow" style={{ color: 'var(--c-star)' }}>
-          Starticks for organizers
-        </span>
-        <h2 className="auth__headline">Everything you need to fill the room.</h2>
+          {t('pagesAuth.starticksOrganizers')}</span>
+        <h2 className="auth__headline">{t('pagesAuth.everythingNeedFillRoom')}</h2>
         <ul className="auth__props">
           {PROPS.map((p) => (
             <li key={p.title}>
@@ -37,9 +37,9 @@ function BrandPanel() {
         </ul>
         <div className="auth__ticket" aria-hidden="true">
           <div>
-            <span className="text-xs" style={{ opacity: 0.7 }}>TONIGHT · 9:00 PM</span>
-            <strong>Midnight Frequencies</strong>
-            <span className="text-sm" style={{ opacity: 0.8 }}>342 / 390 sold</span>
+            <span className="text-xs" style={{ opacity: 0.7 }}>{t('pagesAuth.tonight900Pm')}</span>
+            <strong>{t('pagesAuth.midnightFrequencies')}</strong>
+            <span className="text-sm" style={{ opacity: 0.8 }}>{t('pagesAuth.342390Sold')}</span>
           </div>
           <div className="auth__ticketbar">
             <span style={{ width: '88%' }} />
@@ -76,7 +76,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       if (err instanceof ApiError) {
         setIssues(err.issues);
         if (!Object.keys(err.issues).length || err.status !== 400) setError(err.message);
-      } else setError('Something went wrong.');
+      } else setError(t('pagesAuth.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -102,53 +102,52 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         ) : (
         <form className="auth__form stack" onSubmit={submit} noValidate>
           <div className="stack" style={{ '--gap': '8px' } as React.CSSProperties}>
-            <h1 className="auth__title">{signup ? 'Create your organizer account' : 'Welcome back'}</h1>
-            <p className="muted">{signup ? 'Free to start. You only pay fees when you sell paid tickets.' : 'Log in to manage your events, sales and check-in.'}</p>
+            <h1 className="auth__title">{signup ? t('pagesAuth.createOrganizerAccount') : t('pagesAuth.welcomeBack')}</h1>
+            <p className="muted">{signup ? t('pagesAuth.freeStartOnlyPay') : t('pagesAuth.logManageEventsSales')}</p>
           </div>
           {error && <Alert tone="error">{error}</Alert>}
           {signup && (
-            <Field label="Your name" error={issues.name}>
+            <Field label={t('common.name')} error={issues.name}>
               {(p) => <Input {...p} autoComplete="name" value={form.name} onChange={set('name')} />}
             </Field>
           )}
           {signup && (
-            <Field label="Organizer name" hint="Shown on your event pages, e.g. your company or collective." error={issues.organizerName}>
+            <Field label={t('common.organizerName')} hint={t('pagesAuth.shownEventPagesE')} error={issues.organizerName}>
               {(p) => <Input {...p} autoComplete="organization" value={form.organizerName} onChange={set('organizerName')} />}
             </Field>
           )}
-          <Field label="Email" error={issues.email}>
+          <Field label={t('common.email')} error={issues.email}>
             {(p) => <Input {...p} type="email" autoComplete="email" value={form.email} onChange={set('email')} />}
           </Field>
           <div className="auth__pw">
-            <Field label="Password" hint={signup ? 'At least 8 characters.' : undefined} error={issues.password}>
+            <Field label={t('pagesAuth.password')} hint={signup ? t('pagesAuth.least8Characters') : undefined} error={issues.password}>
               {(p) => (
                 <Input {...p} type="password" autoComplete={signup ? 'new-password' : 'current-password'} value={form.password} onChange={set('password')} />
               )}
             </Field>
             {!signup && (
               <button type="button" className="linkbtn text-sm auth__forgot" onClick={() => setForgot(true)}>
-                Forgot password?
-              </button>
+                {t('pagesAuth.forgotPassword')}</button>
             )}
           </div>
           <Button type="submit" size="lg" block loading={busy}>
-            {signup ? 'Create account' : 'Log in'}
+            {signup ? t('pagesAuth.createAccount') : t('pagesAuth.log')}
           </Button>
           <p className="text-sm muted" style={{ textAlign: 'center' }}>
             {signup ? (
               <>
-                Already have an account? <Link to="/login">Log in</Link>
+                {t('pagesAuth.alreadyHaveAccount')}{' '}<Link to="/login">{t('pagesAuth.log')}</Link>
               </>
             ) : (
               <>
-                New to Starticks? <Link to="/signup">Create an organizer account</Link>
+                {t('pagesAuth.newStarticks')}{' '}<Link to="/signup">{t('pagesAuth.createOrganizerAccount2')}</Link>
               </>
             )}
           </p>
         </form>
         )}
         <p className="auth__foot text-xs muted">
-          Looking for tickets? <a href={CUSTOMER_URL}>Browse events</a>
+          {t('pagesAuth.lookingTickets')}{' '}<a href={CUSTOMER_URL}>{t('pagesAuth.browseEvents')}</a>
         </p>
       </div>
       <BrandPanel />
@@ -169,7 +168,7 @@ export function OrganizerSetup() {
     try {
       setUser(await api.becomeOrganizer(name));
     } catch (err) {
-      setError(err instanceof ApiError ? (Object.values(err.issues)[0] ?? err.message) : 'Something went wrong.');
+      setError(err instanceof ApiError ? (Object.values(err.issues)[0] ?? err.message) : t('pagesAuth.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -182,21 +181,19 @@ export function OrganizerSetup() {
           <Logo product="Organizer" size={28} />
           <span className="spacer" />
           <Button variant="ghost" size="sm" onClick={logout}>
-            Log out
-          </Button>
+            {t('pagesAuth.logOut')}</Button>
         </div>
         <form className="auth__form stack" onSubmit={submit} noValidate>
-          <span className="badge badge--brand" style={{ alignSelf: 'flex-start' }}>Step 1 of 1</span>
+          <span className="badge badge--brand" style={{ alignSelf: 'flex-start' }}>{t('pagesAuth.step11')}</span>
           <div className="stack" style={{ '--gap': '8px' } as React.CSSProperties}>
-            <h1 className="auth__title">Set up your organizer profile</h1>
-            <p className="muted">Hi {user?.name.split(' ')[0]}! Choose the name attendees will see on your events. You can host as yourself or as a brand.</p>
+            <h1 className="auth__title">{t('pagesAuth.setUpOrganizerProfile')}</h1>
+            <p className="muted">{t('pagesAuth.hiSplitChooseName', { split: user?.name.split(' ')[0] })}</p>
           </div>
-          <Field label="Organizer name" error={error}>
-            {(p) => <Input {...p} autoFocus value={name} placeholder="e.g. Pulse Collective" onChange={(e) => setName(e.target.value)} />}
+          <Field label={t('common.organizerName')} error={error}>
+            {(p) => <Input {...p} autoFocus value={name} placeholder={t('pagesAuth.eGPulseCollective')} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Button type="submit" size="lg" block loading={busy}>
-            Continue to dashboard
-          </Button>
+            {t('pagesAuth.continueDashboard')}</Button>
         </form>
         <span />
       </div>
@@ -227,20 +224,19 @@ export function VerifyEmailPage({ onLater }: { onLater: () => void }) {
           <Logo product="Organizer" size={28} />
           <span className="spacer" />
           <Button variant="ghost" size="sm" onClick={logout}>
-            Log out
-          </Button>
+            {t('pagesAuth.logOut')}</Button>
         </div>
         <div className="auth__form">
           <VerifyEmailCard
             email={user.email}
-            reason="Confirm it to publish events and get sales updates."
+            reason={t('pagesAuth.confirmPublishEventsGet')}
             initialCooldown={resendCooldown(user.createdAt)}
             onVerify={async (code) => {
               await verifyEmail(code);
             }}
             onResend={resendCode}
             onChangeEmail={logout}
-            changeLabel="Use a different email"
+            changeLabel={t('pagesAuth.useDifferentEmail')}
             onLater={() => {
               try {
                 sessionStorage.setItem(SKIP_KEY, user.id);
@@ -249,7 +245,7 @@ export function VerifyEmailPage({ onLater }: { onLater: () => void }) {
               }
               onLater();
             }}
-            laterLabel="Do this later"
+            laterLabel={t('pagesAuth.doLater')}
           />
         </div>
         <span />

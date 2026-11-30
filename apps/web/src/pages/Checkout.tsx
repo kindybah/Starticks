@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent } from '@starticks/shared';
-import { Button, Icon, Spinner, buttonClass } from '@starticks/ui';
+import { Button, Icon, Spinner, buttonClass, useT } from '@starticks/ui';
 import { trackPurchase } from '../ads';
 import { api } from '../api';
 import { downloadIcs, shortLocation } from '../lib';
@@ -35,6 +35,7 @@ export function CheckoutComplete() {
 }
 
 function AppReturn({ orderId }: { orderId: string }) {
+  const t = useT();
   const href = `${APP_RETURN}?order=${encodeURIComponent(orderId)}`;
   useEffect(() => {
     window.location.replace(href);
@@ -43,10 +44,10 @@ function AppReturn({ orderId }: { orderId: string }) {
     <div className="container page checkout-result">
       <div className="checkout-result__card">
         <div className="checkout-result__icon"><Icon name="check" size={28} /></div>
-        <h1>Payment received</h1>
-        <p className="muted">Returning you to the Starticks app… If nothing happens, tap the button below.</p>
+        <h1>{t('result.received')}</h1>
+        <p className="muted">{t('result.returning')}</p>
         <a className={buttonClass('primary', 'lg')} href={href}>
-          Open the Starticks app
+          {t('result.openApp')}
         </a>
       </div>
     </div>
@@ -59,6 +60,10 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
   const [error, setError] = useState('');
   const [timedOut, setTimedOut] = useState(false);
   const started = useRef(Date.now());
+  const t = useT();
+  useEffect(() => {
+    document.title = `${t('result.docTitle')} · Starticks`;
+  }, [t]);
 
   useEffect(() => {
     if (!orderId) return;
@@ -75,7 +80,7 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
         timer = setTimeout(tick, POLL_MS);
       } catch (err) {
         if (!live) return;
-        setError(err instanceof ApiError ? err.message : 'We couldn’t load your order.');
+        setError(err instanceof ApiError ? err.message : t('result.loadError'));
       }
     };
     void tick();
@@ -90,9 +95,9 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
       <div className="container page checkout-result">
         <div className="checkout-result__card">
           <div className="checkout-result__icon checkout-result__icon--warn"><Icon name="x" size={28} /></div>
-          <h1>We couldn’t find that order</h1>
-          <p className="muted">{error || 'The link is missing an order reference.'} If you were charged, your tickets will still appear in My tickets.</p>
-          <Link to="/tickets" className={buttonClass('primary', 'lg')}>My tickets</Link>
+          <h1>{t('result.notFound')}</h1>
+          <p className="muted">{error || t('result.missingRef')} {t('result.ifCharged')}</p>
+          <Link to="/tickets" className={buttonClass('primary', 'lg')}>{t('nav.myTickets')}</Link>
         </div>
       </div>
     );
@@ -102,9 +107,9 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
     return (
       <div className="container page checkout-result" aria-busy="true">
         <div className="checkout-result__card">
-          <div className="checkout-result__pulse"><Spinner label="Confirming your payment" /></div>
-          <h1>Confirming your payment…</h1>
-          <p className="muted">This usually takes a few seconds. Please keep this page open.</p>
+          <div className="checkout-result__pulse"><Spinner label={t('result.confirming')} /></div>
+          <h1>{t('result.confirming')}…</h1>
+          <p className="muted">{t('result.fewSeconds')}</p>
         </div>
       </div>
     );
@@ -115,11 +120,11 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
       <div className="container page checkout-result">
         <div className="checkout-result__card">
           <div className="checkout-result__icon checkout-result__icon--warn"><Icon name="clock" size={28} /></div>
-          <h1>Still confirming</h1>
-          <p className="muted">Your bank is taking a little longer than usual. We’ll email your tickets as soon as the payment clears, and they’ll appear in My tickets.</p>
+          <h1>{t('result.still')}</h1>
+          <p className="muted">{t('result.stillBody')}</p>
           <div className="row checkout-result__actions">
-            <Link to="/tickets" className={buttonClass('primary', 'lg')}>My tickets</Link>
-            <Button variant="secondary" size="lg" onClick={() => window.location.reload()}>Check again</Button>
+            <Link to="/tickets" className={buttonClass('primary', 'lg')}>{t('nav.myTickets')}</Link>
+            <Button variant="secondary" size="lg" onClick={() => window.location.reload()}>{t('result.checkAgain')}</Button>
           </div>
         </div>
       </div>
@@ -132,13 +137,13 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
       <div className="container page checkout-result">
         <div className="checkout-result__card">
           <div className="checkout-result__icon checkout-result__icon--warn"><Icon name={refunded ? 'arrowLeft' : 'clock'} size={28} /></div>
-          <h1>{refunded ? 'This order was refunded' : 'This checkout expired'}</h1>
+          <h1>{refunded ? t('result.refunded') : t('result.expired')}</h1>
           <p className="muted">
             {refunded
-              ? `${formatMoney(order.refundedAmount ?? order.total, order.currency)} is on its way back to your card. The tickets from this order aren’t valid.`
-              : 'The seats were released because payment wasn’t completed in time. No money was taken.'}
+              ? t('result.refundedBody', { amount: formatMoney(order.refundedAmount ?? order.total, order.currency) })
+              : t('result.expiredBody')}
           </p>
-          <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>Back to the event</Link>
+          <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>{t('result.backToEvent')}</Link>
         </div>
       </div>
     );
@@ -151,32 +156,32 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
       <header className="checkout-done__hero">
         <div className="checkout-result__icon"><Icon name="check" size={28} /></div>
         <div>
-          <p className="eyebrow">Order #{order.id.slice(0, 8).toUpperCase()}</p>
-          <h1>Payment confirmed 🎉</h1>
+          <p className="eyebrow">{t('tickets.orderRef', { ref: order.id.slice(0, 8).toUpperCase() })}</p>
+          <h1>{t('result.paid')} 🎉</h1>
           <p className="muted">
-            {n} ticket{n > 1 ? 's' : ''} for <strong>{e.title}</strong>. A confirmation is on its way to {order.buyerEmail}.
+            {t('co.ticketsFor', { count: n })} <strong>{e.title}</strong>. {t('result.confirmationTo', { email: order.buyerEmail })}
           </p>
         </div>
       </header>
       <section className="checkout-done__event card card--pad">
         <div>
           <p className="order__date">{formatDateRange(e.startsAt, e.endsAt, e.timezone)}</p>
-          <p className="text-sm muted">{shortLocation(e)}</p>
+          <p className="text-sm muted">{shortLocation(e, t)}</p>
         </div>
         <dl className="checkout-done__totals">
-          <div><dt>Subtotal</dt><dd>{formatMoney(order.subtotal, order.currency)}</dd></div>
-          {order.fees > 0 && <div><dt>Service fee</dt><dd>{formatMoney(order.fees, order.currency)}</dd></div>}
-          {(order.tax ?? 0) > 0 && <div><dt>Tax</dt><dd>{formatMoney(order.tax!, order.currency)}</dd></div>}
-          <div className="checkout-done__total"><dt>Paid</dt><dd>{formatMoney(order.total, order.currency)}</dd></div>
+          <div><dt>{t('co.subtotal')}</dt><dd>{formatMoney(order.subtotal, order.currency)}</dd></div>
+          {order.fees > 0 && <div><dt>{t('co.serviceFee')}</dt><dd>{formatMoney(order.fees, order.currency)}</dd></div>}
+          {(order.tax ?? 0) > 0 && <div><dt>{t('result.tax')}</dt><dd>{formatMoney(order.tax!, order.currency)}</dd></div>}
+          <div className="checkout-done__total"><dt>{t('result.paidLabel')}</dt><dd>{formatMoney(order.total, order.currency)}</dd></div>
         </dl>
       </section>
-      <h2 className="checkout-done__h2">Your tickets</h2>
-      <p className="text-sm muted">Show these QR codes at the entrance. They’re also saved in My tickets.</p>
+      <h2 className="checkout-done__h2">{t('result.yourTickets')}</h2>
+      <p className="text-sm muted">{t('result.showQr')}</p>
       <TicketQrList order={order} size={152} />
       <div className="row checkout-result__actions">
-        <Link to="/tickets" className={buttonClass('primary', 'lg')}>View my tickets</Link>
-        <Button variant="secondary" size="lg" icon="calendar" onClick={() => downloadIcs(e)}>Add to calendar</Button>
-        <Link to={eventLink(order)} className={buttonClass('ghost', 'lg')}>Event page</Link>
+        <Link to="/tickets" className={buttonClass('primary', 'lg')}>{t('common.viewMyTickets')}</Link>
+        <Button variant="secondary" size="lg" icon="calendar" onClick={() => downloadIcs(e)}>{t('common.addToCalendar')}</Button>
+        <Link to={eventLink(order)} className={buttonClass('ghost', 'lg')}>{t('result.eventPage')}</Link>
       </div>
     </div>
   );
@@ -188,6 +193,7 @@ export function CheckoutCancelled() {
   const orderId = params.get('order') ?? '';
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
   const [done, setDone] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     if (!orderId) return setDone(true);
@@ -215,8 +221,8 @@ export function CheckoutCancelled() {
     return (
       <div className="container page checkout-result" aria-busy="true">
         <div className="checkout-result__card">
-          <div className="checkout-result__pulse"><Spinner label="Cancelling" /></div>
-          <h1>Cancelling your checkout…</h1>
+          <div className="checkout-result__pulse"><Spinner label={t('result.cancelling')} /></div>
+          <h1>{t('result.cancellingCheckout')}</h1>
         </div>
       </div>
     );
@@ -228,9 +234,9 @@ export function CheckoutCancelled() {
       <div className="container page checkout-result">
         <div className="checkout-result__card">
           <div className="checkout-result__icon"><Icon name="check" size={28} /></div>
-          <h1>You’re all set</h1>
-          <p className="muted">This order was already paid, so your tickets are safe in My tickets.</p>
-          <Link to="/tickets" className={buttonClass('primary', 'lg')}>View my tickets</Link>
+          <h1>{t('result.allSet')}</h1>
+          <p className="muted">{t('result.alreadyPaid')}</p>
+          <Link to="/tickets" className={buttonClass('primary', 'lg')}>{t('common.viewMyTickets')}</Link>
         </div>
       </div>
     );
@@ -240,15 +246,15 @@ export function CheckoutCancelled() {
     <div className="container page checkout-result">
       <div className="checkout-result__card">
         <div className="checkout-result__icon checkout-result__icon--neutral"><Icon name="x" size={28} /></div>
-        <h1>Checkout cancelled</h1>
-        <p className="muted">No payment was taken and the seats you held have been released. You can pick tickets again any time.</p>
+        <h1>{t('result.cancelled')}</h1>
+        <p className="muted">{t('result.cancelledBody')}</p>
         <div className="row checkout-result__actions">
           {order ? (
-            <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>Back to event</Link>
+            <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>{t('result.backToEvent')}</Link>
           ) : (
-            <Link to="/search" className={buttonClass('primary', 'lg')}>Find events</Link>
+            <Link to="/search" className={buttonClass('primary', 'lg')}>{t('nav.findEvents')}</Link>
           )}
-          <Link to="/" className={buttonClass('ghost', 'lg')}>Home</Link>
+          <Link to="/" className={buttonClass('ghost', 'lg')}>{t('result.home')}</Link>
         </div>
       </div>
     </div>

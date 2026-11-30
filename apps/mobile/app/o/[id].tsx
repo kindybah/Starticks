@@ -12,6 +12,7 @@ import { Button, Cover, Divider, EmptyState, ErrorState, Field, IconButton, Ioni
 import { api, API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
 import { useAsync } from '../../src/lib/hooks';
+import { currentLocale, useT } from '../../src/lib/i18n';
 import { useLikes } from '../../src/lib/likes';
 import { FadeIn, PressableScale, haptic, useReduceMotion, useResponsive } from '../../src/lib/motion';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
@@ -20,8 +21,8 @@ const SITE = API_URL.replace(/\/api$/, '');
 
 type Page = { organizer: PublicOrganizer; upcoming: PublicEvent[]; past: PublicEvent[] };
 
-const since = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-const reviewDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const since = (iso: string) => new Date(iso).toLocaleDateString(currentLocale(), { month: 'short', year: 'numeric' });
+const reviewDate = (iso: string) => new Date(iso).toLocaleDateString(currentLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -61,6 +62,7 @@ function socials(o: PublicOrganizer) {
 }
 
 function Review({ r, mine, organizerName, onEdit, onDelete }: { r: OrganizerRating; mine: boolean; organizerName: string; onEdit: () => void; onDelete: () => void }) {
+  const t = useT();
   return (
     <View style={{ gap: space(2), paddingVertical: space(4) }}>
       <View style={{ flexDirection: 'row', gap: space(3), alignItems: 'center' }}>
@@ -68,12 +70,12 @@ function Review({ r, mine, organizerName, onEdit, onDelete }: { r: OrganizerRati
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <Text variant="bodyBold" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {mine ? 'You' : r.userName}
+              {mine ? t('support.you') : r.userName}
             </Text>
             {mine ? (
               <View style={{ paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: colors.yellowSoft, justifyContent: 'center' }}>
                 <Text variant="caption" style={{ fontFamily: fonts.bold }}>
-                  Your review
+                  {t('org.yourReview')}
                 </Text>
               </View>
             ) : null}
@@ -88,13 +90,13 @@ function Review({ r, mine, organizerName, onEdit, onDelete }: { r: OrganizerRati
       </View>
       {r.eventTitle ? (
         <Text variant="caption" color={colors.ink3}>
-          Went to {r.eventTitle}
+          {t('org.wentTo', { title: r.eventTitle })}
         </Text>
       ) : null}
       {r.comment ? <Text color={colors.ink2}>{r.comment}</Text> : null}
       {r.reply ? (
         <View style={{ marginTop: space(1), padding: space(3), borderRadius: radius.md, backgroundColor: colors.surface2, borderLeftWidth: 3, borderLeftColor: colors.teal, gap: 4 }}>
-          <Text variant="smallBold">Reply from {organizerName}</Text>
+          <Text variant="smallBold">{t('org.replyFrom', { name: organizerName })}</Text>
           <Text variant="small" color={colors.ink2}>
             {r.reply.body}
           </Text>
@@ -102,8 +104,8 @@ function Review({ r, mine, organizerName, onEdit, onDelete }: { r: OrganizerRati
       ) : null}
       {mine ? (
         <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(1) }}>
-          <Button title="Edit" icon="create-outline" kind="secondary" size="sm" onPress={onEdit} />
-          <Button title="Delete" icon="trash-outline" kind="ghost" size="sm" onPress={onDelete} />
+          <Button title={t('org.edit')} icon="create-outline" kind="secondary" size="sm" onPress={onEdit} />
+          <Button title={t('delete.delete')} icon="trash-outline" kind="ghost" size="sm" onPress={onDelete} />
         </View>
       ) : null}
     </View>
@@ -130,6 +132,7 @@ export default function OrganizerPage() {
   const r = useResponsive();
   const reduce = useReduceMotion();
   const likes = useLikes();
+  const t = useT();
   const { user } = useAuth();
   const page = useAsync<Page>(() => api.organizerPage(id!), [id, user?.id]);
   const reviews = useAsync<RatingList>(() => api.ratings(id!), [id]);
@@ -149,9 +152,9 @@ export default function OrganizerPage() {
     return (
       <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.white }}>
         <View style={{ padding: space(4) }}>
-          <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label="Back" bg={colors.surface2} />
+          <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label={t('common.back')} bg={colors.surface2} />
         </View>
-        <ErrorState message={page.error?.message ?? 'Organizer not found'} onRetry={page.reload} />
+        <ErrorState message={page.error?.message ?? t('org.notFound')} onRetry={page.reload} />
       </View>
     );
 
@@ -177,7 +180,7 @@ export default function OrganizerPage() {
     setSheet(true);
   };
   const submitRating = async () => {
-    if (!stars) return setRateErr('Pick 1 to 5 stars');
+    if (!stars) return setRateErr(t('org.pickStars'));
     setRating(true);
     setRateErr(undefined);
     try {
@@ -188,7 +191,7 @@ export default function OrganizerPage() {
       reviews.setData((d) => ({ summary: res.summary, items: [res.rating, ...(d?.items ?? []).filter((x) => x.userId !== res.rating.userId)] }));
     } catch (e) {
       haptic.error();
-      setRateErr(e instanceof Error ? e.message : 'Couldn’t save your rating.');
+      setRateErr(e instanceof Error ? e.message : t('org.saveRatingFailed'));
     } finally {
       setRating(false);
     }
@@ -202,16 +205,16 @@ export default function OrganizerPage() {
         setViewer({ myRating: undefined });
         reviews.setData((d) => ({ summary: res.summary, items: (d?.items ?? []).filter((x) => x.userId !== user?.id) }));
       } catch (e) {
-        setRateErr(e instanceof Error ? e.message : 'Couldn’t delete your review.');
+        setRateErr(e instanceof Error ? e.message : t('org.deleteReviewFailed'));
       }
     };
     if (Platform.OS === 'web') return void go();
-    Alert.alert('Delete your review?', 'Your rating will be removed from this organizer’s page.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void go() },
+    Alert.alert(t('org.deleteReviewTitle'), t('org.deleteReviewBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('delete.delete'), style: 'destructive', onPress: () => void go() },
     ]);
   };
-  const share = () => Share.share({ message: `${o.name} on Starticks: ${SITE}/o/${o.id}` }).catch(() => {});
+  const share = () => Share.share({ message: `${t('event.shareOn', { title: o.name })} ${SITE}/o/${o.id}` }).catch(() => {});
 
   const coverStyle = reduce
     ? undefined
@@ -257,17 +260,17 @@ export default function OrganizerPage() {
                 {o.verified ? <VerifiedBadge size={22} /> : null}
               </View>
               <Text variant="small" color={colors.ink3}>
-                {[o.city, `On Starticks since ${since(o.memberSince)}`].filter(Boolean).join(' · ')}
+                {[o.city, t('org.since', { date: since(o.memberSince) })].filter(Boolean).join(' · ')}
               </Text>
             </FadeIn>
 
             <FadeIn index={2}>
               <View style={{ flexDirection: 'row', paddingVertical: space(4), borderRadius: radius.lg, backgroundColor: colors.surface2, marginTop: space(1) }}>
-                <Stat value={o.followers.toLocaleString('en-US')} label={o.followers === 1 ? 'Follower' : 'Followers'} />
+                <Stat value={o.followers.toLocaleString(currentLocale())} label={t('org.followersLabel', { count: o.followers })} />
                 <View style={{ width: 1, backgroundColor: colors.line }} />
-                <Stat value={summary.count ? `${summary.average.toFixed(1)} ★` : 'New'} label={summary.count ? `${summary.count} rating${summary.count === 1 ? '' : 's'}` : 'No ratings yet'} />
+                <Stat value={summary.count ? `${summary.average.toFixed(1)} ★` : t('org.new')} label={summary.count ? t('org.ratings', { count: summary.count }) : t('org.noRatings')} />
                 <View style={{ width: 1, backgroundColor: colors.line }} />
-                <Stat value={String(o.eventsHosted)} label="Events hosted" />
+                <Stat value={String(o.eventsHosted)} label={t('org.eventsHosted')} />
               </View>
             </FadeIn>
 
@@ -276,7 +279,7 @@ export default function OrganizerPage() {
                 <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center' }}>
                   <Ionicons name="shield-checkmark" size={16} color={colors.tealInk} />
                   <Text variant="small" color={colors.tealInk} style={{ fontFamily: fonts.semibold, flex: 1 }}>
-                    Verified organizer. Starticks checked their business details.
+                    {t('org.verifiedNote')}
                   </Text>
                 </View>
               </FadeIn>
@@ -301,7 +304,7 @@ export default function OrganizerPage() {
           {/* Upcoming */}
           <View style={[{ marginTop: space(8), paddingHorizontal: pad }, content]}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: space(3) }}>
-              <Text variant="h2">Upcoming events</Text>
+              <Text variant="h2">{t('org.upcomingEvents')}</Text>
               {upcoming.length ? (
                 <Text variant="smallBold" color={colors.ink3}>
                   {upcoming.length}
@@ -327,14 +330,14 @@ export default function OrganizerPage() {
                   ))}
                 </View>
                 {!showAll && upcoming.length > cols * 2 ? (
-                  <Button title={`Show all ${upcoming.length} events`} kind="secondary" icon="chevron-down" onPress={() => setShowAll(true)} style={{ alignSelf: 'center', marginTop: space(5) }} />
+                  <Button title={t('org.showAll', { count: upcoming.length })} kind="secondary" icon="chevron-down" onPress={() => setShowAll(true)} style={{ alignSelf: 'center', marginTop: space(5) }} />
                 ) : null}
               </>
             ) : (
               <View style={{ padding: space(5), borderRadius: radius.lg, backgroundColor: colors.surface2, gap: space(1) }}>
-                <Text variant="bodyBold">Nothing on sale right now</Text>
+                <Text variant="bodyBold">{t('org.nothingOnSale')}</Text>
                 <Text variant="small" color={colors.ink3}>
-                  {o.viewer?.following ? 'You’ll get a notification when they announce something new.' : 'Follow to hear about their next event first.'}
+                  {o.viewer?.following ? t('org.willNotify') : t('org.followToHear')}
                 </Text>
               </View>
             )}
@@ -343,18 +346,18 @@ export default function OrganizerPage() {
           {/* Ratings */}
           <View style={[{ marginTop: space(8), paddingHorizontal: pad }, readable]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space(4) }}>
-              <Text variant="h2">Ratings and reviews</Text>
+              <Text variant="h2">{t('org.ratingsReviews')}</Text>
             </View>
             <RatingBreakdown summary={summary} />
             {o.viewer?.canRate ? (
               <View style={{ marginTop: space(5), padding: space(4), borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyBold">{mine ? 'Thanks for your review' : 'Went to one of their events?'}</Text>
+                  <Text variant="bodyBold">{mine ? t('org.thanksReview') : t('org.wentToOne')}</Text>
                   <Text variant="small" color={colors.ink3}>
-                    {mine ? 'You can change it any time.' : 'Your rating helps others pick great nights out.'}
+                    {mine ? t('org.changeAnyTime') : t('org.ratingHelps')}
                   </Text>
                 </View>
-                <Button title={mine ? 'Edit' : 'Rate'} icon={mine ? 'create-outline' : 'star'} kind={mine ? 'secondary' : 'accent'} size="sm" onPress={openRate} />
+                <Button title={mine ? t('org.edit') : t('org.rate')} icon={mine ? 'create-outline' : 'star'} kind={mine ? 'secondary' : 'accent'} size="sm" onPress={openRate} />
               </View>
             ) : null}
 
@@ -366,7 +369,7 @@ export default function OrganizerPage() {
                   <Review r={x} mine={false} organizerName={o.name} onEdit={() => {}} onDelete={() => {}} />
                 </View>
               ))}
-              {!mine && !items.length && !reviews.loading ? <EmptyState icon="star-outline" title="No reviews yet" body="Reviews come from people who went to their events." /> : null}
+              {!mine && !items.length && !reviews.loading ? <EmptyState icon="star-outline" title={t('org.noReviews')} body={t('org.noReviewsBody')} /> : null}
             </View>
           </View>
 
@@ -374,7 +377,7 @@ export default function OrganizerPage() {
           {past.length ? (
             <View style={{ marginTop: space(8) }}>
               <Text variant="h2" style={[{ paddingHorizontal: pad, marginBottom: space(3) }, content]}>
-                Past events
+                {t('org.pastEvents')}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(4), paddingHorizontal: pad + Math.max(0, (r.width - r.readable) / 2) }}>
                 {past.map((e, i) => (
@@ -392,31 +395,31 @@ export default function OrganizerPage() {
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: barH }} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, opacity: barOpacity }]} pointerEvents="none" />
         <View style={{ position: 'absolute', top: insets.top + 8, left: space(4), right: space(4), flexDirection: 'row', alignItems: 'center', gap: space(3) }} pointerEvents="box-none">
-          <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label="Back" />
+          <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label={t('common.back')} />
           <Animated.View style={{ flex: 1, opacity: barOpacity, flexDirection: 'row', alignItems: 'center', gap: 6 }} pointerEvents="none">
             <Text variant="h3" numberOfLines={1} style={{ flexShrink: 1 }}>
               {o.name}
             </Text>
             {o.verified ? <VerifiedBadge size={16} /> : null}
           </Animated.View>
-          <IconButton icon="share-outline" onPress={share} label="Share organizer" />
+          <IconButton icon="share-outline" onPress={share} label={t('org.share')} />
         </View>
       </View>
 
       <Sheet
         visible={sheet}
         onClose={() => setSheet(false)}
-        title={mine ? 'Edit your review' : `Rate ${o.name}`}
+        title={mine ? t('org.editReview') : t('org.rateName', { name: o.name })}
         footer={
           <View style={{ gap: space(2) }}>
-            <Button title={mine ? 'Save review' : 'Post review'} kind="accent" size="lg" loading={rating} onPress={submitRating} />
-            {mine ? <Button title="Delete review" kind="ghost" icon="trash-outline" onPress={deleteRating} /> : null}
+            <Button title={mine ? t('org.saveReview') : t('org.postReview')} kind="accent" size="lg" loading={rating} onPress={submitRating} />
+            {mine ? <Button title={t('org.deleteReview')} kind="ghost" icon="trash-outline" onPress={deleteRating} /> : null}
           </View>
         }
       >
         <View style={{ gap: space(5), paddingTop: space(2) }}>
           <StarInput value={stars} onChange={(n) => (setStars(n), setRateErr(undefined))} />
-          <Field label="Comment (optional)" value={comment} onChangeText={setComment} placeholder="What made it a good night (or not)?" multiline maxLength={1000} style={{ minHeight: 110, paddingTop: 13, textAlignVertical: 'top' }} hint={`Shown on ${o.name}’s page with your name.`} />
+          <Field label={t('org.comment')} value={comment} onChangeText={setComment} placeholder={t('org.commentPlaceholder')} multiline maxLength={1000} style={{ minHeight: 110, paddingTop: 13, textAlignVertical: 'top' }} hint={t('org.commentHint', { name: o.name })} />
           {rateErr ? <Notice tone="error">{rateErr}</Notice> : null}
         </View>
       </Sheet>

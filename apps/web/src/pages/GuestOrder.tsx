@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent } from '@starticks/shared';
-import { Button, Icon, Spinner, buttonClass } from '@starticks/ui';
+import { Button, Icon, Spinner, buttonClass, useT } from '@starticks/ui';
 import { trackPurchase } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -68,6 +68,7 @@ function ResultCard({ icon, tone, title, children }: { icon: 'check' | 'clock' |
  */
 export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: string; urlToken: string; cancelled: boolean }) {
   const navigate = useNavigate();
+  const t = useT();
   const [token] = useState(() => urlToken || loadGuestToken(orderId));
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
   const [error, setError] = useState('');
@@ -97,7 +98,7 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
         if (Date.now() - started.current > POLL_LIMIT_MS) return setTimedOut(true);
         timer = setTimeout(tick, POLL_MS);
       } catch (err) {
-        if (live) setError(err instanceof ApiError ? err.message : 'We couldn’t load your order.');
+        if (live) setError(err instanceof ApiError ? err.message : t('result.loadError'));
       }
     };
     (async () => {
@@ -120,13 +121,13 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
 
   if (!orderId || !token || error) {
     return (
-      <ResultCard icon="x" tone="warn" title="We couldn’t find that order">
+      <ResultCard icon="x" tone="warn" title={t('result.notFound')}>
         <p className="muted">
-          {error ? 'This link may be incomplete or out of date.' : 'This link is missing its order details.'} If you paid, your tickets are in the confirmation email we sent you.
+          {error ? t('guest.linkOld') : t('guest.linkMissing')} {t('guest.ifPaid')}
         </p>
         <div className="row checkout-result__actions">
-          <Link to="/search" className={buttonClass('primary', 'lg')}>Find events</Link>
-          <Link to="/login?next=%2Ftickets" className={buttonClass('ghost', 'lg')}>Sign in</Link>
+          <Link to="/search" className={buttonClass('primary', 'lg')}>{t('nav.findEvents')}</Link>
+          <Link to="/login?next=%2Ftickets" className={buttonClass('ghost', 'lg')}>{t('guest.signIn')}</Link>
         </div>
       </ResultCard>
     );
@@ -136,8 +137,8 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
     return (
       <div className="container page checkout-result" aria-busy="true">
         <div className="checkout-result__card">
-          <div className="checkout-result__pulse"><Spinner label={cancelled ? 'Cancelling' : 'Loading your order'} /></div>
-          <h1>{cancelled ? 'Cancelling your checkout…' : 'Loading your order…'}</h1>
+          <div className="checkout-result__pulse"><Spinner label={cancelled ? t('result.cancelling') : t('guest.loading')} /></div>
+          <h1>{cancelled ? t('result.cancellingCheckout') : `${t('guest.loading')}…`}</h1>
         </div>
       </div>
     );
@@ -147,9 +148,9 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
     return (
       <div className="container page checkout-result" aria-busy="true">
         <div className="checkout-result__card">
-          <div className="checkout-result__pulse"><Spinner label="Confirming your payment" /></div>
-          <h1>Confirming your payment…</h1>
-          <p className="muted">This usually takes a few seconds. Please keep this page open.</p>
+          <div className="checkout-result__pulse"><Spinner label={t('result.confirming')} /></div>
+          <h1>{t('result.confirming')}…</h1>
+          <p className="muted">{t('result.fewSeconds')}</p>
         </div>
       </div>
     );
@@ -157,14 +158,14 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
 
   if (order.status === 'pending') {
     return (
-      <ResultCard icon="clock" tone="warn" title="Still confirming">
+      <ResultCard icon="clock" tone="warn" title={t('result.still')}>
         <p className="muted">
-          We haven’t received the payment confirmation yet. If you paid, your tickets will be emailed to <strong>{order.buyerEmail}</strong> as soon as it clears.
+          {t('guest.notYet')} <strong>{order.buyerEmail}</strong> {t('guest.whenClears')}
         </p>
         <div className="row checkout-result__actions">
-          <Button size="lg" onClick={() => window.location.reload()}>Check again</Button>
+          <Button size="lg" onClick={() => window.location.reload()}>{t('result.checkAgain')}</Button>
           {order.checkoutUrl && (
-            <a href={order.checkoutUrl} className={buttonClass('secondary', 'lg')}>Finish payment</a>
+            <a href={order.checkoutUrl} className={buttonClass('secondary', 'lg')}>{t('guest.finish')}</a>
           )}
         </div>
       </ResultCard>
@@ -173,15 +174,13 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
 
   if (order.status === 'expired') {
     return (
-      <ResultCard icon={cancelled ? 'x' : 'clock'} tone={cancelled ? 'neutral' : 'warn'} title={cancelled ? 'Checkout cancelled' : 'This checkout expired'}>
+      <ResultCard icon={cancelled ? 'x' : 'clock'} tone={cancelled ? 'neutral' : 'warn'} title={cancelled ? t('result.cancelled') : t('result.expired')}>
         <p className="muted">
-          {cancelled
-            ? 'No payment was taken and the seats you held have been released. You can pick tickets again any time.'
-            : 'The seats were released because payment wasn’t completed in time. No money was taken.'}
+          {cancelled ? t('result.cancelledBody') : t('result.expiredBody')}
         </p>
         <div className="row checkout-result__actions">
-          <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>Back to the event</Link>
-          <Link to="/" className={buttonClass('ghost', 'lg')}>Home</Link>
+          <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>{t('result.backToEvent')}</Link>
+          <Link to="/" className={buttonClass('ghost', 'lg')}>{t('result.home')}</Link>
         </div>
       </ResultCard>
     );
@@ -189,11 +188,9 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
 
   if (order.status === 'refunded') {
     return (
-      <ResultCard icon="arrowLeft" tone="warn" title="This order was refunded">
-        <p className="muted">
-          {formatMoney(order.refundedAmount ?? order.total, order.currency)} is on its way back to your card. The tickets from this order aren’t valid.
-        </p>
-        <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>Back to the event</Link>
+      <ResultCard icon="arrowLeft" tone="warn" title={t('result.refunded')}>
+        <p className="muted">{t('result.refundedBody', { amount: formatMoney(order.refundedAmount ?? order.total, order.currency) })}</p>
+        <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>{t('result.backToEvent')}</Link>
       </ResultCard>
     );
   }
@@ -203,6 +200,7 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
 
 function GuestOrderPaid({ order }: { order: OrderWithEvent }) {
   const { user } = useAuth();
+  const t = useT();
   const e = order.event;
   const n = order.tickets.length;
   const free = order.total === 0;
@@ -215,10 +213,10 @@ function GuestOrderPaid({ order }: { order: OrderWithEvent }) {
       <header className="checkout-done__hero">
         <div className="checkout-result__icon"><Icon name="check" size={28} /></div>
         <div>
-          <p className="eyebrow">Order #{order.id.slice(0, 8).toUpperCase()}</p>
-          <h1>{free ? 'You’re going!' : 'Payment confirmed'}</h1>
+          <p className="eyebrow">{t('tickets.orderRef', { ref: order.id.slice(0, 8).toUpperCase() })}</p>
+          <h1>{free ? t('co.going') : t('result.paid')}</h1>
           <p className="muted">
-            {n} ticket{n > 1 ? 's' : ''} for <strong>{e.title}</strong>. We’ve emailed {n > 1 ? 'them' : 'it'} to <strong>{order.buyerEmail}</strong>.
+            {t('co.ticketsFor', { count: n })} <strong>{e.title}</strong>. {t('guest.emailed', { count: n })} <strong>{order.buyerEmail}</strong>.
           </p>
         </div>
       </header>
@@ -226,29 +224,29 @@ function GuestOrderPaid({ order }: { order: OrderWithEvent }) {
       <section className="checkout-done__event card card--pad">
         <div>
           <p className="order__date">{formatDateRange(e.startsAt, e.endsAt, e.timezone)}</p>
-          <p className="text-sm muted">{shortLocation(e)}</p>
+          <p className="text-sm muted">{shortLocation(e, t)}</p>
         </div>
         <dl className="checkout-done__totals">
-          <div><dt>Subtotal</dt><dd>{free ? 'Free' : formatMoney(order.subtotal, order.currency)}</dd></div>
-          {order.fees > 0 && <div><dt>Service fee</dt><dd>{formatMoney(order.fees, order.currency)}</dd></div>}
-          {(order.tax ?? 0) > 0 && <div><dt>Tax</dt><dd>{formatMoney(order.tax!, order.currency)}</dd></div>}
-          <div className="checkout-done__total"><dt>{free ? 'Total' : 'Paid'}</dt><dd>{free ? 'Free' : formatMoney(order.total, order.currency)}</dd></div>
+          <div><dt>{t('co.subtotal')}</dt><dd>{free ? t('price.free') : formatMoney(order.subtotal, order.currency)}</dd></div>
+          {order.fees > 0 && <div><dt>{t('co.serviceFee')}</dt><dd>{formatMoney(order.fees, order.currency)}</dd></div>}
+          {(order.tax ?? 0) > 0 && <div><dt>{t('result.tax')}</dt><dd>{formatMoney(order.tax!, order.currency)}</dd></div>}
+          <div className="checkout-done__total"><dt>{free ? t('co.total') : t('result.paidLabel')}</dt><dd>{free ? t('price.free') : formatMoney(order.total, order.currency)}</dd></div>
         </dl>
       </section>
 
-      <h2 className="checkout-done__h2">Your tickets</h2>
-      <p className="text-sm muted">Show these QR codes at the entrance. Keep the confirmation email handy: it has them too.</p>
+      <h2 className="checkout-done__h2">{t('result.yourTickets')}</h2>
+      <p className="text-sm muted">{t('guest.showQr')}</p>
       <TicketQrList order={order} size={152} />
 
       <div className="row checkout-result__actions guest-done__actions">
         {e.format === 'online' && e.onlineUrl && (
           <a href={e.onlineUrl} target="_blank" rel="noreferrer" className={buttonClass('primary')}>
-            <Icon name="external" size={18} /> Join online
+            <Icon name="external" size={18} /> {t('tickets.joinOnline')}
           </a>
         )}
-        <Button variant="secondary" icon="calendar" onClick={() => downloadIcs(e)}>Add to calendar</Button>
+        <Button variant="secondary" icon="calendar" onClick={() => downloadIcs(e)}>{t('common.addToCalendar')}</Button>
         <PrintTicketsButton order={order} />
-        <Link to={eventLink(order)} className={buttonClass('ghost')}>Event page</Link>
+        <Link to={eventLink(order)} className={buttonClass('ghost')}>{t('result.eventPage')}</Link>
       </div>
 
       <aside className="guest-cta">
@@ -256,30 +254,30 @@ function GuestOrderPaid({ order }: { order: OrderWithEvent }) {
         <div className="guest-cta__body">
           {signedInAsBuyer ? (
             <>
-              <h3>Saved to your account</h3>
-              <p className="text-sm muted">These tickets are in My tickets, alongside the rest of your orders.</p>
+              <h3>{t('guest.saved')}</h3>
+              <p className="text-sm muted">{t('guest.savedBody')}</p>
             </>
           ) : hasAccount ? (
             <>
-              <h3>Already have an account with {order.buyerEmail}?</h3>
-              <p className="text-sm muted">This order has been added to it. Sign in to see it in My tickets, together with your other orders.</p>
+              <h3>{t('guest.hasAccount', { email: order.buyerEmail })}</h3>
+              <p className="text-sm muted">{t('guest.hasAccountBody')}</p>
             </>
           ) : (
             <>
               <h3>
-                Create an account with <span className="guest-cta__email">{order.buyerEmail}</span> to keep your tickets in one place
+                {t('guest.createPre')} <span className="guest-cta__email">{order.buyerEmail}</span> {t('guest.createPost')}
               </h3>
-              <p className="text-sm muted">Once you confirm that email, this order and any other guest orders appear in My tickets automatically.</p>
+              <p className="text-sm muted">{t('guest.createBody')}</p>
             </>
           )}
         </div>
         <div className="guest-cta__action">
           {signedInAsBuyer ? (
-            <Link to="/tickets" className={buttonClass('primary', 'lg')}>My tickets</Link>
+            <Link to="/tickets" className={buttonClass('primary', 'lg')}>{t('nav.myTickets')}</Link>
           ) : hasAccount ? (
-            <Link to="/login?next=%2Ftickets" className={buttonClass('primary', 'lg')}>Sign in</Link>
+            <Link to="/login?next=%2Ftickets" className={buttonClass('primary', 'lg')}>{t('guest.signIn')}</Link>
           ) : (
-            <Link to="/signup?next=%2Ftickets" className={buttonClass('primary', 'lg')}>Create account</Link>
+            <Link to="/signup?next=%2Ftickets" className={buttonClass('primary', 'lg')}>{t('auth.createAccount')}</Link>
           )}
         </div>
       </aside>

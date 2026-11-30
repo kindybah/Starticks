@@ -11,6 +11,7 @@ import { Button, Cover, ErrorState, Notice, Skeleton, Text } from '../../src/com
 import { api } from '../../src/lib/api';
 import { payOrder } from '../../src/lib/checkout';
 import { useAsync } from '../../src/lib/hooks';
+import { currentLocale, useT } from '../../src/lib/i18n';
 import { FadeIn, PopIn, useResponsive } from '../../src/lib/motion';
 import { colors, radius, space } from '../../src/lib/theme';
 
@@ -25,6 +26,7 @@ export default function OrderScreen() {
   );
   const { id, celebrate } = useLocalSearchParams<{ id: string; celebrate?: string }>();
   const r = useResponsive();
+  const t = useT();
   const res = useAsync(() => api.order(id!), [id]);
   const [paying, setPaying] = useState(false);
   const [note, setNote] = useState<string>();
@@ -38,7 +40,7 @@ export default function OrderScreen() {
       </View>
     );
   const o = res.data;
-  if (res.error || !o) return <ErrorState message={res.error?.message ?? 'We couldn’t find this order.'} onRetry={res.reload} />;
+  if (res.error || !o) return <ErrorState message={res.error?.message ?? t('order.notFound')} onRetry={res.reload} />;
   const e = o.event;
   const pending = o.status === 'pending';
   const refunded = o.status === 'refunded';
@@ -52,9 +54,9 @@ export default function OrderScreen() {
     if (out.status === 'paid') {
       setJustPaid(true);
       res.setData(out.order);
-    } else if (out.status === 'pending') setNote('We’re confirming your payment. Pull down to refresh in a moment.');
+    } else if (out.status === 'pending') setNote(t('tickets.confirming'));
     else {
-      setNote(out.status === 'expired' ? 'The payment window expired and the seats were released.' : 'Payment cancelled — you weren’t charged.');
+      setNote(out.status === 'expired' ? t('tickets.expired') : t('order.cancelled'));
       res.reload();
     }
   }
@@ -69,10 +71,10 @@ export default function OrderScreen() {
           <View style={{ alignItems: 'center', gap: space(1) }}>
             <SuccessCheck size={64} />
             <Text variant="h2" color={colors.white} accessibilityRole="header">
-              Payment confirmed
+              {t('order.paymentConfirmed')}
             </Text>
             <Text variant="small" color="rgba(255,255,255,0.7)" style={{ textAlign: 'center' }}>
-              Your tickets are ready. See you there!
+              {t('order.ready')}
             </Text>
           </View>
         ) : null}
@@ -97,39 +99,40 @@ export default function OrderScreen() {
         {pending ? (
           <FadeIn index={1}>
             <View style={{ gap: space(3), padding: space(4), borderRadius: radius.lg, backgroundColor: colors.yellow }}>
-              <Text variant="h3">Payment not finished</Text>
+              <Text variant="h3">{t('order.notFinished')}</Text>
               <Text variant="small" color={colors.ink2}>
-                {formatMoney(o.total, o.currency)} · your seats are held
-                {o.expiresAt ? ` until ${new Date(o.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. Your QR tickets appear here as soon as the payment goes through.
+                {o.expiresAt
+                  ? t('order.heldUntil', { amount: formatMoney(o.total, o.currency), time: new Date(o.expiresAt).toLocaleTimeString(currentLocale(), { hour: 'numeric', minute: '2-digit' }) })
+                  : t('order.held', { amount: formatMoney(o.total, o.currency) })}
               </Text>
-              <Button title="Complete payment" icon="card" loading={paying} onPress={complete} />
+              <Button title={t('tickets.completePayment')} icon="card" loading={paying} onPress={complete} />
             </View>
           </FadeIn>
         ) : o.status === 'expired' ? (
-          <Notice tone="warning">This checkout expired before payment, so no tickets were issued and you weren’t charged.</Notice>
+          <Notice tone="warning">{t('order.expired')}</Notice>
         ) : refunded ? (
           <Notice tone="error">
-            This order was refunded{o.refundedAmount ? ` (${formatMoney(o.refundedAmount, o.currency)})` : ''}. The tickets below are no longer valid.
+            {o.refundedAmount ? t('order.refundedAmount', { amount: formatMoney(o.refundedAmount, o.currency) }) : t('order.refunded')}
           </Notice>
         ) : (
           <>
-            {e.format === 'online' && e.onlineUrl ? <Button title="Join online event" kind="accent" icon="videocam" onPress={() => Linking.openURL(e.onlineUrl!)} /> : null}
-            <Notice tone="info">Turn up your screen brightness and show one QR code per person at the door.</Notice>
+            {e.format === 'online' && e.onlineUrl ? <Button title={t('order.joinOnline')} kind="accent" icon="videocam" onPress={() => Linking.openURL(e.onlineUrl!)} /> : null}
+            <Notice tone="info">{t('order.brightness')}</Notice>
           </>
         )}
 
         {!pending && o.status !== 'expired'
-          ? o.tickets.map((t, i) => (
-              <PopIn key={t.code} delay={120 + i * 140}>
-                <TicketQR ticket={t} currency={o.currency} index={i} total={o.tickets.length} voided={refunded} />
+          ? o.tickets.map((tk, i) => (
+              <PopIn key={tk.code} delay={120 + i * 140}>
+                <TicketQR ticket={tk} currency={o.currency} index={i} total={o.tickets.length} voided={refunded} />
               </PopIn>
             ))
           : null}
         <Text variant="caption" color="rgba(255,255,255,0.6)" style={{ textAlign: 'center' }}>
-          Order {o.id.toUpperCase()} · {o.buyerName} · Total {o.total ? formatMoney(o.total, o.currency) : 'Free'}
-          {o.tax ? ` (incl. ${formatMoney(o.tax, o.currency)} tax)` : ''}
+          {t('order.footer', { id: o.id.toUpperCase(), name: o.buyerName, total: o.total ? formatMoney(o.total, o.currency) : t('filter.free') })}
+          {o.tax ? ` ${t('order.inclTax', { amount: formatMoney(o.tax, o.currency) })}` : ''}
         </Text>
-        {pending ? <Button title="Back to tickets" kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/tickets'))} /> : null}
+        {pending ? <Button title={t('order.backToTickets')} kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/tickets'))} /> : null}
       </ScrollView>
       {justPaid && o.status === 'paid' ? <Confetti /> : null}
     </View>

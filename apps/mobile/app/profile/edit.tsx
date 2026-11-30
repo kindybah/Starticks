@@ -10,6 +10,7 @@ import { Sheet } from '../../src/components/Sheet';
 import { Button, EmptyState, Field, Ionicons, Notice, Text } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { useT } from '../../src/lib/i18n';
 import { FadeIn, PressableScale, haptic, useReduceMotion, useResponsive } from '../../src/lib/motion';
 import { canPickPhotos, pickProfilePhoto, toUploadFile } from '../../src/lib/photoPicker';
 import { colors, fonts, radius, shadow, space } from '../../src/lib/theme';
@@ -94,6 +95,7 @@ function Section({ title, children, index }: { title: string; children: React.Re
 
 export default function EditProfile() {
   const { user, updateUser } = useAuth();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const [form, setForm] = useState<Form | null>(user ? fromUser(user) : null);
@@ -112,7 +114,7 @@ export default function EditProfile() {
   };
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  if (!user || !form) return <EmptyState icon="person-outline" title="Log in to edit your profile" action={<Button title="Log in" onPress={() => router.push('/login')} />} />;
+  if (!user || !form) return <EmptyState icon="person-outline" title={t('profile.guestTitle')} action={<Button title={t('auth.login')} onPress={() => router.push('/login')} />} />;
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -155,7 +157,7 @@ export default function EditProfile() {
       haptic.success();
     } catch (e) {
       haptic.error();
-      setError(e instanceof Error ? e.message : 'Couldn’t upload that photo. Try another one.');
+      setError(e instanceof Error ? e.message : t('profile.uploadFailed'));
     } finally {
       setPhotoBusy(false);
     }
@@ -168,7 +170,7 @@ export default function EditProfile() {
       await savePhoto(undefined);
       haptic.tap();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t remove the photo.');
+      setError(e instanceof Error ? e.message : t('profile.removeFailed'));
     } finally {
       setPhotoBusy(false);
     }
@@ -199,7 +201,7 @@ export default function EditProfile() {
     } catch (e) {
       haptic.error();
       if (e instanceof ApiError && Object.keys(e.issues).length) setErrors(e.issues);
-      else setError(e instanceof Error ? e.message : 'Couldn’t save your profile.');
+      else setError(e instanceof Error ? e.message : t('profile.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -221,7 +223,7 @@ export default function EditProfile() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Edit profile' }} />
+      <Stack.Screen options={{ title: t('account.editProfile') }} />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
         <ScrollView
           ref={scroll}
@@ -231,7 +233,7 @@ export default function EditProfile() {
         >
           {/* Photo */}
           <FadeIn style={{ alignItems: 'center', gap: space(3), paddingTop: space(2) }}>
-            <PressableScale onPress={() => setPhotoSheet('menu')} scaleTo={0.95} accessibilityRole="button" accessibilityLabel="Change profile photo" disabled={photoBusy}>
+            <PressableScale onPress={() => setPhotoSheet('menu')} scaleTo={0.95} accessibilityRole="button" accessibilityLabel={t('profile.changePhoto')} disabled={photoBusy}>
               <ProgressRing value={preview} size={124} stroke={6} track={colors.surface3} color={preview >= 100 ? colors.teal : colors.yellow}>
                 <Avatar uri={user.avatarUrl} name={form.name || user.name} size={102} />
                 {photoBusy ? (
@@ -245,23 +247,23 @@ export default function EditProfile() {
               </View>
             </PressableScale>
             <Text variant="smallBold" color={colors.ink3}>
-              Profile {preview}% complete
+              {t('profile.pctComplete', { pct: preview })}
             </Text>
           </FadeIn>
 
           {error ? <Notice tone="error">{error}</Notice> : null}
-          {Object.keys(errors).length ? <Notice tone="error">Check the highlighted fields.</Notice> : null}
+          {Object.keys(errors).length ? <Notice tone="error">{t('profile.checkFields')}</Notice> : null}
 
-          <Section title="About you" index={1}>
-            <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} error={errors.name} autoComplete="name" textContentType="name" returnKeyType="next" onSubmitEditing={() => refs.phone.current?.focus()} maxLength={80} />
+          <Section title={t('profile.aboutYou')} index={1}>
+            <Field label={t('profile.name')} value={form.name} onChangeText={(v) => set('name', v)} error={errors.name} autoComplete="name" textContentType="name" returnKeyType="next" onSubmitEditing={() => refs.phone.current?.focus()} maxLength={80} />
             <View style={{ gap: 6 }}>
               <Field
                 ref={refs.bio}
-                label="Bio"
+                label={t('profile.bio')}
                 value={form.bio}
                 onChangeText={(v) => set('bio', v)}
                 error={errors.bio}
-                placeholder="A line or two about you and the events you love"
+                placeholder={t('profile.bioPlaceholder')}
                 multiline
                 maxLength={300}
                 style={{ minHeight: 96, paddingTop: 13, paddingBottom: 13, textAlignVertical: 'top' }}
@@ -272,16 +274,16 @@ export default function EditProfile() {
             </View>
           </Section>
 
-          <Section title="Contact and location" index={2}>
+          <Section title={t('profile.contact')} index={2}>
             {row(
-              <Field ref={refs.phone} label="Phone" value={form.phone} onChangeText={(v) => set('phone', v)} error={errors.phone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="+1 212 555 0100" returnKeyType="next" onSubmitEditing={() => refs.city.current?.focus()} />,
+              <Field ref={refs.phone} label={t('profile.phone')} value={form.phone} onChangeText={(v) => set('phone', v)} error={errors.phone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="+1 212 555 0100" returnKeyType="next" onSubmitEditing={() => refs.city.current?.focus()} />,
               <Field
                 ref={refs.birthday}
-                label="Birthday"
+                label={t('profile.birthday')}
                 value={form.birthday}
                 onChangeText={(v) => set('birthday', formatBirthday(v))}
                 error={errors.birthday}
-                hint="YYYY-MM-DD, e.g. 1994-07-21. Only used to tailor picks."
+                hint={t('profile.birthdayHint')}
                 placeholder="YYYY-MM-DD"
                 keyboardType="number-pad"
                 maxLength={10}
@@ -289,18 +291,18 @@ export default function EditProfile() {
               />,
             )}
             {row(
-              <Field ref={refs.city} label="City" value={form.city} onChangeText={(v) => set('city', v)} error={errors.city} autoComplete="postal-address-locality" textContentType="addressCity" returnKeyType="next" onSubmitEditing={() => refs.country.current?.focus()} />,
-              <Field ref={refs.country} label="Country" value={form.country} onChangeText={(v) => set('country', v)} error={errors.country} autoComplete="country" textContentType="countryName" returnKeyType="done" />,
+              <Field ref={refs.city} label={t('profile.city')} value={form.city} onChangeText={(v) => set('city', v)} error={errors.city} autoComplete="postal-address-locality" textContentType="addressCity" returnKeyType="next" onSubmitEditing={() => refs.country.current?.focus()} />,
+              <Field ref={refs.country} label={t('profile.country')} value={form.country} onChangeText={(v) => set('country', v)} error={errors.country} autoComplete="country" textContentType="countryName" returnKeyType="done" />,
             )}
           </Section>
 
-          <Section title="Interests" index={3}>
+          <Section title={t('profile.interests')} index={3}>
             <Text variant="small" color={colors.ink3} style={{ marginTop: -space(2) }}>
-              Pick what you’re into. We use it to suggest events.
+              {t('profile.interestsHint')}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
               {CATEGORIES.map((c) => (
-                <InterestChip key={c.id} id={c.id} label={c.label} on={form.interests.includes(c.id)} onPress={() => toggleInterest(c.id)} />
+                <InterestChip key={c.id} id={c.id} label={t(`category.${c.id}`)} on={form.interests.includes(c.id)} onPress={() => toggleInterest(c.id)} />
               ))}
             </View>
             {errors.interests ? (
@@ -313,7 +315,7 @@ export default function EditProfile() {
 
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white, paddingTop: space(3), paddingBottom: insets.bottom + space(3), paddingHorizontal: r.gutter }}>
           <Button
-            title={saved ? 'Saved' : 'Save changes'}
+            title={saved ? t('profile.saved') : t('profile.saveChanges')}
             icon={saved ? 'checkmark' : undefined}
             kind={saved ? 'secondary' : 'accent'}
             size="lg"
@@ -324,28 +326,28 @@ export default function EditProfile() {
         </View>
       </KeyboardAvoidingView>
 
-      <Sheet visible={photoSheet === 'menu'} onClose={() => setPhotoSheet(null)} title="Profile photo">
+      <Sheet visible={photoSheet === 'menu'} onClose={() => setPhotoSheet(null)} title={t('profile.photo')}>
         <View style={{ gap: space(3), paddingTop: space(2) }}>
-          <Button title={user.avatarUrl ? 'Choose a new photo' : 'Choose a photo'} icon="images-outline" kind="primary" size="lg" onPress={changePhoto} />
-          {user.avatarUrl ? <Button title="Remove photo" icon="trash-outline" kind="danger" size="lg" onPress={removePhoto} /> : null}
+          <Button title={user.avatarUrl ? t('profile.chooseNewPhoto') : t('profile.choosePhoto')} icon="images-outline" kind="primary" size="lg" onPress={changePhoto} />
+          {user.avatarUrl ? <Button title={t('profile.removePhoto')} icon="trash-outline" kind="danger" size="lg" onPress={removePhoto} /> : null}
         </View>
       </Sheet>
 
-      <Sheet visible={photoSheet === 'unavailable'} onClose={() => setPhotoSheet(null)} title="Update the app">
+      <Sheet visible={photoSheet === 'unavailable'} onClose={() => setPhotoSheet(null)} title={t('profile.updateApp')}>
         <View style={{ gap: space(4), paddingTop: space(2) }}>
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.yellowSoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="phone-portrait-outline" size={26} color={colors.black} />
           </View>
-          <Text color={colors.ink2}>Update the app to change your photo here, or change it on starticks.com.</Text>
-          <Button title="Open starticks.com" icon="open-outline" kind="primary" size="lg" onPress={() => Linking.openURL(SITE).catch(() => {})} />
-          <Button title="Not now" kind="secondary" size="lg" onPress={() => setPhotoSheet(null)} />
+          <Text color={colors.ink2}>{t('profile.updateAppBody')}</Text>
+          <Button title={t('profile.openSite')} icon="open-outline" kind="primary" size="lg" onPress={() => Linking.openURL(SITE).catch(() => {})} />
+          <Button title={t('common.notNow')} kind="secondary" size="lg" onPress={() => setPhotoSheet(null)} />
         </View>
       </Sheet>
 
-      <Sheet visible={photoSheet === 'denied'} onClose={() => setPhotoSheet(null)} title="Allow photo access">
+      <Sheet visible={photoSheet === 'denied'} onClose={() => setPhotoSheet(null)} title={t('profile.allowPhotos')}>
         <View style={{ gap: space(4), paddingTop: space(2) }}>
-          <Text color={colors.ink2}>To pick a profile photo, allow Starticks to access your photos in Settings.</Text>
-          <Button title="Open Settings" icon="settings-outline" kind="primary" size="lg" onPress={() => Linking.openSettings().catch(() => {})} />
+          <Text color={colors.ink2}>{t('profile.allowPhotosBody')}</Text>
+          <Button title={t('profile.openSettings')} icon="settings-outline" kind="primary" size="lg" onPress={() => Linking.openSettings().catch(() => {})} />
         </View>
       </Sheet>
     </>

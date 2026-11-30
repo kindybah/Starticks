@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { ORG_ROLES, type OrgRole } from '@starticks/shared';
+import { type OrgRole } from '@starticks/shared';
+import { ORG_ROLES } from '../i18n/shared';
 import { Alert, Button, Field, Icon, Input, Logo, Spinner, cx, useAsync } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { homeFor, useOrg } from '../org';
 import { UserAvatar } from '../components/bits';
+import { t } from '../i18n';
 
 type Mode = 'login' | 'signup';
 
@@ -17,12 +19,12 @@ export function JoinTeam() {
   const { user, logout } = useAuth();
   const org = useOrg();
   const nav = useNavigate();
-  const preview = useAsync(() => (token ? api.invitePreview(token) : Promise.reject(new ApiError(404, 'This link is missing its invite code.'))), [token]);
+  const preview = useAsync(() => (token ? api.invitePreview(token) : Promise.reject(new ApiError(404, t('joinTeam.linkMissingInviteCode')))), [token]);
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    document.title = preview.data ? `Join ${preview.data.orgName} · Starticks Organizer` : 'Join a team · Starticks Organizer';
+    document.title = preview.data ? t('joinTeam.joinOrgnameStarticksOrganizer', { orgName: preview.data.orgName }) : t('joinTeam.joinTeamStarticksOrganizer');
   }, [preview.data]);
 
   const p = preview.data;
@@ -39,7 +41,7 @@ export function JoinTeam() {
       await org.reload();
       nav(homeFor(m), { replace: true });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Couldn’t accept the invite. Try again.');
+      setError(e instanceof ApiError ? e.message : t('joinTeam.couldntAcceptInviteTry'));
     } finally {
       setAccepting(false);
     }
@@ -52,7 +54,7 @@ export function JoinTeam() {
         <span className="spacer" />
         {user && (
           <span className="join__signedin text-sm">
-            Signed in as <strong>{user.email}</strong>
+            {t('joinTeam.signed')}{' '}<strong>{user.email}</strong>
           </span>
         )}
       </header>
@@ -60,28 +62,27 @@ export function JoinTeam() {
         <div className="join__card card" aria-busy={preview.loading}>
           {preview.loading && !p ? (
             <div className="join__loading">
-              <Spinner label="Loading invite" />
+              <Spinner label={t('joinTeam.loadingInvite')} />
             </div>
           ) : !p ? (
             <div className="stack join__invalid" style={{ '--gap': '12px' } as React.CSSProperties}>
               <span className="join__badge join__badge--bad" aria-hidden="true">
                 <Icon name="x" size={28} />
               </span>
-              <h1 className="join__title">This invite can’t be used</h1>
-              <p className="muted">{preview.error?.message ?? 'This invite isn’t valid any more.'} Invites can only be used once, and a new invite replaces the old link.</p>
+              <h1 className="join__title">{t('joinTeam.inviteCantUsed')}</h1>
+              <p className="muted">{preview.error?.message ?? t('joinTeam.inviteIsntValidAny')} {t('joinTeam.invitesOnlyUsedOnce')}</p>
               <a className="btn btn--secondary" href="/">
-                Go to Starticks Organizer
-              </a>
+                {t('joinTeam.goStarticksOrganizer')}</a>
             </div>
           ) : (
             <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
               <div className="join__head">
                 <UserAvatar name={p.orgName} url={p.orgLogoUrl} size={64} square />
                 <div className="stack" style={{ '--gap': '4px', minWidth: 0 } as React.CSSProperties}>
-                  <span className="eyebrow">Team invite</span>
-                  <h1 className="join__title">Join {p.orgName}</h1>
+                  <span className="eyebrow">{t('joinTeam.teamInvite')}</span>
+                  <h1 className="join__title">{t('joinTeam.joinOrgname', { orgName: p.orgName })}</h1>
                   <p className="muted text-sm">
-                    {p.invitedBy} invited <strong>{p.email}</strong>
+                    {t('joinTeam.invitedbyInvited', { invitedBy: p.invitedBy })}{' '}<strong>{p.email}</strong>
                   </p>
                 </div>
               </div>
@@ -91,44 +92,39 @@ export function JoinTeam() {
                   <Icon name={roleIcon(p.role)} size={22} />
                 </span>
                 <div className="stack" style={{ '--gap': '2px' } as React.CSSProperties}>
-                  <strong>You’ll join as {p.roleLabel}</strong>
+                  <strong>{t('joinTeam.youllJoinRolelabel', { roleLabel: p.roleLabel })}</strong>
                   <span className="text-sm">{role?.description}</span>
                 </div>
               </div>
 
               {p.expired ? (
                 <Alert tone="warning"><span>
-                  <strong>This invite has expired.</strong> Ask {p.invitedBy} to resend it from their Team page; the new email will have a fresh link.
-                </span></Alert>
+                  <strong>{t('joinTeam.inviteHasExpired')}</strong> {t('joinTeam.askInvitedbyResendTheir', { invitedBy: p.invitedBy })}</span></Alert>
               ) : !user ? (
                 <SignInForEmail email={p.email} />
               ) : sameEmail ? (
                 <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
                   {error && <Alert tone="error"><span>{error}</span></Alert>}
                   <Button size="lg" block loading={accepting} onClick={accept}>
-                    Accept and join {p.orgName}
+                    {t('joinTeam.acceptJoinOrgname', { orgName: p.orgName })}
                   </Button>
                   <p className="text-xs muted" style={{ textAlign: 'center' }}>
-                    You can leave the team any time from the account menu.
-                  </p>
+                    {t('joinTeam.leaveTeamAnyTime')}</p>
                 </div>
               ) : (
                 <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
                   <Alert tone="warning"><span>
-                    You’re signed in as <strong>{user.email}</strong>, but this invite is for <strong>{p.email}</strong>. Invites are personal, so only that email can accept it.
-                  </span></Alert>
+                    {t('joinTeam.youreSigned')}{' '}<strong>{user.email}</strong>{t('joinTeam.butInvite')}{' '}<strong>{p.email}</strong>{t('joinTeam.invitesPersonalSoOnly')}</span></Alert>
                   <Button size="lg" block variant="secondary" icon="logout" onClick={logout}>
-                    Sign out and switch account
-                  </Button>
+                    {t('joinTeam.signOutSwitchAccount')}</Button>
                   <button className="linkbtn text-sm" style={{ alignSelf: 'center' }} onClick={() => nav('/', { replace: true })}>
-                    Not now, go to my dashboard
-                  </button>
+                    {t('joinTeam.notNowGoMy')}</button>
                 </div>
               )}
             </div>
           )}
         </div>
-        <p className="join__foot text-xs">Invite links expire after 14 days. Starticks will never ask for your password by email.</p>
+        <p className="join__foot text-xs">{t('joinTeam.inviteLinksExpireAfter')}</p>
       </main>
     </div>
   );
@@ -161,12 +157,12 @@ function SignInForEmail({ email }: { email: string }) {
       if (err instanceof ApiError) {
         if (mode === 'signup' && err.status === 409) {
           setMode('login');
-          setError('You already have a Starticks account with this email. Enter your password to sign in.');
+          setError(t('joinTeam.alreadyHaveStarticksAccount'));
         } else {
           setIssues(err.issues);
           if (!Object.keys(err.issues).length || err.status !== 400) setError(err.message);
         }
-      } else setError('Something went wrong.');
+      } else setError(t('joinTeam.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -174,32 +170,29 @@ function SignInForEmail({ email }: { email: string }) {
 
   return (
     <form className="stack join__auth" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={submit} noValidate>
-      <div className="seg seg--block" role="tablist" aria-label="Account">
+      <div className="seg seg--block" role="tablist" aria-label={t('joinTeam.account')}>
         <button type="button" role="tab" aria-selected={mode === 'signup'} className={cx('seg__opt', mode === 'signup' && 'is-on')} onClick={() => setMode('signup')}>
-          I’m new to Starticks
-        </button>
+          {t('joinTeam.imNewStarticks')}</button>
         <button type="button" role="tab" aria-selected={mode === 'login'} className={cx('seg__opt', mode === 'login' && 'is-on')} onClick={() => setMode('login')}>
-          I have an account
-        </button>
+          {t('joinTeam.iHaveAccount')}</button>
       </div>
       {error && <Alert tone={mode === 'login' && !issues.password ? 'info' : 'error'}><span>{error}</span></Alert>}
-      <Field label="Email" hint="Invites are personal, so this is fixed.">
+      <Field label={t('common.email')} hint={t('joinTeam.invitesPersonalSoFixed')}>
         {(p) => <Input {...p} type="email" value={email} readOnly aria-readonly="true" className="join__email" />}
       </Field>
       {mode === 'signup' && (
-        <Field label="Your name" hint="Shown to the team, e.g. on who checked a ticket in." error={issues.name}>
+        <Field label={t('common.name')} hint={t('joinTeam.shownTeamEG')} error={issues.name}>
           {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
       )}
-      <Field label={mode === 'signup' ? 'Choose a password' : 'Password'} hint={mode === 'signup' ? 'At least 8 characters.' : undefined} error={issues.password}>
+      <Field label={mode === 'signup' ? t('joinTeam.choosePassword') : t('joinTeam.password')} hint={mode === 'signup' ? t('joinTeam.least8Characters') : undefined} error={issues.password}>
         {(p) => <Input {...p} type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />}
       </Field>
       <Button type="submit" size="lg" block loading={busy}>
-        {mode === 'signup' ? 'Create account and continue' : 'Sign in and continue'}
+        {mode === 'signup' ? t('joinTeam.createAccountContinue') : t('joinTeam.signContinue')}
       </Button>
       <p className="text-xs muted" style={{ textAlign: 'center' }}>
-        Next, you’ll confirm joining the team.
-      </p>
+        {t('joinTeam.nextYoullConfirmJoining')}</p>
     </form>
   );
 }

@@ -12,6 +12,7 @@ import { ScanHistoryList, ScanResultPanel, type ScanResult, type Verdict } from 
 import { Button, IconButton, Ionicons, Text } from '../../../src/components/ui';
 import { api } from '../../../src/lib/api';
 import { useAuth } from '../../../src/lib/auth';
+import { tr, useT } from '../../../src/lib/i18n';
 import { useReduceMotion } from '../../../src/lib/motion';
 import { useOrg } from '../../../src/lib/org';
 import { colors, fonts, radius, space } from '../../../src/lib/theme';
@@ -47,16 +48,16 @@ const normalize = (raw: string) => {
 /** Turns the API's refusal into what the door needs to know. */
 function classify(e: unknown, code: string, id: number): ScanResult {
   const base = { id, code, verdict: 'invalid' as Verdict };
-  if (!(e instanceof ApiError)) return { ...base, title: 'Check-in failed', reason: 'error', message: 'Something went wrong. Try again.' };
-  if (e.status === 409 && e.data?.ticket) return { ...base, verdict: 'duplicate', title: 'Already checked in', ticket: e.data.ticket as Ticket };
-  if (e.status === 0) return { ...base, title: 'No connection', reason: 'offline', message: 'No connection. Check Wi‑Fi or data and scan again.' };
-  if (e.status === 400 && e.issues?.event === 'other_event') return { ...base, title: 'Wrong event', reason: 'other_event', message: `${e.message}. Don’t admit to this event.` };
-  if (e.status === 403 && e.issues?.event === 'other_event') return { ...base, title: 'Not your event', reason: 'not_assigned', message: 'This ticket is for an event you’re not scanning. Don’t admit.' };
+  if (!(e instanceof ApiError)) return { ...base, title: tr('scan.failed'), reason: 'error', message: tr('scan.failedBody') };
+  if (e.status === 409 && e.data?.ticket) return { ...base, verdict: 'duplicate', title: tr('scan.already'), ticket: e.data.ticket as Ticket };
+  if (e.status === 0) return { ...base, title: tr('scan.offline'), reason: 'offline', message: tr('scan.offlineBody') };
+  if (e.status === 400 && e.issues?.event === 'other_event') return { ...base, title: tr('scan.wrongEvent'), reason: 'other_event', message: tr('scan.wrongEventBody', { message: e.message }) };
+  if (e.status === 403 && e.issues?.event === 'other_event') return { ...base, title: tr('scan.notYours'), reason: 'not_assigned', message: tr('scan.notYoursBody') };
   if (e.status === 404) {
     const reason = e.issues?.code ?? 'not_found';
-    return { ...base, title: reason === 'not_found' ? 'Ticket not found' : 'Invalid ticket', reason, message: e.message };
+    return { ...base, title: reason === 'not_found' ? tr('scan.notFound') : tr('scan.invalid'), reason, message: e.message };
   }
-  return { ...base, title: 'Can’t check in', reason: 'error', message: e.message };
+  return { ...base, title: tr('scan.cant'), reason: 'error', message: e.message };
 }
 
 interface History {
@@ -72,6 +73,7 @@ export default function Scanner() {
   const { height } = useWindowDimensions();
   const reduce = useReduceMotion();
   const { user } = useAuth();
+  const t = useT();
   const org = useOrg();
   const [permission, requestPermission] = useCameraPermissions();
   const [title, setTitle] = useState('');
@@ -125,15 +127,15 @@ export default function Scanner() {
     } catch (e) {
       if (lostAccess(e)) return;
       setHistoryError(true);
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) setLoadError(e.status === 404 ? 'You can’t scan this event. Ask the account owner to add you to it.' : e.message);
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) setLoadError(e.status === 404 ? tr('scan.cantScanEvent') : e.message);
     }
   }, [eventId, lostAccess]);
 
   useEffect(() => {
     if (!focused) return;
     void loadHistory();
-    const t = setInterval(() => void loadHistory(), REFRESH_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void loadHistory(), REFRESH_MS);
+    return () => clearInterval(timer);
   }, [focused, loadHistory]);
 
   const check = useCallback(
@@ -146,7 +148,7 @@ export default function Scanner() {
       let r: ScanResult;
       try {
         const { ticket } = await api.organizer.checkIn(code, eventId);
-        r = { id, verdict: 'valid', code, title: 'Valid ticket', ticket };
+        r = { id, verdict: 'valid', code, title: tr('scan.valid'), ticket };
       } catch (e) {
         if (lostAccess(e)) {
           setBusy(false);
@@ -191,19 +193,19 @@ export default function Scanner() {
   const pct = totals?.total ? Math.round((totals.admitted / totals.total) * 100) : 0;
   const cameraOk = native && permission?.granted && !loadError;
   const youOwn = org.current?.role === 'owner';
-  const who = (email?: string) => (email ? (email.toLowerCase() === user?.email.toLowerCase() ? 'you' : email) : youOwn ? 'you' : 'the organizer');
-  const status = busy ? 'Checking…' : result ? 'Paused' : 'Ready to scan';
+  const who = (email?: string) => (email ? (email.toLowerCase() === user?.email.toLowerCase() ? t('scan.you') : email) : youOwn ? t('scan.you') : t('scan.theOrganizer'));
+  const status = busy ? t('scan.checking') : result ? t('scan.paused') : t('scan.ready');
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.black }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: insets.top + space(2), paddingHorizontal: space(4), paddingBottom: space(3), flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-        <IconButton icon="close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/organizer'))} label="Close scanner" bg="rgba(255,255,255,0.12)" color={colors.white} />
+        <IconButton icon="close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/organizer'))} label={t('scan.close')} bg="rgba(255,255,255,0.12)" color={colors.white} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text variant="caption" color="rgba(255,255,255,0.65)" numberOfLines={1}>
-            {org.current ? `Check-in · ${org.current.orgName}` : 'Check-in'}
+            {org.current ? `${t('account.checkin')} · ${org.current.orgName}` : t('account.checkin')}
           </Text>
           <Text variant="bodyBold" color={colors.white} numberOfLines={1}>
-            {title || (loadError ? 'Event unavailable' : 'Event check-in')}
+            {title || (loadError ? t('scan.unavailable') : t('scan.eventCheckin'))}
           </Text>
         </View>
       </View>
@@ -212,13 +214,13 @@ export default function Scanner() {
         {/* Live counter */}
         <View
           accessible
-          accessibilityLabel={totals ? `Admitted ${totals.admitted} of ${totals.total}. ${totals.physicalAdmitted} physical tickets.` : 'Loading check-in count'}
+          accessibilityLabel={totals ? t('scan.counterA11y', { admitted: totals.admitted, total: totals.total, physical: totals.physicalAdmitted }) : t('scan.loadingCount')}
           style={{ backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.lg, padding: space(4), gap: space(3) }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
             <View>
               <Text variant="eyebrow" color="rgba(255,255,255,0.6)">
-                Admitted
+                {t('scan.admitted')}
               </Text>
               <Text style={{ fontFamily: fonts.extrabold, fontSize: 38, lineHeight: 42, letterSpacing: -1, color: colors.white }}>
                 {totals ? totals.admitted : '–'}
@@ -232,7 +234,7 @@ export default function Scanner() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, paddingHorizontal: 8, borderRadius: 7, backgroundColor: colors.yellow }}>
                 <Ionicons name="ticket" size={12} color={colors.black} />
                 <Text variant="caption" color={colors.black} style={{ fontFamily: fonts.extrabold }}>
-                  {totals ? totals.physicalAdmitted : 0} physical
+                  {t('scan.physical', { n: totals ? totals.physicalAdmitted : 0 })}
                 </Text>
               </View>
             </View>
@@ -246,8 +248,8 @@ export default function Scanner() {
         <View style={{ flexDirection: 'row', padding: 4, gap: 4, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)' }} accessibilityRole="tablist">
           {(
             [
-              ['scan', 'scan', 'Scan'],
-              ['history', 'list', 'History'],
+              ['scan', 'scan', t('scan.tabScan')],
+              ['history', 'list', t('scan.tabHistory')],
             ] as const
           ).map(([key, icon, label]) => {
             const on = tab === key;
@@ -292,18 +294,18 @@ export default function Scanner() {
                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space(6), gap: space(3) }}>
                   <Ionicons name={loadError ? 'lock-closed-outline' : 'camera-outline'} size={36} color={colors.white} />
                   <Text variant="h3" color={colors.white} style={{ textAlign: 'center' }}>
-                    {loadError ?? (Platform.OS === 'web' ? 'Camera scanning works in the iOS and Android app' : 'Allow camera access to scan tickets')}
+                    {loadError ?? (Platform.OS === 'web' ? t('scan.webCamera') : t('scan.allowCameraBody'))}
                   </Text>
                   {native && !loadError ? (
                     <Button
-                      title={permission?.canAskAgain === false ? 'Open settings to allow camera' : 'Allow camera'}
+                      title={permission?.canAskAgain === false ? t('scan.openSettings') : t('scan.allowCamera')}
                       kind="accent"
                       onPress={() => (permission?.canAskAgain === false ? Linking.openSettings().catch(() => {}) : requestPermission())}
                     />
                   ) : null}
                   {!loadError ? (
                     <Text variant="small" color="rgba(255,255,255,0.65)" style={{ textAlign: 'center' }}>
-                      You can always type the ticket ID below.
+                      {t('scan.typeBelow')}
                     </Text>
                   ) : null}
                 </View>
@@ -322,8 +324,8 @@ export default function Scanner() {
                   <View style={{ position: 'absolute', left: space(3), right: space(3), bottom: space(3), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <IconButton
                       icon={torch ? 'flashlight' : 'flashlight-outline'}
-                      onPress={() => setTorch((t) => !t)}
-                      label={torch ? 'Turn torch off' : 'Turn torch on'}
+                      onPress={() => setTorch((on) => !on)}
+                      label={torch ? t('scan.torchOff') : t('scan.torchOn')}
                       bg={torch ? colors.yellow : 'rgba(0,0,0,0.55)'}
                       color={torch ? colors.black : colors.white}
                       size={48}
@@ -334,7 +336,7 @@ export default function Scanner() {
                         setFacing((f) => (f === 'back' ? 'front' : 'back'));
                         setTorch(false);
                       }}
-                      label={facing === 'back' ? 'Use front camera' : 'Use back camera'}
+                      label={facing === 'back' ? t('scan.frontCamera') : t('scan.backCamera')}
                       bg="rgba(0,0,0,0.55)"
                       color={colors.white}
                       size={48}
@@ -347,17 +349,17 @@ export default function Scanner() {
             {/* Manual entry: same one-at-a-time flow */}
             <View style={{ gap: space(2) }}>
               <Text variant="eyebrow" color="rgba(255,255,255,0.6)">
-                Type a ticket ID
+                {t('scan.typeId')}
               </Text>
               <View style={{ flexDirection: 'row', gap: space(2) }}>
                 <TextInput
                   value={manual}
-                  onChangeText={(t) => setManual(t.toUpperCase())}
-                  placeholder="e.g. 7KQ2-M9XA-PL"
+                  onChangeText={(v) => setManual(v.toUpperCase())}
+                  placeholder={t('scan.idPlaceholder')}
                   placeholderTextColor="rgba(255,255,255,0.35)"
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  accessibilityLabel="Ticket ID"
+                  accessibilityLabel={t('scan.ticketId')}
                   returnKeyType="done"
                   editable={!loadError && !busy && !result}
                   onSubmitEditing={submitManual}
@@ -375,7 +377,7 @@ export default function Scanner() {
                   }}
                 />
                 <Button
-                  title="Check in"
+                  title={t('scan.checkIn')}
                   kind="accent"
                   size="lg"
                   style={{ flexShrink: 0, paddingHorizontal: space(4) }}
@@ -387,7 +389,7 @@ export default function Scanner() {
             </View>
 
             <Text variant="small" color="rgba(255,255,255,0.55)">
-              One ticket at a time: green admit, amber already checked in, red don’t admit. Valid tickets move on by themselves; tap Scan next for the rest.
+              {t('scan.legend')}
             </Text>
           </>
         ) : (

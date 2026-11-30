@@ -2,12 +2,13 @@ import { router, Stack } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { formatCardDate, roleLabel, type PublicEvent } from '@starticks/shared';
+import { formatCardDate, type PublicEvent } from '@starticks/shared';
 import { OrgSwitcher } from '../../src/components/OrgSwitcher';
 import { Badge, Button, Cover, EmptyState, ErrorState, Ionicons, Notice, Skeleton, Text } from '../../src/components/ui';
 import { API_URL, api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
 import { useAsync } from '../../src/lib/hooks';
+import { roleName, useT } from '../../src/lib/i18n';
 import { useOrg } from '../../src/lib/org';
 import { colors, radius, space } from '../../src/lib/theme';
 
@@ -17,6 +18,7 @@ const cap = (e: PublicEvent) => e.tiers.reduce((n, t) => n + t.capacity, 0);
 
 export default function OrganizerTools() {
   const { user } = useAuth();
+  const t = useT();
   const org = useOrg();
   const cur = org.current;
   const door = org.isDoorStaff;
@@ -34,7 +36,7 @@ export default function OrganizerTools() {
     else if (stats.error) org.handleError(stats.error);
   }, [res.error, stats.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const title = door ? 'Door check-in' : 'Organizer tools';
+  const title = door ? t('account.doorCheckin') : t('account.organizerTools');
   const screen = <Stack.Screen options={{ title }} />;
 
   if (!org.ready)
@@ -58,9 +60,9 @@ export default function OrganizerTools() {
         ) : null}
         <EmptyState
           icon="lock-closed-outline"
-          title="Organizer accounts only"
-          body="Set up an organizer profile on the web dashboard, or ask an organizer to invite you to their team."
-          action={<Button title="Back" kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))} />}
+          title={t('orgtools.onlyTitle')}
+          body={t('orgtools.onlyBody')}
+          action={<Button title={t('common.back')} kind="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))} />}
         />
       </View>
     );
@@ -76,15 +78,15 @@ export default function OrganizerTools() {
           <OrgSwitcher dark />
           <View style={{ gap: 4, paddingHorizontal: space(1) }}>
             <Text variant="eyebrow" color={colors.yellow}>
-              Door staff
+              {roleName('box_office')}
             </Text>
             <Text variant="h2" color={colors.white}>
-              Pick an event to start scanning
+              {t('orgtools.pickEvent')}
             </Text>
             <Text variant="small" color="rgba(255,255,255,0.7)">
               {cur.eventIds?.length
-                ? `You can check guests in at ${cur.eventIds.length === 1 ? 'one event' : `${cur.eventIds.length} events`} for ${cur.orgName}.`
-                : `You can check guests in at any ${cur.orgName} event.`}
+                ? t('orgtools.scopedEvents', { count: cur.eventIds.length, name: cur.orgName })
+                : t('orgtools.anyEvent', { name: cur.orgName })}
             </Text>
           </View>
         </View>
@@ -94,9 +96,9 @@ export default function OrganizerTools() {
           {canStats ? (
             <View style={{ flexDirection: 'row', gap: space(3) }}>
               {[
-                ['Tickets sold', stats.data ? String(stats.data.ticketsSold) : '—'],
-                ['Check-in rate', stats.data ? `${Math.round(stats.data.checkInRate * 100)}%` : '—'],
-                ['Live events', stats.data ? String(stats.data.liveEvents) : '—'],
+                [t('orgtools.ticketsSold'), stats.data ? String(stats.data.ticketsSold) : '—'],
+                [t('orgtools.checkinRate'), stats.data ? `${Math.round(stats.data.checkInRate * 100)}%` : '—'],
+                [t('orgtools.liveEvents'), stats.data ? String(stats.data.liveEvents) : '—'],
               ].map(([label, value]) => (
                 <View key={label} style={{ flex: 1, backgroundColor: colors.black, borderRadius: radius.lg, padding: space(3), gap: 4 }}>
                   <Text variant="caption" color="rgba(255,255,255,0.65)">
@@ -109,10 +111,10 @@ export default function OrganizerTools() {
               ))}
             </View>
           ) : null}
-          {!canScan && canEvents ? <Notice tone="info">{`Your role (${roleLabel(cur.role)}) doesn’t include check-in. Manage the rest on the organizer dashboard.`}</Notice> : null}
+          {!canScan && canEvents ? <Notice tone="info">{t('orgtools.noCheckin', { role: roleName(cur.role) })}</Notice> : null}
         </>
       )}
-      {canEvents ? <Text variant="h3">{canScan ? (door ? 'Your events' : 'Choose an event to check in') : 'Live events'}</Text> : null}
+      {canEvents ? <Text variant="h3">{canScan ? (door ? t('orgtools.yourEvents') : t('orgtools.chooseEvent')) : t('orgtools.liveEvents')}</Text> : null}
     </View>
   );
 
@@ -142,7 +144,7 @@ export default function OrganizerTools() {
                   <View style={{ width: `${c ? Math.min(100, (s / c) * 100) : 0}%`, height: '100%', backgroundColor: colors.teal }} />
                 </View>
                 <Text variant="caption" color={colors.ink3}>
-                  {s} / {c} sold
+                  {t('orgtools.sold', { s, c })}
                 </Text>
               </View>
             </>
@@ -153,7 +155,7 @@ export default function OrganizerTools() {
             <Pressable
               onPress={() => router.push(`/organizer/scan/${e.id}`)}
               accessibilityRole="button"
-              accessibilityLabel={`Check in for ${e.title}`}
+              accessibilityLabel={t('orgtools.checkinFor', { title: e.title })}
               style={({ pressed }) => ({ ...row, opacity: pressed ? 0.85 : 1 })}
             >
               {body}
@@ -167,9 +169,9 @@ export default function OrganizerTools() {
           !canEvents ? (
             <EmptyState
               icon="desktop-outline"
-              title={`${roleLabel(cur.role)} tools are on the web`}
-              body={`Your role at ${cur.orgName} doesn’t include events or check-in in the app.`}
-              action={<Button title="Open organizer dashboard" icon="open-outline" kind="secondary" onPress={() => WebBrowser.openBrowserAsync(DASHBOARD)} />}
+              title={t('orgtools.onWeb', { role: roleName(cur.role) })}
+              body={t('orgtools.onWebBody', { name: cur.orgName })}
+              action={<Button title={t('orgtools.openDashboard')} icon="open-outline" kind="secondary" onPress={() => WebBrowser.openBrowserAsync(DASHBOARD)} />}
             />
           ) : res.loading ? (
             <View style={{ gap: space(3) }}>
@@ -179,12 +181,12 @@ export default function OrganizerTools() {
           ) : res.error ? (
             <ErrorState message={res.error.message} onRetry={res.reload} />
           ) : door ? (
-            <EmptyState icon="calendar-outline" title="No events to scan right now" body={`When ${cur.orgName} adds you to a live event, it shows up here.`} />
+            <EmptyState icon="calendar-outline" title={t('orgtools.noScan')} body={t('orgtools.noScanBody', { name: cur.orgName })} />
           ) : (
             <EmptyState
               icon="calendar-outline"
-              title="No live events"
-              body="Publish an event on the organizer dashboard to check guests in here."
+              title={t('orgtools.noLive')}
+              body={t('orgtools.noLiveBody')}
               action={
                 <View style={{ alignItems: 'center' }}>
                   <Badge label="organizer.starticks.com" tone="teal" />

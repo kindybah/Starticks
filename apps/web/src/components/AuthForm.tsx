@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import type { User } from '@starticks/shared';
-import { Alert, Button, Field, Input } from '@starticks/ui';
+import { Alert, Button, Field, Input, useT } from '@starticks/ui';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { useAuth } from '../auth';
 
@@ -27,6 +27,7 @@ export function AuthForm({
   onLeave?: () => void;
 }) {
   const loc = useLocation();
+  const t = useT();
   const { login, signup, logout, verifyEmail, resendCode } = useAuth();
   const [pending, setPending] = useState<User | null>(null);
   const [mode, setMode] = useState(initialMode);
@@ -54,7 +55,7 @@ export function AuthForm({
       if (err instanceof ApiError) {
         setIssues(err.issues);
         if (!Object.keys(err.issues).length || err.status !== 400) setError(err.message);
-      } else setError('Something went wrong. Please try again.');
+      } else setError(t('common.genericError'));
     } finally {
       setBusy(false);
     }
@@ -69,6 +70,9 @@ export function AuthForm({
           setTimeout(() => onDone(u), 900);
         }}
         onResend={resendCode}
+        title={t('verify.title')}
+        changeLabel={t('verify.change')}
+        laterLabel={t('verify.later')}
         onChangeEmail={() => {
           // Start over with another address: sign out of the unconfirmed account and reopen the form.
           logout();
@@ -82,29 +86,29 @@ export function AuthForm({
   return (
     <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={submit} noValidate>
       {reason && <Alert>{reason}</Alert>}
-      <div className="auth-switch" role="tablist" aria-label="Log in or sign up">
+      <div className="auth-switch" role="tablist" aria-label={t('auth.tabsLabel')}>
         <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => setMode('login')}>
-          Log in
+          {t('nav.login')}
         </button>
         <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => setMode('signup')}>
-          Sign up
+          {t('nav.signup')}
         </button>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       {mode === 'signup' && (
-        <Field label="Full name" error={issues.name}>
+        <Field label={t('auth.fullName')} error={issues.name}>
           {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />}
         </Field>
       )}
-      <Field label="Email address" error={issues.email}>
+      <Field label={t('auth.email')} error={issues.email}>
         {(p) => (
           <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         )}
       </Field>
       <Field
-        label="Password"
+        label={t('auth.password')}
         error={issues.password}
-        hint={mode === 'signup' ? 'At least 8 characters' : undefined}
+        hint={mode === 'signup' ? t('auth.passwordHint') : undefined}
       >
         {(p) => (
           <Input
@@ -123,17 +127,17 @@ export function AuthForm({
             to={`/forgot-password?${new URLSearchParams({ ...(email ? { email } : {}), next: next ?? loc.pathname + loc.search })}`}
             onClick={onLeave}
           >
-            Forgot password?
+            {t('auth.forgot')}
           </Link>
         </p>
       )}
       <Button type="submit" size="lg" block loading={busy}>
-        {mode === 'login' ? 'Log in' : 'Create account'}
+        {mode === 'login' ? t('nav.login') : t('auth.createAccount')}
       </Button>
       <p className="text-sm muted" style={{ textAlign: 'center' }}>
-        {mode === 'login' ? 'New to Starticks? ' : 'Already have an account? '}
+        {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
         <button type="button" className="link-btn" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
-          {mode === 'login' ? 'Create an account' : 'Log in'}
+          {mode === 'login' ? t('auth.createAnAccount') : t('nav.login')}
         </button>
       </p>
     </form>

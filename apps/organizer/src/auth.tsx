@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
-import { Modal, applyTheme } from '@starticks/ui';
+import { Modal, applyLanguage, applyTheme } from '@starticks/ui';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { api } from './api';
 import { resendCooldown } from './lib';
+import { t } from './i18n';
 
 interface AuthState {
   user: User | null;
@@ -41,6 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (savedTheme) applyTheme(savedTheme);
   }, [savedTheme]);
 
+  // So does the saved language (the first-sign-in welcome asks for it when the account has none).
+  const savedLanguage = user?.language;
+  useEffect(() => {
+    if (savedLanguage) applyLanguage(savedLanguage);
+  }, [savedLanguage]);
+
   const setSession = useCallback((token: string, u: User) => {
     api.setToken(token);
     setUser(u);
@@ -71,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ user, loading, setSession, setUser, logout, verifyEmail, resendCode, requireVerified, refresh }}>
       {children}
-      <Modal open={!!verify && !!user} onClose={() => setVerify(null)} title="Confirm your email" width={460}>
+      <Modal open={!!verify && !!user} onClose={() => setVerify(null)} title={t('srcAuthCtx.confirmEmail')} width={460}>
         {verify && user && (
           <VerifyEmailCard
             email={user.email}

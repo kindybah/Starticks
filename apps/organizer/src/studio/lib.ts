@@ -14,14 +14,15 @@ import {
   type TicketTemplateInput,
 } from '@starticks/shared';
 import { api } from '../api';
+import { t } from '../i18n';
 
 export const LAYOUT_META: Record<TicketLayout, { label: string; blurb: string; size: TicketSize }> = {
-  classic: { label: 'Classic', blurb: 'Bold night-out ticket with a tear-off QR stub', size: 'ticket' },
-  festival: { label: 'Festival', blurb: 'Loud, condensed type and a striped pass band', size: 'ticket' },
-  minimal: { label: 'Minimal', blurb: 'Quiet, editorial layout with hairline details', size: 'ticket' },
-  stub: { label: 'Perforated stub', blurb: 'Vintage engraved ticket with a numbered stub', size: 'a4' },
-  thermal: { label: 'Thermal receipt', blurb: '80 mm box-office printer, black only', size: 'thermal-80mm' },
-  badge: { label: 'Lanyard badge', blurb: 'Big name badge for conferences and crew', size: 'badge-4x3' },
+  classic: { get label() { return t('studioLibCtx.classic'); }, get blurb() { return t('studioLibCtx.boldNightOutTicket'); }, size: 'ticket' },
+  festival: { get label() { return t('studioLibCtx.festival'); }, get blurb() { return t('studioLibCtx.loudCondensedTypeStriped'); }, size: 'ticket' },
+  minimal: { get label() { return t('studioLibCtx.minimal'); }, get blurb() { return t('studioLibCtx.quietEditorialLayoutHairline'); }, size: 'ticket' },
+  stub: { get label() { return t('studioLibCtx.perforatedStub'); }, get blurb() { return t('studioLibCtx.vintageEngravedTicketNumbered'); }, size: 'a4' },
+  thermal: { get label() { return t('studioLibCtx.thermalReceipt'); }, blurb: '80 mm box-office printer, black only', size: 'thermal-80mm' },
+  badge: { get label() { return t('studioLibCtx.lanyardBadge'); }, get blurb() { return t('studioLibCtx.bigNameBadgeConferences'); }, size: 'badge-4x3' },
 };
 
 /** Short size label that doesn't repeat the layout name ("Thermal receipt · Thermal receipt · 80 mm"). */
@@ -34,15 +35,15 @@ export const SIZE_SHORT: Record<TicketSize, string> = {
 };
 
 export const FONT_LABELS: Record<TicketFont, string> = {
-  jakarta: 'Jakarta (sans)',
-  serif: 'Fraunces (serif)',
-  mono: 'JetBrains (mono)',
-  condensed: 'Oswald (condensed)',
-  display: 'Bricolage (display)',
-  rounded: 'Nunito (rounded)',
-  elegant: 'Playfair (elegant)',
-  grotesk: 'Space Grotesk',
-  typewriter: 'Courier Prime (typewriter)',
+  get jakarta() { return t('studioLibCtx.jakartaSans'); },
+  get serif() { return t('studioLibCtx.frauncesSerif'); },
+  get mono() { return t('studioLibCtx.jetbrainsMono'); },
+  get condensed() { return t('studioLibCtx.oswaldCondensed'); },
+  get display() { return t('studioLibCtx.bricolageDisplay'); },
+  get rounded() { return t('studioLibCtx.nunitoRounded'); },
+  get elegant() { return t('studioLibCtx.playfairElegant'); },
+  get grotesk() { return t('studioLibCtx.spaceGrotesk'); },
+  get typewriter() { return t('studioLibCtx.courierPrimeTypewriter'); },
 };
 
 export const BRAND_SWATCHES = ['#000000', '#FFFFFF', '#FFC32C', '#00D9C5', '#1D1D22', '#F6F6F7', '#00796D', '#E8456B'];
@@ -77,7 +78,7 @@ export function sampleTicket(organizerName = 'Pulse Collective', i = 0, opts: { 
     code: codes[i % codes.length]!,
     orderId: ['q8x2m4kz7d9p', 'r3t6y9b2n5c8'][i % 2]!,
     holderName: names[i % names.length]!,
-    tierName: i % 2 ? 'VIP' : 'General admission',
+    tierName: i % 2 ? 'VIP' : t('common.generalAdmission'),
     price: i % 2 ? 8500 : 3500,
     currency: 'USD',
     eventTitle: 'Midnight Frequencies: Deep House Rooftop',
@@ -88,7 +89,7 @@ export function sampleTicket(organizerName = 'Pulse Collective', i = 0, opts: { 
     city: 'Brooklyn',
     online: false,
     organizerName,
-    ...(opts.physical ? { physical: true, serial: i + 1, holderName: 'Box office', price: 3500, tierName: 'General admission' } : {}),
+    ...(opts.physical ? { physical: true, serial: i + 1, holderName: t('studioLibCtx.boxOffice'), price: 3500, tierName: t('common.generalAdmission') } : {}),
   };
 }
 
@@ -100,18 +101,18 @@ export function placeholderTicket(physical = false): PrintableTicket {
   return {
     code: 'TICKETCODE',
     orderId: 'order-id',
-    holderName: physical ? 'Batch label' : 'Attendee name',
-    tierName: 'Ticket type',
+    holderName: physical ? t('studioLibCtx.batchLabel') : t('studioLibCtx.attendeeName'),
+    tierName: t('common.ticketType'),
     price: 0,
     currency: 'USD',
-    eventTitle: 'Your event title',
+    eventTitle: t('studioLibCtx.eventTitle'),
     startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 3 * 3_600_000).toISOString(),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    venue: 'Venue name',
+    venue: t('studioLibCtx.venueName'),
     city: 'City',
     online: false,
-    organizerName: 'Organizer name',
+    organizerName: t('common.organizerName'),
     ...(physical ? { physical: true, serial: 1 } : {}),
   };
 }

@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import {
-  ENTITY_TYPES,
-  VERIFICATION_DOC_TYPES,
-  maskEin,
-  type DocRef,
-  type OrganizerVerificationView,
-  type VerificationDocType,
-} from '@starticks/shared';
+import { ENTITY_TYPES, maskEin, type DocRef, type OrganizerVerificationView, type VerificationDocType } from '@starticks/shared';
+import { VERIFICATION_DOC_TYPES } from '../i18n/shared';
 import { Alert, Badge, Button, Field, Icon, Input, PageSpinner, Select, Textarea, buttonClass, cx, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -33,18 +27,19 @@ import {
   type VForm,
   type VStep,
 } from './verification-model';
+import { t as tr } from '../i18n';
 
 const gap = (g: number) => ({ '--gap': `${g}px` }) as CSSProperties;
 
 const DOC_HINTS: Record<VerificationDocType, string> = {
-  governmentIdFront: 'A driver’s license, passport or state ID for the person of contact. Make sure all four corners and the photo are clear.',
-  governmentIdBack: 'Only needed for IDs with details on the back, like a driver’s license.',
-  formationDocument: 'Articles of Organization (LLC), Articles of Incorporation, a partnership agreement, or a DBA certificate for sole proprietors.',
-  einLetter: 'Your IRS CP 575 or 147C letter. Adding it helps us approve you faster.',
+  get governmentIdFront() { return tr('pagesVerification.driversLicensePassportState'); },
+  get governmentIdBack() { return tr('pagesVerification.onlyNeededIdsDetails'); },
+  get formationDocument() { return tr('pagesVerification.articlesOrganizationLlcArticles'); },
+  get einLetter() { return tr('pagesVerification.irsCp575147c'); },
 };
 
 export function VerificationPage() {
-  usePageHeader({ title: 'Verification' });
+  usePageHeader({ title: tr('pagesVerification.verification') });
   const { user: me, refresh } = useAuth();
   const user = useOrgAccount().account ?? me;
   const [view, setView] = useState<OrganizerVerificationView | null>(null);
@@ -58,7 +53,7 @@ export function VerificationPage() {
       setView(await api.organizer.verification());
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t load your verification.');
+      setError(e instanceof Error ? e.message : tr('pagesVerification.couldntLoadVerification'));
     }
   }, []);
 
@@ -72,8 +67,7 @@ export function VerificationPage() {
       <Alert tone="error">
         {error}{' '}
         <button className="linkbtn" onClick={() => void load()}>
-          Try again
-        </button>
+          {tr('common.tryAgain')}</button>
       </Alert>
     );
   if (!view) return <PageSpinner />;
@@ -116,9 +110,9 @@ export function VerificationPage() {
 
 function Intro({ onStart }: { onStart: () => void }) {
   const needs = [
-    { icon: 'building' as const, title: 'Business details', body: 'Legal name, business type, EIN and address.' },
-    { icon: 'user' as const, title: 'Person of contact', body: 'An owner or someone authorized to act for the business.' },
-    { icon: 'file' as const, title: 'Two documents', body: 'A government photo ID and your business formation document.' },
+    { icon: 'building' as const, title: tr('pagesVerification.businessDetails'), body: tr('pagesVerification.legalNameBusinessType') },
+    { icon: 'user' as const, title: tr('pagesVerification.personContact'), body: tr('pagesVerification.ownerSomeoneAuthorizedAct') },
+    { icon: 'file' as const, title: tr('pagesVerification.twoDocuments'), body: tr('pagesVerification.governmentPhotoIdBusiness') },
   ];
   return (
     <div className="vintro stack" style={gap(20)}>
@@ -127,25 +121,22 @@ function Intro({ onStart }: { onStart: () => void }) {
           <Icon name="shield" size={26} />
         </span>
         <div className="vhero__text">
-          <span className="eyebrow vhero__eyebrow">Organizer verification</span>
-          <h2>Get verified to start selling tickets</h2>
+          <span className="eyebrow vhero__eyebrow">{tr('pagesVerification.organizerVerification')}</span>
+          <h2>{tr('pagesVerification.getVerifiedStartSelling')}</h2>
           <p>
-            Starticks checks every organizer before their events go live. It keeps attendees safe, builds trust in your events and gets you paid
-            without delays.
-          </p>
+            {tr('pagesVerification.starticksChecksEveryOrganizer')}</p>
           <div className="vhero__actions">
             <Button variant="accent" size="lg" onClick={onStart}>
-              Start verification <Icon name="arrowRight" size={18} />
+              {tr('pagesVerification.startVerification')}{' '}<Icon name="arrowRight" size={18} />
             </Button>
             <span className="text-sm vhero__time">
-              <Icon name="clock" size={16} /> Takes about 5 minutes
-            </span>
+              <Icon name="clock" size={16} /> {tr('pagesVerification.takesAbout5Minutes')}</span>
           </div>
         </div>
       </section>
       <section className="card section">
         <div className="section__head">
-          <h2>What you’ll need</h2>
+          <h2>{tr('pagesVerification.whatYoullNeed')}</h2>
         </div>
         <ul className="vneeds">
           {needs.map((n) => (
@@ -161,8 +152,7 @@ function Intro({ onStart }: { onStart: () => void }) {
           ))}
         </ul>
         <p className="securenote">
-          <Icon name="lock" size={16} /> Your documents are encrypted and only seen by our review team. We save your progress as you go.
-        </p>
+          <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedOnlySeen')}</p>
       </section>
     </div>
   );
@@ -293,7 +283,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
   function onContinue() {
     if (issuesFor(local, step).length) {
       setTried((t) => new Set(t).add(step));
-      setFormError('Check the highlighted fields to continue.');
+      setFormError(tr('pagesVerification.checkHighlightedFieldsContinue'));
       focusFirstError();
       return;
     }
@@ -309,7 +299,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
       const s = stepOfIssue(first);
       if (s !== 'review') {
         go(s);
-        setFormError('A few details still need your attention.');
+        setFormError(tr('pagesVerification.fewDetailsStillNeed'));
         setTimeout(focusFirstError, 350);
       } else focusFirstError();
       return;
@@ -319,7 +309,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
     dirty.current = false;
     try {
       const v = await api.organizer.submitVerification(toPayload(form) as Parameters<typeof api.organizer.submitVerification>[0]);
-      toast('Submitted for review');
+      toast(tr('pagesVerification.submittedReview'));
       onSubmitted(v);
     } catch (e) {
       if (e instanceof ApiError) {
@@ -336,7 +326,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
           setTimeout(focusFirstError, 350);
         }
         setFormError(e.message);
-      } else setFormError('Something went wrong. Please try again.');
+      } else setFormError(tr('common.somethingWentWrongPlease'));
     } finally {
       setSubmitting(false);
     }
@@ -370,7 +360,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
     <Field label={label} hint={o.hint} error={err(path)}>
       {(p) => (
         <Select {...p} name={path} value={getPath(form, path)} onChange={(e) => update(path, e.target.value)}>
-          <option value="">{o.placeholder ?? 'Choose…'}</option>
+          <option value="">{o.placeholder ?? tr('pagesVerification.choose')}</option>
           {[...new Set([getPath(form, path), ...options].filter(Boolean))].map((s) => (
             <option key={s} value={s}>
               {s}
@@ -391,7 +381,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
         <div className="vreason vreason--compact" role="note">
           <Icon name="message" size={18} />
           <span>
-            <strong>What to fix: </strong>
+            <strong>{tr('pagesVerification.whatFix')}{' '}</strong>
             {view.rejectionReason}
           </span>
         </div>
@@ -404,11 +394,11 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
 
           {step === 'business' && (
             <>
-              <VPanel title="Business information" sub="Tell us about the business that runs your events. Use the details on your official documents.">
-                {text('business.legalName', 'Legal business name', { hint: 'Exactly as it appears on your formation documents.', autoComplete: 'organization', placeholder: 'e.g. Pulse Events LLC' })}
-                {text('business.dba', 'Doing business as (DBA)', { optional: true, hint: 'The name attendees know you by, if it’s different.', placeholder: user!.organizerName })}
+              <VPanel title={tr('pagesVerification.businessInformation')} sub={tr('pagesVerification.tellUsAboutBusiness')}>
+                {text('business.legalName', tr('pagesVerification.legalBusinessName'), { hint: tr('pagesVerification.exactlyAppearsFormationDocuments'), autoComplete: 'organization', placeholder: tr('pagesVerification.eGPulseEvents') })}
+                {text('business.dba', tr('pagesVerification.doingBusinessDba'), { optional: true, hint: tr('pagesVerification.nameAttendeesKnowIf'), placeholder: user!.organizerName })}
                 <fieldset className="field vfield">
-                  <legend className="field__label">Business type</legend>
+                  <legend className="field__label">{tr('pagesVerification.businessType')}</legend>
                   <div className="entitygrid" role="radiogroup" aria-describedby={err('business.entityType') ? 'entity-err' : undefined}>
                     {ENTITY_TYPES.map((e) => (
                       <label key={e.id} className={cx('entity', b.entityType === e.id && 'is-on', err('business.entityType') && 'is-error')}>
@@ -425,33 +415,33 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
                   )}
                 </fieldset>
                 <div className="grid2">
-                  {text('business.ein', 'EIN (Employer Identification Number)', {
+                  {text('business.ein', tr('pagesVerification.einEmployerIdentificationNumber'), {
                     optional: sole,
                     inputMode: 'numeric',
                     placeholder: '12-3456789',
-                    hint: sole ? 'Optional for sole proprietors. 9 digits, from your IRS letter.' : '9 digits, from your IRS letter. Format: 12-3456789.',
+                    hint: sole ? tr('pagesVerification.optionalSoleProprietors9') : '9 digits, from your IRS letter. Format: 12-3456789.',
                     onValue: formatEin,
                   })}
-                  {text('business.formationDate', sole ? 'Date you started' : 'Formation date', { type: 'date', optional: true, max: new Date().toISOString().slice(0, 10) })}
+                  {text('business.formationDate', sole ? tr('pagesVerification.dateStarted') : tr('pagesVerification.formationDate'), { type: 'date', optional: true, max: new Date().toISOString().slice(0, 10) })}
                 </div>
-                {select('business.formationState', sole ? 'State where you operate' : 'State of formation', US_STATES, { hint: sole ? undefined : 'Where the business was registered.', placeholder: 'Choose a state' })}
+                {select('business.formationState', sole ? tr('pagesVerification.stateWhereOperate') : tr('pagesVerification.stateFormation'), US_STATES, { hint: sole ? undefined : tr('pagesVerification.whereBusinessWasRegistered'), placeholder: tr('pagesVerification.chooseState') })}
               </VPanel>
 
-              <VPanel title="Business address and contact" sub="Where the business is based and how we can reach it.">
-                {text('business.address.line1', 'Street address', { autoComplete: 'address-line1', placeholder: '123 Main St' })}
+              <VPanel title={tr('pagesVerification.businessAddressContact')} sub={tr('pagesVerification.whereBusinessBasedHow')}>
+                {text('business.address.line1', tr('pagesVerification.streetAddress'), { autoComplete: 'address-line1', placeholder: '123 Main St' })}
                 {text('business.address.line2', 'Apartment, suite, etc.', { optional: true, autoComplete: 'address-line2' })}
                 <div className="grid3">
                   {text('business.address.city', 'City', { autoComplete: 'address-level2' })}
-                  {select('business.address.state', 'State', US_STATES, { placeholder: 'State' })}
+                  {select('business.address.state', 'State', US_STATES, { placeholder: tr('pagesVerification.state') })}
                   {text('business.address.postalCode', 'ZIP code', { autoComplete: 'postal-code', inputMode: 'numeric' })}
                 </div>
                 {text('business.address.country', 'Country', { autoComplete: 'country-name' })}
                 <div className="grid2">
-                  {text('business.phone', 'Business phone', { type: 'tel', autoComplete: 'tel', placeholder: '+1 212 555 0100' })}
-                  {text('business.email', 'Business email', { type: 'email', autoComplete: 'email' })}
+                  {text('business.phone', tr('pagesVerification.businessPhone'), { type: 'tel', autoComplete: 'tel', placeholder: '+1 212 555 0100' })}
+                  {text('business.email', tr('pagesVerification.businessEmail'), { type: 'email', autoComplete: 'email' })}
                 </div>
                 {text('business.website', 'Website', { optional: true, type: 'url', placeholder: 'https://', inputMode: 'url' })}
-                <Field label="What events do you run?" error={err('business.description')} hint={`${b.description.length}/1000 · For example: monthly rooftop DJ nights in Chicago, 200–400 guests.`}>
+                <Field label={tr('pagesVerification.whatEventsDoRun')} error={err('business.description')} hint={tr('pagesVerification.length1000ExampleMonthly', { length: b.description.length })}>
                   {(p) => (
                     <Textarea
                       {...p}
@@ -459,7 +449,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
                       rows={4}
                       maxLength={1000}
                       value={b.description}
-                      placeholder="The kinds of events, how often, and roughly how many people come."
+                      placeholder={tr('pagesVerification.kindsEventsHowOften')}
                       onChange={(e) => update('business.description', e.target.value)}
                     />
                   )}
@@ -469,22 +459,21 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
           )}
 
           {step === 'contact' && (
-            <VPanel title="Person of contact" sub="An owner or someone authorized to act for the business. Their ID goes in the next step.">
-              {text('contact.fullName', 'Full legal name', { autoComplete: 'name', hint: 'As it appears on their government ID.' })}
-              {text('contact.title', 'Title or role', { placeholder: 'e.g. Owner, Managing member', autoComplete: 'organization-title' })}
+            <VPanel title={tr('pagesVerification.personContact')} sub={tr('pagesVerification.ownerSomeoneAuthorizedAct2')}>
+              {text('contact.fullName', tr('pagesVerification.fullLegalName'), { autoComplete: 'name', hint: tr('pagesVerification.appearsTheirGovernmentId') })}
+              {text('contact.title', tr('pagesVerification.titleRole'), { placeholder: tr('pagesVerification.eGOwnerManaging'), autoComplete: 'organization-title' })}
               <div className="grid2">
                 {text('contact.email', 'Email', { type: 'email', autoComplete: 'email' })}
                 {text('contact.phone', 'Phone', { type: 'tel', autoComplete: 'tel', placeholder: '+1 212 555 0100' })}
               </div>
-              {text('contact.dateOfBirth', 'Date of birth', { type: 'date', autoComplete: 'bday', max: adultMax, hint: 'They must be 18 or older.' })}
+              {text('contact.dateOfBirth', tr('pagesVerification.dateBirth'), { type: 'date', autoComplete: 'bday', max: adultMax, hint: tr('pagesVerification.theyMust18Older') })}
               <p className="securenote">
-                <Icon name="lock" size={16} /> We only use these details to confirm identity. They’re never shown on your public page.
-              </p>
+                <Icon name="lock" size={16} /> {tr('pagesVerification.onlyUseTheseDetails')}</p>
             </VPanel>
           )}
 
           {step === 'documents' && (
-            <VPanel title="Documents" sub="Clear photos or scans work best. We accept PDF, JPG or PNG files up to 10 MB each.">
+            <VPanel title={tr('pagesVerification.documents')} sub={tr('pagesVerification.clearPhotosScansWork')}>
               <div className="docgrid">
                 {VERIFICATION_DOC_TYPES.map((t) => (
                   <DocSlot
@@ -502,21 +491,19 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
               <p className="securenote securenote--box">
                 <Icon name="lock" size={18} />
                 <span>
-                  <strong>Your documents are encrypted and only seen by our review team.</strong> They’re stored privately and never shared with
-                  attendees.
-                </span>
+                  <strong>{tr('pagesVerification.documentsEncryptedOnlySeen2')}</strong> {tr('pagesVerification.theyreStoredPrivatelyNever')}</span>
               </p>
             </VPanel>
           )}
 
           {step === 'review' && (
-            <VPanel title="Review and submit" sub="Check everything is right. You can’t edit your details while they’re being reviewed.">
+            <VPanel title={tr('pagesVerification.reviewSubmit')} sub={tr('pagesVerification.checkEverythingRightCant')}>
               <Summary form={form} onEdit={go} issues={shown} />
               <div className={cx('attest', err('attest') && 'has-error')}>
                 <label className="check">
                   <input type="checkbox" checked={form.attest} onChange={(e) => update('attest', e.target.checked)} aria-invalid={err('attest') ? true : undefined} aria-describedby={err('attest') ? 'attest-err' : undefined} />
                   <span>
-                    I confirm this information is accurate and that I’m authorized to act on behalf of <strong>{b.legalName.trim() || 'this business'}</strong>.
+                    {tr('pagesVerification.iConfirmInformationAccurate')}{' '}<strong>{b.legalName.trim() || tr('pagesVerification.business')}</strong>.
                   </span>
                 </label>
                 {err('attest') && (
@@ -532,7 +519,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
             {prev ? (
               <Button variant="ghost" icon="arrowLeft" onClick={() => go(prev.id)}>
                 <span className="hide-sm">{prev.label}</span>
-                <span className="sr-only">Back to {prev.label.toLowerCase()}</span>
+                <span className="sr-only">{tr('pagesVerification.backTolowercase', { toLowerCase: prev.label.toLowerCase() })}</span>
               </Button>
             ) : (
               <span />
@@ -541,40 +528,34 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
             <SaveStatus state={save} at={savedAt} />
             {next ? (
               <Button onClick={onContinue}>
-                Continue <Icon name="arrowRight" size={18} />
+                {tr('common.continue')}{' '}<Icon name="arrowRight" size={18} />
               </Button>
             ) : (
               <Button variant="primary" loading={submitting} onClick={() => void submit()}>
-                Submit for review
-              </Button>
+                {tr('common.submitReview')}</Button>
             )}
           </div>
         </div>
 
-        <aside className="vwiz__aside" aria-label="About verification">
+        <aside className="vwiz__aside" aria-label={tr('pagesVerification.aboutVerification')}>
           <div className="card vside">
             <span className="vside__icon" aria-hidden="true">
               <Icon name="shield" size={20} />
             </span>
-            <h3>Why we verify organizers</h3>
-            <p className="muted text-sm">It keeps attendees safe from fake events and lets us send your payouts without delays.</p>
+            <h3>{tr('pagesVerification.whyVerifyOrganizers')}</h3>
+            <p className="muted text-sm">{tr('pagesVerification.keepsAttendeesSafeFake')}</p>
             <ul className="vside__list">
               <li>
-                <Icon name="clock" size={16} /> Takes about 5 minutes
-              </li>
+                <Icon name="clock" size={16} /> {tr('pagesVerification.takesAbout5Minutes')}</li>
               <li>
-                <Icon name="check" size={16} /> Progress saves automatically
-              </li>
+                <Icon name="check" size={16} /> {tr('pagesVerification.progressSavesAutomatically')}</li>
               <li>
-                <Icon name="calendar" size={16} /> Reviewed in 1–2 business days
-              </li>
+                <Icon name="calendar" size={16} /> {tr('pagesVerification.reviewed12Business')}</li>
             </ul>
             <p className="securenote">
-              <Icon name="lock" size={16} /> Documents are encrypted and private.
-            </p>
+              <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedPrivate')}</p>
             <Link to="/support/new?category=verification" className="text-sm vside__help">
-              <Icon name="help" size={16} /> Questions? Contact support
-            </Link>
+              <Icon name="help" size={16} /> {tr('pagesVerification.questionsContactSupport')}</Link>
           </div>
         </aside>
       </div>
@@ -590,10 +571,10 @@ function SaveStatus({ state, at }: { state: SaveState; at: Date | null }) {
   }, []);
   let label = '';
   if (state === 'saving') label = 'Saving…';
-  else if (state === 'error') label = 'Couldn’t save. We’ll retry.';
+  else if (state === 'error') label = tr('pagesVerification.couldntSaveWellRetry');
   else if (at) {
     const s = (Date.now() - at.getTime()) / 1000;
-    label = s < 45 ? 'Draft saved' : `Draft saved ${s < 3600 ? `${Math.round(s / 60)} min ago` : shortDateTime(at.toISOString())}`;
+    label = s < 45 ? tr('common.draftSaved') : tr('pagesVerification.draftSavedValue', { value: s < 3600 ? `${Math.round(s / 60)} min ago` : shortDateTime(at.toISOString()) });
   }
   return (
     <span className={cx('savestatus text-xs', state === 'error' && 'is-error')} aria-live="polite">
@@ -606,10 +587,10 @@ function SaveStatus({ state, at }: { state: SaveState; at: Date | null }) {
 function Stepper({ step, onGo, done, hasError }: { step: VStep; onGo: (s: VStep) => void; done: (s: VStep) => boolean; hasError: (s: VStep) => boolean }) {
   const idx = VSTEPS.findIndex((s) => s.id === step);
   return (
-    <nav className="vsteps card" aria-label="Verification progress">
+    <nav className="vsteps card" aria-label={tr('pagesVerification.verificationProgress')}>
       <div className="vsteps__meta">
         <span className="text-xs muted">
-          Step {idx + 1} of {VSTEPS.length}
+          {tr('pagesVerification.stepIdxLength', { idx: idx + 1, length: VSTEPS.length })}
         </span>
         <strong>{VSTEPS[idx]!.label}</strong>
       </div>
@@ -625,7 +606,7 @@ function Stepper({ step, onGo, done, hasError }: { step: VStep; onGo: (s: VStep)
                   <strong>{s.label}</strong>
                   <span>{s.hint}</span>
                 </span>
-                <span className="sr-only">{err ? ' (needs attention)' : isDone ? ' (complete)' : ''}</span>
+                <span className="sr-only">{err ? tr('pagesVerification.needsAttention') : isDone ? tr('pagesVerification.complete') : ''}</span>
               </button>
             </li>
           );
@@ -663,12 +644,11 @@ function SummaryBlock({ title, icon, rows, onEdit, error, children }: { title: s
           <Icon name={icon} size={18} />
         </span>
         <h3>{title}</h3>
-        {error && <Badge tone="danger">Needs attention</Badge>}
+        {error && <Badge tone="danger">{tr('common.needsAttention')}</Badge>}
         <span className="spacer" />
         {onEdit && (
-          <button className="linkbtn vsum__edit" onClick={onEdit} aria-label={`Edit ${title.toLowerCase()}`}>
-            <Icon name="edit" size={14} /> Edit
-          </button>
+          <button className="linkbtn vsum__edit" onClick={onEdit} aria-label={tr('pagesVerification.editTolowercase', { toLowerCase: title.toLowerCase() })}>
+            <Icon name="edit" size={14} /> {tr('common.edit')}</button>
         )}
       </header>
       {rows && (
@@ -676,7 +656,7 @@ function SummaryBlock({ title, icon, rows, onEdit, error, children }: { title: s
           {rows.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
-              <dd>{v || <span className="muted">Not provided</span>}</dd>
+              <dd>{v || <span className="muted">{tr('pagesVerification.notProvided')}</span>}</dd>
             </div>
           ))}
         </dl>
@@ -690,7 +670,7 @@ const addressLine = (a?: Partial<VForm['business']['address']>) =>
   a ? [a.line1, a.line2, [a.city, a.state].filter(Boolean).join(', '), a.postalCode, a.country && a.country !== 'United States' ? a.country : ''].filter(Boolean).join(' · ') : '';
 
 function DocList({ docs, issues, readOnly }: { docs: Partial<Record<VerificationDocType, DocRef>>; issues?: Record<string, string>; readOnly?: boolean }) {
-  if (readOnly && !Object.keys(docs).length) return <p className="text-sm muted">Documents are on file with our review team.</p>;
+  if (readOnly && !Object.keys(docs).length) return <p className="text-sm muted">{tr('pagesVerification.documentsFileReviewTeam')}</p>;
   return (
     <ul className="vdocs">
       {VERIFICATION_DOC_TYPES.map((t) => {
@@ -704,7 +684,7 @@ function DocList({ docs, issues, readOnly }: { docs: Partial<Record<Verification
             </span>
             <span className="vdocs__main">
               <span className="text-xs muted">{t.label}</span>
-              <strong className="truncate">{d ? d.name : 'Missing'}</strong>
+              <strong className="truncate">{d ? d.name : tr('pagesVerification.missing')}</strong>
             </span>
             {d && <span className="text-xs muted nowrap">{formatBytes(d.size)}</span>}
           </li>
@@ -721,15 +701,15 @@ function Summary({ form, onEdit, issues }: { form: VForm; onEdit: (s: VStep) => 
   return (
     <div className="stack" style={gap(12)}>
       <SummaryBlock
-        title="Business"
+        title={tr('pagesVerification.business2')}
         icon="building"
         onEdit={() => onEdit('business')}
         error={has('business')}
         rows={[
-          ['Legal name', b.legalName],
+          [tr('pagesVerification.legalName'), b.legalName],
           ...(b.dba ? ([['DBA', b.dba]] as Row[]) : []),
-          ['Business type', b.entityType ? entityLabel(b.entityType) : ''],
-          ['EIN', b.ein ? maskEin(b.ein) : b.entityType === 'sole_proprietor' ? 'Not needed' : ''],
+          [tr('pagesVerification.businessType'), b.entityType ? entityLabel(b.entityType) : ''],
+          ['EIN', b.ein ? maskEin(b.ein) : b.entityType === 'sole_proprietor' ? tr('pagesVerification.notNeeded') : ''],
           ['Formed', [b.formationState, b.formationDate && longDate(b.formationDate)].filter(Boolean).join(' · ')],
           ['Address', addressLine(b.address)],
           ['Phone', b.phone],
@@ -739,7 +719,7 @@ function Summary({ form, onEdit, issues }: { form: VForm; onEdit: (s: VStep) => 
         ]}
       />
       <SummaryBlock
-        title="Person of contact"
+        title={tr('pagesVerification.personContact')}
         icon="user"
         onEdit={() => onEdit('contact')}
         error={has('contact')}
@@ -748,10 +728,10 @@ function Summary({ form, onEdit, issues }: { form: VForm; onEdit: (s: VStep) => 
           ['Title', c.title],
           ['Email', c.email],
           ['Phone', c.phone],
-          ['Date of birth', c.dateOfBirth ? longDate(c.dateOfBirth) : ''],
+          [tr('pagesVerification.dateBirth'), c.dateOfBirth ? longDate(c.dateOfBirth) : ''],
         ]}
       />
-      <SummaryBlock title="Documents" icon="file" onEdit={() => onEdit('documents')} error={has('documents')}>
+      <SummaryBlock title={tr('pagesVerification.documents')} icon="file" onEdit={() => onEdit('documents')} error={has('documents')}>
         <DocList docs={form.documents} issues={issues} />
       </SummaryBlock>
     </div>
@@ -765,18 +745,18 @@ function SubmittedSummary({ view }: { view: OrganizerVerificationView }) {
   return (
     <div className="stack" style={gap(12)}>
       <SummaryBlock
-        title="Business"
+        title={tr('pagesVerification.business2')}
         icon="building"
         rows={[
-          ['Legal name', b?.legalName],
+          [tr('pagesVerification.legalName'), b?.legalName],
           ...(b?.dba ? ([['DBA', b.dba]] as Row[]) : []),
-          ['Business type', b?.entityType ? entityLabel(b.entityType) : ''],
-          ['EIN', b?.ein ? (/[•*]/.test(b.ein) ? b.ein : maskEin(b.ein)) : 'Not provided'],
+          [tr('pagesVerification.businessType'), b?.entityType ? entityLabel(b.entityType) : ''],
+          ['EIN', b?.ein ? (/[•*]/.test(b.ein) ? b.ein : maskEin(b.ein)) : tr('pagesVerification.notProvided')],
           ['Address', addressLine(b?.address)],
         ]}
       />
-      <SummaryBlock title="Person of contact" icon="user" rows={[['Name', c?.fullName ? `${c.fullName}${c.title ? `, ${c.title}` : ''}` : ''], ['Email', c?.email]]} />
-      <SummaryBlock title="Documents" icon="file">
+      <SummaryBlock title={tr('pagesVerification.personContact')} icon="user" rows={[['Name', c?.fullName ? `${c.fullName}${c.title ? `, ${c.title}` : ''}` : ''], ['Email', c?.email]]} />
+      <SummaryBlock title={tr('pagesVerification.documents')} icon="file">
         <DocList docs={view.documents ?? {}} readOnly />
       </SummaryBlock>
     </div>
@@ -786,7 +766,7 @@ function SubmittedSummary({ view }: { view: OrganizerVerificationView }) {
 /* =========================================================== Status screens */
 
 function Timeline({ view, upcoming }: { view: OrganizerVerificationView; upcoming?: string }) {
-  const label = { pending: 'Submitted for review', approved: 'Approved', rejected: 'Changes requested', unverified: 'Started' } as const;
+  const label = { pending: tr('pagesVerification.submittedReview'), approved: tr('common.approved'), rejected: tr('pagesVerification.changesRequested'), unverified: tr('pagesVerification.started') } as const;
   const items = [...view.history].sort((a, b) => a.at.localeCompare(b.at));
   return (
     <ol className="vtimeline">
@@ -809,7 +789,7 @@ function Timeline({ view, upcoming }: { view: OrganizerVerificationView; upcomin
           </span>
           <span className="vtimeline__body">
             <strong>{upcoming}</strong>
-            <span className="text-xs muted">Usually within 1–2 business days</span>
+            <span className="text-xs muted">{tr('pagesVerification.usuallyWithin12')}</span>
           </span>
         </li>
       )}
@@ -824,7 +804,7 @@ function StatusLayout({ hero, view, upcoming }: { hero: ReactElement; view: Orga
       <div className="vstatus-grid">
         <section className="card section">
           <div className="section__head">
-            <h2>What you submitted</h2>
+            <h2>{tr('pagesVerification.whatSubmitted')}</h2>
             <span className="spacer" />
             {view.submittedAt && <span className="text-xs muted">{shortDateTime(view.submittedAt)}</span>}
           </div>
@@ -832,12 +812,11 @@ function StatusLayout({ hero, view, upcoming }: { hero: ReactElement; view: Orga
         </section>
         <section className="card section">
           <div className="section__head">
-            <h2>Timeline</h2>
+            <h2>{tr('pagesVerification.timeline')}</h2>
           </div>
           <Timeline view={view} upcoming={upcoming} />
           <p className="securenote" style={{ marginTop: 20 }}>
-            <Icon name="lock" size={16} /> Your documents are encrypted and only seen by our review team.
-          </p>
+            <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedOnlySeen2')}</p>
         </section>
       </div>
     </div>
@@ -856,20 +835,15 @@ function PendingScreen({ view, fresh }: { view: OrganizerVerificationView; fresh
           </span>
           <div className="vstatus__text">
             <Badge tone="warning" dot>
-              Under review
-            </Badge>
-            <h2 id="vs-title">{fresh ? 'Thanks! Your details are in.' : 'We’re reviewing your details'}</h2>
+              {tr('pagesVerification.underReview')}</Badge>
+            <h2 id="vs-title">{fresh ? tr('pagesVerification.thanksDetails') : tr('pagesVerification.wereReviewingDetails')}</h2>
             <p className="muted">
-              Reviews usually take <strong>1–2 business days</strong>. We’ll email you and let you know here as soon as it’s done. In the meantime,
-              you can keep building your events as drafts.
-            </p>
+              {tr('pagesVerification.reviewsUsuallyTake')}{' '}<strong>{tr('pagesVerification.12BusinessDays')}</strong>{tr('pagesVerification.wellEmailLetKnow')}</p>
             <div className="vstatus__actions">
               <Link to="/events" className={buttonClass('primary')}>
-                Go to my events
-              </Link>
+                {tr('pagesVerification.goMyEvents')}</Link>
               <Link to="/support/new?category=verification" className={buttonClass('secondary')}>
-                <Icon name="help" size={18} /> Contact support
-              </Link>
+                <Icon name="help" size={18} /> {tr('pagesVerification.contactSupport')}</Link>
             </div>
           </div>
         </section>
@@ -896,22 +870,19 @@ function ApprovedScreen({ view }: { view: OrganizerVerificationView }) {
           </span>
           <div className="vstatus__text vstatus__text--center">
             <Badge tone="success" dot>
-              Verified organizer
-            </Badge>
+              {tr('pagesVerification.verifiedOrganizer')}</Badge>
             <h2 id="vs-title">
-              You’re verified, {user!.organizerName}! <VerifiedSeal size={22} />
+              {tr('pagesVerification.youreVerifiedOrganizername', { organizerName: user!.organizerName })}{' '}<VerifiedSeal size={22} />
             </h2>
             <p className="muted">
-              You can now publish events and sell tickets. Attendees see a verified badge on your events and on your organizer page.
-              {view.reviewedAt && <> Approved on {longDate(view.reviewedAt)}.</>}
+              {tr('pagesVerification.nowPublishEventsSell')}{view.reviewedAt && <> {tr('pagesVerification.approvedLongdate', { longDate: longDate(view.reviewedAt) })}</>}
             </p>
             <div className="vstatus__actions">
               <Link to="/events" className={buttonClass('primary', 'lg')}>
-                Publish your events <Icon name="arrowRight" size={18} />
+                {tr('pagesVerification.publishEvents')}{' '}<Icon name="arrowRight" size={18} />
               </Link>
               <a href={publicOrganizerUrl(user!.id)} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'lg')}>
-                <Icon name="external" size={18} /> View public page
-              </a>
+                <Icon name="external" size={18} /> {tr('common.viewPublicPage')}</a>
             </div>
           </div>
         </section>
@@ -931,24 +902,21 @@ function RejectedScreen({ view, onFix }: { view: OrganizerVerificationView; onFi
           </span>
           <div className="vstatus__text">
             <Badge tone="danger" dot>
-              Needs changes
-            </Badge>
-            <h2 id="vs-title">Your verification needs a few changes</h2>
-            <p className="muted">We couldn’t approve your organizer account yet. Update the details below and resubmit. Your previous answers are saved.</p>
-            <div className="vreason" role="note" aria-label="What to fix">
+              {tr('common.needsChanges')}</Badge>
+            <h2 id="vs-title">{tr('common.verificationNeedsFewChanges')}</h2>
+            <p className="muted">{tr('pagesVerification.couldntApproveOrganizerAccount')}</p>
+            <div className="vreason" role="note" aria-label={tr('pagesVerification.whatFix2')}>
               <span className="vreason__label">
-                <Icon name="message" size={16} /> What to fix
-              </span>
-              <p>{view.rejectionReason || 'Our team asked for changes. Contact support if you’re not sure what to update.'}</p>
-              {view.reviewedAt && <span className="text-xs muted">Reviewed {shortDateTime(view.reviewedAt)}</span>}
+                <Icon name="message" size={16} /> {tr('pagesVerification.whatFix2')}</span>
+              <p>{view.rejectionReason || tr('pagesVerification.teamAskedChangesContact')}</p>
+              {view.reviewedAt && <span className="text-xs muted">{tr('pagesVerification.reviewedShortdatetime', { shortDateTime: shortDateTime(view.reviewedAt) })}</span>}
             </div>
             <div className="vstatus__actions">
               <Button size="lg" onClick={onFix}>
-                Fix and resubmit <Icon name="arrowRight" size={18} />
+                {tr('common.fixResubmit')}{' '}<Icon name="arrowRight" size={18} />
               </Button>
               <Link to="/support/new?category=verification" className={buttonClass('secondary', 'lg')}>
-                <Icon name="help" size={18} /> Ask a question
-              </Link>
+                <Icon name="help" size={18} /> {tr('pagesVerification.askQuestion')}</Link>
             </div>
           </div>
         </section>

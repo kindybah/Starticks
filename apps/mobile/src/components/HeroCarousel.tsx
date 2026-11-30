@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, AppState, Easing, PanResponder, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { PublicEvent, SiteSettings } from '@starticks/shared';
+import { useT } from '../lib/i18n';
 import { haptic, useReduceMotion } from '../lib/motion';
 import { colors, radius, space } from '../lib/theme';
 import { Ionicons, Text } from './ui';
@@ -31,6 +32,7 @@ const ZOOM_TO = 1.12;
  */
 export function HeroCarousel({ slides, interval = 6, visible = true, inset = space(5), style, children }: { slides: HeroSlide[]; interval?: number; visible?: boolean; inset?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const reduce = useReduceMotion();
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [focused, setFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active' || AppState.currentState == null);
@@ -130,7 +132,7 @@ export function HeroCarousel({ slides, interval = 6, visible = true, inset = spa
               onPress={current.eventId ? () => router.push(`/event/${current.eventId}`) : undefined}
               disabled={!current.eventId}
               accessibilityRole={current.eventId ? 'link' : 'text'}
-              accessibilityLabel={current.eventId ? `Featured: ${current.caption}. Open event` : current.caption}
+              accessibilityLabel={current.eventId ? t('hero.featuredA11y', { caption: current.caption }) : current.caption}
               hitSlop={6}
               style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.45)' }}
             >
@@ -143,9 +145,9 @@ export function HeroCarousel({ slides, interval = 6, visible = true, inset = spa
             <View />
           )}
           {n > 1 ? (
-            <View style={{ flexDirection: 'row', gap: 6 }} accessibilityRole="adjustable" accessibilityLabel={`Slide ${(index % n) + 1} of ${n}`}>
+            <View style={{ flexDirection: 'row', gap: 6 }} accessibilityRole="adjustable" accessibilityLabel={t('hero.slide', { n: (index % n) + 1, total: n })}>
               {slides.map((s, i) => (
-                <Pressable key={s.imageUrl + i} onPress={() => setIndex(i)} hitSlop={6} accessibilityLabel={`Show slide ${i + 1}`}>
+                <Pressable key={s.imageUrl + i} onPress={() => setIndex(i)} hitSlop={6} accessibilityLabel={t('hero.showSlide', { n: i + 1 })}>
                   <View style={{ height: 6, width: i === index % n ? 18 : 6, borderRadius: 3, backgroundColor: i === index % n ? colors.yellow : 'rgba(255,255,255,0.55)' }} />
                 </Pressable>
               ))}

@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ORG_ROLES, type OrgMembership, type OrgPermission, type OrgRole } from '@starticks/shared';
+import { type OrgMembership, type OrgPermission } from '@starticks/shared';
 import { api, NOT_MEMBER_EVENT } from './api';
 import { useAuth } from './auth';
+import { t } from './i18n';
 
-export const roleMeta = (r: OrgRole) => ORG_ROLES.find((x) => x.id === r) ?? { id: r, label: r, description: '' };
+export { roleMeta } from './i18n/shared';
 /** Door staff get the focused scanner shell. */
 export const isDoorStaff = (m: OrgMembership | null | undefined) => m?.role === 'box_office';
 
@@ -73,14 +74,14 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       // The team they were working with dropped them while they were away: say so instead of silently moving on.
       if (stored && stored !== userRef.current?.id && !list.some((o) => o.orgId === stored)) {
         api.setOrg(null);
-        setNotice('You’re no longer a member of the team you were working with. Ask them for a new invite if that’s a mistake.');
+        setNotice(t('org.youreNoLongerMember'));
       }
       setOrgs(list);
       setError('');
       apply(pick(list, userRef.current?.id));
       return list;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t load your organizations');
+      setError(e instanceof Error ? e.message : t('org.couldntLoadOrganizations'));
       setOrgs([]);
       return [];
     }
@@ -99,7 +100,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       const was = currentRef.current;
       api.setOrg(null);
       setCurrent(null);
-      setNotice(was ? `You’re no longer a member of ${was.orgName}.` : 'You’re no longer a member of that team.');
+      setNotice(was ? t('org.youreNoLongerMember2', { orgName: was.orgName }) : t('org.youreNoLongerMember3'));
       void (async () => {
         const list = await api.myOrgs().catch(() => [] as OrgMembership[]);
         setOrgs(list);

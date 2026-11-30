@@ -5,6 +5,7 @@ import type { AdChannel, ChannelState } from '@starticks/shared';
 import { api } from '../../../api';
 import { CHANNEL_LABEL, CHANNEL_SUB, ago, canPauseChannel, canResumeChannel, channelStatus, errMsg, isMeta, money } from './format';
 import { ChannelGlyph, StatusBadge } from './ui';
+import { t } from '../../../i18n';
 
 const ORDER: AdChannel[] = ['starticks', 'facebook', 'instagram'];
 
@@ -22,10 +23,10 @@ export function ChannelCards({ view, onChange }: { view: CampaignView; onChange:
       toast(
         action === 'pause'
           ? isMeta(ch)
-            ? `${CHANNEL_LABEL[ch]} pause requested. We’ll confirm once Meta does.`
+            ? t('channelCards.channelLabelPauseRequested', { CHANNEL_LABEL: CHANNEL_LABEL[ch] })
             : `${CHANNEL_LABEL[ch]} paused`
           : isMeta(ch)
-            ? `${CHANNEL_LABEL[ch]} resume requested. It restarts once Meta confirms.`
+            ? t('channelCards.channelLabelResumeRequested', { CHANNEL_LABEL: CHANNEL_LABEL[ch] })
             : `${CHANNEL_LABEL[ch]} resumed`,
       );
       onChange();
@@ -37,7 +38,7 @@ export function ChannelCards({ view, onChange }: { view: CampaignView; onChange:
   };
 
   return (
-    <section className="ws-channels" aria-label="Channel status">
+    <section className="ws-channels" aria-label={t('channelCards.channelStatus')}>
       {channels.map((st) => {
         const s = channelStatus(
           st,
@@ -71,28 +72,28 @@ export function ChannelCards({ view, onChange }: { view: CampaignView; onChange:
             {st.enabled && (
               <dl className="ws-ch__facts">
                 <div>
-                  <dt>Budget</dt>
+                  <dt>{t('common.budget')}</dt>
                   <dd className="tnum">{money(budget)}</dd>
                 </div>
                 <div>
-                  <dt>Last sync</dt>
-                  <dd>{st.channel === 'starticks' ? (st.status === 'active' ? 'Live' : '—') : ago(st.lastSyncAt)}</dd>
+                  <dt>{t('channelCards.lastSync')}</dt>
+                  <dd>{st.channel === 'starticks' ? (st.status === 'active' ? t('channelCards.live') : '—') : ago(st.lastSyncAt)}</dd>
                 </div>
                 <div className="ws-ch__lag">
-                  <dt>Reporting</dt>
-                  <dd>{st.reportingLagHours ? `Meta reports with up to ~${st.reportingLagHours} h delay` : 'Real time (Starticks-measured)'}</dd>
+                  <dt>{t('channelCards.reporting')}</dt>
+                  <dd>{st.reportingLagHours ? t('channelCards.metaReportsUpReportinglaghours', { reportingLagHours: st.reportingLagHours }) : t('channelCards.realTimeStarticksMeasured')}</dd>
                 </div>
               </dl>
             )}
             {(canPauseChannel(c, st) || canResumeChannel(c, st, view.jobs)) && (
               <div className="ws-ch__foot">
                 {canPauseChannel(c, st) ? (
-                  <Button size="sm" variant="secondary" loading={busy === st.channel} onClick={() => act(st.channel, 'pause')} aria-label={`Pause ${CHANNEL_LABEL[st.channel]}`}>
-                    Pause {CHANNEL_LABEL[st.channel]}
+                  <Button size="sm" variant="secondary" loading={busy === st.channel} onClick={() => act(st.channel, 'pause')} aria-label={t('channelCards.pauseChannelLabel', { CHANNEL_LABEL: CHANNEL_LABEL[st.channel] })}>
+                    {t('channelCards.pauseChannelLabel', { CHANNEL_LABEL: CHANNEL_LABEL[st.channel] })}
                   </Button>
                 ) : (
-                  <Button size="sm" variant="primary" loading={busy === st.channel} onClick={() => act(st.channel, 'resume')} aria-label={`Resume ${CHANNEL_LABEL[st.channel]}`}>
-                    Resume {CHANNEL_LABEL[st.channel]}
+                  <Button size="sm" variant="primary" loading={busy === st.channel} onClick={() => act(st.channel, 'resume')} aria-label={t('channelCards.resumeChannelLabel', { CHANNEL_LABEL: CHANNEL_LABEL[st.channel] })}>
+                    {t('channelCards.resumeChannelLabel', { CHANNEL_LABEL: CHANNEL_LABEL[st.channel] })}
                   </Button>
                 )}
               </div>

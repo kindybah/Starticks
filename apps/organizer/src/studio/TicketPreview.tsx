@@ -3,10 +3,11 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { PrintableTicket, TicketTemplate, TicketTemplateInput } from '@starticks/shared';
 import { MM_TO_PX, TicketFace } from '@starticks/ui/ticket';
 import { specFor } from './lib';
+import { t } from '../i18n';
 
 export function TicketQr({ value, fg = '#000000', bg = '#FFFFFF' }: { value: string; fg?: string; bg?: string }) {
   // Level M survives smudges and folds; the SVG scales crisply to any print size.
-  return <QRCodeSVG value={value} level="M" marginSize={0} fgColor={fg} bgColor={bg} title={`Ticket QR code ${value}`} style={{ width: '100%', height: '100%', display: 'block' }} />;
+  return <QRCodeSVG value={value} level="M" marginSize={0} fgColor={fg} bgColor={bg} title={t('ticketPreview.ticketQrCodeValue', { value })} style={{ width: '100%', height: '100%', display: 'block' }} />;
 }
 
 /** QR renderer for TicketFace: draws in the colours the design asks for (white frame or transparent). */

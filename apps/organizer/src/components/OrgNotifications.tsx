@@ -4,6 +4,7 @@ import { NotificationBell, useNotifications, type NotificationItem } from '@star
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { useRealtimeEvent } from '../realtime';
+import { t } from '../i18n';
 
 const ADMIN_URL = (import.meta.env.VITE_ADMIN_URL ?? 'http://localhost:5175').replace(/\/$/, '');
 const APP_URL: Record<string, string> = { web: CUSTOMER_URL, admin: ADMIN_URL };
@@ -53,19 +54,17 @@ export function OrgVerifyBanner({ onDismiss }: { onDismiss: () => void }) {
   }
   if (!user || user.emailVerified !== false || dismissed) return null;
   return (
-    <div className="verify-banner" role="region" aria-label="Confirm your email">
+    <div className="verify-banner" role="region" aria-label={t('orgNotifications.confirmEmail')}>
       <span className="verify-banner__icon" aria-hidden="true">
         <Icon name="shield" size={16} />
       </span>
       <span className="verify-banner__text">
-        <strong>Confirm your email to publish events.</strong> We sent a 6-digit code to {user.email}.
-      </span>
-      <button className="verify-banner__cta" onClick={() => void requireVerified('Confirm your email to publish events.')}>
-        Enter code
-      </button>
+        <strong>{t('common.confirmEmailPublishEvents')}</strong> {t('orgNotifications.sent6DigitCode', { email: user.email })}</span>
+      <button className="verify-banner__cta" onClick={() => void requireVerified(t('common.confirmEmailPublishEvents'))}>
+        {t('orgNotifications.enterCode')}</button>
       <button
         className="verify-banner__close"
-        aria-label="Dismiss for now"
+        aria-label={t('orgNotifications.dismissNow')}
         onClick={() => {
           try {
             sessionStorage.setItem(BANNER_KEY, user.id);

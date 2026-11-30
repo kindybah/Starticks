@@ -18,16 +18,17 @@ import { OverviewTab } from './workspace/Overview';
 import { PlacementsTab } from './workspace/Placements';
 import { defaultRange, type Range } from './workspace/Range';
 import { SalesTab } from './workspace/Sales';
+import { t } from '../../i18n';
 
 const TABS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'placements', label: 'Placements' },
-  { id: 'audience', label: 'Audience' },
-  { id: 'creative', label: 'Creative' },
-  { id: 'experiments', label: 'Experiments' },
-  { id: 'sales', label: 'Sales' },
-  { id: 'billing', label: 'Billing' },
-  { id: 'activity', label: 'Activity' },
+  { id: 'overview', get label() { return t('campaignWorkspace.overview'); } },
+  { id: 'placements', get label() { return t('campaignWorkspace.placements'); } },
+  { id: 'audience', get label() { return t('campaignWorkspace.audience'); } },
+  { id: 'creative', get label() { return t('common.creative'); } },
+  { id: 'experiments', get label() { return t('campaignWorkspace.experiments'); } },
+  { id: 'sales', get label() { return t('campaignWorkspace.sales'); } },
+  { id: 'billing', get label() { return t('campaignWorkspace.billing'); } },
+  { id: 'activity', get label() { return t('campaignWorkspace.activity'); } },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -55,8 +56,8 @@ export default function CampaignWorkspace() {
   const handled = useRef(false);
 
   usePageHeader({
-    title: view?.campaign.name ?? 'Campaign',
-    back: { to: '/marketing/campaigns', label: 'Campaigns' },
+    title: view?.campaign.name ?? t('campaignWorkspace.campaign'),
+    back: { to: '/marketing/campaigns', label: t('common.campaigns') },
     hideCreate: true,
   });
 
@@ -100,7 +101,7 @@ export default function CampaignWorkspace() {
       })
       .then(
         (p) => live && setPerf(p),
-        (e) => live && setPerfError(errMsg(e, 'Couldn’t load performance')),
+        (e) => live && setPerfError(errMsg(e, t('campaignWorkspace.couldntLoadPerformance'))),
       );
     return () => {
       live = false;
@@ -129,10 +130,10 @@ export default function CampaignWorkspace() {
           kind: 'confirmed',
           text:
             latest?.kind === 'topup'
-              ? `Payment of ${money(latest.totalCents)} confirmed. The new budget is on your campaign.`
+              ? t('campaignWorkspace.paymentTotalcentsConfirmedNew', { totalCents: money(latest.totalCents) })
               : v.campaign.status === 'in_review'
-                ? 'Payment confirmed. Your campaign is now in review. We’ll let you know when it’s approved.'
-                : 'Payment confirmed.',
+                ? t('campaignWorkspace.paymentConfirmedCampaignNow')
+                : t('campaignWorkspace.paymentConfirmed'),
         });
         return;
       }
@@ -170,15 +171,14 @@ export default function CampaignWorkspace() {
       <div className="card">
         <EmptyState
           icon="x"
-          title={error.status === 404 ? 'Campaign not found' : 'Couldn’t load this campaign'}
-          body={error.status === 404 ? 'It may have been removed, or it belongs to another account.' : error.message}
+          title={error.status === 404 ? t('campaignWorkspace.campaignNotFound') : t('campaignWorkspace.couldntLoadCampaign')}
+          body={error.status === 404 ? t('campaignWorkspace.mayHaveBeenRemoved') : error.message}
           action={
             error.status === 404 ? (
               <Link className={buttonClass('primary')} to="/marketing/campaigns">
-                Back to campaigns
-              </Link>
+                {t('campaignWorkspace.backCampaigns')}</Link>
             ) : (
-              <Button onClick={() => void load()}>Try again</Button>
+              <Button onClick={() => void load()}>{t('common.tryAgain')}</Button>
             )
           }
         />
@@ -208,7 +208,7 @@ export default function CampaignWorkspace() {
       <WorkspaceHeader view={view} onChange={reload} />
       <ChannelCards view={view} onChange={reload} />
 
-      <div className="ws-tabs" role="tablist" aria-label="Campaign sections">
+      <div className="ws-tabs" role="tablist" aria-label={t('campaignWorkspace.campaignSections')}>
         {TABS.map((t, i) => (
           <button
             key={t.id}
@@ -261,33 +261,31 @@ function PaymentBanner({ state, onClose, awaiting, campaignId }: { state: NonNul
       <div className="ws-banner__text">
         {state.kind === 'confirming' && (
           <>
-            <strong>Thanks! Confirming your payment with Stripe…</strong>
-            <span>This usually takes a few seconds. You don’t need to stay on this page.</span>
+            <strong>{t('campaignWorkspace.thanksConfirmingPaymentStripe')}</strong>
+            <span>{t('campaignWorkspace.usuallyTakesFewSeconds')}</span>
           </>
         )}
         {state.kind === 'confirmed' && <strong>{state.text}</strong>}
         {state.kind === 'slow' && (
           <>
-            <strong>Your payment is still being confirmed</strong>
-            <span>Stripe hasn’t told us yet. Check back in a few minutes; you won’t be charged twice.</span>
+            <strong>{t('campaignWorkspace.paymentStillBeingConfirmed')}</strong>
+            <span>{t('campaignWorkspace.stripeHasntToldUs')}</span>
           </>
         )}
         {state.kind === 'cancelled' && (
           <>
-            <strong>Checkout cancelled</strong>
+            <strong>{t('campaignWorkspace.checkoutCancelled')}</strong>
             <span>
-              You haven’t been charged.
-              {awaiting ? ' Complete payment whenever you’re ready to send the campaign for review.' : ''}
+              {t('campaignWorkspace.haventBeenCharged')}{awaiting ? t('campaignWorkspace.completePaymentWheneverYoure') : ''}
             </span>
           </>
         )}
       </div>
       {state.kind === 'cancelled' && awaiting && (
         <Button size="sm" loading={busy} onClick={retry}>
-          Complete payment
-        </Button>
+          {t('campaignWorkspace.completePayment')}</Button>
       )}
-      {state.kind !== 'confirming' && <Button size="sm" variant="ghost" icon="x" aria-label="Dismiss" onClick={onClose} />}
+      {state.kind !== 'confirming' && <Button size="sm" variant="ghost" icon="x" aria-label={t('common.dismiss')} onClick={onClose} />}
     </div>
   );
 }

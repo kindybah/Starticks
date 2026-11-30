@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
+import { useT } from '../lib/i18n';
 import { useNotifications } from '../lib/notifications';
 import { colors, fonts } from '../lib/theme';
 import { Ionicons, Text } from './ui';
@@ -7,7 +8,8 @@ import { Ionicons, Text } from './ui';
 /** Bell with unread badge; opens the notifications screen. */
 export function NotificationBell({ color = colors.white }: { color?: string }) {
   const { unread } = useNotifications();
-  const label = unread ? `Notifications, ${unread} unread` : 'Notifications';
+  const t = useT();
+  const label = unread ? `${t('account.notifications')}, ${t('account.unread', { count: unread })}` : t('account.notifications');
   return (
     <Pressable
       onPress={() => router.push('/notifications')}

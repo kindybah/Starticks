@@ -1,19 +1,21 @@
 import { Fragment } from 'react';
 import { Skeleton } from '@starticks/ui';
 import type { CampaignView } from '@starticks/client';
-import { PLACEMENT_LABELS, STARTICKS_PLACEMENTS, type AdChannel, type CampaignPerformance } from '@starticks/shared';
+import { STARTICKS_PLACEMENTS, type AdChannel, type CampaignPerformance } from '@starticks/shared';
+import { PLACEMENT_LABELS } from '../../../i18n/shared';
 import { CHANNEL_LABEL, ctr, money, num } from './format';
 import { RangeBar, type Range } from './Range';
 import { ChannelGlyph, SectionCard } from './ui';
+import { t } from '../../../i18n';
 
 const META_POS: {
   key: string;
   label: string;
   cfg: 'feed' | 'story' | 'reels';
 }[] = [
-  { key: 'feed', label: 'Feed', cfg: 'feed' },
-  { key: 'story', label: 'Stories', cfg: 'story' },
-  { key: 'reels', label: 'Reels', cfg: 'reels' },
+  { key: 'feed', get label() { return t('common.feed'); }, cfg: 'feed' },
+  { key: 'story', get label() { return t('common.stories'); }, cfg: 'story' },
+  { key: 'reels', get label() { return t('common.reels'); }, cfg: 'reels' },
 ];
 
 interface Row {
@@ -80,31 +82,27 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
     <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
       <RangeBar value={range} onChange={setRange} campaign={c} />
       <SectionCard
-        title="Where your ad appeared"
+        title={t('placements.whereAdAppeared')}
         id="pl-title"
-        sub="Starticks placements are measured by Starticks (qualified impressions). Facebook and Instagram numbers are Meta-reported and can lag up to ~6 hours."
+        sub={t('placements.starticksPlacementsMeasuredStarticks')}
       >
         {!perf ? (
           <Skeleton h={300} r={12} />
         ) : (
           <div className="table-wrap">
             <table className="table ws-table">
-              <caption className="sr-only">Impressions, clicks, click-through rate and spend by placement</caption>
+              <caption className="sr-only">{t('placements.impressionsClicksClickThrough')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Placement</th>
+                  <th scope="col">{t('placements.placement')}</th>
                   <th scope="col" className="num">
-                    Impressions
-                  </th>
+                    {t('common.impressions')}</th>
                   <th scope="col" className="num">
-                    Clicks
-                  </th>
+                    {t('common.clicks')}</th>
                   <th scope="col" className="num">
-                    CTR
-                  </th>
+                    {t('placements.ctr')}</th>
                   <th scope="col" className="num">
-                    Spend
-                  </th>
+                    {t('common.spend')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,7 +122,7 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
                           <span className="row" style={{ '--gap': '8px' } as React.CSSProperties}>
                             <ChannelGlyph channel={g.ch} size={20} /> {CHANNEL_LABEL[g.ch]}
                             <span className="muted text-xs" style={{ fontWeight: 500 }}>
-                              {g.ch === 'starticks' ? 'Starticks-measured' : 'Meta-reported'}
+                              {g.ch === 'starticks' ? t('placements.starticksMeasured') : t('placements.metaReported')}
                             </span>
                           </span>
                         </th>
@@ -135,7 +133,7 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
                             <div className="ws-pl">
                               <span>{g.ch === 'starticks' ? r.label : `${CHANNEL_LABEL[g.ch]} ${r.label}`}</span>
                               {r.off ? (
-                                <span className="muted text-xs">Turned off</span>
+                                <span className="muted text-xs">{t('placements.turnedOff')}</span>
                               ) : (
                                 <span className="ws-pl__bar" aria-hidden="true">
                                   <span
@@ -154,7 +152,7 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
                         </tr>
                       ))}
                       <tr className="ws-table__sub">
-                        <th scope="row">{CHANNEL_LABEL[g.ch]} total</th>
+                        <th scope="row">{t('placements.channelLabelTotal', { CHANNEL_LABEL: CHANNEL_LABEL[g.ch] })}</th>
                         <td className="num tnum">{num(tot.i)}</td>
                         <td className="num tnum">{num(tot.c)}</td>
                         <td className="num tnum">{ctr(tot.c, tot.i)}</td>
@@ -167,7 +165,7 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
             </table>
           </div>
         )}
-        <p className="text-xs muted ws-foot">Reels only shows where Meta found the event eligible. Placements with no delivery show 0.</p>
+        <p className="text-xs muted ws-foot">{t('placements.reelsOnlyShowsWhere')}</p>
       </SectionCard>
     </div>
   );

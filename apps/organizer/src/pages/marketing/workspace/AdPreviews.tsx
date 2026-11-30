@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Cover, LogoMark } from '@starticks/ui';
-import { CTA_TYPES, type CreativeInput } from '@starticks/shared';
+import { type CreativeInput } from '@starticks/shared';
+import { CTA_TYPES } from '../../../i18n/shared';
 import { displayUrl } from '../../../lib';
+import { t } from '../../../i18n';
 
-const ctaLabel = (id: string) => CTA_TYPES.find((c) => c.id === id)?.label ?? 'Learn more';
+const ctaLabel = (id: string) => CTA_TYPES.find((c) => c.id === id)?.label ?? t('adPreviews.learnMore');
 type Cr = Pick<CreativeInput, 'headline' | 'primaryText' | 'description' | 'cta' | 'images'>;
 type Kind = 'starticks' | 'facebook' | 'instagram' | 'story';
 const KINDS: { id: Kind; label: string }[] = [
-  { id: 'starticks', label: 'Starticks card' },
-  { id: 'facebook', label: 'Facebook feed' },
-  { id: 'instagram', label: 'Instagram feed' },
-  { id: 'story', label: 'Stories & Reels 9:16' },
+  { id: 'starticks', get label() { return t('adPreviews.starticksCard'); } },
+  { id: 'facebook', get label() { return t('adPreviews.facebookFeed'); } },
+  { id: 'instagram', get label() { return t('adPreviews.instagramFeed'); } },
+  { id: 'story', get label() { return t('adPreviews.storiesReels916'); } },
 ];
 
 function Img({ src, ratio, seed, label }: { src?: string; ratio: string; seed: string; label: string }) {
@@ -30,7 +32,7 @@ export function AdPreviews({ creative, eventTitle, organizer, seed, showMeta, co
   return (
     <div className="ws-previews">
       {compact && kinds.length > 1 && (
-        <div className="ws-seg ws-seg--wrap" role="radiogroup" aria-label="Preview surface">
+        <div className="ws-seg ws-seg--wrap" role="radiogroup" aria-label={t('adPreviews.previewSurface')}>
           {kinds.map((k) => (
             <button key={k.id} role="radio" aria-checked={kind === k.id} className="ws-seg__opt" onClick={() => setKind(k.id)}>
               {k.label}
@@ -44,11 +46,11 @@ export function AdPreviews({ creative, eventTitle, organizer, seed, showMeta, co
             {!compact && <figcaption className="ws-prev__cap">{k.label}</figcaption>}
             {k.id === 'starticks' && (
               <div className="ws-mock ws-mock--stx">
-                <Img src={feed?.url} ratio="2 / 1" seed={seed} label="Ad image" />
+                <Img src={feed?.url} ratio="2 / 1" seed={seed} label={t('adPreviews.adImage')} />
                 <div className="ws-mock__body">
                   <div className="ws-mock__titlerow">
                     <strong className="ws-mock__title">{creative.headline || eventTitle}</strong>
-                    <span className="ws-sponsored">Sponsored</span>
+                    <span className="ws-sponsored">{t('common.sponsored')}</span>
                   </div>
                   <p className="ws-mock__text">{creative.primaryText}</p>
                   <span className="ws-mock__cta">{cta}</span>
@@ -63,14 +65,14 @@ export function AdPreviews({ creative, eventTitle, organizer, seed, showMeta, co
                   </span>
                   <span className="ws-mock__who">
                     <strong>Starticks</strong>
-                    <span>Sponsored · Presented by {organizer}</span>
+                    <span>{t('adPreviews.sponsoredPresentedOrganizer', { organizer })}</span>
                   </span>
                 </div>
                 <p className="ws-mock__text ws-mock__text--pad">{creative.primaryText}</p>
-                <Img src={feed?.url} ratio={feedRatio} seed={seed} label="Ad image" />
+                <Img src={feed?.url} ratio={feedRatio} seed={seed} label={t('adPreviews.adImage')} />
                 <div className="ws-mock__linkbar">
                   <span className="ws-mock__link">
-                    <span className="ws-mock__domain">STARTICKS.COM</span>
+                    <span className="ws-mock__domain">{t('adPreviews.starticksCom')}</span>
                     <strong>{creative.headline}</strong>
                     {creative.description && <span className="ws-mock__desc">{creative.description}</span>}
                   </span>
@@ -85,29 +87,28 @@ export function AdPreviews({ creative, eventTitle, organizer, seed, showMeta, co
                     <LogoMark size={18} />
                   </span>
                   <span className="ws-mock__who">
-                    <strong>starticks</strong>
-                    <span>Sponsored</span>
+                    <strong>{t('adPreviews.starticks')}</strong>
+                    <span>{t('common.sponsored')}</span>
                   </span>
                 </div>
-                <Img src={feed?.url} ratio={feedRatio} seed={seed} label="Ad image" />
+                <Img src={feed?.url} ratio={feedRatio} seed={seed} label={t('adPreviews.adImage')} />
                 <div className="ws-mock__igcta">
                   {cta} <span aria-hidden="true">›</span>
                 </div>
                 <p className="ws-mock__text ws-mock__text--pad">
-                  <strong>starticks</strong> {creative.primaryText}
+                  <strong>{t('adPreviews.starticks')}</strong> {creative.primaryText}
                 </p>
               </div>
             )}
             {k.id === 'story' && (
               <div className="ws-mock ws-mock--story">
-                {vertical ? <Img src={vertical.url} ratio="9 / 16" seed={seed} label="Vertical ad image" /> : <div className="ws-mock__novert">No 9:16 image. Stories and Reels need one.</div>}
+                {vertical ? <Img src={vertical.url} ratio="9 / 16" seed={seed} label={t('adPreviews.verticalAdImage')} /> : <div className="ws-mock__novert">{t('adPreviews.no916Image')}</div>}
                 <div className="ws-mock__storytop">
                   <span className="ws-mock__avatar">
                     <LogoMark size={16} />
                   </span>
                   <span>
-                    <strong>Starticks</strong> · Sponsored
-                  </span>
+                    <strong>Starticks</strong> {t('adPreviews.sponsored')}</span>
                 </div>
                 <div className="ws-mock__storybottom">
                   <strong>{creative.headline}</strong>
@@ -118,7 +119,7 @@ export function AdPreviews({ creative, eventTitle, organizer, seed, showMeta, co
           </figure>
         ))}
       </div>
-      {showMeta && <p className="text-xs muted">Previews are close to, but not exactly, how Meta shows the ad. Meta adds its own “Sponsored” label.</p>}
+      {showMeta && <p className="text-xs muted">{t('adPreviews.previewsCloseButNot')}</p>}
     </div>
   );
 }

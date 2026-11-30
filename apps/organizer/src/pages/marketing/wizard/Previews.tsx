@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
-import { CTA_TYPES, formatCardDate, type AdImage, type AspectRatioId, type CtaType, type PublicEvent } from '@starticks/shared';
+import { formatCardDate, type AdImage, type AspectRatioId, type CtaType, type PublicEvent } from '@starticks/shared';
+import { CTA_TYPES } from '../../../i18n/shared';
 import { Icon, LogoMark, cx } from '@starticks/ui';
 import { displayUrl } from '../../../lib';
+import { t } from '../../../i18n';
 
 export interface PreviewCreative {
   headline: string;
@@ -11,7 +13,7 @@ export interface PreviewCreative {
   images: Partial<Record<AspectRatioId, AdImage>>;
 }
 
-const ctaLabel = (c: CtaType) => CTA_TYPES.find((x) => x.id === c)?.label ?? 'Learn more';
+const ctaLabel = (c: CtaType) => CTA_TYPES.find((x) => x.id === c)?.label ?? t('previews.learnMore');
 
 function Img({ img, ratio, need }: { img?: AdImage; ratio: string; need: string }) {
   const [failed, setFailed] = useState(false);
@@ -22,7 +24,7 @@ function Img({ img, ratio, need }: { img?: AdImage; ratio: string; need: string 
       ) : (
         <span className="adimg__empty">
           <Icon name="image" size={22} />
-          <span>{img ? 'Image can’t be shown here' : need}</span>
+          <span>{img ? t('previews.imageCantShownHere') : need}</span>
         </span>
       )}
     </div>
@@ -34,16 +36,16 @@ const feedRatio = (c: PreviewCreative) => (c.images.portrait ? '4 / 5' : '1 / 1'
 
 export function StarticksPreview({ c, event }: { c: PreviewCreative; event?: PublicEvent }) {
   return (
-    <article className="pv-st" aria-label="Starticks sponsored card preview">
-      <Img img={c.images.square ?? c.images.portrait} ratio="2 / 1" need="Add a square image" />
+    <article className="pv-st" aria-label={t('previews.starticksSponsoredCardPreview')}>
+      <Img img={c.images.square ?? c.images.portrait} ratio="2 / 1" need={t('previews.addSquareImage')} />
       <div className="pv-st__body">
-        <span className="pv-st__date">{event ? formatCardDate(event.startsAt, event.timezone) : 'Event date'}</span>
+        <span className="pv-st__date">{event ? formatCardDate(event.startsAt, event.timezone) : t('previews.eventDate')}</span>
         <div className="pv-st__title">
-          <h4>{c.headline || 'Your headline'}</h4>
-          <span className="sponsored">Sponsored</span>
+          <h4>{c.headline || t('previews.headline')}</h4>
+          <span className="sponsored">{t('common.sponsored')}</span>
         </div>
-        <span className="text-xs muted">{event ? (event.format === 'online' ? 'Online' : event.venue?.city) : 'City'}</span>
-        <p className="pv-st__text">{c.primaryText || 'Your ad text appears here.'}</p>
+        <span className="text-xs muted">{event ? (event.format === 'online' ? t('common.online') : event.venue?.city) : t('common.city')}</span>
+        <p className="pv-st__text">{c.primaryText || t('previews.adTextAppearsHere')}</p>
       </div>
     </article>
   );
@@ -58,45 +60,45 @@ function MetaHead({ organizer, ig }: { organizer: string; ig?: boolean }) {
       <span className="pv-meta__who">
         <strong>{ig ? 'starticks' : 'Starticks'}</strong>
         <span>
-          Sponsored{!ig && ' · '}
+          {t('common.sponsored')}{!ig && ' · '}
           {!ig && <Icon name="globe" size={11} />}
         </span>
       </span>
       <span className="pv-meta__dots" aria-hidden="true">
         •••
       </span>
-      <span className="sr-only">Presented by {organizer}</span>
+      <span className="sr-only">{t('previews.presentedOrganizer', { organizer })}</span>
     </header>
   );
 }
 
 export function FacebookPreview({ c, organizer }: { c: PreviewCreative; organizer: string }) {
-  const text = c.primaryText || 'Your ad text appears here.';
+  const text = c.primaryText || t('previews.adTextAppearsHere');
   return (
-    <article className="pv-meta pv-fb" aria-label="Facebook feed preview">
+    <article className="pv-meta pv-fb" aria-label={t('previews.facebookFeedPreview')}>
       <MetaHead organizer={organizer} />
       <p className="pv-fb__text">
         {text.length > 140 ? (
           <>
-            {text.slice(0, 140)}… <span className="pv-more">See more</span>
+            {text.slice(0, 140)}… <span className="pv-more">{t('previews.seeMore')}</span>
           </>
         ) : (
           text
         )}
       </p>
-      <Img img={feedImage(c)} ratio={feedRatio(c)} need="Add a square or portrait image" />
+      <Img img={feedImage(c)} ratio={feedRatio(c)} need={t('previews.addSquarePortraitImage')} />
       <div className="pv-fb__link">
         <span className="pv-fb__linktext">
-          <span className="pv-fb__domain">STARTICKS.COM</span>
-          <strong>{c.headline || 'Your headline'}</strong>
-          <span className="pv-fb__desc">{c.description || `Presented by ${organizer}`}</span>
+          <span className="pv-fb__domain">{t('previews.starticksCom')}</span>
+          <strong>{c.headline || t('previews.headline')}</strong>
+          <span className="pv-fb__desc">{c.description || t('previews.presentedOrganizer', { organizer })}</span>
         </span>
         <span className="pv-fb__cta">{ctaLabel(c.cta)}</span>
       </div>
       <footer className="pv-fb__foot" aria-hidden="true">
-        <span>Like</span>
-        <span>Comment</span>
-        <span>Share</span>
+        <span>{t('previews.like')}</span>
+        <span>{t('previews.comment')}</span>
+        <span>{t('previews.share')}</span>
       </footer>
     </article>
   );
@@ -104,9 +106,9 @@ export function FacebookPreview({ c, organizer }: { c: PreviewCreative; organize
 
 export function InstagramPreview({ c, organizer }: { c: PreviewCreative; organizer: string }) {
   return (
-    <article className="pv-meta pv-ig" aria-label="Instagram feed preview">
+    <article className="pv-meta pv-ig" aria-label={t('previews.instagramFeedPreview')}>
       <MetaHead organizer={organizer} ig />
-      <Img img={feedImage(c)} ratio={feedRatio(c)} need="Add a square or portrait image" />
+      <Img img={feedImage(c)} ratio={feedRatio(c)} need={t('previews.addSquarePortraitImage')} />
       <div className="pv-ig__cta">
         <span>{ctaLabel(c.cta)}</span>
         <Icon name="chevronRight" size={16} />
@@ -117,9 +119,9 @@ export function InstagramPreview({ c, organizer }: { c: PreviewCreative; organiz
         <Icon name="send" size={22} />
       </div>
       <p className="pv-ig__caption">
-        <strong>starticks</strong> {c.headline ? `${c.headline}. ` : ''}
-        {(c.primaryText || 'Your ad text appears here.').slice(0, 125)}
-        {(c.primaryText ?? '').length > 125 && <span className="pv-more">… more</span>}
+        <strong>{t('previews.starticks')}</strong> {c.headline ? `${c.headline}. ` : ''}
+        {(c.primaryText || t('previews.adTextAppearsHere')).slice(0, 125)}
+        {(c.primaryText ?? '').length > 125 && <span className="pv-more">{t('previews.more')}</span>}
       </p>
     </article>
   );
@@ -129,13 +131,13 @@ export function StoryPreview({ c, organizer }: { c: PreviewCreative; organizer: 
   const [failed, setFailed] = useState(false);
   const img = c.images.vertical;
   return (
-    <article className="pv-story" aria-label="Stories and Reels preview">
+    <article className="pv-story" aria-label={t('previews.storiesReelsPreview')}>
       {img && !failed ? (
         <img src={displayUrl(img.url)} alt="" onError={() => setFailed(true)} />
       ) : (
         <span className="pv-story__empty">
           <Icon name="image" size={26} />
-          <span>{img ? 'Image can’t be shown here' : 'Add a vertical 9:16 image for Stories and Reels'}</span>
+          <span>{img ? t('previews.imageCantShownHere') : t('previews.addVertical916')}</span>
         </span>
       )}
       <div className="pv-story__top">
@@ -146,13 +148,13 @@ export function StoryPreview({ c, organizer }: { c: PreviewCreative; organizer: 
           <span className="pv-meta__avatar">
             <LogoMark size={22} />
           </span>
-          <strong>starticks</strong>
-          <span>Sponsored</span>
+          <strong>{t('previews.starticks')}</strong>
+          <span>{t('common.sponsored')}</span>
         </span>
       </div>
       <div className="pv-story__bottom">
-        <strong>{c.headline || 'Your headline'}</strong>
-        <span className="text-xs">Presented by {organizer}</span>
+        <strong>{c.headline || t('previews.headline')}</strong>
+        <span className="text-xs">{t('previews.presentedOrganizer', { organizer })}</span>
         <span className="pv-story__cta">
           <Icon name="chevronDown" size={14} style={{ transform: 'rotate(180deg)' }} /> {ctaLabel(c.cta)}
         </span>
@@ -168,13 +170,13 @@ export function AdPreviews({ c, event, organizer, kinds }: { c: PreviewCreative;
   const uid = useId();
   const [tab, setTab] = useState<PreviewKind>(kinds[0] ?? 'starticks');
   const active = kinds.includes(tab) ? tab : (kinds[0] ?? 'starticks');
-  const label: Record<PreviewKind, string> = { starticks: 'Starticks', facebook: 'Facebook', instagram: 'Instagram', story: 'Stories' };
+  const label: Record<PreviewKind, string> = { starticks: 'Starticks', facebook: 'Facebook', instagram: 'Instagram', story: t('common.stories') };
   return (
     <div className="pv">
       <div
         className="pv__tabs"
         role="tablist"
-        aria-label="Ad previews"
+        aria-label={t('previews.adPreviews')}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
           const i = kinds.indexOf(active);
@@ -204,7 +206,7 @@ export function AdPreviews({ c, event, organizer, kinds }: { c: PreviewCreative;
         {active === 'instagram' && <InstagramPreview c={c} organizer={organizer} />}
         {active === 'story' && <StoryPreview c={c} organizer={organizer} />}
       </div>
-      <p className="text-xs muted">Previews are approximate. Facebook and Instagram may crop or reformat ads for each placement.</p>
+      <p className="text-xs muted">{t('previews.previewsApproximateFacebookInstagram')}</p>
     </div>
   );
 }

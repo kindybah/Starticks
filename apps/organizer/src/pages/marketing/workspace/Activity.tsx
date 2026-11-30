@@ -5,40 +5,41 @@ import type { AdActivity } from '@starticks/shared';
 import { api } from '../../../api';
 import { dateTime } from './format';
 import { SectionCard } from './ui';
+import { t } from '../../../i18n';
 
 type Filter = 'all' | 'review' | 'edits' | 'sync' | 'budget' | 'finance' | 'payment';
 const FILTERS: { id: Filter; label: string; kinds: AdActivity['kind'][] }[] = [
-  { id: 'all', label: 'All', kinds: [] },
-  { id: 'review', label: 'Reviews', kinds: ['review', 'submitted'] },
+  { id: 'all', get label() { return t('common.all'); }, kinds: [] },
+  { id: 'review', get label() { return t('common.reviews'); }, kinds: ['review', 'submitted'] },
   {
     id: 'edits',
-    label: 'Edits',
+    get label() { return t('activity.edits'); },
     kinds: ['created', 'edited', 'experiment', 'suggestion'],
   },
   {
     id: 'sync',
-    label: 'Provider syncs',
+    get label() { return t('activity.providerSyncs'); },
     kinds: ['provider_sync', 'provider_error', 'status', 'override'],
   },
-  { id: 'budget', label: 'Budget', kinds: ['budget'] },
-  { id: 'finance', label: 'Finance', kinds: ['finance'] },
-  { id: 'payment', label: 'Payments', kinds: ['payment'] },
+  { id: 'budget', get label() { return t('common.budget'); }, kinds: ['budget'] },
+  { id: 'finance', get label() { return t('activity.finance'); }, kinds: ['finance'] },
+  { id: 'payment', get label() { return t('activity.payments'); }, kinds: ['payment'] },
 ];
 
 const KIND: Record<AdActivity['kind'], { icon: IconName; label: string }> = {
-  created: { icon: 'plus', label: 'Created' },
-  edited: { icon: 'edit', label: 'Edit' },
-  submitted: { icon: 'send', label: 'Submitted' },
-  review: { icon: 'shield', label: 'Review' },
-  payment: { icon: 'dollar', label: 'Payment' },
-  provider_sync: { icon: 'globe', label: 'Meta sync' },
-  provider_error: { icon: 'help', label: 'Meta problem' },
-  status: { icon: 'clock', label: 'Status' },
-  budget: { icon: 'chart', label: 'Budget' },
-  finance: { icon: 'file', label: 'Finance' },
-  experiment: { icon: 'spark', label: 'Test' },
-  suggestion: { icon: 'star', label: 'Suggestion' },
-  override: { icon: 'lock', label: 'Starticks team' },
+  created: { icon: 'plus', get label() { return t('activity.created'); } },
+  edited: { icon: 'edit', get label() { return t('common.edit'); } },
+  submitted: { icon: 'send', get label() { return t('activity.submitted'); } },
+  review: { icon: 'shield', get label() { return t('activity.review'); } },
+  payment: { icon: 'dollar', get label() { return t('activity.payment'); } },
+  provider_sync: { icon: 'globe', get label() { return t('activity.metaSync'); } },
+  provider_error: { icon: 'help', get label() { return t('activity.metaProblem'); } },
+  status: { icon: 'clock', get label() { return t('common.status'); } },
+  budget: { icon: 'chart', get label() { return t('common.budget'); } },
+  finance: { icon: 'file', get label() { return t('activity.finance'); } },
+  experiment: { icon: 'spark', get label() { return t('activity.test'); } },
+  suggestion: { icon: 'star', get label() { return t('activity.suggestion'); } },
+  override: { icon: 'lock', get label() { return t('activity.starticksTeam'); } },
 };
 
 const actor = (a: string) => (a === 'system' ? 'Starticks' : a === 'meta' ? 'Meta' : a === 'stripe' ? 'Stripe' : a);
@@ -47,15 +48,15 @@ export function ActivityTab({ view }: { view: CampaignView }) {
   const c = view.campaign;
   const { data, error, reload } = useAsync(() => api.organizer.ads.activity(c.id), [c.id, c.version]);
   const [filter, setFilter] = useState<Filter>('all');
-  if (error) return <EmptyState icon="x" title="Couldn’t load activity" body={error.message} action={<Button onClick={reload}>Try again</Button>} />;
+  if (error) return <EmptyState icon="x" title={t('activity.couldntLoadActivity')} body={error.message} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />;
   const kinds = FILTERS.find((f) => f.id === filter)!.kinds;
   const items = (data ?? []).filter((a) => !kinds.length || kinds.includes(a.kind)).sort((a, b) => b.at.localeCompare(a.at));
   const count = (f: (typeof FILTERS)[number]) => (data ?? []).filter((a) => !f.kinds.length || f.kinds.includes(a.kind)).length;
 
   return (
     <div className="ws-tab">
-      <SectionCard title="Activity" id="act-title" sub="Reviews, edits, Meta syncs, budget changes and payments on this campaign.">
-        <div className="ws-filters" role="group" aria-label="Filter activity">
+      <SectionCard title={t('activity.activity')} id="act-title" sub={t('activity.reviewsEditsMetaSyncs')}>
+        <div className="ws-filters" role="group" aria-label={t('activity.filterActivity')}>
           {FILTERS.map((f) => (
             <button key={f.id} className="chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label}
@@ -66,7 +67,7 @@ export function ActivityTab({ view }: { view: CampaignView }) {
         {!data ? (
           <Skeleton h={240} r={12} />
         ) : !items.length ? (
-          <p className="muted text-sm">Nothing here yet.</p>
+          <p className="muted text-sm">{t('activity.nothingHere')}</p>
         ) : (
           <ol className="ws-timeline">
             {items.map((a) => {

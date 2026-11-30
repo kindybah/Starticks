@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { eventPath, type PublicEvent, type SiteSettings } from '@starticks/shared';
-import { Icon } from '@starticks/ui';
+import { Icon, useT } from '@starticks/ui';
 import { HeroBackdrop } from './HeroBackdrop';
 
 interface Slide {
@@ -36,6 +36,7 @@ export function HeroCarousel({
   featured: PublicEvent[];
   children: ReactNode;
 }) {
+  const t = useT();
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const slides = useMemo<Slide[]>(() => {
     const byId = new Map(featured.map((e) => [e.id, e]));
@@ -108,7 +109,7 @@ export function HeroCarousel({
       onBlur={(e) => {
         if (!root.current?.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      {...(n > 1 ? { 'aria-roledescription': 'carousel', 'aria-label': 'Featured events' } : {})}
+      {...(n > 1 ? { 'aria-roledescription': 'carousel', 'aria-label': t('home.featured') } : {})}
     >
       <HeroBackdrop />
       {n > 0 && (
@@ -137,7 +138,7 @@ export function HeroCarousel({
         <div className="container hero__carousel">
           {chipEvent ? (
             <Link key={chipEvent.id} to={eventPath(chipEvent)} className="hero__chip">
-              <span className="hero__chip-label">Featured</span>
+              <span className="hero__chip-label">{t('hero.featured')}</span>
               <span className="hero__chip-title">{slide?.caption || chipEvent.title}</span>
               <Icon name="arrowRight" size={16} />
             </Link>
@@ -146,7 +147,7 @@ export function HeroCarousel({
           )}
           {n > 1 && (
             <div className="hero__controls">
-              <button type="button" className="hero__ctl" onClick={() => go(cur - 1)} aria-label="Previous slide">
+              <button type="button" className="hero__ctl" onClick={() => go(cur - 1)} aria-label={t('carousel.prev')}>
                 <Icon name="chevronLeft" size={18} />
               </button>
               <div className="hero__dots">
@@ -155,13 +156,13 @@ export function HeroCarousel({
                     key={s.src}
                     type="button"
                     className="hero__dot"
-                    aria-label={`Show slide ${i + 1} of ${n}${s.event ? `: ${s.event.title}` : ''}`}
+                    aria-label={t('carousel.slide', { n: i + 1, total: n }) + (s.event ? `: ${s.event.title}` : '')}
                     aria-current={i === cur ? 'true' : undefined}
                     onClick={() => go(i)}
                   />
                 ))}
               </div>
-              <button type="button" className="hero__ctl" onClick={() => go(cur + 1)} aria-label="Next slide">
+              <button type="button" className="hero__ctl" onClick={() => go(cur + 1)} aria-label={t('carousel.next')}>
                 <Icon name="chevronRight" size={18} />
               </button>
               {!reduced && (
@@ -169,7 +170,7 @@ export function HeroCarousel({
                   type="button"
                   className="hero__ctl hero__ctl--pause"
                   onClick={() => setStopped((s) => !s)}
-                  aria-label={stopped ? 'Play slideshow' : 'Pause slideshow'}
+                  aria-label={stopped ? t('carousel.play') : t('carousel.pause')}
                   aria-pressed={stopped}
                 >
                   {stopped ? <span aria-hidden="true">▶</span> : <span aria-hidden="true" className="hero__pause-glyph" />}

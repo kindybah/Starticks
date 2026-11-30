@@ -8,11 +8,12 @@ import { useAuth } from '../auth';
 import { usePageHeader } from '../components/Shell';
 import { Kpi } from '../components/bits';
 import { isUnverified, shortDate, shortDateTime } from '../lib';
+import { t, locale } from '../i18n';
 
 /** Like formatMoney, but $0 instead of "Free" (these are balances, not prices). */
 const money = (cents: number, currency = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
-const pct = (bps: number) => `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
+  new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
+const pct = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
 
 function ConnectCard({ status, disabled, onConnect, busy, error }: { status: OrganizerBalance['connect']['status']; disabled: boolean; onConnect: () => void; busy: boolean; error: string }) {
   if (status === 'active')
@@ -23,10 +24,9 @@ function ConnectCard({ status, disabled, onConnect, busy, error }: { status: Org
         </span>
         <div className="connect__text">
           <Badge tone="success" dot>
-            Payouts enabled
-          </Badge>
-          <h2 id="connect-title">Your bank account is connected</h2>
-          <p className="muted text-sm">Payouts go to the bank account on your Stripe account. To change it, update it in your Stripe Express dashboard.</p>
+            {t('payouts.payoutsEnabled')}</Badge>
+          <h2 id="connect-title">{t('payouts.bankAccountConnected')}</h2>
+          <p className="muted text-sm">{t('payouts.payoutsGoBankAccount')}</p>
         </div>
       </section>
     );
@@ -39,31 +39,28 @@ function ConnectCard({ status, disabled, onConnect, busy, error }: { status: Org
       <div className="connect__text">
         {status === 'onboarding' && (
           <Badge tone="warning" dot>
-            Setup incomplete
-          </Badge>
+            {t('payouts.setupIncomplete')}</Badge>
         )}
         {status === 'restricted' && (
           <Badge tone="danger" dot>
-            Action needed
-          </Badge>
+            {t('payouts.actionNeeded')}</Badge>
         )}
-        <h2 id="connect-title">{pending ? 'Finish setting up payouts' : 'Get paid for your ticket sales'}</h2>
+        <h2 id="connect-title">{pending ? t('payouts.finishSettingUpPayouts') : t('payouts.getPaidTicketSales')}</h2>
         <p className="muted text-sm">
           {status === 'restricted'
-            ? 'Stripe needs a bit more information before money can be sent to you. It only takes a few minutes.'
+            ? t('payouts.stripeNeedsBitMore')
             : pending
-              ? 'You started connecting your bank account with Stripe. Pick up where you left off to start receiving payouts.'
-              : 'Starticks sends your earnings through Stripe. You’ll enter your bank details on Stripe’s secure page. Starticks never sees or stores them.'}
+              ? t('payouts.startedConnectingBankAccount')
+              : t('payouts.starticksSendsEarningsThrough')}
         </p>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="connect__actions">
           <Button variant={pending ? 'primary' : 'accent'} size="lg" loading={busy} disabled={disabled} onClick={onConnect}>
-            {pending ? 'Finish setup' : 'Connect bank account with Stripe'}
+            {pending ? t('payouts.finishSetup') : t('payouts.connectBankAccountStripe')}
             {!busy && <Icon name="arrowRight" size={18} />}
           </Button>
           <span className="connect__secure text-xs muted">
-            <Icon name="shield" size={14} /> Secured by Stripe
-          </span>
+            <Icon name="shield" size={14} /> {t('payouts.securedStripe')}</span>
         </div>
       </div>
     </section>
@@ -80,16 +77,14 @@ function PayoutRow({ p }: { p: Payout }) {
       <td>
         {p.status === 'paid' ? (
           <Badge tone="success" dot>
-            Sent
-          </Badge>
+            {t('payouts.sent')}</Badge>
         ) : (
           <Badge tone="danger" dot>
-            Not sent
-          </Badge>
+            {t('payouts.notSent')}</Badge>
         )}
       </td>
       <td className="hide-sm">
-        {p.status === 'paid' && p.stripeTransferId ? <code className="code">{p.stripeTransferId}</code> : <span className="text-sm muted">Didn’t go through. Our team will follow up.</span>}
+        {p.status === 'paid' && p.stripeTransferId ? <code className="code">{p.stripeTransferId}</code> : <span className="text-sm muted">{t('payouts.didntGoThroughTeam')}</span>}
       </td>
       <td className="hide-md text-sm">{p.note || <span className="muted">—</span>}</td>
     </tr>
@@ -97,7 +92,7 @@ function PayoutRow({ p }: { p: Payout }) {
 }
 
 export function PayoutsPage() {
-  usePageHeader({ title: 'Payouts', hideCreate: true });
+  usePageHeader({ title: t('payouts.payouts'), hideCreate: true });
   const toast = useToast();
   const { requireVerified } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -113,8 +108,8 @@ export function PayoutsPage() {
     const refresh = params.get('refresh');
     if (!connected && !refresh) return;
     handled.current = true;
-    if (connected) toast('Thanks! We’re checking your details with Stripe.');
-    if (refresh) toast('That Stripe link expired. Pick up where you left off below.', 'info');
+    if (connected) toast(t('payouts.thanksWereCheckingDetails'));
+    if (refresh) toast(t('payouts.stripeLinkExpiredPick'), 'info');
     setParams({}, { replace: true });
     reload();
   }, [params, setParams, toast, reload]);
@@ -122,20 +117,20 @@ export function PayoutsPage() {
   async function connect() {
     setConnectError('');
     try {
-      await requireVerified('Confirm your email before connecting a bank account.');
+      await requireVerified(t('payouts.confirmEmailBeforeConnecting'));
       setBusy(true);
       const { url } = await api.organizer.connectPayouts(`${window.location.origin}/payouts`);
       window.location.assign(url);
     } catch (e) {
       setBusy(false);
-      setConnectError(isUnverified(e) ? 'Confirm your email first, then try again.' : e instanceof ApiError ? e.message : 'Couldn’t reach Stripe. Try again.');
+      setConnectError(isUnverified(e) ? t('payouts.confirmEmailFirstThen') : e instanceof ApiError ? e.message : t('payouts.couldntReachStripeTry'));
     }
   }
 
   if (error)
     return (
       <div className="card">
-        <EmptyState icon="x" title="Couldn’t load payouts" body={error.message} action={<Button onClick={reload}>Try again</Button>} />
+        <EmptyState icon="x" title={t('payouts.couldntLoadPayouts')} body={error.message} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />
       </div>
     );
 
@@ -159,14 +154,14 @@ export function PayoutsPage() {
           ))
         ) : (
           <>
-            <Kpi icon="dollar" label="Available" value={money(b.available, cur)} sub={b.available >= (s?.minPayout ?? 0) && b.available > 0 ? 'Ready for the next payout' : `Payouts start at ${money(s?.minPayout ?? 0, cur)}`} />
-            <Kpi icon="clock" label="Pending" value={money(b.pending, cur)} sub={`From events that ended less than ${s?.payoutDelayDays ?? 0} days ago, or haven’t happened yet`} />
-            <Kpi icon="check" label="Paid out" value={money(b.paidOut, cur)} sub={b.refunded ? `${money(b.refunded, cur)} refunded to buyers` : 'All time'} />
+            <Kpi icon="dollar" label={t('payouts.available')} value={money(b.available, cur)} sub={b.available >= (s?.minPayout ?? 0) && b.available > 0 ? t('payouts.readyNextPayout') : t('payouts.payoutsStartMinpayout', { minPayout: money(s?.minPayout ?? 0, cur) })} />
+            <Kpi icon="clock" label={t('payouts.pending')} value={money(b.pending, cur)} sub={t('payouts.eventsEndedLessThan', { payoutDelayDays: s?.payoutDelayDays ?? 0 })} />
+            <Kpi icon="check" label={t('payouts.paidOut')} value={money(b.paidOut, cur)} sub={b.refunded ? t('payouts.refundedRefundedBuyers', { refunded: money(b.refunded, cur) }) : t('payouts.allTime')} />
           </>
         )}
       </div>
 
-      {paymentsOff && <Alert>Paid tickets and payouts aren’t switched on for Starticks yet. You can still sell free tickets.</Alert>}
+      {paymentsOff && <Alert>{t('payouts.paidTicketsPayoutsArent')}</Alert>}
 
       <div className="payouts-grid">
         {b ? (
@@ -177,8 +172,7 @@ export function PayoutsPage() {
 
         <section className="card section howpaid" aria-labelledby="howpaid-title">
           <h2 id="howpaid-title" className="h3">
-            How you get paid
-          </h2>
+            {t('payouts.howGetPaid')}</h2>
           {s && pricing ? (
             <ul className="howpaid__list">
               <li>
@@ -186,21 +180,18 @@ export function PayoutsPage() {
                   <Icon name="ticket" size={18} />
                 </span>
                 <span>
-                  <strong>Fees</strong>
+                  <strong>{t('payouts.fees')}</strong>
                   {pricing.feePaidBy === 'buyer' ? (
                     <>
-                      Buyers pay a service fee of {pct(pricing.feePercentBps)} + {formatMoney(pricing.feeFixed, cur)} per paid ticket, on top of your price. You keep your full ticket price.
-                    </>
+                      {t('payouts.buyersPayServiceFee', { pct: pct(pricing.feePercentBps), feeFixed: formatMoney(pricing.feeFixed, cur) })}</>
                   ) : (
                     <>
-                      A platform fee of {pct(pricing.feePercentBps)} + {formatMoney(pricing.feeFixed, cur)} per paid ticket is deducted from your earnings. Buyers see your ticket price.
-                    </>
+                      {t('payouts.platformFeePctFeefixed', { pct: pct(pricing.feePercentBps), feeFixed: formatMoney(pricing.feeFixed, cur) })}</>
                   )}
-                  {pricing.feeMaxPerTicket > 0 && <> Capped at {formatMoney(pricing.feeMaxPerTicket, cur)} per ticket.</>}
+                  {pricing.feeMaxPerTicket > 0 && <> {t('payouts.cappedFeemaxperticketPerTicket', { feeMaxPerTicket: formatMoney(pricing.feeMaxPerTicket, cur) })}</>}
                   <span className="howpaid__eg">
-                    e.g. on a $25 ticket the fee is {money(sampleFee, cur)}, so {pricing.feePaidBy === 'buyer' ? `the buyer pays ${money(2500 + sampleFee, cur)} and you earn $25` : `you earn ${money(2500 - sampleFee, cur)}`}
-                    {pricing.taxRateBps > 0 ? ` (plus ${pct(pricing.taxRateBps)} ${pricing.taxLabel} paid by the buyer)` : ''}. Free tickets are always free.
-                  </span>
+                    {t('payouts.eG25Ticket', { sampleFee: money(sampleFee, cur) })}{' '}{pricing.feePaidBy === 'buyer' ? t('payouts.buyerPaysValueEarn', { value: money(2500 + sampleFee, cur) }) : t('payouts.earnValue', { value: money(2500 - sampleFee, cur) })}
+                    {pricing.taxRateBps > 0 ? t('payouts.plusPctTaxlabelPaid', { pct: pct(pricing.taxRateBps), taxLabel: pricing.taxLabel }) : ''}{t('payouts.freeTicketsAlwaysFree')}</span>
                 </span>
               </li>
               <li>
@@ -208,18 +199,16 @@ export function PayoutsPage() {
                   <Icon name="calendar" size={18} />
                 </span>
                 <span>
-                  <strong>Timing</strong>
-                  Earnings from an event become available {s.payoutDelayDays === 0 ? 'as soon as it ends' : `${s.payoutDelayDays} day${s.payoutDelayDays === 1 ? '' : 's'} after it ends`}, to cover refunds and disputes.
-                </span>
+                  <strong>{t('payouts.timing')}</strong>
+                  {t('payouts.earningsEventBecomeAvailable')}{' '}{s.payoutDelayDays === 0 ? t('payouts.soonEnds') : t('payouts.payoutdelaydaysDayValueAfter', { count: s.payoutDelayDays })}{t('payouts.coverRefundsDisputes')}</span>
               </li>
               <li>
                 <span className="howpaid__icon" aria-hidden="true">
                   <Icon name="dollar" size={18} />
                 </span>
                 <span>
-                  <strong>Payouts</strong>
-                  Starticks sends your available balance once it reaches {money(s.minPayout, cur)}. Stripe then deposits it in your bank, usually within a few business days.
-                </span>
+                  <strong>{t('payouts.payouts')}</strong>
+                  {t('payouts.starticksSendsAvailableBalance', { minPayout: money(s.minPayout, cur) })}</span>
               </li>
             </ul>
           ) : (
@@ -230,22 +219,22 @@ export function PayoutsPage() {
 
       <section className="card section" aria-labelledby="history-title">
         <div className="section__head">
-          <h2 id="history-title">Payout history</h2>
+          <h2 id="history-title">{t('payouts.payoutHistory')}</h2>
         </div>
         {loading && !view ? (
           <Skeleton h={120} />
         ) : view && view.payouts.length === 0 ? (
-          <EmptyState icon="dollar" title="No payouts yet" body={b?.connect.status === 'active' ? 'Your first payout appears here once your balance is available.' : 'Connect your bank account to receive your first payout.'} />
+          <EmptyState icon="dollar" title={t('payouts.noPayouts')} body={b?.connect.status === 'active' ? t('payouts.firstPayoutAppearsHere') : t('payouts.connectBankAccountReceive')} />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th style={{ textAlign: 'right' }}>Amount</th>
-                  <th>Status</th>
-                  <th className="hide-sm">Reference</th>
-                  <th className="hide-md">Note</th>
+                  <th>{t('common.date')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('common.amount')}</th>
+                  <th>{t('common.status')}</th>
+                  <th className="hide-sm">{t('payouts.reference')}</th>
+                  <th className="hide-md">{t('payouts.note')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -256,7 +245,7 @@ export function PayoutsPage() {
             </table>
           </div>
         )}
-        {view && view.payouts.length > 0 && <p className="text-xs muted">Showing {view.payouts.length} payouts since {shortDate(view.payouts[view.payouts.length - 1]!.createdAt)}.</p>}
+        {view && view.payouts.length > 0 && <p className="text-xs muted">{t('payouts.showingLengthPayoutsSince', { length: view.payouts.length, shortDate: shortDate(view.payouts[view.payouts.length - 1]!.createdAt) })}</p>}
       </section>
     </div>
   );

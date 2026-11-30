@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Ionicons, Text } from '../src/components/ui';
 import { VerifyEmailPanel } from '../src/components/VerifyEmail';
 import { useAuth } from '../src/lib/auth';
+import { useT } from '../src/lib/i18n';
 import { colors, space } from '../src/lib/theme';
 
 /** Shown right after sign-up, and from the banner on Account/Tickets. */
@@ -24,16 +25,17 @@ export default function VerifyEmailScreen() {
 
 
 function VerifyDone({ onDone }: { onDone: () => void }) {
+  const t = useT();
   return (
     <View style={{ alignItems: 'center', gap: space(4) }}>
       <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name="checkmark" size={34} color={colors.black} />
       </View>
-      <Text variant="h1">Email confirmed</Text>
+      <Text variant="h1">{t('verify.confirmed')}</Text>
       <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-        You’re all set to buy tickets.
+        {t('verify.allSet')}
       </Text>
-      <Button title="Continue" size="lg" onPress={onDone} style={{ alignSelf: 'stretch' }} />
+      <Button title={t('common.continue')} size="lg" onPress={onDone} style={{ alignSelf: 'stretch' }} />
     </View>
   );
 }

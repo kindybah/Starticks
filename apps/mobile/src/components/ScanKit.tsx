@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { ScanRecord, Ticket } from '@starticks/shared';
+import { currentLocale, tr } from '../lib/i18n';
 import { colors, fonts, radius, space } from '../lib/theme';
 import { groupCode } from './TicketQR';
 import { Sheet } from './Sheet';
@@ -23,32 +24,23 @@ export interface ScanResult {
 /** Valid scans move on by themselves after this long; duplicates and invalid ones wait for a tap. */
 export const AUTO_NEXT_MS = 2500;
 
-const REASONS: Record<string, string> = {
-  not_found: 'Not found',
-  unpaid: 'Not paid',
-  refunded: 'Refunded',
-  voided: 'Voided',
-  other_organizer: 'Different organizer account',
-  other_event: 'Wrong event',
-  not_assigned: 'Not your event',
-  offline: 'No connection',
-};
-export const reasonLabel = (r?: string) => (r ? (REASONS[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : '');
+const REASONS = ['not_found', 'unpaid', 'refunded', 'voided', 'other_organizer', 'other_event', 'not_assigned', 'offline'];
+export const reasonLabel = (r?: string) => (r ? (REASONS.includes(r) ? tr(`scan.reason.${r}`) : r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : '');
 export const serialLabel = (n?: number) => (n ? `#${String(n).padStart(4, '0')}` : '');
 export const shortOrder = (id?: string) => (id ? `#${id.slice(-6).toUpperCase()}` : '');
-const clock = (iso: string | number) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const clock = (iso: string | number) => new Date(iso).toLocaleTimeString(currentLocale(), { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 export const ago = (iso: string) => {
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
-  return `${Math.floor(s / 86_400)} d ago`;
+  if (s < 60) return tr('common.justNow').toLowerCase();
+  if (s < 3600) return tr('time.minutesAgo', { n: Math.floor(s / 60) });
+  if (s < 86_400) return tr('time.hoursAgo', { n: Math.floor(s / 3600) });
+  return tr('time.daysAgo', { n: Math.floor(s / 86_400) });
 };
 
 export const TONE: Record<Verdict, { bg: string; fg: string; sub: string; icon: IconName; eyebrow: string }> = {
-  valid: { bg: colors.success, fg: colors.white, sub: 'rgba(255,255,255,0.78)', icon: 'checkmark', eyebrow: 'Admit' },
-  duplicate: { bg: colors.yellow, fg: colors.black, sub: 'rgba(0,0,0,0.68)', icon: 'time', eyebrow: 'Don’t admit twice' },
-  invalid: { bg: colors.danger, fg: colors.white, sub: 'rgba(255,255,255,0.8)', icon: 'close', eyebrow: 'Don’t admit' },
+  valid: { bg: colors.success, fg: colors.white, sub: 'rgba(255,255,255,0.78)', icon: 'checkmark', get eyebrow() { return tr('scan.admit'); } },
+  duplicate: { bg: colors.yellow, fg: colors.black, sub: 'rgba(0,0,0,0.68)', icon: 'time', get eyebrow() { return tr('scan.dontAdmitTwice'); } },
+  invalid: { bg: colors.danger, fg: colors.white, sub: 'rgba(255,255,255,0.8)', icon: 'close', get eyebrow() { return tr('scan.dontAdmit'); } },
 };
 /** Dots and chips on the dark scanner screen. */
 const DOT: Record<Verdict, string> = { valid: '#2BD67B', duplicate: colors.yellow, invalid: '#FF5A67' };
@@ -96,12 +88,12 @@ export function ScanResultPanel({
     return () => clearInterval(tick);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const title = result.verdict === 'valid' ? 'Valid ticket' : result.title;
+  const title = result.verdict === 'valid' ? tr('scan.valid') : result.title;
   return (
     <View style={{ position: 'absolute', inset: 0, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
       <Animated.View
         accessibilityLiveRegion="assertive"
-        accessibilityLabel={`${title}. Ticket ${result.code}.${t ? ` ${t.holderName}, ${t.tierName}.` : ''}${result.message ? ` ${result.message}` : ''}`}
+        accessibilityLabel={`${title}. ${tr('scan.ticket')} ${result.code}.${t ? ` ${t.holderName}, ${t.tierName}.` : ''}${result.message ? ` ${result.message}` : ''}`}
         style={{
           minHeight,
           maxHeight: '94%',
@@ -123,7 +115,7 @@ export function ScanResultPanel({
               </Text>
               <Text style={{ fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 34, letterSpacing: -0.8, color: s.fg }}>{title}</Text>
               {result.verdict === 'invalid' && result.reason ? <Pill label={reasonLabel(result.reason)} fg={s.fg} strong /> : null}
-              {t ? <Pill icon={t.physical ? 'ticket' : 'phone-portrait'} label={t.physical ? `Physical ticket ${serialLabel(t.serial)}`.trim() : 'Online ticket'} fg={s.fg} strong={!!t.physical} /> : null}
+              {t ? <Pill icon={t.physical ? 'ticket' : 'phone-portrait'} label={t.physical ? `${tr('scan.physicalTicket')} ${serialLabel(t.serial)}`.trim() : tr('scan.onlineTicket')} fg={s.fg} strong={!!t.physical} /> : null}
             </View>
           </View>
 
@@ -134,13 +126,13 @@ export function ScanResultPanel({
           ) : null}
           {result.verdict === 'duplicate' && t?.checkedInAt ? (
             <Text variant="bodyBold" color={s.fg} style={{ fontSize: 16, lineHeight: 23 }}>
-              First checked in {clock(t.checkedInAt)} ({ago(t.checkedInAt)}) by {who(t.checkedInBy)}.
+              {tr('scan.firstCheckedIn', { time: clock(t.checkedInAt), ago: ago(t.checkedInAt), who: who(t.checkedInBy) })}
             </Text>
           ) : null}
 
           <View style={{ gap: 2 }}>
             <Text variant="eyebrow" color={s.sub}>
-              Ticket ID
+              {tr('scan.ticketId')}
             </Text>
             <Text selectable style={{ fontFamily: fonts.extrabold, fontSize: 32, lineHeight: 38, letterSpacing: 2, color: s.fg }}>
               {groupCode(result.code)}
@@ -149,11 +141,11 @@ export function ScanResultPanel({
 
           {t ? (
             <View style={{ borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.12)', overflow: 'hidden' }}>
-              <Fact label="Holder" value={t.holderName} fg={s.fg} sub={s.sub} big />
+              <Fact label={tr('ticket.holder')} value={t.holderName} fg={s.fg} sub={s.sub} big />
               <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.1)' }}>
-                <Fact label="Tier" value={t.tierName} fg={s.fg} sub={s.sub} />
+                <Fact label={tr('scan.tier')} value={t.tierName} fg={s.fg} sub={s.sub} />
                 <View style={{ width: 1, backgroundColor: 'rgba(0,0,0,0.1)' }} />
-                <Fact label="Order" value={shortOrder(t.orderId)} fg={s.fg} sub={s.sub} />
+                <Fact label={tr('scan.order')} value={shortOrder(t.orderId)} fg={s.fg} sub={s.sub} />
               </View>
             </View>
           ) : null}
@@ -163,7 +155,7 @@ export function ScanResultPanel({
           <Pressable
             onPress={onNext}
             accessibilityRole="button"
-            accessibilityLabel={auto ? `Scan next. Continues in ${Math.ceil(left / 1000)} seconds` : 'Scan next'}
+            accessibilityLabel={auto ? tr('scan.nextA11y', { s: Math.ceil(left / 1000) }) : tr('scan.next')}
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
@@ -178,7 +170,7 @@ export function ScanResultPanel({
           >
             {auto ? <CountdownRing ms={left} total={AUTO_NEXT_MS} color={s.bg} /> : <Ionicons name="scan" size={20} color={s.bg} />}
             <Text variant="bodyBold" color={s.bg} style={{ fontSize: 17 }}>
-              {auto ? `Scan next · ${Math.ceil(left / 1000)}s` : 'Scan next'}
+              {auto ? `${tr('scan.next')} · ${Math.ceil(left / 1000)} s` : tr('scan.next')}
             </Text>
           </Pressable>
         </View>
@@ -249,10 +241,10 @@ function Pill({ icon, label, fg, strong }: { icon?: IconName; label: string; fg:
 /* ================================================================ History */
 
 const RESULT_CHIP: Record<ScanRecord['result'], { label: string; verdict: Verdict }> = {
-  valid: { label: 'Valid', verdict: 'valid' },
-  duplicate: { label: 'Duplicate', verdict: 'duplicate' },
-  invalid: { label: 'Invalid', verdict: 'invalid' },
-  wrong_event: { label: 'Wrong event', verdict: 'invalid' },
+  valid: { get label() { return tr('scan.chip.valid'); }, verdict: 'valid' },
+  duplicate: { get label() { return tr('scan.chip.duplicate'); }, verdict: 'duplicate' },
+  invalid: { get label() { return tr('scan.chip.invalid'); }, verdict: 'invalid' },
+  wrong_event: { get label() { return tr('scan.wrongEvent'); }, verdict: 'invalid' },
 };
 const chipOf = (s: ScanRecord) => RESULT_CHIP[s.result] ?? RESULT_CHIP.invalid;
 type Filter = 'all' | Verdict;
@@ -274,14 +266,14 @@ export function ScanHistoryList({ scans, loaded, error, you, updatedAt }: { scan
       (s) => (filter === 'all' || chipOf(s).verdict === filter) && (!n || (nc && s.code.toLowerCase().includes(nc)) || (s.holderName ?? '').toLowerCase().includes(n) || s.scannedBy.toLowerCase().includes(n)),
     );
   }, [scans, filter, q]);
-  const who = (email: string) => (you && email.toLowerCase() === you.toLowerCase() ? 'You' : email);
+  const who = (email: string) => (you && email.toLowerCase() === you.toLowerCase() ? tr('support.you') : email);
 
   return (
     <View style={{ gap: space(3) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: error ? DOT.invalid : DOT.valid }} />
         <Text variant="caption" color="rgba(255,255,255,0.6)">
-          {error ? 'Offline · retrying' : updatedAt ? `Live · updated ${ago(new Date(updatedAt).toISOString())} · refreshes every 10 s` : 'Loading…'}
+          {error ? tr('scan.offlineRetrying') : updatedAt ? tr('scan.liveUpdated', { ago: ago(new Date(updatedAt).toISOString()) }) : tr('common.loading')}
         </Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
@@ -297,7 +289,7 @@ export function ScanHistoryList({ scans, loaded, error, you, updatedAt }: { scan
             >
               {f !== 'all' ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: DOT[f] }} /> : null}
               <Text variant="smallBold" color={on ? colors.black : colors.white}>
-                {f === 'all' ? 'All' : RESULT_CHIP[f].label}
+                {f === 'all' ? tr('filter.all') : RESULT_CHIP[f].label}
               </Text>
               <Text variant="caption" color={on ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)'}>
                 {counts[f]}
@@ -311,22 +303,22 @@ export function ScanHistoryList({ scans, loaded, error, you, updatedAt }: { scan
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Search ticket ID or name"
+          placeholder={tr('scan.searchPlaceholder')}
           placeholderTextColor="rgba(255,255,255,0.4)"
           autoCorrect={false}
           autoCapitalize="none"
-          accessibilityLabel="Search scans"
+          accessibilityLabel={tr('scan.searchA11y')}
           style={{ flex: 1, color: colors.white, fontFamily: fonts.medium, fontSize: 15 }}
         />
       </View>
 
       {!loaded ? (
         <Text variant="small" color="rgba(255,255,255,0.6)" style={{ textAlign: 'center', paddingVertical: space(6) }}>
-          {error ? 'Couldn’t load scan history. Retrying…' : 'Loading scans…'}
+          {error ? tr('scan.historyFailed') : tr('scan.loadingScans')}
         </Text>
       ) : shown.length === 0 ? (
         <Text variant="small" color="rgba(255,255,255,0.6)" style={{ textAlign: 'center', paddingVertical: space(6) }}>
-          {scans.length ? 'No scans match.' : 'No scans yet. Every attempt at the door, valid or not, shows up here for all staff.'}
+          {scans.length ? tr('scan.noMatch') : tr('scan.noScans')}
         </Text>
       ) : (
         <View>
@@ -337,7 +329,7 @@ export function ScanHistoryList({ scans, loaded, error, you, updatedAt }: { scan
                 key={s.id}
                 onPress={() => setOpen(s)}
                 accessibilityRole="button"
-                accessibilityLabel={`${chip.label}, ${s.code}${s.holderName ? `, ${s.holderName}` : ''}, ${clock(s.scannedAt)}. Show details.`}
+                accessibilityLabel={`${chip.label}, ${s.code}${s.holderName ? `, ${s.holderName}` : ''}, ${clock(s.scannedAt)}. ${tr('scan.showDetails')}`}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   gap: 12,
@@ -359,7 +351,7 @@ export function ScanHistoryList({ scans, loaded, error, you, updatedAt }: { scan
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 20, paddingHorizontal: 6, borderRadius: 6, backgroundColor: colors.yellow }}>
                         <Ionicons name="ticket" size={11} color={colors.black} />
                         <Text variant="caption" color={colors.black} style={{ fontFamily: fonts.extrabold }}>
-                          {s.serial ? serialLabel(s.serial) : 'Physical'}
+                          {s.serial ? serialLabel(s.serial) : tr('scan.physicalShort')}
                         </Text>
                       </View>
                     ) : null}
@@ -384,7 +376,7 @@ export function ScanHistoryList({ scans, loaded, error, you, updatedAt }: { scan
         </View>
       )}
 
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title="Scan details">
+      <Sheet visible={!!open} onClose={() => setOpen(null)} title={tr('scan.details')}>
         {open ? <ScanDetails s={open} who={who} /> : null}
       </Sheet>
     </View>
@@ -405,17 +397,17 @@ function Chip({ verdict, label }: { verdict: Verdict; label: string }) {
 function ScanDetails({ s, who }: { s: ScanRecord; who: (e: string) => string }) {
   const chip = chipOf(s);
   const rows: [string, string][] = [
-    ['Result', chip.label],
-    ...(s.reason ? ([['Reason', reasonLabel(s.reason)]] as [string, string][]) : []),
-    ...(s.message && s.result !== 'valid' ? ([['Message', s.message]] as [string, string][]) : []),
-    ['Ticket ID', groupCode(s.code)],
-    ...(s.holderName ? ([['Holder', s.holderName]] as [string, string][]) : []),
-    ...(s.tierName ? ([['Tier', s.tierName]] as [string, string][]) : []),
-    ...(s.orderId ? ([['Order', `${shortOrder(s.orderId)} (${s.orderId})`]] as [string, string][]) : []),
-    ...(s.holderName ? ([['Type', s.physical ? `Physical ticket ${serialLabel(s.serial)}`.trim() : 'Online ticket']] as [string, string][]) : []),
-    ...(s.firstCheckedInAt ? ([['First checked in', `${new Date(s.firstCheckedInAt).toLocaleString()} (${ago(s.firstCheckedInAt)})`]] as [string, string][]) : []),
-    ['Scanned at', new Date(s.scannedAt).toLocaleString()],
-    ['Scanned by', who(s.scannedBy)],
+    [tr('scan.result'), chip.label],
+    ...(s.reason ? ([[tr('scan.reason'), reasonLabel(s.reason)]] as [string, string][]) : []),
+    ...(s.message && s.result !== 'valid' ? ([[tr('support.message'), s.message]] as [string, string][]) : []),
+    [tr('scan.ticketId'), groupCode(s.code)],
+    ...(s.holderName ? ([[tr('ticket.holder'), s.holderName]] as [string, string][]) : []),
+    ...(s.tierName ? ([[tr('scan.tier'), s.tierName]] as [string, string][]) : []),
+    ...(s.orderId ? ([[tr('scan.order'), `${shortOrder(s.orderId)} (${s.orderId})`]] as [string, string][]) : []),
+    ...(s.holderName ? ([[tr('scan.type'), s.physical ? `${tr('scan.physicalTicket')} ${serialLabel(s.serial)}`.trim() : tr('scan.onlineTicket')]] as [string, string][]) : []),
+    ...(s.firstCheckedInAt ? ([[tr('scan.firstCheckedInLabel'), `${new Date(s.firstCheckedInAt).toLocaleString(currentLocale())} (${ago(s.firstCheckedInAt)})`]] as [string, string][]) : []),
+    [tr('scan.scannedAt'), new Date(s.scannedAt).toLocaleString(currentLocale())],
+    [tr('scan.scannedBy'), who(s.scannedBy)],
   ];
   const tone = TONE[chip.verdict];
   return (

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Icon, Input, cx } from '@starticks/ui';
 import { FONT_STACKS, PatternLayer, type TicketFontName, type TicketPatternName } from '@starticks/ui/ticket';
 import { BRAND_SWATCHES, HEX } from './lib';
+import { t } from '../i18n';
 
 /* ------------------------------------------------------------------ inspector panel */
 
@@ -37,9 +38,8 @@ export function Panel({
           </button>
         </h3>
         {onReset && open && (
-          <button type="button" className="ipanel__reset" onClick={onReset} disabled={resetDisabled} aria-label={`Reset ${title}`}>
-            Reset
-          </button>
+          <button type="button" className="ipanel__reset" onClick={onReset} disabled={resetDisabled} aria-label={t('controls.resetTitle', { title })}>
+            {t('controls.reset')}</button>
         )}
       </div>
       {open && (
@@ -181,11 +181,11 @@ export function AngleDial({ value, onChange, colors }: { value: number; onChange
         className="dial"
         role="slider"
         tabIndex={0}
-        aria-label="Gradient angle"
+        aria-label={t('controls.gradientAngle')}
         aria-valuemin={0}
         aria-valuemax={360}
         aria-valuenow={value}
-        aria-valuetext={`${value} degrees`}
+        aria-valuetext={t('controls.valueDegrees', { value })}
         onKeyDown={onKey}
         onPointerDown={(e) => {
           drag.current = true;
@@ -201,7 +201,7 @@ export function AngleDial({ value, onChange, colors }: { value: number; onChange
         </span>
       </div>
       <div className="dialwrap__num">
-        <Input aria-label="Gradient angle in degrees" type="number" min={0} max={360} step={5} value={value} onChange={(e) => onChange(Math.max(0, Math.min(360, Math.round(Number(e.target.value) || 0))))} />
+        <Input aria-label={t('controls.gradientAngleDegrees')} type="number" min={0} max={360} step={5} value={value} onChange={(e) => onChange(Math.max(0, Math.min(360, Math.round(Number(e.target.value) || 0))))} />
         <span className="muted text-sm">°</span>
       </div>
     </div>
@@ -248,7 +248,7 @@ export function ColorField({ label, value, onChange, error, swatches = BRAND_SWA
         </label>
         <div className="cfield__ctl">
           <label className="cfield__well" style={{ background: HEX.test(value) ? value : '#fff' }}>
-            <span className="sr-only">{label} colour picker</span>
+            <span className="sr-only">{t('controls.labelColourPicker', { label })}</span>
             <input type="color" value={HEX.test(value) ? value.toLowerCase() : '#000000'} onChange={(e) => onChange(e.target.value.toUpperCase())} />
           </label>
           <Input
@@ -268,7 +268,7 @@ export function ColorField({ label, value, onChange, error, swatches = BRAND_SWA
             onBlur={() => !HEX.test(text) && setText(value)}
           />
           {ED && (
-            <button type="button" className="st-iconbtn" onClick={pick} aria-label={`Pick ${label.toLowerCase()} colour from screen`} title="Eyedropper">
+            <button type="button" className="st-iconbtn" onClick={pick} aria-label={t('controls.pickTolowercaseColourScreen', { toLowerCase: label.toLowerCase() })} title={t('controls.eyedropper')}>
               <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m14 7 3 3m-9.5 9.5L4 21l1.5-3.5L14.5 8.5l3 3-10 8Zm8.5-14.5a2.1 2.1 0 0 1 3 3L18 9l-3-3 1.5-1.5Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
               </svg>
@@ -285,7 +285,7 @@ export function ColorField({ label, value, onChange, error, swatches = BRAND_SWA
       )}
       {(!valid || error) && (
         <span id={`${id}-err`} className="field__error" role="alert">
-          {error ?? 'Use a hex colour like #FFC32C'}
+          {error ?? t('controls.useHexColourLike')}
         </span>
       )}
     </div>
@@ -295,21 +295,21 @@ export function ColorField({ label, value, onChange, error, swatches = BRAND_SWA
 /* ------------------------------------------------------------------ pickers */
 
 export const PATTERN_LABELS: Record<TicketPatternName, string> = {
-  none: 'None',
-  dots: 'Dots',
-  grid: 'Grid',
-  lines: 'Lines',
-  waves: 'Waves',
-  confetti: 'Confetti',
-  halftone: 'Halftone',
-  topo: 'Topo',
+  get none() { return t('controls.none'); },
+  get dots() { return t('controls.dots'); },
+  get grid() { return t('controls.grid'); },
+  get lines() { return t('controls.lines'); },
+  get waves() { return t('controls.waves'); },
+  get confetti() { return t('controls.confetti'); },
+  get halftone() { return t('controls.halftone'); },
+  get topo() { return t('controls.topo'); },
 };
 
 export function PatternPicker({ value, onChange, colors }: { value: TicketPatternName; onChange: (v: TicketPatternName) => void; colors: { background: string; text: string; accent: string; alt: string } }) {
   const options = Object.keys(PATTERN_LABELS) as TicketPatternName[];
   const r = useRoving(options, value, onChange);
   return (
-    <div ref={r.ref} className="patpick" role="radiogroup" aria-label="Background pattern" onKeyDown={r.onKeyDown}>
+    <div ref={r.ref} className="patpick" role="radiogroup" aria-label={t('controls.backgroundPattern')} onKeyDown={r.onKeyDown}>
       {options.map((p) => (
         <button key={p} type="button" role="radio" aria-checked={value === p} tabIndex={value === p ? 0 : -1} className="patpick__opt" onClick={() => onChange(p)}>
           <span className="patpick__art" style={{ background: colors.background }}>
@@ -332,7 +332,7 @@ export function FontPicker({ value, onChange, labels }: { value: TicketFontName;
   const options = Object.keys(labels) as TicketFontName[];
   const r = useRoving(options, value, onChange);
   return (
-    <div ref={r.ref} className="fontpick" role="radiogroup" aria-label="Typeface" onKeyDown={r.onKeyDown}>
+    <div ref={r.ref} className="fontpick" role="radiogroup" aria-label={t('controls.typeface')} onKeyDown={r.onKeyDown}>
       {options.map((f) => (
         <button key={f} type="button" role="radio" aria-checked={value === f} tabIndex={value === f ? 0 : -1} className="fontpick__opt" onClick={() => onChange(f)}>
           <span className="fontpick__aa" style={{ fontFamily: FONT_STACKS[f] }} aria-hidden="true">

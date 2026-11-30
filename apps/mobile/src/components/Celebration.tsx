@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useT } from '../lib/i18n';
 import { haptic, useReduceMotion } from '../lib/motion';
 import { colors } from '../lib/theme';
 import { Ionicons } from './ui';
@@ -8,6 +9,7 @@ const CONFETTI = [colors.yellow, colors.teal, colors.black, '#FF5A7A', colors.ye
 
 /** Payment-confirmed moment: a springy check mark with a pulse ring, and a confetti burst (skipped under reduced motion). */
 export function SuccessCheck({ size = 76 }: { size?: number }) {
+  const t = useT();
   const reduce = useReduceMotion();
   const pop = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   const ring = useRef(new Animated.Value(0)).current;
@@ -20,7 +22,7 @@ export function SuccessCheck({ size = 76 }: { size?: number }) {
     ]).start();
   }, [pop, ring, reduce]);
   return (
-    <View style={{ width: size * 1.8, height: size * 1.8, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Payment confirmed" accessible>
+    <View style={{ width: size * 1.8, height: size * 1.8, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={t('order.paymentConfirmed')} accessible>
       {!reduce ? (
         <Animated.View
           style={{

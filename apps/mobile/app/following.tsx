@@ -7,12 +7,14 @@ import { Avatar, FollowButton, Stars, VerifiedBadge, followersText } from '../sr
 import { Button, EmptyState, ErrorState, Skeleton, Text } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { useAuth } from '../src/lib/auth';
+import { useT } from '../src/lib/i18n';
 import { useAsync } from '../src/lib/hooks';
 import { FadeIn, PressableScale, useResponsive } from '../src/lib/motion';
 import { colors, radius, shadow, space } from '../src/lib/theme';
 
 function Card({ c, index }: { c: OrganizerCard; index: number }) {
-  const upcoming = c.upcomingEvents === 1 ? '1 upcoming event' : c.upcomingEvents ? `${c.upcomingEvents} upcoming events` : 'No upcoming events';
+  const t = useT();
+  const upcoming = c.upcomingEvents ? t('org.upcoming', { count: c.upcomingEvents }) : t('org.noUpcoming');
   return (
     <FadeIn index={index} style={{ flex: 1 }}>
       <View style={[{ backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: space(4), gap: space(3) }, shadow]}>
@@ -21,7 +23,7 @@ function Card({ c, index }: { c: OrganizerCard; index: number }) {
             onPress={() => router.push(`/o/${c.id}`)}
             scaleTo={0.98}
             accessibilityRole="link"
-            accessibilityLabel={`${c.name}${c.verified ? ', verified' : ''}. ${upcoming}. Open organizer page`}
+            accessibilityLabel={`${c.name}${c.verified ? `, ${t('org.verifiedLower')}` : ''}. ${upcoming}. ${t('org.openPage')}`}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 56 }}
           >
             <Avatar uri={c.logoUrl} name={c.name} size={56} square bg={colors.black} fg={colors.yellow} />
@@ -63,6 +65,7 @@ function Card({ c, index }: { c: OrganizerCard; index: number }) {
 export default function Following() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const t = useT();
   const r = useResponsive();
   const res = useAsync(() => (user ? api.following() : Promise.resolve([] as OrganizerCard[])), [user?.id]);
   // Re-sync when coming back (e.g. after unfollowing from an organizer page). Unfollows made here stay listed
@@ -72,9 +75,9 @@ export default function Following() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Following' }} />
+      <Stack.Screen options={{ title: t('account.following') }} />
       {!user ? (
-        <EmptyState icon="people-outline" title="Log in to see who you follow" action={<Button title="Log in" onPress={() => router.push('/login')} />} />
+        <EmptyState icon="people-outline" title={t('following.guestTitle')} action={<Button title={t('auth.login')} onPress={() => router.push('/login')} />} />
       ) : res.loading && !res.data ? (
         <View style={{ padding: r.gutter, gap: space(4) }}>
           {[0, 1, 2].map((i) => (
@@ -95,7 +98,7 @@ export default function Following() {
           ListHeaderComponent={
             res.data?.length ? (
               <Text variant="small" color={colors.ink3} style={{ marginBottom: space(4) }}>
-                You’ll get a notification when these organizers announce a new event.
+                {t('following.notice')}
               </Text>
             ) : undefined
           }
@@ -104,9 +107,9 @@ export default function Following() {
           ListEmptyComponent={
             <EmptyState
               icon="people-outline"
-              title="You’re not following anyone yet"
-              body="Follow organizers from their page or an event to hear about new events first."
-              action={<Button title="Discover events" kind="accent" onPress={() => router.push('/')} />}
+              title={t('following.emptyTitle')}
+              body={t('following.emptyBody')}
+              action={<Button title={t('likes.discover')} kind="accent" onPress={() => router.push('/')} />}
             />
           }
           style={{ backgroundColor: colors.white }}

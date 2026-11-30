@@ -13,6 +13,7 @@ import { TicketPreview } from '../studio/TicketPreview';
 import { usePrintSheet } from '../studio/print';
 import { PhysicalTickets } from '../studio/PhysicalTickets';
 import '../studio/studio.css';
+import { t } from '../i18n';
 
 const PREVIEW_LIMIT = 6;
 type Mode = 'attendees' | 'physical';
@@ -37,7 +38,7 @@ export function PrintTickets() {
   const printer = usePrintSheet();
   const attendeesRef = useRef<Attendee[] | null>(null);
   attendeesRef.current = attendees;
-  usePageHeader({ title: 'Print tickets', back: { to: id ? `/events/${id}/attendees` : '/events', label: 'Attendees' }, hideCreate: true });
+  usePageHeader({ title: t('common.printTickets'), back: { to: id ? `/events/${id}/attendees` : '/events', label: t('printTickets.attendees') }, hideCreate: true });
 
   useEffect(() => {
     if (!id) return;
@@ -109,9 +110,9 @@ export function PrintTickets() {
     try {
       const e = await api.organizer.update(event.id, { ...toPayload(fromEvent(event)), ticketTemplateId: template.id } as EventInput);
       setEvent(e);
-      toast(`“${template.name}” is now this event’s ticket design`);
+      toast(t('printTickets.nameNowEventsTicket', { name: template.name }));
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Could not update the event', 'error');
+      toast(err instanceof ApiError ? err.message : t('printTickets.couldNotUpdateEvent'), 'error');
     } finally {
       setSavingDefault(false);
     }
@@ -127,22 +128,21 @@ export function PrintTickets() {
         {mode === 'attendees' && (
           <div className="printhead__actions">
             <Button variant="secondary" icon="eye" loading={printer.preparing} onClick={() => print([sampleTicket(user?.organizerName), sampleTicket(user?.organizerName, 1), sampleTicket(user?.organizerName, 2)].slice(0, spec.perPage))}>
-              Print sample
-            </Button>
+              {t('printTickets.printSample')}</Button>
             <Button icon="download" disabled={!tickets.length || printer.preparing} onClick={() => print(tickets)}>
-              Print {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
+              {t('printTickets.printLengthTicket', { count: tickets.length })}
             </Button>
           </div>
         )}
       </section>
 
       <Tabs
-        label="What to print"
+        label={t('printTickets.whatPrint')}
         value={mode}
         onChange={setMode}
         items={[
-          { value: 'attendees', label: 'Attendee tickets', count: attendees.length },
-          { value: 'physical', label: 'Physical tickets' },
+          { value: 'attendees', label: t('printTickets.attendeeTickets'), count: attendees.length },
+          { value: 'physical', label: t('printTickets.physicalTickets') },
         ]}
       />
 
@@ -154,14 +154,14 @@ export function PrintTickets() {
         <div className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
           <section className="card panel">
             <header>
-              <h2>Design</h2>
+              <h2>{t('printTickets.design')}</h2>
               <p className="muted">
                 {LAYOUT_META[template.layout].label} · {SIZE_SHORT[template.size]}
               </p>
             </header>
             <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-              <Select aria-label="Ticket template" value={template.id} onChange={(e) => setTemplateId(e.target.value)}>
-                <optgroup label="Presets">
+              <Select aria-label={t('printTickets.ticketTemplate')} value={template.id} onChange={(e) => setTemplateId(e.target.value)}>
+                <optgroup label={t('common.presets')}>
                   {tpl.builtin.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -169,7 +169,7 @@ export function PrintTickets() {
                   ))}
                 </optgroup>
                 {tpl.custom.length > 0 && (
-                  <optgroup label="My templates">
+                  <optgroup label={t('common.myTemplates')}>
                     {tpl.custom.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
@@ -181,51 +181,46 @@ export function PrintTickets() {
               <div className="row" style={{ flexWrap: 'wrap', '--gap': '8px' } as React.CSSProperties}>
                 {event.ticketTemplateId === template.id || (!event.ticketTemplateId && template.id === 'builtin:classic') ? (
                   <Badge tone="success" dot>
-                    Event’s ticket design
-                  </Badge>
+                    {t('printTickets.eventsTicketDesign')}</Badge>
                 ) : (
                   <Button size="sm" variant="secondary" loading={savingDefault} onClick={makeDefault}>
-                    Use for this event
-                  </Button>
+                    {t('printTickets.useEvent')}</Button>
                 )}
                 <Link to="/studio" className={buttonClass('ghost', 'sm')}>
-                  <Icon name="edit" size={16} /> Open studio
-                </Link>
+                  <Icon name="edit" size={16} /> {t('printTickets.openStudio')}</Link>
               </div>
               <Alert tone="info">
                 <Icon name="download" size={18} />
                 <span>
-                  Tip: choose <strong>Save as PDF</strong> as the destination in the print dialog to get a PDF. Set margins to “Default” and turn on “Background graphics”.
-                </span>
+                  {t('printTickets.tipChoose')}{' '}<strong>{t('printTickets.savePdf')}</strong> {t('printTickets.destinationPrintDialogGet')}</span>
               </Alert>
             </div>
           </section>
 
           <section className="card panel">
             <header>
-              <h2>Tickets to print</h2>
+              <h2>{t('printTickets.ticketsPrint')}</h2>
               <p className="muted">
-                {selected.length} of {attendees.length} selected
-              </p>
+                {t('printTickets.lengthLength2Selected', { length: selected.length, length2: attendees.length })}</p>
             </header>
             {attendees.length === 0 ? (
-              <EmptyState icon="ticket" title="No tickets sold yet" body="Use “Print sample” to test your printer and design." />
+              <EmptyState icon="ticket" title={t('printTickets.noTicketsSold')} body={t('printTickets.usePrintSampleTest')} />
             ) : (
               <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
                 <div className="printfilters">
-                  <SearchBox value={q} onChange={setQ} placeholder="Search name, email or code" />
-                  <Select aria-label="Ticket type" value={tier} onChange={(e) => setTier(e.target.value)}>
-                    <option value="all">All ticket types</option>
+                  <SearchBox value={q} onChange={setQ} placeholder={t('printTickets.searchNameEmailCode')} />
+                  <Select aria-label={t('common.ticketType')} value={tier} onChange={(e) => setTier(e.target.value)}>
+                    <option value="all">{t('printTickets.allTicketTypes')}</option>
                     {event.tiers.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
                       </option>
                     ))}
                   </Select>
-                  <Select aria-label="Check-in status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-                    <option value="all">Any status</option>
-                    <option value="out">Not checked in</option>
-                    <option value="in">Checked in</option>
+                  <Select aria-label={t('printTickets.checkStatus')} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+                    <option value="all">{t('printTickets.anyStatus')}</option>
+                    <option value="out">{t('printTickets.notChecked')}</option>
+                    <option value="in">{t('printTickets.checked')}</option>
                   </Select>
                 </div>
                 <div className="table-wrap printtable">
@@ -233,18 +228,18 @@ export function PrintTickets() {
                     <thead>
                       <tr>
                         <th style={{ width: 40 }}>
-                          <input type="checkbox" aria-label="Select all shown" checked={allFilteredOn} onChange={toggleFiltered} />
+                          <input type="checkbox" aria-label={t('printTickets.selectAllShown')} checked={allFilteredOn} onChange={toggleFiltered} />
                         </th>
-                        <th>Attendee</th>
-                        <th>Ticket</th>
-                        <th>Ticket ID</th>
+                        <th>{t('printTickets.attendee')}</th>
+                        <th>{t('printTickets.ticket')}</th>
+                        <th>{t('printTickets.ticketId')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filtered.map((a) => (
                         <tr key={a.code} onClick={() => toggle(a.code)} style={{ cursor: 'pointer' }}>
                           <td onClick={(e) => e.stopPropagation()}>
-                            <input type="checkbox" aria-label={`Select ${a.holderName}`} checked={picked.has(a.code)} onChange={() => toggle(a.code)} />
+                            <input type="checkbox" aria-label={t('printTickets.selectHoldername', { holderName: a.holderName })} checked={picked.has(a.code)} onChange={() => toggle(a.code)} />
                           </td>
                           <td>
                             <strong>{a.holderName}</strong>
@@ -254,7 +249,7 @@ export function PrintTickets() {
                             {a.tierName}
                             {a.checkedInAt && (
                               <div>
-                                <Badge tone="success">Checked in</Badge>
+                                <Badge tone="success">{t('printTickets.checked')}</Badge>
                               </div>
                             )}
                           </td>
@@ -266,8 +261,7 @@ export function PrintTickets() {
                       {filtered.length === 0 && (
                         <tr>
                           <td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 24 }}>
-                            No tickets match these filters.
-                          </td>
+                            {t('printTickets.noTicketsMatchThese')}</td>
                         </tr>
                       )}
                     </tbody>
@@ -280,11 +274,11 @@ export function PrintTickets() {
 
         <section className="card panel printpreview">
           <header>
-            <h2>Preview</h2>
+            <h2>{t('common.preview')}</h2>
             <p className="muted">
               {tickets.length
                 ? `Showing ${Math.min(PREVIEW_LIMIT, tickets.length)} of ${tickets.length} · ${spec.perPage > 1 ? `${spec.perPage} per page, ${Math.ceil(tickets.length / spec.perPage)} page(s)` : `one per page`}`
-                : 'Select tickets to preview them'}
+                : t('printTickets.selectTicketsPreviewThem')}
             </p>
           </header>
           <div className="printpreview__sheet">

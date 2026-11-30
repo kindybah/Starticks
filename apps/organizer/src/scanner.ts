@@ -1,4 +1,5 @@
 import jsQR from 'jsqr';
+import { t } from './i18n';
 
 /** Pulls the ticket code out of a scanned QR (which may hold a URL ending in the code). */
 export function codeFromQr(raw: string): string {
@@ -133,14 +134,14 @@ export const outcomeOf = (v: Verdict): Outcome => (v === 'valid' ? 'ok' : v === 
 
 /** Short labels for why a scan was refused (server `issues.code` / scan-history `reason`). */
 const REASONS: Record<string, string> = {
-  not_found: 'Not found',
-  unpaid: 'Not paid',
-  refunded: 'Refunded',
-  voided: 'Voided',
-  other_organizer: 'Different organizer account',
-  other_event: 'Wrong event',
-  not_assigned: 'Not your event',
-  offline: 'No connection',
+  get not_found() { return t('scanner.notFound'); },
+  get unpaid() { return t('scanner.notPaid'); },
+  get refunded() { return t('scanner.refunded'); },
+  get voided() { return t('scanner.voided'); },
+  get other_organizer() { return t('scanner.differentOrganizerAccount'); },
+  get other_event() { return t('scanner.wrongEvent'); },
+  get not_assigned() { return t('scanner.notEvent'); },
+  get offline() { return t('scanner.noConnection'); },
 };
 export const reasonLabel = (r?: string) => (r ? (REASONS[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : '');
 

@@ -1,5 +1,6 @@
 import type { TicketTemplateInput } from '@starticks/shared';
 import { contrastRatio, inkOn, luminance } from '@starticks/ui/ticket';
+import { t as tr } from '../i18n';
 
 export { contrastRatio, inkOn, luminance };
 
@@ -43,7 +44,7 @@ export async function dominantColors(url: string, max = 5): Promise<string[]> {
   } catch {
     /* not a URL */
   }
-  let lastError: Error = new Error('Couldn’t load the logo');
+  let lastError: Error = new Error(tr('color.couldntLoadLogo'));
   for (const src of candidates) {
     try {
       return await sampleImage(src, max);
@@ -60,7 +61,7 @@ async function sampleImage(url: string, max: number): Promise<string[]> {
   img.decoding = 'async';
   await new Promise<void>((resolve, reject) => {
     img.onload = () => resolve();
-    img.onerror = () => reject(new Error('Couldn’t load the logo. If it’s hosted elsewhere, upload the file instead.'));
+    img.onerror = () => reject(new Error(tr('color.couldntLoadLogoIf')));
     img.src = url;
   });
   const size = 64;
@@ -69,13 +70,13 @@ async function sampleImage(url: string, max: number): Promise<string[]> {
   canvas.width = Math.max(1, Math.round((img.naturalWidth || size) * ratio));
   canvas.height = Math.max(1, Math.round((img.naturalHeight || size) * ratio));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('Canvas is not available');
+  if (!ctx) throw new Error(tr('color.canvasNotAvailable'));
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   let data: Uint8ClampedArray;
   try {
     data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   } catch {
-    throw new Error('This logo’s host doesn’t allow colour sampling. Upload the file instead.');
+    throw new Error(tr('color.logosHostDoesntAllow'));
   }
   const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
   for (let i = 0; i < data.length; i += 4) {
@@ -97,7 +98,7 @@ async function sampleImage(url: string, max: number): Promise<string[]> {
     if (out.every((o) => dist(o, c) > 48)) out.push(c);
     if (out.length >= max) break;
   }
-  if (!out.length) throw new Error('The logo has no visible colours');
+  if (!out.length) throw new Error(tr('color.logoHasNoVisible'));
   return out;
 }
 
@@ -119,9 +120,9 @@ export function suggestPalettes(cols: string[]): PaletteSuggestion[] {
   const ensure = (c: string, bg: string) => (contrastRatio(c, bg) >= 3 ? c : mix(c, inkOn(bg), 0.45));
   const boldInk = inkOn(accent);
   return [
-    { name: 'Logo · dark', colors: { background: darkBg, text: '#FFFFFF', accent: ensure(accent, darkBg), muted: mix('#FFFFFF', darkBg, 0.4) }, color2: mix(accent, darkBg, 0.7) },
-    { name: 'Logo · light', colors: { background: lightBg, text: '#111114', accent: ensure(accent, lightBg), muted: mix('#111114', lightBg, 0.45) }, color2: mix(second, lightBg, 0.8) },
-    { name: 'Logo · bold', colors: { background: accent, text: boldInk, accent: ensure(second, accent), muted: mix(boldInk, accent, 0.35) }, color2: second },
+    { name: tr('color.logoDark'), colors: { background: darkBg, text: '#FFFFFF', accent: ensure(accent, darkBg), muted: mix('#FFFFFF', darkBg, 0.4) }, color2: mix(accent, darkBg, 0.7) },
+    { name: tr('color.logoLight'), colors: { background: lightBg, text: '#111114', accent: ensure(accent, lightBg), muted: mix('#111114', lightBg, 0.45) }, color2: mix(second, lightBg, 0.8) },
+    { name: tr('color.logoBold'), colors: { background: accent, text: boldInk, accent: ensure(second, accent), muted: mix(boldInk, accent, 0.35) }, color2: second },
   ];
 }
 
@@ -148,9 +149,9 @@ export function contrastChecks(t: TicketTemplateInput): ContrastCheck[] {
     const ratio = worst(fg);
     out.push({ key, label, ratio, min, ok: ratio >= min, note });
   };
-  add('text', 'Title & details', t.colors.text, 4.5);
-  add('muted', 'Labels (secondary text)', t.colors.muted, 4.5);
-  add('accent', 'Accent (dates, rails)', t.colors.accent, 3);
+  add('text', tr('color.titleDetails'), t.colors.text, 4.5);
+  add('muted', tr('color.labelsSecondaryText'), t.colors.muted, 4.5);
+  add('accent', tr('color.accentDatesRails'), t.colors.accent, 3);
   if (!t.design.qr.frame) {
     const fg = t.colors.text;
     const ratio = worst(fg);
@@ -159,16 +160,16 @@ export function contrastChecks(t: TicketTemplateInput): ContrastCheck[] {
     const ok = ratio >= 7 && !inverted && !photo;
     out.push({
       key: 'qr',
-      label: 'QR code (no frame)',
+      label: tr('color.qrCodeNoFrame'),
       ratio,
       min: 7,
       ok,
       note: photo
-        ? 'A photo behind an unframed QR code can stop it scanning. Turn the white frame on.'
+        ? tr('color.photoBehindUnframedQr')
         : inverted
-          ? 'Light-on-dark QR codes don’t scan on many phones. Turn the white frame on.'
+          ? tr('color.lightDarkQrCodes')
           : ratio < 7
-            ? 'Too little contrast for reliable scanning. Turn the white frame on or darken the text colour.'
+            ? tr('color.tooLittleContrastReliable')
             : undefined,
     });
   }

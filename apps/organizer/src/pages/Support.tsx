@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import {
-  CreateSupportTicketInput,
-  SUPPORT_CATEGORIES,
-  type HelpArticle,
-  type SupportCategory,
-  type SupportMessage,
-  type SupportStatus,
-  type SupportTicket,
-} from '@starticks/shared';
+import { CreateSupportTicketInput, type HelpArticle, type SupportCategory, type SupportMessage, type SupportStatus, type SupportTicket } from '@starticks/shared';
+import { SUPPORT_CATEGORIES } from '../i18n/shared';
 import { Alert, Badge, Button, EmptyState, Field, Icon, Input, PageSpinner, Select, Skeleton, Textarea, buttonClass, cx, useAsync, useToast } from '@starticks/ui';
 import { relativeTime } from '@starticks/ui/notifications';
 import { api } from '../api';
@@ -18,19 +11,20 @@ import { usePageHeader } from '../components/Shell';
 import { useRealtime, useRealtimeEvent, type RealtimeStatus } from '../realtime';
 import { useSupport } from '../support';
 import { shortDateTime } from '../lib';
+import { t as tr, locale } from '../i18n';
 
 const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? 'Other';
 
 export function StatusBadge({ status }: { status: SupportStatus }) {
-  if (status === 'resolved') return <Badge tone="success">Resolved</Badge>;
-  if (status === 'pending') return <Badge tone="brand" dot>Support replied</Badge>;
-  return <Badge tone="warning" dot>Waiting on Starticks</Badge>;
+  if (status === 'resolved') return <Badge tone="success">{tr('pagesSupport.resolved')}</Badge>;
+  if (status === 'pending') return <Badge tone="brand" dot>{tr('pagesSupport.supportReplied')}</Badge>;
+  return <Badge tone="warning" dot>{tr('pagesSupport.waitingStarticks')}</Badge>;
 }
 
 /* =================================================================== List */
 
 export function SupportListPage() {
-  usePageHeader({ title: 'Support' });
+  usePageHeader({ title: tr('pagesSupport.support') });
   const { tickets, error, reload } = useSupport();
   const [tab, setTab] = useState<'open' | 'resolved'>('open');
   useEffect(() => void reload(), [reload]);
@@ -44,24 +38,22 @@ export function SupportListPage() {
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <div className="supporthead">
         <div>
-          <h2 className="h3">Your requests</h2>
-          <p className="muted text-sm">Chat with the Starticks team about events, payouts and your account.</p>
+          <h2 className="h3">{tr('pagesSupport.requests')}</h2>
+          <p className="muted text-sm">{tr('pagesSupport.chatStarticksTeamAbout')}</p>
         </div>
         <span className="spacer" />
         <Link to="/help" className={buttonClass('secondary')}>
-          <Icon name="help" size={18} /> <span className="hide-sm">Help centre</span>
+          <Icon name="help" size={18} /> <span className="hide-sm">{tr('pagesSupport.helpCentre')}</span>
         </Link>
         <Link to="/support/new" className={buttonClass('primary')}>
-          <Icon name="plus" size={18} /> New request
-        </Link>
+          <Icon name="plus" size={18} /> {tr('pagesSupport.newRequest')}</Link>
       </div>
 
       {error && !tickets && (
         <Alert tone="error">
-          Couldn’t load your requests.{' '}
+          {tr('pagesSupport.couldntLoadRequests')}{' '}
           <button className="linkbtn" onClick={() => void reload()}>
-            Try again
-          </button>
+            {tr('common.tryAgain')}</button>
         </Alert>
       )}
 
@@ -75,18 +67,17 @@ export function SupportListPage() {
         <div className="card">
           <EmptyState
             icon="message"
-            title="No support requests yet"
-            body="Questions about verification, payouts or your events? Send us a message and we’ll chat right here."
+            title={tr('pagesSupport.noSupportRequests')}
+            body={tr('pagesSupport.questionsAboutVerificationPayouts')}
             action={
               <Link to="/support/new" className={buttonClass('primary')}>
-                <Icon name="plus" size={18} /> New request
-              </Link>
+                <Icon name="plus" size={18} /> {' '}{tr('pagesSupport.newRequest')}</Link>
             }
           />
         </div>
       ) : (
         <>
-          <div className="tabs" role="tablist" aria-label="Request status">
+          <div className="tabs" role="tablist" aria-label={tr('pagesSupport.requestStatus')}>
             {(
               [
                 ['open', 'Open', open.length],
@@ -101,7 +92,7 @@ export function SupportListPage() {
           </div>
           {rows.length === 0 ? (
             <div className="card">
-              <EmptyState icon="check" title={tab === 'open' ? 'No open requests' : 'Nothing resolved yet'} body={tab === 'open' ? 'Everything’s sorted. Start a new request any time.' : undefined} />
+              <EmptyState icon="check" title={tab === 'open' ? tr('pagesSupport.noOpenRequests') : tr('pagesSupport.nothingResolved')} body={tab === 'open' ? tr('pagesSupport.everythingsSortedStartNew') : undefined} />
             </div>
           ) : (
             <ul className="tickets card">
@@ -121,7 +112,7 @@ export function SupportListPage() {
                         )}
                       </span>
                       <span className="ticketrow__preview truncate">
-                        {t.lastMessageBy === 'agent' ? 'Starticks: ' : 'You: '}
+                        {t.lastMessageBy === 'agent' ? tr('pagesSupport.starticks') : tr('pagesSupport.you')}
                         {t.lastMessagePreview}
                       </span>
                       <span className="ticketrow__meta text-xs muted">
@@ -148,7 +139,7 @@ export function SupportListPage() {
 const isCategory = (c: string | null): c is SupportCategory => !!c && SUPPORT_CATEGORIES.some((x) => x.id === c);
 
 export function SupportNewPage() {
-  usePageHeader({ title: 'New request', back: { to: '/support', label: 'Support' } });
+  usePageHeader({ title: tr('pagesSupport.newRequest'), back: { to: '/support', label: tr('pagesSupport.support') } });
   const { user } = useAuth();
   const { upsert } = useSupport();
   const nav = useNavigate();
@@ -204,7 +195,7 @@ export function SupportNewPage() {
       if (err instanceof ApiError) {
         setIssues(err.issues);
         setError(err.message);
-      } else setError('Something went wrong. Please try again.');
+      } else setError(tr('common.somethingWentWrongPlease'));
       setBusy(false);
     }
   }
@@ -215,12 +206,12 @@ export function SupportNewPage() {
     <div className="support-new">
       <form className="card panel supportform" onSubmit={submit} noValidate>
         <header>
-          <h2>How can we help?</h2>
-          <p className="muted">Tell us what’s going on. You’ll chat with our team right here, and we’ll email you when we reply.</p>
+          <h2>{tr('pagesSupport.howHelp')}</h2>
+          <p className="muted">{tr('pagesSupport.tellUsWhatsGoing')}</p>
         </header>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-          <Field label="Topic" error={issues.category}>
+          <Field label={tr('pagesSupport.topic')} error={issues.category}>
             {(p) => (
               <Select {...p} value={form.category} onChange={(e) => set('category', e.target.value)}>
                 {SUPPORT_CATEGORIES.filter((c) => c.id !== 'orders').map((c) => (
@@ -231,12 +222,12 @@ export function SupportNewPage() {
               </Select>
             )}
           </Field>
-          <Field label="Subject" error={issues.subject} hint="A short summary, e.g. “Payout hasn’t arrived”.">
+          <Field label={tr('pagesSupport.subject')} error={issues.subject} hint={tr('pagesSupport.shortSummaryEG')}>
             {(p) => <Input {...p} value={form.subject} maxLength={120} onChange={(e) => set('subject', e.target.value)} autoFocus />}
           </Field>
           {suggest.length > 0 && (
             <div className="suggest" aria-live="polite">
-              <span className="text-xs muted">These articles might help</span>
+              <span className="text-xs muted">{tr('pagesSupport.theseArticlesMightHelp')}</span>
               <ul>
                 {suggest.map((a) => (
                   <li key={a.id}>
@@ -249,10 +240,10 @@ export function SupportNewPage() {
             </div>
           )}
           {upcoming.length > 0 && (
-            <Field label="Related event" optional error={issues.eventId}>
+            <Field label={tr('pagesSupport.relatedEvent')} optional error={issues.eventId}>
               {(p) => (
                 <Select {...p} value={form.eventId} onChange={(e) => set('eventId', e.target.value)}>
-                  <option value="">Not about a specific event</option>
+                  <option value="">{tr('pagesSupport.notAboutSpecificEvent')}</option>
                   {upcoming.map((ev) => (
                     <option key={ev.id} value={ev.id}>
                       {ev.title}
@@ -262,16 +253,14 @@ export function SupportNewPage() {
               )}
             </Field>
           )}
-          <Field label="Message" error={issues.message} hint={`${form.message.length}/5000 · Include any order numbers, dates or error messages.`}>
-            {(p) => <Textarea {...p} rows={6} maxLength={5000} value={form.message} onChange={(e) => set('message', e.target.value)} placeholder="Describe the problem and what you’ve tried so far." />}
+          <Field label={tr('pagesSupport.message')} error={issues.message} hint={tr('pagesSupport.length5000IncludeAny', { length: form.message.length })}>
+            {(p) => <Textarea {...p} rows={6} maxLength={5000} value={form.message} onChange={(e) => set('message', e.target.value)} placeholder={tr('pagesSupport.describeProblemWhatYouve')} />}
           </Field>
           <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Link to="/support" className={buttonClass('ghost')}>
-              Cancel
-            </Link>
+              {tr('common.cancel')}</Link>
             <Button type="submit" loading={busy} icon="send">
-              Send request
-            </Button>
+              {tr('pagesSupport.sendRequest')}</Button>
           </div>
         </div>
       </form>
@@ -299,7 +288,7 @@ export function SupportThreadPage() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
-  usePageHeader({ title: ticket?.subject ?? 'Support request', back: { to: '/support', label: 'Support' }, hideCreate: true });
+  usePageHeader({ title: ticket?.subject ?? tr('pagesSupport.supportRequest'), back: { to: '/support', label: tr('pagesSupport.support') }, hideCreate: true });
 
   /** Adds or replaces messages by id, keeping order by time. */
   const merge = useCallback((incoming: ChatMessage[]) => {
@@ -336,7 +325,7 @@ export function SupportThreadPage() {
       if (t.ticket.unreadByUser) markRead();
       setError('');
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 404 ? 'not-found' : e instanceof Error ? e.message : 'Couldn’t load this request.');
+      setError(e instanceof ApiError && e.status === 404 ? 'not-found' : e instanceof Error ? e.message : tr('pagesSupport.couldntLoadRequest'));
     }
   }, [id, upsert, markRead]);
 
@@ -417,7 +406,7 @@ export function SupportThreadPage() {
       upsert(r.ticket);
     } catch (e) {
       setMessages((cur) => cur.map((m) => (m.id === tmp.id ? { ...m, pending: false, failed: true } : m)));
-      toast(e instanceof ApiError ? e.message : 'Message not sent. Check your connection.', 'error');
+      toast(e instanceof ApiError ? e.message : tr('pagesSupport.messageNotSentCheck'), 'error');
     }
   }
 
@@ -443,7 +432,7 @@ export function SupportThreadPage() {
       setTicket(t);
       upsert(t);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Couldn’t save your rating', 'error');
+      toast(e instanceof ApiError ? e.message : tr('pagesSupport.couldntSaveRating'), 'error');
     } finally {
       setRating(false);
     }
@@ -452,7 +441,7 @@ export function SupportThreadPage() {
   if (error === 'not-found')
     return (
       <div className="card">
-        <EmptyState icon="message" title="Request not found" body="It may have been removed, or it belongs to another account." action={<Link to="/support" className={buttonClass('primary')}>Back to support</Link>} />
+        <EmptyState icon="message" title={tr('pagesSupport.requestNotFound')} body={tr('pagesSupport.mayHaveBeenRemoved')} action={<Link to="/support" className={buttonClass('primary')}>{tr('pagesSupport.backSupport')}</Link>} />
       </div>
     );
   if (!ticket && error) return <Alert tone="error">{error}</Alert>;
@@ -462,7 +451,7 @@ export function SupportThreadPage() {
 
   return (
     <div className="chat-layout">
-      <section className="card chat" aria-label={`Conversation: ${ticket.subject}`}>
+      <section className="card chat" aria-label={tr('pagesSupport.conversationSubject', { subject: ticket.subject })}>
         <header className="chat__head">
           <span className="chat__avatar" aria-hidden="true">
             <Icon name="message" size={18} />
@@ -481,7 +470,7 @@ export function SupportThreadPage() {
           </span>
         </header>
 
-        <div className="chat__list" ref={listRef} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions" aria-label="Messages">
+        <div className="chat__list" ref={listRef} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions" aria-label={tr('pagesSupport.messages')}>
           {days.map(([day, items]) => (
             <div key={day} className="chat__day">
               <span className="chat__daylabel">{day}</span>
@@ -497,8 +486,7 @@ export function SupportThreadPage() {
                 <span />
                 <span />
               </span>
-              Starticks support is typing…
-            </div>
+              {tr('pagesSupport.starticksSupportTyping')}</div>
           )}
         </div>
 
@@ -506,21 +494,18 @@ export function SupportThreadPage() {
           <div className="csat" aria-live="polite">
             {ticket.satisfaction ? (
               <p className="text-sm">
-                <Icon name="check" size={16} /> Thanks for rating this conversation{ticket.satisfaction === 'good' ? ' 👍' : '. We’ll use it to improve'}. Reply below if you need anything else.
-              </p>
+                <Icon name="check" size={16} /> {tr('pagesSupport.thanksRatingConversation')}{ticket.satisfaction === 'good' ? ' 👍' : '. We’ll use it to improve'}{tr('pagesSupport.replyBelowIfNeed')}</p>
             ) : (
               <>
                 <span className="csat__text">
-                  <strong>This request was resolved.</strong>
-                  <span className="text-sm muted">How was your support? Replying reopens the request.</span>
+                  <strong>{tr('pagesSupport.requestWasResolved')}</strong>
+                  <span className="text-sm muted">{tr('pagesSupport.howWasSupportReplying')}</span>
                 </span>
                 <span className="csat__actions">
                   <Button size="sm" variant="secondary" disabled={rating} onClick={() => void rate('good')}>
-                    <span aria-hidden="true">👍</span> Good
-                  </Button>
+                    <span aria-hidden="true">👍</span> {tr('pagesSupport.good')}</Button>
                   <Button size="sm" variant="secondary" disabled={rating} onClick={() => void rate('bad')}>
-                    <span aria-hidden="true">👎</span> Not good
-                  </Button>
+                    <span aria-hidden="true">👎</span> {tr('pagesSupport.notGood')}</Button>
                 </span>
               </>
             )}
@@ -529,8 +514,7 @@ export function SupportThreadPage() {
 
         <form className="composer" onSubmit={onSubmit}>
           <label htmlFor="composer" className="sr-only">
-            Message
-          </label>
+            {tr('pagesSupport.message')}</label>
           <textarea
             id="composer"
             ref={inputRef}
@@ -538,7 +522,7 @@ export function SupportThreadPage() {
             rows={1}
             maxLength={5000}
             value={text}
-            placeholder={ticket.status === 'resolved' ? 'Reply to reopen this request…' : 'Write a message…'}
+            placeholder={ticket.status === 'resolved' ? tr('pagesSupport.replyReopenRequest') : tr('pagesSupport.writeMessage')}
             onChange={(e) => {
               setText(e.target.value);
               if (e.target.value.trim()) sendTyping(id);
@@ -547,37 +531,36 @@ export function SupportThreadPage() {
             }}
             onKeyDown={onKey}
           />
-          <Button type="submit" icon="send" aria-label="Send message" disabled={!text.trim()} />
+          <Button type="submit" icon="send" aria-label={tr('pagesSupport.sendMessage')} disabled={!text.trim()} />
         </form>
-        <p className="composer__hint text-xs muted hide-sm">Enter to send · Shift + Enter for a new line</p>
+        <p className="composer__hint text-xs muted hide-sm">{tr('pagesSupport.enterSendShiftEnter')}</p>
       </section>
 
-      <aside className="card chatinfo hide-md" aria-label="Request details">
-        <h3 className="h3">Request details</h3>
+      <aside className="card chatinfo hide-md" aria-label={tr('pagesSupport.requestDetails')}>
+        <h3 className="h3">{tr('pagesSupport.requestDetails')}</h3>
         <dl className="chatinfo__rows">
           <div>
-            <dt>Status</dt>
+            <dt>{tr('common.status')}</dt>
             <dd>
               <StatusBadge status={ticket.status} />
             </dd>
           </div>
           <div>
-            <dt>Reference</dt>
+            <dt>{tr('pagesSupport.reference')}</dt>
             <dd className="code">{ticket.ref}</dd>
           </div>
           <div>
-            <dt>Topic</dt>
+            <dt>{tr('pagesSupport.topic')}</dt>
             <dd>{catLabel(ticket.category)}</dd>
           </div>
           <div>
-            <dt>Opened</dt>
+            <dt>{tr('pagesSupport.opened')}</dt>
             <dd>{shortDateTime(ticket.createdAt)}</dd>
           </div>
         </dl>
-        <p className="text-xs muted">We email you when we reply and you’re not on this page.</p>
+        <p className="text-xs muted">{tr('pagesSupport.emailWhenReplyYoure')}</p>
         <Link to="/help" className="text-sm" style={{ fontWeight: 700 }}>
-          Browse the help centre
-        </Link>
+          {tr('pagesSupport.browseHelpCentre')}</Link>
       </aside>
     </div>
   );
@@ -586,9 +569,9 @@ export function SupportThreadPage() {
 function LivePill({ status }: { status: RealtimeStatus }) {
   const live = status === 'live';
   return (
-    <span className={cx('livepill', live ? 'is-live' : 'is-off')} role="status" title={live ? 'New messages appear instantly' : 'Checking for new messages every few seconds'}>
+    <span className={cx('livepill', live ? 'is-live' : 'is-off')} role="status" title={live ? tr('pagesSupport.newMessagesAppearInstantly') : tr('pagesSupport.checkingNewMessagesEvery')}>
       <span className="livepill__dot" aria-hidden="true" />
-      {live ? 'Live' : 'Reconnecting…'}
+      {live ? tr('pagesSupport.live') : tr('pagesSupport.reconnecting')}
     </span>
   );
 }
@@ -609,21 +592,20 @@ function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
         </span>
       )}
       <div className="bubble-wrap">
-        {!mine && <span className="bubble__name text-xs">{m.authorName} · Starticks support</span>}
+        {!mine && <span className="bubble__name text-xs">{tr('pagesSupport.authornameStarticksSupport', { authorName: m.authorName })}</span>}
         <div className={cx('bubble', m.pending && 'is-pending', m.failed && 'is-failed')}>
-          <span className="sr-only">{mine ? 'You' : m.authorName}: </span>
+          <span className="sr-only">{mine ? tr('pagesSupport.you2') : m.authorName}: </span>
           {m.body}
         </div>
         <span className="bubble__meta text-xs">
           {m.failed ? (
             <>
-              <span className="bubble__err">Not sent.</span>{' '}
+              <span className="bubble__err">{tr('pagesSupport.notSent')}</span>{' '}
               <button className="linkbtn" onClick={onRetry}>
-                Retry
-              </button>
+                {tr('pagesSupport.retry')}</button>
             </>
           ) : m.pending ? (
-            'Sending…'
+            tr('pagesSupport.sending')
           ) : (
             time(m.createdAt)
           )}
@@ -633,7 +615,7 @@ function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
   );
 }
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
 
 function groupByDay(ms: ChatMessage[]): [string, ChatMessage[]][] {
   const out: [string, ChatMessage[]][] = [];
@@ -641,7 +623,7 @@ function groupByDay(ms: ChatMessage[]): [string, ChatMessage[]][] {
   const yesterday = new Date(Date.now() - 86_400_000).toDateString();
   for (const m of ms) {
     const d = new Date(m.createdAt);
-    const key = d.toDateString() === today ? 'Today' : d.toDateString() === yesterday ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    const key = d.toDateString() === today ? 'Today' : d.toDateString() === yesterday ? 'Yesterday' : d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
     const last = out[out.length - 1];
     if (last && last[0] === key) last[1].push(m);
     else out.push([key, [m]]);

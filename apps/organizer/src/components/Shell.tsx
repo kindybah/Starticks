@@ -8,23 +8,24 @@ import { useSupport } from '../support';
 import { OrgBell, OrgVerifyBanner } from './OrgNotifications';
 import { OrgSwitcher } from './OrgSwitcher';
 import { STATUS_META, StatusDot, useVerificationStatus } from './verification';
+import { t } from '../i18n';
 
 type NavItem = { to: string; label: string; icon: IconName; end?: boolean; perm?: OrgPermission[] };
 const NAV: NavItem[] = [
-  { to: '/', label: 'Home', icon: 'home', end: true, perm: ['events.read', 'orders', 'finance'] },
-  { to: '/events', label: 'Events', icon: 'calendar', perm: ['events.read', 'events.write'] },
-  { to: '/orders', label: 'Orders', icon: 'list', perm: ['orders'] },
-  { to: '/payouts', label: 'Payouts', icon: 'dollar', perm: ['finance'] },
-  { to: '/check-in', label: 'Check-in', icon: 'qr', perm: ['checkin'] },
-  { to: '/studio', label: 'Print studio', icon: 'ticket', perm: ['print'] },
+  { to: '/', get label() { return t('shell.home'); }, icon: 'home', end: true, perm: ['events.read', 'orders', 'finance'] },
+  { to: '/events', get label() { return t('common.events'); }, icon: 'calendar', perm: ['events.read', 'events.write'] },
+  { to: '/orders', get label() { return t('common.orders'); }, icon: 'list', perm: ['orders'] },
+  { to: '/payouts', get label() { return t('shell.payouts'); }, icon: 'dollar', perm: ['finance'] },
+  { to: '/check-in', get label() { return t('common.check'); }, icon: 'qr', perm: ['checkin'] },
+  { to: '/studio', get label() { return t('common.printStudio'); }, icon: 'ticket', perm: ['print'] },
 ];
-const NAV_MARKETING: NavItem[] = [{ to: '/marketing/campaigns', label: 'Campaigns', icon: 'spark', perm: ['marketing'] }];
+const NAV_MARKETING: NavItem[] = [{ to: '/marketing/campaigns', get label() { return t('common.campaigns'); }, icon: 'spark', perm: ['marketing'] }];
 const NAV_ACCOUNT: NavItem[] = [
-  { to: '/team', label: 'Team', icon: 'users', perm: ['team'] },
-  { to: '/profile', label: 'Profile', icon: 'user', perm: ['settings'] },
-  { to: '/reviews', label: 'Reviews', icon: 'star', perm: ['settings'] },
-  { to: '/verification', label: 'Verification', icon: 'shield', perm: ['settings'] },
-  { to: '/help', label: 'Help & support', icon: 'help' },
+  { to: '/team', get label() { return t('shell.team'); }, icon: 'users', perm: ['team'] },
+  { to: '/profile', get label() { return t('shell.profile'); }, icon: 'user', perm: ['settings'] },
+  { to: '/reviews', get label() { return t('common.reviews'); }, icon: 'star', perm: ['settings'] },
+  { to: '/verification', get label() { return t('shell.verification'); }, icon: 'shield', perm: ['settings'] },
+  { to: '/help', get label() { return t('shell.helpSupport'); }, icon: 'help' },
 ];
 
 interface Header {
@@ -57,7 +58,7 @@ function ScannerShell() {
     <HeaderCtx.Provider value={setHeader}>
       <div className="scanshell">
         <header className="scanshell__top">
-          <Link to="/check-in" aria-label="Check-in" className="scanshell__brand">
+          <Link to="/check-in" aria-label={t('common.check')} className="scanshell__brand">
             <span className="hide-sm">
               <Logo product="Check-in" size={26} onDark />
             </span>
@@ -102,12 +103,12 @@ function FullShell() {
   return (
     <HeaderCtx.Provider value={setHeader}>
       <div className="shell">
-        <aside className={`sidebar ${drawer ? 'sidebar--open' : ''}`} aria-label="Main navigation">
+        <aside className={`sidebar ${drawer ? 'sidebar--open' : ''}`} aria-label={t('shell.mainNavigation')}>
           <div className="sidebar__brand">
-            <Link to="/" aria-label="Starticks Organizer home" style={{ textDecoration: 'none' }}>
+            <Link to="/" aria-label={t('shell.starticksOrganizerHome')} style={{ textDecoration: 'none' }}>
               <Logo product="Organizer" size={28} />
             </Link>
-            <Button className="sidebar__close" variant="ghost" icon="x" aria-label="Close menu" onClick={() => setDrawer(false)} />
+            <Button className="sidebar__close" variant="ghost" icon="x" aria-label={t('shell.closeMenu')} onClick={() => setDrawer(false)} />
           </div>
           <nav className="sidebar__nav">
             {NAV.filter(allowed).map((n) => (
@@ -118,8 +119,7 @@ function FullShell() {
             ))}
             {marketing.length > 0 && (
               <span className="sidebar__group" aria-hidden="true">
-                Marketing
-              </span>
+                {t('shell.marketing')}</span>
             )}
             {marketing.map((n) => (
               <NavLink key={n.to} to={n.to} className="navlink">
@@ -128,8 +128,7 @@ function FullShell() {
               </NavLink>
             ))}
             <span className="sidebar__group" aria-hidden="true">
-              Account
-            </span>
+              {t('shell.account')}</span>
             {NAV_ACCOUNT.filter(allowed).map((n) => {
               const help = n.to === '/help';
               // Verification status belongs to the account owner's own login.
@@ -144,7 +143,7 @@ function FullShell() {
                   <span className="navlink__label">
                     {n.label}
                     {verify && <span className="sr-only">: {STATUS_META[vstatus].label}</span>}
-                    {help && unread > 0 && <span className="sr-only">, {unread} unread repl{unread === 1 ? 'y' : 'ies'}</span>}
+                    {help && unread > 0 && <span className="sr-only">{t('shell.unreadReplies', { count: unread })}</span>}
                   </span>
                   {verify && <StatusDot status={vstatus} />}
                   {help && unread > 0 && (
@@ -159,8 +158,7 @@ function FullShell() {
           <div className="sidebar__foot">
             <a className="navlink" href={CUSTOMER_URL} target="_blank" rel="noreferrer">
               <Icon name="external" size={20} />
-              View customer site
-            </a>
+              {t('shell.viewCustomerSite')}</a>
             <OrgSwitcher />
           </div>
         </aside>
@@ -173,7 +171,7 @@ function FullShell() {
                 className="topbar__menu"
                 variant="ghost"
                 icon="menu"
-                aria-label={unread > 0 ? `Open menu (${unread} unread support repl${unread === 1 ? 'y' : 'ies'})` : 'Open menu'}
+                aria-label={unread > 0 ? t('shell.openMenuUnread', { count: unread }) : t('shell.openMenu')}
                 onClick={() => setDrawer(true)}
               />
               {unread > 0 && <span className="topbar__menudot" aria-hidden="true" />}
@@ -191,7 +189,7 @@ function FullShell() {
             {!header.hideCreate && can('events.write') && (
               <Link to="/events/new" className={buttonClass('primary')}>
                 <Icon name="plus" size={18} />
-                <span className="hide-sm">Create event</span>
+                <span className="hide-sm">{t('common.createEvent')}</span>
               </Link>
             )}
           </header>

@@ -1,23 +1,25 @@
 import { useMemo, useState } from 'react';
 import { Alert, Button, Field, Icon, Select, useToast } from '@starticks/ui';
 import type { CampaignView } from '@starticks/client';
-import { EXPERIMENT_METRICS, changedVariable, type CreativeVersion, type Experiment, type ExperimentMetric } from '@starticks/shared';
+import { changedVariable, type CreativeVersion, type Experiment, type ExperimentMetric } from '@starticks/shared';
+import { EXPERIMENT_METRICS } from '../../../i18n/shared';
 import { api } from '../../../api';
 import { dateLong, errMsg, hasFeature, isForbidden, money, num, pct } from './format';
 import { ConfirmDialog, SectionCard, StatusBadge } from './ui';
+import { t } from '../../../i18n';
 
 const VAR_LABEL = {
-  image: 'Image',
-  headline: 'Headline',
-  primaryText: 'Ad text',
-  cta: 'Button',
+  get image() { return t('experiments.image'); },
+  get headline() { return t('common.headline'); },
+  get primaryText() { return t('experiments.adText'); },
+  get cta() { return t('common.button'); },
 } as const;
 
 function diffs(a: CreativeVersion, b: CreativeVersion) {
   const out: string[] = [];
   if (JSON.stringify(a.images) !== JSON.stringify(b.images)) out.push('image');
   if (a.headline !== b.headline) out.push('headline');
-  if (a.primaryText !== b.primaryText || (a.description ?? '') !== (b.description ?? '')) out.push('ad text');
+  if (a.primaryText !== b.primaryText || (a.description ?? '') !== (b.description ?? '')) out.push(t('experiments.adText2'));
   if (a.cta !== b.cta) out.push('button');
   return out;
 }
@@ -37,18 +39,16 @@ export function ExperimentsTab({ view, onChange }: { view: CampaignView; onChang
   if (locked)
     return (
       <div className="ws-tab">
-        <SectionCard title="Creative testing" id="ex-locked">
+        <SectionCard title={t('experiments.creativeTesting')} id="ex-locked">
           <div className="ws-upsell">
             <span className="ws-upsell__icon">
               <Icon name="spark" size={22} />
             </span>
             <div>
-              <strong>Test two versions of your ad and see which one sells more tickets</strong>
+              <strong>{t('experiments.testTwoVersionsAd')}</strong>
               <p className="muted text-sm">
-                Creative testing is included with Pro and Managed campaigns. Starticks splits viewers at random between two versions that differ in one thing, then tells you if the difference is real
-                or just chance.
-              </p>
-              <p className="text-sm">To use it, duplicate this campaign and choose Pro Campaign when you set the package.</p>
+                {t('experiments.creativeTestingIncludedPro')}</p>
+              <p className="text-sm">{t('experiments.useDuplicateCampaignChoose')}</p>
             </div>
           </div>
         </SectionCard>
@@ -74,27 +74,26 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
   const state = result?.state;
   const headline =
     state === 'winner'
-      ? `Version ${result!.winner === 'A' ? vA?.version : vB?.version} is the winner`
+      ? t('experiments.versionValueWinner', { value: result!.winner === 'A' ? vA?.version : vB?.version })
       : state === 'inconclusive'
-        ? 'No clear winner yet'
+        ? t('experiments.noClearWinner')
         : state === 'insufficient_data'
-          ? 'Not enough data yet'
+          ? t('experiments.notEnoughData')
           : x.status === 'scheduled'
-            ? 'Starts soon'
-            : 'Collecting data';
+            ? t('experiments.startsSoon')
+            : t('experiments.collectingData');
   const tone = state === 'winner' ? 'success' : state === 'inconclusive' ? 'warning' : 'brand';
   const statusLabel = x.status === 'ended' ? 'Ended' : x.status === 'scheduled' ? 'Scheduled' : 'Running';
 
   return (
     <SectionCard
-      title="Current test"
+      title={t('experiments.currentTest')}
       id="ex-cur"
-      sub={`${VAR_LABEL[x.changedVariable]} test · ${metric.label} · ${x.allocationBps === 5000 ? '50/50' : '70/30'} split · ${dateLong(x.start)} – ${dateLong(x.end)}`}
+      sub={t('experiments.varLabelTestLabel', { VAR_LABEL: VAR_LABEL[x.changedVariable], label: metric.label, value: x.allocationBps === 5000 ? '50/50' : '70/30', dateLong: dateLong(x.start), dateLong2: dateLong(x.end) })}
       action={
         x.status !== 'ended' ? (
           <Button size="sm" variant="secondary" onClick={() => setConfirm(true)}>
-            End test
-          </Button>
+            {t('experiments.endTest')}</Button>
         ) : undefined
       }
     >
@@ -104,46 +103,39 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
           <strong className={`ws-verdict__title ws-verdict__title--${tone}`}>{headline}</strong>
           {result && (
             <span className="text-sm muted">
-              {result.pValue !== undefined && <>p-value {result.pValue < 0.001 ? '< 0.001' : result.pValue.toFixed(3)} </>}
-              {result.liftPct !== undefined && <>· lift {result.liftPct}% </>}
-              {result.pValue !== undefined && <>· a winner needs p &lt; 0.05</>}
+              {result.pValue !== undefined && <>{t('experiments.pValue')}{' '}{result.pValue < 0.001 ? '< 0.001' : result.pValue.toFixed(3)} </>}
+              {result.liftPct !== undefined && <>{t('experiments.liftLiftpct', { liftPct: result.liftPct })}{' '}</>}
+              {result.pValue !== undefined && <>{t('experiments.winnerNeedsP0')}</>}
             </span>
           )}
         </div>
         <div className="ws-method">
           <span className="ws-method__pill ws-method__pill--ok">
-            <Icon name="check" size={14} /> Starticks placements: randomized test
-          </span>
+            <Icon name="check" size={14} /> {t('experiments.starticksPlacementsRandomizedTest')}</span>
           {x.method.meta === 'observational' && (
             <span className="ws-method__pill ws-method__pill--warn">
-              <Icon name="help" size={14} /> Observational on Meta — not a randomized test
-            </span>
+              <Icon name="help" size={14} /> {t('experiments.observationalMetaNotRandomized')}</span>
           )}
           {x.method.meta === 'meta_split_test' && (
             <span className="ws-method__pill ws-method__pill--ok">
-              <Icon name="check" size={14} /> Meta split test
-            </span>
+              <Icon name="check" size={14} /> {t('experiments.metaSplitTest')}</span>
           )}
         </div>
         {result ? (
           <div className="table-wrap">
             <table className="table ws-table">
-              <caption className="sr-only">Results per version (Starticks placements)</caption>
+              <caption className="sr-only">{t('experiments.resultsPerVersionStarticks')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Version</th>
+                  <th scope="col">{t('experiments.version')}</th>
                   <th scope="col" className="num">
-                    Impressions
-                  </th>
+                    {t('common.impressions')}</th>
                   <th scope="col" className="num">
-                    Clicks
-                  </th>
+                    {t('common.clicks')}</th>
                   <th scope="col" className="num">
-                    Attributed orders
-                  </th>
+                    {t('common.attributedOrders')}</th>
                   <th scope="col" className="num">
-                    Spend
-                  </th>
+                    {t('common.spend')}</th>
                   <th scope="col" className="num">
                     {metric.label}
                   </th>
@@ -156,7 +148,7 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
                   return (
                     <tr key={k}>
                       <th scope="row">
-                        {k}: version {v?.version ?? '?'} {result.winner === k && <span className="ws-live">Winner</span>}
+                        {t('experiments.kVersion', { k })}{' '}{v?.version ?? '?'} {result.winner === k && <span className="ws-live">{t('experiments.winner')}</span>}
                         <span className="muted text-xs ws-block truncate">{v?.headline}</span>
                       </th>
                       <td className="num tnum">{num(arm.impressions)}</td>
@@ -173,26 +165,26 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
             </table>
           </div>
         ) : (
-          <p className="muted text-sm">Results appear once the test has delivered.</p>
+          <p className="muted text-sm">{t('experiments.resultsAppearOnceTest')}</p>
         )}
         {result?.note && <p className="text-sm ws-note">{result.note}</p>}
       </div>
       <ConfirmDialog
         open={confirm}
-        title="End this test?"
-        confirmLabel="End test"
+        title={t('experiments.endTest2')}
+        confirmLabel={t('experiments.endTest')}
         onClose={() => setConfirm(false)}
         onConfirm={async () => {
           try {
             await api.organizer.ads.endExperiment(c.id);
-            toast('Test ended. The result is saved here.');
+            toast(t('experiments.testEndedResultSaved'));
             onChange();
           } catch (e) {
             toast(errMsg(e), 'error');
           }
         }}
       >
-        <p>Both versions stop being compared and the current result is kept. The live creative keeps running.</p>
+        <p>{t('experiments.bothVersionsStopBeing')}</p>
       </ConfirmDialog>
     </SectionCard>
   );
@@ -226,20 +218,20 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
   const endIso = snap(end, c.schedule.end);
   const dateErr =
     !startIso || !endIso
-      ? 'Choose start and end dates'
+      ? t('experiments.chooseStartEndDates')
       : endIso <= startIso
-        ? 'The test must end after it starts'
+        ? t('experiments.testMustEndAfter')
         : startIso < c.schedule.start || endIso > c.schedule.end
-          ? 'Keep the test inside the campaign schedule'
+          ? t('experiments.keepTestInsideCampaign')
           : '';
   const ok = changed && changed !== 'many' && !dateErr;
 
   if (versions.length < 2)
     return (
-      <SectionCard title="Start a test" id="ex-new">
+      <SectionCard title={t('experiments.startTest')} id="ex-new">
         <div className="ws-locked">
           <Icon name="image" size={18} />
-          <p className="text-sm">You need two creative versions to test. Create a new version in the Creative tab that changes one thing, like the image or the headline.</p>
+          <p className="text-sm">{t('experiments.needTwoCreativeVersions')}</p>
         </div>
       </SectionCard>
     );
@@ -256,7 +248,7 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
         start: startIso,
         end: endIso,
       });
-      toast('Test started');
+      toast(t('experiments.testStarted'));
       onChange();
     } catch (e) {
       if (isForbidden(e)) onLocked();
@@ -268,23 +260,23 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
 
   const opt = (v: CreativeVersion) => (
     <option key={v.id} value={v.id}>
-      Version {v.version} · {v.review === 'approved' ? 'approved' : v.review === 'pending' ? 'in review' : 'rejected'}
-      {v.id === c.liveCreativeId ? ' · live' : ''}
+      {t('experiments.versionVersion', { version: v.version })}{' '}{v.review === 'approved' ? 'approved' : v.review === 'pending' ? t('experiments.review') : 'rejected'}
+      {v.id === c.liveCreativeId ? t('experiments.live') : ''}
     </option>
   );
 
   return (
-    <SectionCard title="Start a test" id="ex-new" sub="Compare two versions that differ in exactly one thing, so you know what made the difference.">
+    <SectionCard title={t('experiments.startTest')} id="ex-new" sub={t('experiments.compareTwoVersionsDiffer')}>
       <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
         <div className="ws-grid2 ws-grid2--tight">
-          <Field label="Version A">
+          <Field label={t('experiments.version2')}>
             {(p) => (
               <Select {...p} value={a} onChange={(e) => setA(e.target.value)}>
                 {versions.map(opt)}
               </Select>
             )}
           </Field>
-          <Field label="Version B">
+          <Field label={t('experiments.versionB')}>
             {(p) => (
               <Select {...p} value={b} onChange={(e) => setB(e.target.value)}>
                 {versions.map(opt)}
@@ -295,24 +287,20 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
         <div className={`ws-changed ${ok || (changed && changed !== 'many') ? 'ws-changed--ok' : 'ws-changed--bad'}`} role="status">
           {!va || !vb || va.id === vb.id ? (
             <>
-              <Icon name="help" size={16} /> Pick two different versions.
-            </>
+              <Icon name="help" size={16} /> {t('experiments.pickTwoDifferentVersions')}</>
           ) : changed === null ? (
             <>
-              <Icon name="x" size={16} /> These versions are identical. Change one thing to test it.
-            </>
+              <Icon name="x" size={16} /> {t('experiments.theseVersionsIdenticalChange')}</>
           ) : changed === 'many' ? (
             <>
-              <Icon name="x" size={16} /> More than one thing changed ({diffs(va, vb).join(', ')}). Test one change at a time so the result means something.
-            </>
+              <Icon name="x" size={16} /> {t('experiments.moreThanOneThing', { join: diffs(va, vb).join(', ') })}</>
           ) : (
             <>
-              <Icon name="check" size={16} /> Only the <strong>{VAR_LABEL[changed!].toLowerCase()}</strong> changed. Good to test.
-            </>
+              <Icon name="check" size={16} /> {t('experiments.only')}{' '}<strong>{VAR_LABEL[changed!].toLowerCase()}</strong> {t('experiments.changedGoodTest')}</>
           )}
         </div>
         <fieldset className="ws-fieldset">
-          <legend className="field__label">What counts as better</legend>
+          <legend className="field__label">{t('experiments.whatCountsBetter')}</legend>
           <div className="ws-radios">
             {EXPERIMENT_METRICS.map((m) => (
               <label key={m.id} className="check">
@@ -323,8 +311,8 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
           </div>
         </fieldset>
         <fieldset className="ws-fieldset">
-          <legend className="field__label">Split</legend>
-          <div className="ws-seg" role="radiogroup" aria-label="Split">
+          <legend className="field__label">{t('experiments.split')}</legend>
+          <div className="ws-seg" role="radiogroup" aria-label={t('experiments.split')}>
             {[
               [5000, '50/50'],
               [7000, '70/30 (more to A)'],
@@ -336,24 +324,21 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
           </div>
         </fieldset>
         <div className="ws-grid2 ws-grid2--tight">
-          <Field label="Test starts">
+          <Field label={t('experiments.testStarts')}>
             {(p) => <input {...p} className="input" type="datetime-local" value={start} min={local(c.schedule.start)} max={local(c.schedule.end)} onChange={(e) => setStart(e.target.value)} />}
           </Field>
-          <Field label="Test ends" error={dateErr && start && end ? dateErr : undefined} hint={`Campaign ends ${dateLong(c.schedule.end)}`}>
+          <Field label={t('experiments.testEnds')} error={dateErr && start && end ? dateErr : undefined} hint={t('experiments.campaignEndsDatelong', { dateLong: dateLong(c.schedule.end) })}>
             {(p) => <input {...p} className="input" type="datetime-local" value={end} min={start} max={local(c.schedule.end)} onChange={(e) => setEnd(e.target.value)} />}
           </Field>
         </div>
         {c.channels.some((x) => x.enabled && x.channel !== 'starticks') && (
           <p className="text-xs muted">
-            On Starticks placements viewers are split at random. On Facebook and Instagram both versions run and Meta decides who sees which, so those results are observational and don’t decide the
-            winner.
-          </p>
+            {t('experiments.starticksPlacementsViewersSplit')}</p>
         )}
         {error && <Alert tone="error">{error}</Alert>}
         <div>
           <Button disabled={!ok} loading={busy} onClick={submit}>
-            Start test
-          </Button>
+            {t('experiments.startTest2')}</Button>
         </div>
       </div>
     </SectionCard>

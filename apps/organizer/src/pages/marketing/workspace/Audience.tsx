@@ -1,9 +1,10 @@
 import { Alert, Icon, Skeleton, useAsync } from '@starticks/ui';
 import type { CampaignView } from '@starticks/client';
-import { CATEGORIES, PLACEMENT_LABELS } from '@starticks/shared';
+import { CATEGORIES, PLACEMENT_LABELS } from '../../../i18n/shared';
 import { api } from '../../../api';
 import { CHANNEL_LABEL, dateLong, num } from './format';
 import { SectionCard } from './ui';
+import { t as tr } from '../../../i18n';
 
 const catLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
@@ -16,16 +17,15 @@ export function AudienceTab({ view }: { view: CampaignView }) {
 
   return (
     <div className="ws-grid2 ws-tab">
-      <SectionCard title="Who sees your ad" id="aud-who">
+      <SectionCard title={tr('audience.whoSeesAd')} id="aud-who">
         <dl className="ws-facts">
           <div>
             <dt>
-              <Icon name="pin" size={16} /> Location
-            </dt>
+              <Icon name="pin" size={16} /> {tr('audience.location')}</dt>
             <dd>
               {t.radius ? (
                 <>
-                  Within {t.radius.km} km of {t.radius.label || `${t.radius.lat.toFixed(3)}, ${t.radius.lng.toFixed(3)}`}
+                  {tr('audience.withinKmKm', { km: t.radius.km })}{' '}{t.radius.label || `${t.radius.lat.toFixed(3)}, ${t.radius.lng.toFixed(3)}`}
                 </>
               ) : t.cities.length ? (
                 <span className="ws-chips">
@@ -36,24 +36,22 @@ export function AudienceTab({ view }: { view: CampaignView }) {
                   ))}
                 </span>
               ) : (
-                'Your event’s city'
+                tr('audience.eventsCity')
               )}
-              {t.radius && t.cities.length > 0 && <span className="muted text-sm"> · also {t.cities.join(', ')}</span>}
+              {t.radius && t.cities.length > 0 && <span className="muted text-sm"> {tr('audience.alsoJoin', { join: t.cities.join(', ') })}</span>}
             </dd>
           </div>
           <div>
             <dt>
-              <Icon name="calendar" size={16} /> Dates
-            </dt>
+              <Icon name="calendar" size={16} /> {tr('audience.dates')}</dt>
             <dd>
               {dateLong(c.schedule.start)} – {dateLong(c.schedule.end)}
-              <span className="muted text-sm"> · ends before your event starts</span>
+              <span className="muted text-sm"> {tr('audience.endsBeforeEventStarts')}</span>
             </dd>
           </div>
           <div>
             <dt>
-              <Icon name="list" size={16} /> Categories
-            </dt>
+              <Icon name="list" size={16} /> {tr('audience.categories')}</dt>
             <dd>
               {t.categories.length ? (
                 <span className="ws-chips">
@@ -64,41 +62,38 @@ export function AudienceTab({ view }: { view: CampaignView }) {
                   ))}
                 </span>
               ) : (
-                'Your event’s category'
+                tr('audience.eventsCategory')
               )}
             </dd>
           </div>
           <div>
             <dt>
-              <Icon name="users" size={16} /> Age
-            </dt>
+              <Icon name="users" size={16} /> {tr('audience.age')}</dt>
             <dd>
-              {t.ageMin}+ {meta.length ? <span className="muted text-sm">(Facebook and Instagram)</span> : null}
+              {t.ageMin}+ {meta.length ? <span className="muted text-sm">{tr('audience.facebookInstagram')}</span> : null}
             </dd>
           </div>
           {st && (
             <div>
               <dt>
-                <Icon name="search" size={16} /> Starticks placements
-              </dt>
+                <Icon name="search" size={16} /> {tr('common.starticksPlacements')}</dt>
               <dd>{st.placements.map((p) => PLACEMENT_LABELS[p]).join(', ')}</dd>
             </div>
           )}
           {meta.length > 0 && (
             <div>
               <dt>
-                <Icon name="globe" size={16} /> Social
-              </dt>
+                <Icon name="globe" size={16} /> {tr('audience.social')}</dt>
               <dd>
-                {meta.map((m) => CHANNEL_LABEL[m.channel]).join(' and ')} · {meta[0]!.positions.map((p) => ({ feed: 'Feed', story: 'Stories', reels: 'Reels' })[p]).join(', ')}
+                {meta.map((m) => CHANNEL_LABEL[m.channel]).join(' and ')} · {meta[0]!.positions.map((p) => ({ feed: tr('common.feed'), story: tr('common.stories'), reels: tr('common.reels') })[p]).join(', ')}
               </dd>
             </div>
           )}
         </dl>
-        <p className="text-xs muted ws-foot">Targeting is fixed once a campaign is submitted. To reach different people, duplicate the campaign.</p>
+        <p className="text-xs muted ws-foot">{tr('audience.targetingFixedOnceCampaign')}</p>
       </SectionCard>
 
-      <SectionCard title="Eligible audience" id="aud-est" sub="An estimate for Starticks placements, not a guarantee.">
+      <SectionCard title={tr('audience.eligibleAudience')} id="aud-est" sub={tr('audience.estimateStarticksPlacementsNot')}>
         {est.error ? (
           <Alert tone="error">{est.error.message}</Alert>
         ) : !est.data ? (
@@ -106,17 +101,15 @@ export function AudienceTab({ view }: { view: CampaignView }) {
         ) : (
           <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
             <div className="ws-estimate">
-              <span className="ws-estimate__badge">Estimate</span>
+              <span className="ws-estimate__badge">{tr('audience.estimate')}</span>
               <strong className="tnum">
                 {num(est.data.dailyImpressions.low)}–{num(est.data.dailyImpressions.high)}
               </strong>
-              <span className="muted text-sm">eligible impressions per day on Starticks</span>
+              <span className="muted text-sm">{tr('audience.eligibleImpressionsPerDay')}</span>
             </div>
             <p className="text-sm">{est.data.basis}</p>
             <p className="text-sm muted">
-              {est.data.matchingEvents} published event
-              {est.data.matchingEvents === 1 ? '' : 's'} match these cities and categories. Facebook and Instagram size their own audience; Meta doesn’t share it in advance.
-            </p>
+              {tr('audience.matchingeventsPublishedEvent', { count: est.data.matchingEvents })} {tr('audience.matchTheseCitiesCategories')}</p>
           </div>
         )}
       </SectionCard>

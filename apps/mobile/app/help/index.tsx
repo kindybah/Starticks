@@ -7,9 +7,10 @@ import { Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconNam
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
 import { useAsync } from '../../src/lib/hooks';
+import { useT } from '../../src/lib/i18n';
 import { FadeIn, PressableScale, useResponsive } from '../../src/lib/motion';
 import { useRealtime } from '../../src/lib/realtime';
-import { CATEGORY_ICON } from '../../src/lib/support';
+import { CATEGORY_ICON, categoryName } from '../../src/lib/support';
 import { colors, fonts, radius, shadow, space } from '../../src/lib/theme';
 
 function ArticleRow({ a }: { a: HelpArticle }) {
@@ -31,12 +32,13 @@ function ArticleRow({ a }: { a: HelpArticle }) {
 }
 
 function Action({ icon, title, body, onPress, count, tone }: { icon: IconName; title: string; body: string; onPress: () => void; count?: number; tone: 'yellow' | 'teal' }) {
+  const t = useT();
   return (
     <PressableScale
       onPress={onPress}
       hapticOnPress="tap"
       accessibilityRole="button"
-      accessibilityLabel={count ? `${title}, ${count} unread` : title}
+      accessibilityLabel={count ? `${title}, ${t('account.unread', { count })}` : title}
       style={[{ flex: 1, padding: space(4), borderRadius: radius.lg, backgroundColor: colors.white, gap: space(2), minHeight: 112 }, shadow]}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -61,20 +63,21 @@ export default function HelpCentre() {
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const { user } = useAuth();
+  const t = useT();
   const { supportUnread, refreshSupportUnread } = useRealtime();
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebounced(q.trim()), 250);
+    return () => clearTimeout(timer);
   }, [q]);
   useEffect(() => refreshSupportUnread(), [refreshSupportUnread]);
   const res = useAsync(() => api.help({ audience: 'attendees', q: debounced || undefined }), [debounced]);
 
   const groups = useMemo(() => {
     const list = res.data ?? [];
-    return SUPPORT_CATEGORIES.map((c) => ({ ...c, items: list.filter((a) => a.category === c.id) })).filter((g) => g.items.length);
-  }, [res.data]);
+    return SUPPORT_CATEGORIES.map((c) => ({ id: c.id, label: categoryName(c.id), items: list.filter((a) => a.category === c.id) })).filter((g) => g.items.length);
+  }, [res.data, t]);
 
   const needLogin = (path: '/support' | '/support/new') => (user ? router.push(path) : router.push('/login'));
   const wide = r.width >= 680;
@@ -88,13 +91,13 @@ export default function HelpCentre() {
           <View style={{ position: 'absolute', right: -70, top: -60, width: 220, height: 220, borderRadius: 110, borderWidth: 30, borderColor: colors.yellow, opacity: 0.16 }} />
           <View style={{ position: 'absolute', right: 110, top: insets.top + 24, width: 14, height: 14, borderRadius: 7, backgroundColor: colors.teal }} />
           <View style={{ width: '100%', maxWidth: r.readable, alignSelf: 'center', paddingHorizontal: r.gutter, gap: space(4) }}>
-            <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))} label="Back" bg="rgba(255,255,255,0.12)" color={colors.white} />
+            <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))} label={t('common.back')} bg="rgba(255,255,255,0.12)" color={colors.white} />
             <FadeIn style={{ gap: space(1) }}>
               <Text variant="eyebrow" color={colors.yellow}>
-                Help centre
+                {t('help.centre')}
               </Text>
               <Text variant="display" color={colors.white} accessibilityRole="header">
-                How can we help?
+                {t('help.title')}
               </Text>
             </FadeIn>
             <FadeIn index={1}>
@@ -103,15 +106,15 @@ export default function HelpCentre() {
                 <TextInput
                   value={q}
                   onChangeText={setQ}
-                  placeholder="Search help articles"
+                  placeholder={t('help.search')}
                   placeholderTextColor="#9A9AA3"
                   returnKeyType="search"
-                  accessibilityLabel="Search help articles"
+                  accessibilityLabel={t('help.search')}
                   autoCorrect={false}
                   style={[{ flex: 1, fontFamily: fonts.medium, fontSize: 16, color: colors.ink, height: 52 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
                 />
                 {res.loading && debounced ? <ActivityIndicator size="small" color={colors.ink3} /> : null}
-                {q ? <IconButton icon="close-circle" onPress={() => setQ('')} label="Clear search" size={32} color={colors.ink3} /> : null}
+                {q ? <IconButton icon="close-circle" onPress={() => setQ('')} label={t('search.clear')} size={32} color={colors.ink3} /> : null}
               </View>
             </FadeIn>
           </View>
@@ -119,8 +122,8 @@ export default function HelpCentre() {
 
         <View style={{ width: '100%', maxWidth: r.readable, alignSelf: 'center', paddingHorizontal: r.gutter, marginTop: -space(8), gap: space(6) }}>
           <FadeIn index={2} style={{ flexDirection: 'row', gap: space(3) }}>
-            <Action icon="chatbubbles" title="My requests" body="Replies from our team" count={supportUnread} onPress={() => needLogin('/support')} tone="yellow" />
-            <Action icon="create-outline" title="Contact support" body="We usually reply within a day" onPress={() => needLogin('/support/new')} tone="teal" />
+            <Action icon="chatbubbles" title={t('support.myRequests')} body={t('help.repliesFromTeam')} count={supportUnread} onPress={() => needLogin('/support')} tone="yellow" />
+            <Action icon="create-outline" title={t('help.contact')} body={t('help.replyWithinDay')} onPress={() => needLogin('/support/new')} tone="teal" />
           </FadeIn>
 
           {res.loading && !res.data ? (
@@ -134,9 +137,9 @@ export default function HelpCentre() {
           ) : groups.length === 0 ? (
             <View style={{ alignItems: 'center', gap: space(2), paddingVertical: space(8) }}>
               <Ionicons name="search-outline" size={28} color={colors.ink3} />
-              <Text variant="h3">No articles match “{debounced}”</Text>
+              <Text variant="h3">{t('help.noMatch', { q: debounced })}</Text>
               <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-                Try other words, or send us a message and we’ll help.
+                {t('help.noMatchBody')}
               </Text>
             </View>
           ) : (

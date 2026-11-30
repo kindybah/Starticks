@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, Ionicons, Skeleton, Text, type IconName } from 
 import { api } from '../src/lib/api';
 import { useAuth } from '../src/lib/auth';
 import { useAsync } from '../src/lib/hooks';
+import { currentLocale, tr, useT } from '../src/lib/i18n';
 import { useNotifications } from '../src/lib/notifications';
 import { useRealtimeEvent } from '../src/lib/realtime';
 import { colors, space } from '../src/lib/theme';
@@ -36,14 +37,14 @@ const KIND: Record<NotificationKind, { icon: IconName; bg: string; fg: string }>
 
 export function timeAgo(iso: string, now = Date.now()) {
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
-  if (s < 60) return 'Just now';
+  if (s < 60) return tr('common.justNow');
   const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return tr('time.minutesAgo', { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return tr('time.hoursAgo', { n: h });
   const d = Math.round(h / 24);
-  if (d < 7) return `${d}d ago`;
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (d < 7) return tr('time.daysAgo', { n: d });
+  return new Date(iso).toLocaleDateString(currentLocale(), { month: 'short', day: 'numeric' });
 }
 
 /** Last "-"-separated part of a slug path segment ("summer-night-abc123" → "abc123"; a bare id stays as is). */
@@ -73,12 +74,13 @@ const open = (n: AppNotification) => openNotificationLink(n.link, n.app);
 
 function Row({ n, onPress }: { n: AppNotification; onPress: () => void }) {
   const k = KIND[n.kind] ?? KIND.order_confirmed;
+  const t = useT();
   const unread = !n.readAt;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${unread ? 'Unread. ' : ''}${n.title}. ${n.body}. ${timeAgo(n.createdAt)}`}
+      accessibilityLabel={`${unread ? `${t('notifications.unread')}. ` : ''}${n.title}. ${n.body}. ${timeAgo(n.createdAt)}`}
       style={({ pressed }) => ({
         flexDirection: 'row',
         gap: space(3),
@@ -113,6 +115,7 @@ function Row({ n, onPress }: { n: AppNotification; onPress: () => void }) {
 export default function Notifications() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const t = useT();
   const { setUnread } = useNotifications();
   const res = useAsync(async () => {
     const r = await api.notifications(50);
@@ -146,19 +149,19 @@ export default function Notifications() {
     <>
       <Stack.Screen
         options={{
-          title: 'Notifications',
+          title: t('account.notifications'),
           headerRight: () =>
             unread > 0 ? (
               <Pressable onPress={markAll} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: space(2), paddingVertical: space(1) }}>
                 <Text variant="smallBold" color={colors.tealInk}>
-                  Mark all read
+                  {t('notifications.markAll')}
                 </Text>
               </Pressable>
             ) : null,
         }}
       />
       {!user ? (
-        <EmptyState icon="notifications-outline" title="Log in to see notifications" body="Order updates, check-ins and event news appear here." />
+        <EmptyState icon="notifications-outline" title={t('notifications.guestTitle')} body={t('notifications.guestBody')} />
       ) : res.loading && !res.data ? (
         <View style={{ padding: space(5), gap: space(5) }}>
           {[0, 1, 2, 3].map((i) => (
@@ -181,7 +184,7 @@ export default function Notifications() {
           ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: colors.line, marginLeft: space(5) + 42 + space(3) }} />}
           refreshControl={<RefreshControl refreshing={res.refreshing} onRefresh={res.refresh} tintColor={colors.black} />}
           contentContainerStyle={{ paddingBottom: insets.bottom + space(6), flexGrow: 1 }}
-          ListEmptyComponent={<EmptyState icon="notifications-outline" title="You’re all caught up" body="Order updates, check-ins and event news will show up here." />}
+          ListEmptyComponent={<EmptyState icon="notifications-outline" title={t('notifications.emptyTitle')} body={t('notifications.emptyBody')} />}
           style={{ backgroundColor: colors.white }}
         />
       )}

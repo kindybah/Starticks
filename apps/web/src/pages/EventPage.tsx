@@ -1,29 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import {
-  CATEGORIES,
-  categoryLabel,
-  formatDateRange,
-  idFromEventParam,
-  type PublicEvent,
-} from '@starticks/shared';
+import { formatDateRange, idFromEventParam, type PublicEvent, type TFunction } from '@starticks/shared';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useToast } from '@starticks/ui';
+import { Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useI18n, useT, useToast } from '@starticks/ui';
 import { appDeepLink, attributionFor, isMobileWeb, saveAttribution, useSponsored } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { CheckoutModal } from '../components/CheckoutModal';
 import { EventGrid, LikeButton } from '../components/EventCard';
-import { FollowButton, OrgLogo, RatingInline, VerifiedBadge, plural, useFollow } from '../components/Community';
-import { downloadIcs, locationText, mapsUrl, priceText, REFUND_TEXT } from '../lib';
+import { FollowButton, OrgLogo, RatingInline, VerifiedBadge, useFollow } from '../components/Community';
+import { categoryName } from '../i18n';
+import { downloadIcs, locationText, mapsUrl, priceText, refundText } from '../lib';
 
 function ShareButton({ event }: { event: PublicEvent }) {
   const toast = useToast();
+  const t = useT();
   return (
     <Button
       variant="secondary"
       icon="share"
-      aria-label="Share event"
+      aria-label={t('event.share')}
       onClick={async () => {
         const url = location.href;
         if (navigator.share) {
@@ -36,9 +32,9 @@ function ShareButton({ event }: { event: PublicEvent }) {
         }
         try {
           await navigator.clipboard.writeText(url);
-          toast('Link copied to clipboard');
+          toast(t('common.linkCopied'));
         } catch {
-          toast('Couldn’t copy the link', 'error');
+          toast(t('common.copyFailed'), 'error');
         }
       }}
     />
@@ -48,6 +44,7 @@ function ShareButton({ event }: { event: PublicEvent }) {
 /** "Organized by" card: logo, verified badge, rating, followers and a Follow button, linking to /o/:id. */
 function EventOrganizer({ organizerId, fallbackName }: { organizerId: string; fallbackName: string }) {
   const { user } = useAuth();
+  const { t, locale } = useI18n();
   const res = useAsync(() => api.organizerPage(organizerId), [organizerId, user?.id]);
   const org = res.data?.organizer;
   const initial = useMemo(() => (org ? { following: !!org.viewer?.following, followers: org.followers } : undefined), [org]);
@@ -58,7 +55,7 @@ function EventOrganizer({ organizerId, fallbackName }: { organizerId: string; fa
       <Link to={`/o/${organizerId}`} className="ev-org__main">
         <OrgLogo name={name} src={org?.logoUrl} size={56} />
         <div className="ev-org__text">
-          <span className="text-xs muted">Organized by</span>
+          <span className="text-xs muted">{t('event.organizedBy')}</span>
           <strong className="ev-org__name">
             {name}
             {org?.verified && <VerifiedBadge compact />}
@@ -66,7 +63,7 @@ function EventOrganizer({ organizerId, fallbackName }: { organizerId: string; fa
           {org && (
             <span className="ev-org__meta text-sm">
               <RatingInline summary={org.rating} />
-              <span className="muted">{plural(follow.followers, 'follower')}</span>
+              <span className="muted">{t('org.followers', { count: follow.followers, n: follow.followers.toLocaleString(locale) })}</span>
             </span>
           )}
         </div>
@@ -80,6 +77,7 @@ const APP_BANNER_KEY = 'starticks.appBanner.dismissed';
 
 /** Mobile web only: hand the event (and any sponsored click id) to the native app. The web page is the fallback. */
 function AppBanner({ eventId }: { eventId: string }) {
+  const t = useT();
   const [show, setShow] = useState(() => {
     try {
       return isMobileWeb() && sessionStorage.getItem(APP_BANNER_KEY) !== '1';
@@ -90,20 +88,20 @@ function AppBanner({ eventId }: { eventId: string }) {
   if (!show) return null;
   const href = appDeepLink(eventId, attributionFor(eventId));
   return (
-    <div className="app-banner" role="region" aria-label="Starticks app">
+    <div className="app-banner" role="region" aria-label={t('appBanner.label')}>
       <span className="app-banner__mark" aria-hidden="true">
         S
       </span>
       <p className="app-banner__text">
-        <strong>Open in the Starticks app</strong>
-        <span>Faster checkout and your tickets offline.</span>
+        <strong>{t('appBanner.title')}</strong>
+        <span>{t('appBanner.body')}</span>
       </p>
       <a className="app-banner__open" href={href}>
-        Open
+        {t('appBanner.open')}
       </a>
       <button
         className="app-banner__close"
-        aria-label="Dismiss"
+        aria-label={t('common.dismiss')}
         onClick={() => {
           try {
             sessionStorage.setItem(APP_BANNER_KEY, '1');
@@ -119,26 +117,27 @@ function AppBanner({ eventId }: { eventId: string }) {
   );
 }
 
-function dateChip(iso: string, tz: string) {
+function dateChip(iso: string, tz: string, locale: string) {
   const d = new Date(iso);
   return {
-    month: d.toLocaleDateString('en-US', { month: 'short', timeZone: tz }).toUpperCase(),
-    day: d.toLocaleDateString('en-US', { day: 'numeric', timeZone: tz }),
+    month: d.toLocaleDateString(locale, { month: 'short', timeZone: tz }).replace('.', '').toUpperCase(),
+    day: d.toLocaleDateString(locale, { day: 'numeric', timeZone: tz }),
   };
 }
 
-function duration(a: string, b: string) {
+function duration(a: string, b: string, t: TFunction) {
   const mins = Math.round((Date.parse(b) - Date.parse(a)) / 60000);
-  if (mins < 60) return `${mins} min`;
+  if (mins < 60) return t('duration.min', { m: mins });
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  if (h >= 24) return `${Math.round(h / 24)} day${h >= 48 ? 's' : ''}`;
-  return m ? `${h} h ${m} min` : `${h} hour${h > 1 ? 's' : ''}`;
+  if (h >= 24) return t('duration.days', { count: Math.round(h / 24) });
+  return m ? t('duration.hm', { h, m }) : t('duration.hours', { count: h });
 }
 
 export function EventPage() {
   const { param = '' } = useParams();
   const id = idFromEventParam(param);
+  const { t, locale } = useI18n();
   const res = useAsync(() => api.event(id), [id]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -156,6 +155,11 @@ export function EventPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sc, id]);
 
+  const evTitle = res.data?.event.title;
+  useEffect(() => {
+    document.title = evTitle ? `${evTitle} · Starticks` : res.error ? `${t('event.notFound')} · Starticks` : 'Starticks';
+  }, [evTitle, res.error, t]);
+
   const related = useSponsored(id ? { placement: 'related', eventId: id } : null, res.data?.related);
 
   if (res.loading && !res.data) return <PageSpinner />;
@@ -164,11 +168,11 @@ export function EventPage() {
       <div className="container">
         <EmptyState
           icon="calendar"
-          title="We couldn’t find that event"
-          body="It may have been unpublished or the link is incorrect."
+          title={t('event.notFound')}
+          body={t('event.notFoundBody')}
           action={
             <Link className={buttonClass('primary')} to="/search">
-              Browse events
+              {t('common.browseEvents')}
             </Link>
           }
         />
@@ -176,10 +180,10 @@ export function EventPage() {
     );
 
   const { event: e } = res.data;
-  const chip = dateChip(e.startsAt, e.timezone);
+  const chip = dateChip(e.startsAt, e.timezone, locale);
   const free = e.maxPrice === 0;
   const ended = Date.parse(e.endsAt) < Date.now();
-  const cta = ended ? 'Event ended' : e.soldOut ? 'Sold out' : free ? 'Reserve a spot' : 'Get tickets';
+  const cta = ended ? t('event.ended') : e.soldOut ? t('event.soldOut') : free ? t('event.reserve') : t('event.getTickets');
   const disabled = ended || e.soldOut;
   const draft = e.status !== 'published';
 
@@ -199,7 +203,7 @@ export function EventPage() {
 
       <div className="container ev-layout">
         <article className="ev-main">
-          {draft && <div className="alert alert--warning" style={{ marginBottom: 16 }}>Preview — this event is a draft and not visible to the public.</div>}
+          {draft && <div className="alert alert--warning" style={{ marginBottom: 16 }}>{t('event.draft')}</div>}
           <div className="ev-top">
             <div className="ev-chip" aria-hidden="true">
               <span>{chip.month}</span>
@@ -211,7 +215,7 @@ export function EventPage() {
             </div>
           </div>
           <Link to={`/search?category=${e.category}`} className="ev-cat">
-            {categoryLabel(e.category)}
+            {categoryName(t, e.category)}
           </Link>
           <h1 className="ev-title">{e.title}</h1>
           {e.summary && <p className="ev-summary">{e.summary}</p>}
@@ -219,7 +223,7 @@ export function EventPage() {
           <EventOrganizer organizerId={e.organizerId} fallbackName={e.organizerName} />
 
           <section className="ev-section">
-            <h2>Date and time</h2>
+            <h2>{t('event.dateTime')}</h2>
             <div className="ev-info">
               <span className="ev-info__icon">
                 <Icon name="calendar" />
@@ -227,17 +231,17 @@ export function EventPage() {
               <div>
                 <p className="ev-info__main">{formatDateRange(e.startsAt, e.endsAt, e.timezone)}</p>
                 <p className="text-sm muted">
-                  {duration(e.startsAt, e.endsAt)} · {e.timezone.replace(/_/g, ' ')}
+                  {duration(e.startsAt, e.endsAt, t)} · {e.timezone.replace(/_/g, ' ')}
                 </p>
                 <button className="link-btn text-sm" onClick={() => downloadIcs(e)}>
-                  Add to calendar
+                  {t('common.addToCalendar')}
                 </button>
               </div>
             </div>
           </section>
 
           <section className="ev-section">
-            <h2>Location</h2>
+            <h2>{t('event.location')}</h2>
             <div className="ev-info">
               <span className="ev-info__icon">
                 <Icon name={e.format === 'online' ? 'globe' : 'pin'} />
@@ -245,15 +249,15 @@ export function EventPage() {
               <div>
                 {e.format === 'online' || !e.venue ? (
                   <>
-                    <p className="ev-info__main">Online event</p>
-                    <p className="text-sm muted">The link to join is shown on your ticket after you register.</p>
+                    <p className="ev-info__main">{t('event.onlineEvent')}</p>
+                    <p className="text-sm muted">{t('event.onlineBody')}</p>
                   </>
                 ) : (
                   <>
                     <p className="ev-info__main">{e.venue.name}</p>
-                    <p className="text-sm muted">{locationText({ ...e, venue: { ...e.venue, name: '' } }).replace(/^, /, '')}</p>
+                    <p className="text-sm muted">{locationText({ ...e, venue: { ...e.venue, name: '' } }, t).replace(/^, /, '')}</p>
                     <a className="text-sm" href={mapsUrl(e)} target="_blank" rel="noreferrer">
-                      Get directions <Icon name="external" size={14} style={{ verticalAlign: '-2px' }} />
+                      {t('event.directions')} <Icon name="external" size={14} style={{ verticalAlign: '-2px' }} />
                     </a>
                   </>
                 )}
@@ -263,19 +267,19 @@ export function EventPage() {
 
           {e.description && (
             <section className="ev-section">
-              <h2>About this event</h2>
+              <h2>{t('event.about')}</h2>
               <div className="ev-desc">{e.description}</div>
             </section>
           )}
 
           <section className="ev-section">
-            <h2>Refund policy</h2>
-            <p className="ev-desc">{REFUND_TEXT[e.refundPolicy] ?? REFUND_TEXT['7_days']}</p>
+            <h2>{t('event.refundPolicy')}</h2>
+            <p className="ev-desc">{refundText(e.refundPolicy, t)}</p>
           </section>
 
           {e.tags.length > 0 && (
             <section className="ev-section">
-              <h2>Tags</h2>
+              <h2>{t('event.tags')}</h2>
               <div className="chips chips--wrap">
                 {e.tags.map((t) => (
                   <Link key={t} to={`/search?q=${encodeURIComponent(t)}`} className="chip">
@@ -289,14 +293,14 @@ export function EventPage() {
 
         <aside className="ev-side">
           <div className="ticket-panel card card--raised">
-            <div className="ticket-panel__price">{priceText(e.minPrice, e.maxPrice, e.currency)}</div>
+            <div className="ticket-panel__price">{priceText(e.minPrice, e.maxPrice, e.currency, t)}</div>
             <p className="text-sm muted">{formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}</p>
             <Button size="lg" block disabled={disabled} onClick={() => setOpen(true)}>
               {cta}
             </Button>
             {!disabled && (
               <p className="text-xs muted ticket-panel__note">
-                <Icon name="shield" size={14} /> Secure checkout · Instant QR tickets
+                <Icon name="shield" size={14} /> {t('event.secure')}
               </p>
             )}
           </div>
@@ -306,7 +310,7 @@ export function EventPage() {
       {related && related.length > 0 && (
         <section className="container section">
           <div className="section__head">
-            <h2>More events you might like</h2>
+            <h2>{t('event.more')}</h2>
           </div>
           <EventGrid items={related} />
         </section>
@@ -314,7 +318,7 @@ export function EventPage() {
 
       <div className="mobile-cta">
         <div>
-          <div className="mobile-cta__price">{priceText(e.minPrice, e.maxPrice, e.currency)}</div>
+          <div className="mobile-cta__price">{priceText(e.minPrice, e.maxPrice, e.currency, t)}</div>
           <div className="text-xs muted">{formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}</div>
         </div>
         <Button size="lg" disabled={disabled} onClick={() => setOpen(true)}>

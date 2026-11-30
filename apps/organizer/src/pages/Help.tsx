@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { SUPPORT_CATEGORIES, type HelpArticle } from '@starticks/shared';
+import { type HelpArticle } from '@starticks/shared';
+import { SUPPORT_CATEGORIES } from '../i18n/shared';
 import { Alert, Button, EmptyState, Icon, Skeleton, buttonClass, cx, useAsync } from '@starticks/ui';
 import { api } from '../api';
 import { usePageHeader } from '../components/Shell';
 import { Markdown, excerpt } from '../components/Markdown';
 import { longDate } from '../lib';
+import { t } from '../i18n';
 
 const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? 'Other';
 const CAT_ICON: Record<string, 'ticket' | 'dollar' | 'user' | 'calendar' | 'shield' | 'help'> = {
@@ -28,7 +30,7 @@ function useDebounced<T>(v: T, ms: number) {
 }
 
 export function HelpPage() {
-  usePageHeader({ title: 'Help centre' });
+  usePageHeader({ title: t('help.helpCentre') });
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('all');
   const dq = useDebounced(q.trim(), 250);
@@ -42,23 +44,22 @@ export function HelpPage() {
   return (
     <div className="stack" style={{ '--gap': '24px' } as React.CSSProperties}>
       <section className="helphero card">
-        <span className="eyebrow">Help for organizers</span>
-        <h2>How can we help?</h2>
+        <span className="eyebrow">{t('help.helpOrganizers')}</span>
+        <h2>{t('help.howHelp')}</h2>
         <label className="helpsearch">
           <Icon name="search" size={20} />
-          <span className="sr-only">Search help articles</span>
-          <input type="search" value={q} placeholder="Search for payouts, verification, refunds…" onChange={(e) => setQ(e.target.value)} />
+          <span className="sr-only">{t('help.searchHelpArticles')}</span>
+          <input type="search" value={q} placeholder={t('help.searchPayoutsVerificationRefunds')} onChange={(e) => setQ(e.target.value)} />
           {q && (
-            <button className="helpsearch__clear" onClick={() => setQ('')} aria-label="Clear search">
+            <button className="helpsearch__clear" onClick={() => setQ('')} aria-label={t('help.clearSearch')}>
               <Icon name="x" size={16} />
             </button>
           )}
         </label>
         {cats.length > 0 && (
-          <div className="helpcats" role="group" aria-label="Filter by topic">
+          <div className="helpcats" role="group" aria-label={t('help.filterTopic')}>
             <button className="chip" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
-              All topics
-            </button>
+              {t('help.allTopics')}</button>
             {cats.map((c) => (
               <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
                 {c.label}
@@ -68,7 +69,7 @@ export function HelpPage() {
         )}
       </section>
 
-      {list.error && <Alert tone="error">Couldn’t load help articles. {list.error.message}</Alert>}
+      {list.error && <Alert tone="error">{t('help.couldntLoadHelpArticles', { message: list.error.message })}</Alert>}
 
       <div className="help-grid">
         <div className="stack" style={{ '--gap': '20px', minWidth: 0 } as React.CSSProperties}>
@@ -82,12 +83,11 @@ export function HelpPage() {
             <div className="card">
               <EmptyState
                 icon="search"
-                title={dq ? `No articles match “${dq}”` : 'No articles yet'}
-                body="Try other words, or ask our team. We usually reply within a few hours."
+                title={dq ? t('help.noArticlesMatchDq', { dq }) : t('help.noArticles')}
+                body={t('help.tryOtherWordsAsk')}
                 action={
                   <Link to="/support/new" className={buttonClass('primary')}>
-                    Contact support
-                  </Link>
+                    {t('help.contactSupport')}</Link>
                 }
               />
             </div>
@@ -95,8 +95,7 @@ export function HelpPage() {
             <>
               {dq && (
                 <p className="muted text-sm" aria-live="polite">
-                  {shown.length} result{shown.length === 1 ? '' : 's'} for “{dq}”
-                </p>
+                  {t('help.lengthResult', { count: shown.length })} {t('help.dq', { dq })}</p>
               )}
               {groups.map((g) => (
                 <section key={g.id} className="card section" aria-labelledby={`hc-${g.id}`}>
@@ -107,7 +106,7 @@ export function HelpPage() {
                     <h2 id={`hc-${g.id}`}>{g.label}</h2>
                     <span className="spacer" />
                     <span className="text-xs muted">
-                      {g.items.length} article{g.items.length === 1 ? '' : 's'}
+                      {t('help.lengthArticle', { count: g.items.length })}
                     </span>
                   </div>
                   <ul className="helplist">
@@ -136,18 +135,16 @@ export function HelpPage() {
 
 function ContactCard({ category }: { category?: string }) {
   return (
-    <aside className="card helpcontact" aria-label="Contact support">
+    <aside className="card helpcontact" aria-label={t('help.contactSupport')}>
       <span className="helpcontact__icon" aria-hidden="true">
         <Icon name="message" size={22} />
       </span>
-      <h3>Still need help?</h3>
-      <p className="muted text-sm">Send us a message and chat with the Starticks team right here. We usually reply within a few hours.</p>
+      <h3>{t('help.stillNeedHelp')}</h3>
+      <p className="muted text-sm">{t('help.sendUsMessageChat')}</p>
       <Link to={`/support/new${category ? `?category=${category}` : ''}`} className={buttonClass('primary', 'md', { block: true })}>
-        Contact support
-      </Link>
+        {t('help.contactSupport')}</Link>
       <Link to="/support" className="text-sm helpcontact__link">
-        View my requests
-      </Link>
+        {t('help.viewMyRequests')}</Link>
     </aside>
   );
 }
@@ -156,7 +153,7 @@ export function HelpArticlePage() {
   const { slug = '' } = useParams();
   const a = useAsync(() => api.helpArticle(slug), [slug]);
   const all = useAsync(() => api.help({ audience: 'organizers' }), []);
-  usePageHeader({ title: a.data?.title ?? 'Help centre', back: { to: '/help', label: 'Help centre' } });
+  usePageHeader({ title: a.data?.title ?? t('help.helpCentre'), back: { to: '/help', label: t('help.helpCentre') } });
   const related = (all.data ?? []).filter((x) => a.data && x.category === a.data.category && x.id !== a.data.id).slice(0, 4);
 
   if (a.error)
@@ -164,12 +161,11 @@ export function HelpArticlePage() {
       <div className="card">
         <EmptyState
           icon="help"
-          title="We couldn’t find that article"
-          body="It may have moved. Search the help centre instead."
+          title={t('help.couldntFindArticle')}
+          body={t('help.mayHaveMovedSearch')}
           action={
             <Link to="/help" className={buttonClass('primary')}>
-              Go to the help centre
-            </Link>
+              {t('help.goHelpCentre')}</Link>
           }
         />
       </div>
@@ -187,15 +183,15 @@ export function HelpArticlePage() {
           </div>
         ) : (
           <>
-            <nav className="text-xs helparticle__crumbs" aria-label="Breadcrumb">
-              <Link to="/help">Help centre</Link>
+            <nav className="text-xs helparticle__crumbs" aria-label={t('help.breadcrumb')}>
+              <Link to="/help">{t('help.helpCentre')}</Link>
               <Icon name="chevronRight" size={12} />
               <span>{catLabel(a.data.category)}</span>
             </nav>
             <h2 id="ha-title" className="helparticle__title">
               {a.data.title}
             </h2>
-            <p className="text-xs muted">Updated {longDate(a.data.updatedAt)}</p>
+            <p className="text-xs muted">{t('help.updatedLongdate', { longDate: longDate(a.data.updatedAt) })}</p>
             <Markdown source={a.data.body} className="md helparticle__body" />
             <Feedback article={a.data} />
           </>
@@ -206,8 +202,7 @@ export function HelpArticlePage() {
           <section className="card section" aria-labelledby="ha-related">
             <div className="section__head">
               <h2 id="ha-related" className="h3">
-                Related articles
-              </h2>
+                {t('help.relatedArticles')}</h2>
             </div>
             <ul className="helplist helplist--compact">
               {related.map((r) => (
@@ -263,26 +258,23 @@ function Feedback({ article }: { article: HelpArticle }) {
             <Icon name="check" size={16} />
           </span>
           <span>
-            <strong>Thanks for the feedback!</strong>{' '}
+            <strong>{t('help.thanksFeedback')}</strong>{' '}
             {sent === 'no' ? (
               <>
-                Sorry it didn’t help. <Link to={`/support/new?category=${article.category}`}>Ask our team</Link> and we’ll sort it out.
-              </>
+                {t('help.sorryDidntHelp')}{' '}<Link to={`/support/new?category=${article.category}`}>{t('help.askTeam')}</Link> {t('help.wellSortOut')}</>
             ) : (
-              'It helps us improve the help centre.'
+              t('help.helpsUsImproveHelp')
             )}
           </span>
         </>
       ) : (
         <>
-          <strong>Was this helpful?</strong>
+          <strong>{t('help.wasHelpful')}</strong>
           <span className="spacer" />
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void vote(true)}>
-            Yes
-          </Button>
+            {t('help.yes')}</Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void vote(false)}>
-            No
-          </Button>
+            {t('help.no')}</Button>
         </>
       )}
     </div>

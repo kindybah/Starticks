@@ -10,6 +10,7 @@ import { UserAvatar } from '../components/bits';
 import { VerifiedSeal, useVerificationStatus } from '../components/verification';
 import { displayUrl, publicOrganizerUrl } from '../lib';
 import { AppearancePanel } from '../components/Appearance';
+import { t, locale } from '../i18n';
 
 type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
 
@@ -35,7 +36,7 @@ const handle = (v: string) => v.trim().replace(/^https?:\/\/(www\.)?[^/]+\//i, '
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function ProfilePage() {
-  usePageHeader({ title: 'Profile' });
+  usePageHeader({ title: t('profile.profile') });
   const { account, isOwn, setAccount } = useOrgAccount();
   // Team admins edit the organization's public page; wait for its account before showing the form.
   if (!account) return <PageSpinner />;
@@ -93,12 +94,12 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
       const f = fromUser(u);
       setOrg(f);
       setOrgSaved(JSON.stringify(f));
-      toast('Public page updated');
+      toast(t('profile.publicPageUpdated'));
     } catch (err) {
       if (err instanceof ApiError) {
         setOrgIssues(err.issues);
         setOrgError(err.message);
-      } else setOrgError('Something went wrong. Please try again.');
+      } else setOrgError(t('common.somethingWentWrongPlease'));
     } finally {
       setOrgBusy(false);
     }
@@ -122,10 +123,10 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
       setUser(next);
       setAcct({ name: next.name, avatarUrl: next.avatarUrl ?? '' });
       setAcctIssues({});
-      toast('Account updated');
+      toast(t('profile.accountUpdated'));
     } catch (err) {
       if (err instanceof ApiError) setAcctIssues({ ...err.issues, _: err.message });
-      else setAcctIssues({ _: 'Something went wrong. Please try again.' });
+      else setAcctIssues({ _: t('common.somethingWentWrongPlease') });
     } finally {
       setAcctBusy(false);
     }
@@ -139,71 +140,68 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
         <form className="card panel orgform" onSubmit={saveOrg} noValidate aria-labelledby="org-title">
           <header className="orghead">
             <div>
-              <h2 id="org-title">Public organizer page</h2>
-              <p className="muted">What attendees see when they open your page or follow you.</p>
+              <h2 id="org-title">{t('profile.publicOrganizerPage')}</h2>
+              <p className="muted">{t('profile.whatAttendeesSeeWhen')}</p>
             </div>
             <a href={url} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
-              <Icon name="external" size={16} /> View public page
-            </a>
+              <Icon name="external" size={16} /> {t('common.viewPublicPage')}</a>
           </header>
           {orgError && <Alert tone="error">{orgError}</Alert>}
           <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-            <Field label="Organizer name" error={orgIssues.organizerName} hint="Shown on every event and on your page.">
+            <Field label={t('common.organizerName')} error={orgIssues.organizerName} hint={t('profile.shownEveryEventPage')}>
               {(p) => <Input {...p} value={org.organizerName} maxLength={80} onChange={(e) => setO('organizerName', e.target.value)} />}
             </Field>
 
             <div className="imgpair">
-              <ImagePicker kind="logo" label="Logo" hint="Square, at least 400×400." url={org.logoUrl} name={org.organizerName} error={orgIssues.logoUrl} onChange={(u) => setO('logoUrl', u)} />
-              <ImagePicker kind="cover" label="Cover image" hint="Wide, about 1600×600." url={org.coverUrl} name={org.organizerName} seed={orgUser.id} error={orgIssues.coverUrl} onChange={(u) => setO('coverUrl', u)} />
+              <ImagePicker kind="logo" label={t('profile.logo')} hint={t('profile.squareLeast400400')} url={org.logoUrl} name={org.organizerName} error={orgIssues.logoUrl} onChange={(u) => setO('logoUrl', u)} />
+              <ImagePicker kind="cover" label={t('profile.coverImage')} hint={t('profile.wideAbout1600600')} url={org.coverUrl} name={org.organizerName} seed={orgUser.id} error={orgIssues.coverUrl} onChange={(u) => setO('coverUrl', u)} />
             </div>
 
-            <Field label="Bio" optional error={orgIssues.bio} hint={`${org.bio.length}/1000 · What kind of events you run and what makes them special.`}>
-              {(p) => <Textarea {...p} rows={4} maxLength={1000} value={org.bio} onChange={(e) => setO('bio', e.target.value)} placeholder="Rooftop parties and late-night DJ sets across Chicago since 2019." />}
+            <Field label={t('profile.bio')} optional error={orgIssues.bio} hint={t('profile.length1000WhatKind', { length: org.bio.length })}>
+              {(p) => <Textarea {...p} rows={4} maxLength={1000} value={org.bio} onChange={(e) => setO('bio', e.target.value)} placeholder={t('profile.rooftopPartiesLateNight')} />}
             </Field>
             <div className="grid2">
-              <Field label="City" optional error={orgIssues.city}>
-                {(p) => <Input {...p} value={org.city} maxLength={80} onChange={(e) => setO('city', e.target.value)} placeholder="e.g. Chicago" autoComplete="address-level2" />}
+              <Field label={t('common.city')} optional error={orgIssues.city}>
+                {(p) => <Input {...p} value={org.city} maxLength={80} onChange={(e) => setO('city', e.target.value)} placeholder={t('profile.eGChicago')} autoComplete="address-level2" />}
               </Field>
-              <Field label="Website" optional error={orgIssues.website}>
+              <Field label={t('profile.website')} optional error={orgIssues.website}>
                 {(p) => <Input {...p} type="url" inputMode="url" value={org.website} onChange={(e) => setO('website', e.target.value)} placeholder="https://" />}
               </Field>
             </div>
 
             <fieldset className="socials">
-              <legend className="field__label">Social links</legend>
+              <legend className="field__label">{t('profile.socialLinks')}</legend>
               <div className="grid2">
                 <Social label="Instagram" prefix="@" value={org.instagram} error={orgIssues.instagram} onChange={(v) => setO('instagram', v)} />
                 <Social label="X" prefix="@" value={org.x} error={orgIssues.x} onChange={(v) => setO('x', v)} />
-                <Social label="TikTok" prefix="@" value={org.tiktok} error={orgIssues.tiktok} onChange={(v) => setO('tiktok', v)} />
+                <Social label={t('profile.tiktok')} prefix="@" value={org.tiktok} error={orgIssues.tiktok} onChange={(v) => setO('tiktok', v)} />
                 <Social label="Facebook" prefix="fb.com/" value={org.facebook} error={orgIssues.facebook} onChange={(v) => setO('facebook', v)} max={120} />
               </div>
             </fieldset>
           </div>
           <footer className="formfoot">
-            <span className="text-xs muted">{orgDirty ? 'Unsaved changes' : 'All changes saved'}</span>
+            <span className="text-xs muted">{orgDirty ? t('common.unsavedChanges') : t('common.allChangesSaved')}</span>
             <span className="spacer" />
             <Button variant="ghost" disabled={!orgDirty || orgBusy} onClick={() => { setOrg(JSON.parse(orgSaved) as OrgForm); setOrgIssues({}); }}>
-              Discard
-            </Button>
+              {t('profile.discard')}</Button>
             <Button type="submit" loading={orgBusy} disabled={!orgDirty}>
-              Save public page
-            </Button>
+              {t('profile.savePublicPage')}</Button>
           </footer>
         </form>
 
         <form className="card panel" onSubmit={saveAcct} noValidate aria-labelledby="acct-title">
           <header>
-            <h2 id="acct-title">Your account</h2>
-            <p className="muted">Your personal name and photo. Starticks support sees these when you contact us.</p>
+            <h2 id="acct-title">{t('profile.account')}</h2>
+            <p className="muted">{t('profile.personalNamePhotoStarticks')}</p>
           </header>
           {acctIssues._ && <Alert tone="error">{acctIssues._}</Alert>}
           <div className="acctrow">
-            <ImagePicker kind="avatar" label="Photo" url={acct.avatarUrl} name={acct.name} error={acctIssues.avatarUrl} onChange={(u) => setAcct((a) => ({ ...a, avatarUrl: u }))} />
+            <ImagePicker kind="avatar" label={t('profile.photo')} url={acct.avatarUrl} name={acct.name} error={acctIssues.avatarUrl} onChange={(u) => setAcct((a) => ({ ...a, avatarUrl: u }))} />
             <div className="stack" style={{ '--gap': '16px', flex: 1, minWidth: 0 } as React.CSSProperties}>
-              <Field label="Your name" error={acctIssues.name}>
+              <Field label={t('common.name')} error={acctIssues.name}>
                 {(p) => <Input {...p} value={acct.name} maxLength={80} autoComplete="name" onChange={(e) => setAcct((a) => ({ ...a, name: e.target.value }))} />}
               </Field>
-              <Field label="Email" hint="Contact support to change the email you sign in with.">
+              <Field label={t('common.email')} hint={t('profile.contactSupportChangeEmail')}>
                 {(p) => <Input {...p} value={user!.email} readOnly disabled />}
               </Field>
             </div>
@@ -211,18 +209,17 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
           <footer className="formfoot">
             <span className="spacer" />
             <Button type="submit" loading={acctBusy} disabled={!acctDirty}>
-              Save account
-            </Button>
+              {t('profile.saveAccount')}</Button>
           </footer>
         </form>
 
         <AppearancePanel />
       </div>
 
-      <aside className="profile-preview" aria-label="Public page preview">
-        <span className="eyebrow">Live preview</span>
+      <aside className="profile-preview" aria-label={t('profile.publicPagePreview')}>
+        <span className="eyebrow">{t('common.livePreview')}</span>
         <PreviewCard form={org} id={orgUser.id} verified={status === 'approved'} followers={page.data?.organizer.followers} rating={page.data?.organizer.rating} />
-        <p className="text-xs muted">This is how the top of your public page looks to attendees.</p>
+        <p className="text-xs muted">{t('profile.howTopPublicPage')}</p>
       </aside>
     </div>
   );
@@ -250,15 +247,15 @@ function ImagePicker({ kind, label, hint, url, name, seed, error, onChange }: { 
 
   async function upload(f?: File) {
     if (!f) return;
-    if (!IMAGE_TYPES.includes(f.type)) return setErr('Use a JPG, PNG or WebP image.');
-    if (f.size > 5 * 1024 * 1024) return setErr('That image is over 5 MB. Try a smaller one.');
+    if (!IMAGE_TYPES.includes(f.type)) return setErr(t('common.useJpgPngWebp'));
+    if (f.size > 5 * 1024 * 1024) return setErr(t('common.imageOver5Mb'));
     setErr('');
     setBusy(true);
     try {
       onChange(await api.uploadAvatar(f));
-      toast(`${label} uploaded. Save to publish it.`, 'info');
+      toast(t('profile.labelUploadedSavePublish', { label }), 'info');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Upload failed');
+      setErr(e instanceof Error ? e.message : t('common.uploadFailed'));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
@@ -292,13 +289,13 @@ function ImagePicker({ kind, label, hint, url, name, seed, error, onChange }: { 
       </button>
       <div className="imgpick__actions">
         <Button size="sm" variant="secondary" icon="upload" loading={busy} onClick={() => input.current?.click()}>
-          {url ? 'Replace' : 'Upload'}
+          {url ? t('common.replace') : t('common.upload')}
         </Button>
         {url && (
-          <Button size="sm" variant="ghost" icon="trash" onClick={() => onChange('')} aria-label={`Remove ${label.toLowerCase()}`} />
+          <Button size="sm" variant="ghost" icon="trash" onClick={() => onChange('')} aria-label={t('profile.removeTolowercase', { toLowerCase: label.toLowerCase() })} />
         )}
       </div>
-      {hint && !(err || error) && <span className="field__hint">{hint} JPG, PNG or WebP, 5 MB max.</span>}
+      {hint && !(err || error) && <span className="field__hint">{t('profile.hintJpgPngWebp', { hint })}</span>}
       {(err || error) && (
         <span className="field__error" role="alert">
           {err || error}
@@ -313,8 +310,8 @@ function PreviewCard({ form, id, verified, followers, rating }: { form: OrgForm;
   const links = [
     form.website && { icon: 'globe' as const, label: form.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') },
     form.instagram && { icon: 'camera' as const, label: `@${handle(form.instagram)}` },
-    form.x && { icon: 'message' as const, label: `@${handle(form.x)} on X` },
-    form.tiktok && { icon: 'spark' as const, label: `@${handle(form.tiktok)} on TikTok` },
+    form.x && { icon: 'message' as const, label: t('profile.handleX', { handle: handle(form.x) }) },
+    form.tiktok && { icon: 'spark' as const, label: t('profile.handleTiktok', { handle: handle(form.tiktok) }) },
     form.facebook && { icon: 'users' as const, label: 'Facebook' },
   ].filter(Boolean) as { icon: 'globe' | 'camera' | 'message' | 'spark' | 'users'; label: string }[];
   return (
@@ -325,18 +322,17 @@ function PreviewCard({ form, id, verified, followers, rating }: { form: OrgForm;
           <UserAvatar name={form.organizerName || '?'} url={form.logoUrl || undefined} size={72} square />
         </span>
         <h3 className="opreview__name">
-          <span className="truncate">{form.organizerName || 'Your organizer name'}</span>
+          <span className="truncate">{form.organizerName || t('profile.organizerName')}</span>
           {verified && <VerifiedSeal size={18} />}
         </h3>
         <p className="opreview__meta text-sm muted">
-          {[form.city, followers !== undefined && `${followers.toLocaleString()} follower${followers === 1 ? '' : 's'}`, rating?.count ? `★ ${rating.average.toFixed(1)} (${rating.count})` : null].filter(Boolean).join(' · ') || 'Add a city to help locals find you'}
+          {[form.city, followers !== undefined && t('profile.followers', { count: followers, n: followers.toLocaleString(locale()) }), rating?.count ? `★ ${rating.average.toFixed(1)} (${rating.count})` : null].filter(Boolean).join(' · ') || t('profile.addCityHelpLocals')}
         </p>
         <div className="opreview__cta" aria-hidden="true">
           <span className="btn btn--primary btn--sm">
-            <Icon name="plus" size={16} /> Follow
-          </span>
+            <Icon name="plus" size={16} /> {t('profile.follow')}</span>
         </div>
-        <p className={cx('opreview__bio text-sm', !form.bio && 'muted')}>{form.bio || 'Your bio appears here. Tell attendees what your events are like.'}</p>
+        <p className={cx('opreview__bio text-sm', !form.bio && 'muted')}>{form.bio || t('profile.bioAppearsHereTell')}</p>
         {links.length > 0 && (
           <ul className="opreview__links">
             {links.map((l) => (

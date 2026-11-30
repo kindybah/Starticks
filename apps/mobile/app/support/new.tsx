@@ -8,10 +8,11 @@ import { Sheet } from '../../src/components/Sheet';
 import { Button, Cover, EmptyState, Field, Ionicons, Notice, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { useT } from '../../src/lib/i18n';
 import { useAsync } from '../../src/lib/hooks';
 import { FadeIn, PressableScale, haptic, useResponsive } from '../../src/lib/motion';
 import { useRealtime } from '../../src/lib/realtime';
-import { CATEGORY_ICON } from '../../src/lib/support';
+import { CATEGORY_ICON, categoryName } from '../../src/lib/support';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
 const ORGANIZER_ONLY: SupportCategory[] = ['events', 'payouts', 'verification'];
@@ -39,6 +40,7 @@ function CategoryCard({ id, label, on, onPress, width }: { id: SupportCategory; 
 export default function NewRequest() {
   const params = useLocalSearchParams<{ orderId?: string; category?: string; eventId?: string }>();
   const { user } = useAuth();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const { refreshSupportUnread } = useRealtime();
@@ -53,7 +55,7 @@ export default function NewRequest() {
   const messageRef = useRef<ComponentRef<typeof TextInput>>(null);
   const orders = useAsync(() => (user ? api.orders() : Promise.resolve([] as OrderWithEvent[])), [user?.id]);
 
-  if (!user) return <EmptyState icon="chatbubbles-outline" title="Log in to contact support" action={<Button title="Log in" onPress={() => router.push('/login')} />} />;
+  if (!user) return <EmptyState icon="chatbubbles-outline" title={t('support.guestContact')} action={<Button title={t('auth.login')} onPress={() => router.push('/login')} />} />;
 
   const cats = SUPPORT_CATEGORIES.filter((c) => user.organizerName || !ORGANIZER_ONLY.includes(c.id));
   const order = orders.data?.find((o) => o.id === orderId);
@@ -68,7 +70,7 @@ export default function NewRequest() {
       const map: Record<string, string> = {};
       for (const i of parsed.error.issues) {
         const k = String(i.path[0] ?? '');
-        if (k && !map[k]) map[k] = k === 'category' ? 'Pick what it’s about' : i.message;
+        if (k && !map[k]) map[k] = k === 'category' ? t('support.pickTopic') : i.message;
       }
       setErrors(map);
       haptic.error();
@@ -83,7 +85,7 @@ export default function NewRequest() {
     } catch (e) {
       haptic.error();
       if (e instanceof ApiError && Object.keys(e.issues).length) setErrors(e.issues);
-      else setError(e instanceof Error ? e.message : 'Couldn’t send your request.');
+      else setError(e instanceof Error ? e.message : t('support.sendFailed'));
     } finally {
       setSending(false);
     }
@@ -91,21 +93,21 @@ export default function NewRequest() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'New request' }} />
+      <Stack.Screen options={{ title: t('support.newRequest') }} />
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ padding: r.gutter, paddingBottom: space(8), gap: space(6), width: '100%', maxWidth: r.readable, alignSelf: 'center' }}>
           <FadeIn style={{ gap: space(1) }}>
-            <Text variant="h2">What do you need help with?</Text>
-            <Text color={colors.ink3}>We usually reply within a day. You’ll get a notification when we do.</Text>
+            <Text variant="h2">{t('support.whatHelp')}</Text>
+            <Text color={colors.ink3}>{t('support.replyNotice')}</Text>
           </FadeIn>
 
           <FadeIn index={1} style={{ gap: space(2) }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3) }} accessibilityRole="radiogroup" accessibilityLabel="Topic">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3) }} accessibilityRole="radiogroup" accessibilityLabel={t('support.topic')}>
               {cats.map((c) => (
                 <CategoryCard
                   key={c.id}
                   id={c.id}
-                  label={c.label}
+                  label={categoryName(c.id)}
                   width={cardW}
                   on={category === c.id}
                   onPress={() => {
@@ -123,22 +125,22 @@ export default function NewRequest() {
           </FadeIn>
 
           <FadeIn index={2} style={{ gap: space(2) }}>
-            <Text variant="smallBold">Order (optional)</Text>
+            <Text variant="smallBold">{t('support.orderOptional')}</Text>
             <PressableScale
               onPress={() => setOrderSheet(true)}
               scaleTo={0.985}
               accessibilityRole="button"
-              accessibilityLabel={order ? `Order: ${order.event.title}. Change` : 'Choose an order'}
+              accessibilityLabel={order ? t('support.orderA11y', { title: order.event.title }) : t('support.chooseOrder')}
               style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 56, padding: space(3), borderRadius: radius.md, borderWidth: 1, borderColor: colors.line }}
             >
               {order ? <Cover uri={order.event.coverUrl} seed={order.event.id} ratio={1} radius={8} style={{ width: 40 }} /> : <Ionicons name="receipt-outline" size={20} color={colors.ink3} />}
               <View style={{ flex: 1 }}>
                 <Text variant="bodyBold" numberOfLines={1} color={order ? colors.ink : colors.ink3}>
-                  {order ? order.event.title : 'Choose an order'}
+                  {order ? order.event.title : t('support.chooseOrder')}
                 </Text>
                 {order ? (
                   <Text variant="caption" color={colors.ink3}>
-                    {formatCardDate(order.event.startsAt, order.event.timezone)} · {order.tickets.length} ticket{order.tickets.length === 1 ? '' : 's'}
+                    {formatCardDate(order.event.startsAt, order.event.timezone)} · {t('tickets.count', { count: order.tickets.length })}
                   </Text>
                 ) : null}
               </View>
@@ -148,23 +150,23 @@ export default function NewRequest() {
 
           <FadeIn index={3} style={{ gap: space(4) }}>
             <Field
-              label="Subject"
+              label={t('support.subject')}
               value={subject}
               onChangeText={(v) => (setSubject(v), clear('subject'))}
               error={errors.subject}
-              placeholder="e.g. I can’t find my tickets"
+              placeholder={t('support.subjectPlaceholder')}
               maxLength={120}
               returnKeyType="next"
               onSubmitEditing={() => messageRef.current?.focus()}
             />
             <Field
               ref={messageRef}
-              label="Message"
+              label={t('support.message')}
               value={message}
               onChangeText={(v) => (setMessage(v), clear('message'))}
               error={errors.message}
-              hint="Tell us what happened and what you expected. Include order numbers if you have them."
-              placeholder="Describe the problem"
+              hint={t('support.messageHint')}
+              placeholder={t('support.messagePlaceholder')}
               multiline
               maxLength={5000}
               style={{ minHeight: 140, paddingTop: 13, paddingBottom: 13, textAlignVertical: 'top' }}
@@ -173,21 +175,21 @@ export default function NewRequest() {
           {error ? <Notice tone="error">{error}</Notice> : null}
         </ScrollView>
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space(3), paddingBottom: insets.bottom + space(3), paddingHorizontal: r.gutter }}>
-          <Button title="Send request" icon="send" kind="accent" size="lg" loading={sending} onPress={submit} style={{ width: '100%', maxWidth: r.readable - r.gutter * 2, alignSelf: 'center' }} />
+          <Button title={t('support.sendRequest')} icon="send" kind="accent" size="lg" loading={sending} onPress={submit} style={{ width: '100%', maxWidth: r.readable - r.gutter * 2, alignSelf: 'center' }} />
         </View>
       </KeyboardAvoidingView>
 
-      <Sheet visible={orderSheet} onClose={() => setOrderSheet(false)} title="Which order?">
+      <Sheet visible={orderSheet} onClose={() => setOrderSheet(false)} title={t('support.whichOrder')}>
         <View style={{ gap: space(2), paddingTop: space(1) }}>
           <PressableScale
             onPress={() => (setOrderId(undefined), setOrderSheet(false))}
             accessibilityRole="button"
-            accessibilityLabel="No order"
+            accessibilityLabel={t('support.noOrder')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), minHeight: 52, padding: space(3), borderRadius: radius.md, backgroundColor: !orderId ? colors.yellowSoft : colors.surface2 }}
           >
             <Ionicons name="remove-circle-outline" size={20} color={colors.black} />
             <Text variant="bodyBold" style={{ flex: 1 }}>
-              Not about an order
+              {t('support.notAboutOrder')}
             </Text>
             {!orderId ? <Ionicons name="checkmark" size={18} color={colors.black} /> : null}
           </PressableScale>
@@ -217,7 +219,7 @@ export default function NewRequest() {
           ))}
           {orders.data && !orders.data.length ? (
             <Text color={colors.ink3} style={{ paddingVertical: space(3) }}>
-              You don’t have any orders yet.
+              {t('support.noOrders')}
             </Text>
           ) : null}
         </View>

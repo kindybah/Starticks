@@ -5,6 +5,7 @@ import { Platform, Pressable, TextInput, View, useWindowDimensions } from 'react
 import { ApiError } from '@starticks/client';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { tr, useT } from '../lib/i18n';
 import { colors, fonts, radius, space } from '../lib/theme';
 import { Button, Ionicons, Notice, Text } from './ui';
 
@@ -24,6 +25,7 @@ const secondsLeft = () => Math.max(0, COOLDOWN - Math.floor((Date.now() - lastSe
  */
 export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => void; compact?: boolean }) {
   const { user, updateUser } = useAuth();
+  const t = useT();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
       onVerified?.();
     } catch (e) {
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      setError(e instanceof ApiError ? e.message : t('common.genericError'));
       setCode('');
       input.current?.focus();
     } finally {
@@ -61,11 +63,11 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
     setSentNote(undefined);
     try {
       await api.resendCode();
-      setSentNote('New code sent. Check your inbox (and spam folder).');
+      setSentNote(t('verify.newCodeSent'));
       markCodeSent();
       setCooldown(secondsLeft());
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Couldn’t send a new code. Try again.');
+      setError(e instanceof ApiError ? e.message : t('verify.resendFailed'));
     }
   }
 
@@ -76,6 +78,7 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
     if (digits.length === LEN) void submit(digits);
   };
 
+  const sentTo = t('verify.enterCode', { email: '\u0000' }).split('\u0000');
   return (
     <View style={{ gap: space(4) }}>
       {!compact && (
@@ -84,12 +87,14 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
             <Ionicons name="mail-unread" size={30} color={colors.black} />
           </View>
           <Text variant="h1" accessibilityRole="header" style={{ textAlign: 'center' }}>
-            Check your email
+            {t('verify.checkEmail')}
           </Text>
         </View>
       )}
       <Text color={colors.ink2} style={{ textAlign: compact ? 'left' : 'center' }}>
-        Enter the 6-digit code we sent to <Text variant="bodyBold">{user?.email ?? 'your email'}</Text>. It expires in 10 minutes.
+        {sentTo[0]}
+        <Text variant="bodyBold">{user?.email ?? t('verify.yourEmail')}</Text>
+        {sentTo[1]}
       </Text>
 
       <CodeInput ref={input} value={code} onChangeText={onChange} error={!!error} busy={busy} />
@@ -97,10 +102,10 @@ export function VerifyEmailPanel({ onVerified, compact }: { onVerified?: () => v
       {error ? <Notice tone="error">{error}</Notice> : null}
       {sentNote ? <Notice tone="success">{sentNote}</Notice> : null}
 
-      <Button title="Verify email" size="lg" loading={busy} disabled={code.length !== LEN} onPress={() => submit()} />
+      <Button title={t('verify.verify')} size="lg" loading={busy} disabled={code.length !== LEN} onPress={() => submit()} />
       <Pressable onPress={cooldown > 0 ? undefined : resend} disabled={cooldown > 0} accessibilityRole="button" accessibilityState={{ disabled: cooldown > 0 }} style={{ alignSelf: 'center', padding: 10 }}>
         <Text variant="smallBold" color={cooldown > 0 ? colors.ink3 : colors.tealInk}>
-          {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Didn’t get it? Resend code'}
+          {cooldown > 0 ? t('verify.resendIn', { s: cooldown }) : t('verify.resend')}
         </Text>
       </Pressable>
     </View>
@@ -119,7 +124,7 @@ export function CodeInput({
   error,
   busy,
   autoFocus = true,
-  label = '6-digit verification code',
+  label = tr('verify.codeLabel'),
 }: {
   ref?: RefObject<ComponentRef<typeof TextInput> | null>;
   value: string;
@@ -184,19 +189,20 @@ export function CodeInput({
 /** Shown on Account and Tickets while a signed-in user hasn't confirmed their email yet. */
 export function VerifyBanner() {
   const { user } = useAuth();
+  const t = useT();
   if (!user || user.emailVerified !== false) return null;
   return (
     <Pressable
       onPress={() => router.push('/verify-email')}
       accessibilityRole="button"
-      accessibilityLabel="Confirm your email to buy tickets. Enter code"
+      accessibilityLabel={t('verify.bannerA11y')}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4), borderRadius: radius.lg, backgroundColor: colors.yellow, opacity: pressed ? 0.85 : 1 })}
     >
       <Ionicons name="mail-unread" size={22} color={colors.black} />
       <View style={{ flex: 1 }}>
-        <Text variant="bodyBold">Confirm your email</Text>
+        <Text variant="bodyBold">{t('verify.bannerTitle')}</Text>
         <Text variant="small" color={colors.ink2}>
-          Enter the code we sent to {user.email} to buy tickets.
+          {t('verify.bannerBody', { email: user.email })}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.black} />

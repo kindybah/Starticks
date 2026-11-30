@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Avatar, Badge, Cover, Icon, type IconName } from '@starticks/ui';
-import { CATEGORIES, type PublicEvent } from '@starticks/shared';
+import { type PublicEvent } from '@starticks/shared';
+import { CATEGORIES } from '../i18n/shared';
 import { displayUrl, phaseOf } from '../lib';
+import { t } from '../i18n';
 
 export function StatusBadge({ event }: { event: Pick<PublicEvent, 'status' | 'endsAt' | 'soldOut'> }) {
   const p = phaseOf(event);
-  if (p === 'draft') return <Badge dot>Draft</Badge>;
-  if (p === 'ended') return <Badge>Ended</Badge>;
-  if (p === 'sold_out') return <Badge tone="warning" dot>Sold out</Badge>;
-  return <Badge tone="success" dot>On sale</Badge>;
+  if (p === 'draft') return <Badge dot>{t('common.draft')}</Badge>;
+  if (p === 'ended') return <Badge>{t('common.ended')}</Badge>;
+  if (p === 'sold_out') return <Badge tone="warning" dot>{t('bits.soldOut')}</Badge>;
+  return <Badge tone="success" dot>{t('bits.sale')}</Badge>;
 }
 
 export const emojiFor = (category: string) => CATEGORIES.find((c) => c.id === category)?.icon;

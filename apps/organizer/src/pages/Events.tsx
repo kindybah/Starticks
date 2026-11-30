@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { Alert, Button, EmptyState, Icon, Modal, PageSpinner, Progress, Tabs, buttonClass, useAsync, useToast } from '@starticks/ui';
-import { eventPath, formatCardDate, formatMoney, type PublicEvent } from '@starticks/shared';
+import { eventPath, formatCardDate, formatAmount, formatMoney, type PublicEvent } from '@starticks/shared';
 import { api, CUSTOMER_URL } from '../api';
 import { usePageHeader } from '../components/Shell';
 import { ActionMenu, SearchBox, StatusBadge, Thumb, type MenuItem } from '../components/bits';
@@ -10,13 +10,14 @@ import { capacity, gross, isUnverified, sold } from '../lib';
 import { useAuth } from '../auth';
 import { useVerificationGate } from '../components/verification';
 import { BoostButton, boostState, boostUrl } from '../marketing-shared';
+import { t } from '../i18n';
 
 type Tab = 'upcoming' | 'drafts' | 'past';
 
-const money = (c: number, cur: string) => (c === 0 ? '$0' : formatMoney(c, cur));
+const money = (c: number, cur: string) => formatAmount(c, cur);
 
 export function EventsPage() {
-  usePageHeader({ title: 'Events' });
+  usePageHeader({ title: t('common.events') });
   const nav = useNavigate();
   const toast = useToast();
   const list = useAsync(() => api.organizer.events(), []);
@@ -45,19 +46,19 @@ export function EventsPage() {
     try {
       if (e.status === 'published') {
         replace(await api.organizer.unpublish(e.id));
-        toast('Event unpublished. It’s now a draft.');
+        toast(t('events.eventUnpublishedNowDraft'));
       } else {
         replace(await api.organizer.publish(e.id));
-        toast('Event published. It’s live!');
+        toast(t('events.eventPublishedLive'));
       }
     } catch (err) {
       if (isUnverified(err) && !retried) {
         // Confirm the email in place, then publish again.
-        await requireVerified('Confirm your email to publish events.');
+        await requireVerified(t('common.confirmEmailPublishEvents'));
         return togglePublish(e, true);
       }
       if (gate.check(err)) return;
-      toast(err instanceof ApiError ? err.message : 'Something went wrong', 'error');
+      toast(err instanceof ApiError ? err.message : t('events.somethingWentWrong'), 'error');
     }
   }
 
@@ -67,41 +68,40 @@ export function EventsPage() {
     try {
       await api.organizer.remove(confirm.id);
       list.setData((list.data ?? []).filter((x) => x.id !== confirm.id));
-      toast('Event deleted');
+      toast(t('events.eventDeleted'));
       setConfirm(null);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Something went wrong', 'error');
+      toast(err instanceof ApiError ? err.message : t('events.somethingWentWrong'), 'error');
     } finally {
       setBusy(false);
     }
   }
 
   const menu = (e: PublicEvent): MenuItem[] => [
-    { label: 'Edit', icon: 'edit', onClick: () => nav(`/events/${e.id}/edit`) },
-    { label: 'Manage attendees', icon: 'users', onClick: () => nav(`/events/${e.id}/attendees`) },
-    { label: 'Print tickets', icon: 'ticket', onClick: () => nav(`/events/${e.id}/print`) },
-    { label: boostState(e) === 'draft' ? 'Boost event (publish first)' : 'Boost event', icon: 'spark', disabled: boostState(e) !== 'ok', onClick: () => nav(boostUrl(e.id)) },
-    { label: 'View on site', icon: 'external', href: CUSTOMER_URL + eventPath(e), disabled: e.status !== 'published' },
+    { label: t('common.edit'), icon: 'edit', onClick: () => nav(`/events/${e.id}/edit`) },
+    { label: t('events.manageAttendees'), icon: 'users', onClick: () => nav(`/events/${e.id}/attendees`) },
+    { label: t('common.printTickets'), icon: 'ticket', onClick: () => nav(`/events/${e.id}/print`) },
+    { label: boostState(e) === 'draft' ? t('events.boostEventPublishFirst') : t('events.boostEvent'), icon: 'spark', disabled: boostState(e) !== 'ok', onClick: () => nav(boostUrl(e.id)) },
+    { label: t('events.viewSite'), icon: 'external', href: CUSTOMER_URL + eventPath(e), disabled: e.status !== 'published' },
     e.status === 'published'
-      ? { label: 'Unpublish', icon: 'eye', onClick: () => togglePublish(e) }
-      : { label: 'Publish', icon: 'spark', onClick: () => togglePublish(e) },
-    { label: 'Delete', icon: 'trash', danger: true, disabled: sold(e) > 0, onClick: () => setConfirm(e) },
+      ? { label: t('events.unpublish'), icon: 'eye', onClick: () => togglePublish(e) }
+      : { label: t('events.publish'), icon: 'spark', onClick: () => togglePublish(e) },
+    { label: t('events.delete'), icon: 'trash', danger: true, disabled: sold(e) > 0, onClick: () => setConfirm(e) },
   ];
 
   if (list.loading && !list.data) return <PageSpinner />;
-  if (list.error) return <Alert tone="error">Couldn’t load events. {list.error.message}</Alert>;
+  if (list.error) return <Alert tone="error">{t('events.couldntLoadEventsMessage', { message: list.error.message })}</Alert>;
 
   if (list.data!.length === 0)
     return (
       <div className="card">
         <EmptyState
           icon="calendar"
-          title="No events yet"
-          body="Create your first event: add the details, set up tickets and publish when you’re ready."
+          title={t('events.noEvents')}
+          body={t('events.createFirstEventAdd')}
           action={
             <Link to="/events/new" className={buttonClass('primary')}>
-              <Icon name="plus" size={18} /> Create event
-            </Link>
+              <Icon name="plus" size={18} /> {' '}{t('common.createEvent')}</Link>
           }
         />
       </div>
@@ -111,22 +111,22 @@ export function EventsPage() {
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <div className="toolbar">
         <Tabs
-          label="Event status"
+          label={t('events.eventStatus')}
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'upcoming', label: 'Upcoming', count: groups.upcoming.length },
-            { value: 'drafts', label: 'Drafts', count: groups.drafts.length },
-            { value: 'past', label: 'Past', count: groups.past.length },
+            { value: 'upcoming', label: t('events.upcoming'), count: groups.upcoming.length },
+            { value: 'drafts', label: t('events.drafts'), count: groups.drafts.length },
+            { value: 'past', label: t('events.past'), count: groups.past.length },
           ]}
         />
         <span className="spacer" />
-        <SearchBox value={q} onChange={setQ} placeholder="Search events" />
+        <SearchBox value={q} onChange={setQ} placeholder={t('events.searchEvents')} />
       </div>
 
       {rows.length === 0 ? (
         <div className="card">
-          <EmptyState icon="search" title={q ? 'No matching events' : `No ${tab} events`} body={q ? 'Try a different search.' : undefined} />
+          <EmptyState icon="search" title={q ? t('events.noMatchingEvents') : t('events.noTabEvents', { tab })} body={q ? t('events.tryDifferentSearch') : undefined} />
         </div>
       ) : (
         <>
@@ -134,11 +134,11 @@ export function EventsPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Event</th>
-                  <th>Status</th>
-                  <th style={{ width: 200 }}>Sold</th>
-                  <th style={{ textAlign: 'right' }}>Gross</th>
-                  <th aria-label="Actions" />
+                  <th>{t('common.event')}</th>
+                  <th>{t('common.status')}</th>
+                  <th style={{ width: 200 }}>{t('events.sold')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('events.gross')}</th>
+                  <th aria-label={t('common.actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -150,7 +150,7 @@ export function EventsPage() {
                         <span className="stack" style={{ '--gap': '2px' } as React.CSSProperties}>
                           <strong className="evcell__title">{e.title}</strong>
                           <span className="text-xs muted">
-                            {formatCardDate(e.startsAt, e.timezone)} · {e.format === 'online' ? 'Online' : e.venue?.city}
+                            {formatCardDate(e.startsAt, e.timezone)} · {e.format === 'online' ? t('common.online') : e.venue?.city}
                           </span>
                         </span>
                       </Link>
@@ -166,7 +166,7 @@ export function EventsPage() {
                     <td style={{ textAlign: 'right' }}>
                       <div className="row evrow-actions">
                         <BoostButton event={e} />
-                        <ActionMenu label={`Actions for ${e.title}`} items={menu(e)} />
+                        <ActionMenu label={t('events.actionsTitle', { title: e.title })} items={menu(e)} />
                       </div>
                     </td>
                   </tr>
@@ -186,9 +186,9 @@ export function EventsPage() {
                     <StatusBadge event={e} />
                   </span>
                 </Link>
-                <ActionMenu label={`Actions for ${e.title}`} items={menu(e)} />
+                <ActionMenu label={t('events.actionsTitle', { title: e.title })} items={menu(e)} />
                 <div className="evcard__foot">
-                  <span className="text-sm"><strong>{sold(e)}</strong> <span className="muted">/ {capacity(e)} sold</span></span>
+                  <span className="text-sm"><strong>{sold(e)}</strong> <span className="muted">{t('events.capacitySold', { capacity: capacity(e) })}</span></span>
                   <span className="spacer" />
                   <strong className="text-sm">{money(gross(e), e.currency)}</strong>
                   <div style={{ width: '100%' }}><Progress value={capacity(e) ? sold(e) / capacity(e) : 0} /></div>
@@ -208,18 +208,17 @@ export function EventsPage() {
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title="Delete this event?"
+        title={t('events.deleteEvent')}
         width={440}
         footer={
           <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button>
-            <Button variant="danger" loading={busy} onClick={remove}>Delete event</Button>
+            <Button variant="secondary" onClick={() => setConfirm(null)}>{t('common.cancel')}</Button>
+            <Button variant="danger" loading={busy} onClick={remove}>{t('events.deleteEvent2')}</Button>
           </div>
         }
       >
         <p>
-          <strong>{confirm?.title}</strong> will be permanently deleted. This can’t be undone.
-        </p>
+          <strong>{confirm?.title}</strong> {t('events.permanentlyDeletedCantUndone')}</p>
       </Modal>
     </div>
   );

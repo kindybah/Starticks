@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { currentLocale, tr } from '../lib/i18n';
 import type { RatingSummary } from '@starticks/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -71,11 +72,11 @@ export function ProgressRing({ value, size = 76, stroke = 6, color = colors.yell
 /* ------------------------------------------------------------------ Verified */
 export function VerifiedBadge({ size = 16, label = false, dark }: { size?: number; label?: boolean; dark?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityLabel="Verified organizer" accessible>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityLabel={tr('org.verifiedOrganizer')} accessible>
       <Ionicons name="checkmark-circle" size={size} color={dark ? colors.teal : colors.tealInk} />
       {label ? (
         <Text variant="caption" color={dark ? colors.teal : colors.tealInk} style={{ fontFamily: fonts.bold }}>
-          Verified
+          {tr('org.verified')}
         </Text>
       ) : null}
     </View>
@@ -85,7 +86,7 @@ export function VerifiedBadge({ size = 16, label = false, dark }: { size?: numbe
 /* ------------------------------------------------------------------ Stars */
 export function Stars({ value, size = 14, color = colors.yellow, empty = colors.surface3 }: { value: number; size?: number; color?: string; empty?: string }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 1 }} accessibilityLabel={`${value} out of 5 stars`} accessible>
+    <View style={{ flexDirection: 'row', gap: 1 }} accessibilityLabel={tr('org.starsA11y', { value })} accessible>
       {[1, 2, 3, 4, 5].map((i) => {
         const name = value >= i ? 'star' : value >= i - 0.5 ? 'star-half' : 'star';
         return <Ionicons key={i} name={name} size={size} color={value >= i - 0.5 ? color : empty} />;
@@ -106,7 +107,7 @@ function StarButton({ i, on, onPress, size }: { i: number; on: boolean; onPress:
     prev.current = on;
   }, [on, reduce, s, i]);
   return (
-    <PressableScale onPress={onPress} scaleTo={0.85} accessibilityRole="button" accessibilityLabel={`${i} star${i > 1 ? 's' : ''}`} accessibilityState={{ selected: on }} hitSlop={4} style={{ padding: 4 }}>
+    <PressableScale onPress={onPress} scaleTo={0.85} accessibilityRole="button" accessibilityLabel={tr('org.stars', { count: i })} accessibilityState={{ selected: on }} hitSlop={4} style={{ padding: 4 }}>
       <Animated.View style={{ transform: [{ scale: s }] }}>
         <Ionicons name={on ? 'star' : 'star-outline'} size={size} color={on ? colors.yellow : colors.ink3} />
       </Animated.View>
@@ -114,12 +115,12 @@ function StarButton({ i, on, onPress, size }: { i: number; on: boolean; onPress:
   );
 }
 
-const STAR_WORDS = ['', 'Poor', 'Not great', 'Good', 'Great', 'Amazing'];
+const STAR_WORDS = ['', 'org.star1', 'org.star2', 'org.star3', 'org.star4', 'org.star5'];
 /** Five big tappable stars that pop in sequence. */
 export function StarInput({ value, onChange, size = 40 }: { value: number; onChange: (n: number) => void; size?: number }) {
   return (
     <View style={{ alignItems: 'center', gap: space(1) }}>
-      <View style={{ flexDirection: 'row', gap: space(1) }} accessibilityRole="radiogroup" accessibilityLabel="Your rating">
+      <View style={{ flexDirection: 'row', gap: space(1) }} accessibilityRole="radiogroup" accessibilityLabel={tr('org.yourRating')}>
         {[1, 2, 3, 4, 5].map((i) => (
           <StarButton
             key={i}
@@ -134,7 +135,7 @@ export function StarInput({ value, onChange, size = 40 }: { value: number; onCha
         ))}
       </View>
       <Text variant="smallBold" color={value ? colors.ink : colors.ink3}>
-        {value ? STAR_WORDS[value] : 'Tap a star to rate'}
+        {value ? tr(STAR_WORDS[value]!) : tr('org.tapToRate')}
       </Text>
     </View>
   );
@@ -163,14 +164,14 @@ export function RatingBreakdown({ summary }: { summary: RatingSummary }) {
         <Text style={{ fontFamily: fonts.extrabold, fontSize: 44, lineHeight: 48, letterSpacing: -1.5 }}>{summary.count ? summary.average.toFixed(1) : '–'}</Text>
         <Stars value={summary.average} size={15} />
         <Text variant="caption" color={colors.ink3}>
-          {summary.count === 1 ? '1 rating' : `${summary.count} ratings`}
+          {tr('org.ratings', { count: summary.count })}
         </Text>
       </View>
       <View style={{ flex: 1, gap: 6 }}>
         {[5, 4, 3, 2, 1].map((star, i) => {
           const n = summary.distribution[star - 1] ?? 0;
           return (
-            <View key={star} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }} accessible accessibilityLabel={`${star} stars: ${n}`}>
+            <View key={star} style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }} accessible accessibilityLabel={`${tr('org.stars', { count: star })}: ${n}`}>
               <Text variant="caption" color={colors.ink3} style={{ width: 10, textAlign: 'right' }}>
                 {star}
               </Text>
@@ -246,7 +247,7 @@ export function FollowButton({
         onPress={toggle}
         scaleTo={0.94}
         accessibilityRole="button"
-        accessibilityLabel={on ? 'Following. Tap to unfollow' : 'Follow'}
+        accessibilityLabel={on ? tr('org.followingA11y') : tr('org.follow')}
         accessibilityState={{ selected: on, busy }}
         hitSlop={6}
         style={{
@@ -265,11 +266,11 @@ export function FollowButton({
       >
         <Ionicons name={on ? 'checkmark' : 'add'} size={size === 'sm' ? 15 : 18} color={fg} />
         <Text variant="smallBold" color={fg}>
-          {on ? 'Following' : 'Follow'}
+          {on ? tr('org.following') : tr('org.follow')}
         </Text>
       </PressableScale>
     </Animated.View>
   );
 }
 
-export const followersText = (n: number) => (n === 1 ? '1 follower' : `${n.toLocaleString('en-US')} followers`);
+export const followersText = (n: number) => tr('org.followers', { count: n, n: n.toLocaleString(currentLocale()) });

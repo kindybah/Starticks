@@ -14,6 +14,7 @@ import { attributionFor } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
 import { CANCEL_URL, payOrder, SUCCESS_URL } from '../../src/lib/checkout';
 import { useAsync } from '../../src/lib/hooks';
+import { useT } from '../../src/lib/i18n';
 import { FadeIn, haptic, PopIn, useResponsive } from '../../src/lib/motion';
 import { colors, radius, space } from '../../src/lib/theme';
 
@@ -48,17 +49,18 @@ function Row({ label, value, muted, strong }: { label: string; value: string; mu
 }
 
 function Summary({ e, qty, totals, finance }: { e: PublicEvent; qty: Record<string, number>; totals: OrderTotals; finance: FinanceSettings }) {
-  const lines = e.tiers.filter((t) => (qty[t.id] ?? 0) > 0);
+  const t = useT();
+  const lines = e.tiers.filter((tier) => (qty[tier.id] ?? 0) > 0);
   const money = (n: number) => formatMoney(n, e.currency);
   return (
-    <View style={{ gap: 8, padding: space(4), borderRadius: radius.lg, backgroundColor: colors.surface2 }} accessibilityLabel={`Order total ${totals.total ? money(totals.total) : 'free'}`}>
-      {lines.map((t) => (
-        <Row key={t.id} label={`${qty[t.id]} × ${t.name}`} value={money(t.price * qty[t.id]!)} />
+    <View style={{ gap: 8, padding: space(4), borderRadius: radius.lg, backgroundColor: colors.surface2 }} accessibilityLabel={t('checkout.totalA11y', { total: totals.total ? money(totals.total) : t('filter.free') })}>
+      {lines.map((tier) => (
+        <Row key={tier.id} label={`${qty[tier.id]} × ${tier.name}`} value={money(tier.price * qty[tier.id]!)} />
       ))}
-      {finance.feePaidBy === 'buyer' ? <Row label="Service fee" value={totals.fees ? money(totals.fees) : 'Free'} muted /> : <Row label="Service fee" value="Included" muted />}
+      {finance.feePaidBy === 'buyer' ? <Row label={t('checkout.serviceFee')} value={totals.fees ? money(totals.fees) : t('filter.free')} muted /> : <Row label={t('checkout.serviceFee')} value={t('checkout.included')} muted />}
       {finance.taxRateBps > 0 ? <Row label={`${finance.taxLabel} (${(finance.taxRateBps / 100).toFixed(finance.taxRateBps % 100 ? 2 : 0)}%)`} value={money(totals.tax)} muted /> : null}
       <Divider />
-      <Row label="Total" value={totals.total ? money(totals.total) : 'Free'} strong />
+      <Row label={t('checkout.total')} value={totals.total ? money(totals.total) : t('filter.free')} strong />
     </View>
   );
 }
@@ -68,6 +70,7 @@ export default function Checkout() {
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const { user, refresh } = useAuth();
+  const t = useT();
   const res = useAsync(() => api.event(id!), [id]);
   const pricing = useAsync(() => api.pricing(), []);
   const [step, setStep] = useState<Step>('select');
@@ -96,7 +99,7 @@ export default function Checkout() {
       setQty({});
       setOrder(undefined);
       setStep('select');
-      setError('Your 10-minute hold expired. Choose your tickets again.');
+      setError(t('checkout.holdExpired'));
       res.reload();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +137,7 @@ export default function Checkout() {
         <Skeleton h={96} r={radius.lg} />
       </View>
     );
-  if (res.error || !e) return <ErrorState message={res.error?.message ?? 'Event not found'} onRetry={res.reload} />;
+  if (res.error || !e) return <ErrorState message={res.error?.message ?? t('event.notFound')} onRetry={res.reload} />;
 
   function finish(o: OrderWithEvent) {
     setOrder(o);
@@ -151,15 +154,15 @@ export default function Checkout() {
     const out = await payOrder(o);
     if (out.status === 'paid') return finish(out.order);
     if (out.status === 'pending') {
-      setInfo('We’re confirming your payment. This usually takes a few seconds — your tickets will appear in Tickets.');
+      setInfo(t('checkout.confirming'));
       return;
     }
     haptic.warning();
     setOrder(undefined);
     setStep('details');
     res.reload();
-    if (out.status === 'expired') setError('The payment window expired and your seats were released. Please try again.');
-    else setInfo('Payment cancelled. You weren’t charged and your seats were released.');
+    if (out.status === 'expired') setError(t('checkout.expired'));
+    else setInfo(t('checkout.cancelled'));
   }
 
   async function placeOrder() {
@@ -181,7 +184,7 @@ export default function Checkout() {
       });
       if (o.status === 'paid') finish(o);
       else if (o.status === 'pending' && o.checkoutUrl) await pay(o);
-      else setError('We couldn’t start the payment. Please try again.');
+      else setError(t('checkout.startFailed'));
     } catch (err) {
       haptic.error();
       if (err instanceof ApiError && err.issues.email === 'unverified') {
@@ -192,7 +195,7 @@ export default function Checkout() {
         setIssues(fieldIssues);
         setError(err.message);
         if (err.status === 409) res.reload(); // availability changed
-      } else setError('Something went wrong. Please try again.');
+      } else setError(t('common.genericError'));
     } finally {
       setBusy(false);
     }
@@ -207,7 +210,7 @@ export default function Checkout() {
     if (o?.status === 'paid') return finish(o);
     setOrder(undefined);
     setStep('details');
-    setInfo('Order cancelled. Your seats were released.');
+    setInfo(t('checkout.orderCancelled'));
     res.reload();
   }
 
@@ -220,7 +223,7 @@ export default function Checkout() {
       {count > 0 && step !== 'done' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: space(5), paddingVertical: 10, backgroundColor: colors.yellowSoft }} accessibilityLiveRegion="polite">
           <Ionicons name="time-outline" size={16} color={colors.black} />
-          <Text variant="smallBold">{step === 'paying' ? `Seats reserved for ${mmss}` : `Tickets held for ${mmss}`}</Text>
+          <Text variant="smallBold">{step === 'paying' ? t('checkout.seatsReserved', { time: mmss }) : t('checkout.ticketsHeld', { time: mmss })}</Text>
         </View>
       ) : null}
       <ScrollView contentContainerStyle={[{ padding: r.gutter, gap: space(4), paddingBottom: space(8) }, col]} keyboardShouldPersistTaps="handled">
@@ -239,38 +242,38 @@ export default function Checkout() {
 
         {step === 'select' && (
           <>
-            {e.tiers.map((t, i) => {
-              const remaining = Math.max(0, t.capacity - t.sold);
-              const n = qty[t.id] ?? 0;
-              const max = Math.min(t.maxPerOrder, remaining, n + (MAX_PER_ORDER - count));
-              const fee = finance.feePaidBy === 'buyer' ? ticketFee(t.price, finance) : 0;
+            {e.tiers.map((tier, i) => {
+              const remaining = Math.max(0, tier.capacity - tier.sold);
+              const n = qty[tier.id] ?? 0;
+              const max = Math.min(tier.maxPerOrder, remaining, n + (MAX_PER_ORDER - count));
+              const fee = finance.feePaidBy === 'buyer' ? ticketFee(tier.price, finance) : 0;
               return (
-                <FadeIn key={t.id} index={i}>
+                <FadeIn key={tier.id} index={i}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4), borderRadius: radius.lg, borderWidth: n ? 2 : 1, borderColor: n ? colors.black : colors.line, backgroundColor: n ? colors.yellowSoft : colors.white }}>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text variant="h3">{t.name}</Text>
-                      <Text variant="bodyBold">{t.price ? money(t.price) : 'Free'}</Text>
+                      <Text variant="h3">{tier.name}</Text>
+                      <Text variant="bodyBold">{tier.price ? money(tier.price) : t('filter.free')}</Text>
                       {fee ? (
                         <Text variant="caption" color={colors.ink3}>
-                          + {money(fee)} fee{finance.taxRateBps > 0 ? ` + ${finance.taxLabel.toLowerCase()}` : ''}
+                          {t('checkout.plusFee', { fee: money(fee) })}{finance.taxRateBps > 0 ? ` + ${finance.taxLabel.toLowerCase()}` : ''}
                         </Text>
                       ) : null}
-                      {t.description ? (
+                      {tier.description ? (
                         <Text variant="small" color={colors.ink3}>
-                          {t.description}
+                          {tier.description}
                         </Text>
                       ) : null}
                       {remaining === 0 ? (
                         <Text variant="smallBold" color={colors.danger}>
-                          Sold out
+                          {t('event.soldOut')}
                         </Text>
                       ) : remaining < 20 ? (
                         <Text variant="smallBold" color={colors.warning}>
-                          Only {remaining} left
+                          {t('checkout.onlyLeft', { count: remaining })}
                         </Text>
                       ) : null}
                     </View>
-                    {remaining > 0 ? <QtyStepper label={t.name} value={n} max={max} onChange={(v) => setQty({ ...qty, [t.id]: Math.max(0, v) })} /> : null}
+                    {remaining > 0 ? <QtyStepper label={tier.name} value={n} max={max} onChange={(v) => setQty({ ...qty, [tier.id]: Math.max(0, v) })} /> : null}
                   </View>
                 </FadeIn>
               );
@@ -280,40 +283,40 @@ export default function Checkout() {
                 <Summary e={e} qty={qty} totals={totals} finance={finance} />
               </FadeIn>
             ) : null}
-            {paymentsOff ? <Notice tone="warning">Card payments are paused right now, so paid tickets can’t be bought in the app. Free tickets still work.</Notice> : null}
+            {paymentsOff ? <Notice tone="warning">{t('checkout.paymentsPaused')}</Notice> : null}
           </>
         )}
 
         {step === 'details' &&
           (!user ? (
             <View style={{ gap: space(3) }}>
-              <Notice tone="info">Log in or create an account to keep your tickets safe in the app.</Notice>
+              <Notice tone="info">{t('checkout.loginNotice')}</Notice>
               <AuthForm compact verifyInline />
             </View>
           ) : user.emailVerified === false ? (
             <View style={{ gap: space(3) }}>
-              <Text variant="h3">Confirm your email to continue</Text>
+              <Text variant="h3">{t('checkout.confirmEmail')}</Text>
               <VerifyEmailPanel compact />
             </View>
           ) : (
             <FadeIn>
               <View style={{ gap: space(4) }}>
-                <Text variant="h3">Contact information</Text>
-                <Field label="Attendee name" value={name} onChangeText={setName} autoComplete="name" error={issues.name} />
-                <Field label="Email for tickets" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" error={issues.email} />
+                <Text variant="h3">{t('checkout.contact')}</Text>
+                <Field label={t('checkout.attendeeName')} value={name} onChangeText={setName} autoComplete="name" error={issues.name} />
+                <Field label={t('checkout.ticketEmail')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" error={issues.email} />
                 <Summary e={e} qty={qty} totals={totals} finance={finance} />
                 {paymentsOff ? (
-                  <Notice tone="warning">Card payments are paused right now. Paid tickets can’t be bought at the moment — please try again later.</Notice>
+                  <Notice tone="warning">{t('checkout.paymentsPausedLater')}</Notice>
                 ) : paid ? (
                   <>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Ionicons name="lock-closed" size={14} color={colors.ink3} />
                       <Text variant="caption" color={colors.ink3} style={{ flex: 1 }}>
-                        You’ll pay securely on Stripe. Starticks never sees your card details.
+                        {t('checkout.stripe')}
                       </Text>
                     </View>
                     {payments === 'test' ? (
-                      <Notice tone="warning">Test mode — card 4242 4242 4242 4242, any future date and any CVC. No real money moves.</Notice>
+                      <Notice tone="warning">{t('checkout.testMode')}</Notice>
                     ) : null}
                   </>
                 ) : null}
@@ -326,14 +329,14 @@ export default function Checkout() {
             <View style={{ alignItems: 'center', gap: space(3), paddingVertical: space(8) }} accessibilityLiveRegion="polite">
               <ActivityIndicator size="large" color={colors.black} />
               <Text variant="h2" style={{ textAlign: 'center' }}>
-                Waiting for payment
+                {t('checkout.waiting')}
               </Text>
               <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-                Finish paying {money(order.total)} in the secure Stripe window. Your seats stay reserved until the timer runs out.
+                {t('checkout.finishPaying', { amount: money(order.total) })}
               </Text>
               {payments === 'test' ? (
                 <Text variant="caption" color={colors.ink3} style={{ textAlign: 'center' }}>
-                  Test mode — card 4242 4242 4242 4242
+                  {t('checkout.testModeShort')}
                 </Text>
               ) : null}
             </View>
@@ -346,19 +349,19 @@ export default function Checkout() {
               <SuccessCheck />
               <FadeIn delay={250}>
                 <Text variant="h1" accessibilityRole="header" style={{ textAlign: 'center' }}>
-                  {order.total ? 'Payment confirmed!' : 'You’re going!'}
+                  {order.total ? t('checkout.paymentConfirmed') : t('checkout.youreGoing')}
                 </Text>
               </FadeIn>
               <FadeIn delay={350}>
                 <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-                  Order {order.id.toUpperCase()} · {order.tickets.length} ticket{order.tickets.length > 1 ? 's' : ''}
-                  {order.total ? ` · ${money(order.total)} paid` : ''}. Show these QR codes at the door — they’re also in Tickets.
+                  {t('checkout.orderLine', { id: order.id.toUpperCase(), tickets: t('tickets.count', { count: order.tickets.length }) })}
+                  {order.total ? ` · ${t('checkout.paid', { amount: money(order.total) })}` : ''}. {t('checkout.showAtDoor')}
                 </Text>
               </FadeIn>
             </View>
-            {order.tickets.map((t, i) => (
-              <PopIn key={t.code} delay={450 + i * 140}>
-                <TicketQR ticket={t} currency={order.currency} index={i} total={order.tickets.length} />
+            {order.tickets.map((tk, i) => (
+              <PopIn key={tk.code} delay={450 + i * 140}>
+                <TicketQR ticket={tk} currency={order.currency} index={i} total={order.tickets.length} />
               </PopIn>
             ))}
           </View>
@@ -371,18 +374,18 @@ export default function Checkout() {
             <>
               <View style={{ flex: 1 }}>
                 <Text variant="caption" color={colors.ink3}>
-                  {count} ticket{count === 1 ? '' : 's'}
-                  {totals.tax ? ' · incl. tax' : ''}
+                  {t('tickets.count', { count })}
+                  {totals.tax ? ` · ${t('checkout.inclTax')}` : ''}
                 </Text>
-                <Text variant="h3">{paid ? money(totals.total) : count ? 'Free' : '—'}</Text>
+                <Text variant="h3">{paid ? money(totals.total) : count ? t('filter.free') : '—'}</Text>
               </View>
               {step === 'select' ? (
-                <Button title="Continue" size="lg" disabled={!count || paymentsOff} onPress={() => setStep('details')} style={{ minWidth: r.isSmall ? 130 : 160 }} />
+                <Button title={t('common.continue')} size="lg" disabled={!count || paymentsOff} onPress={() => setStep('details')} style={{ minWidth: r.isSmall ? 130 : 160 }} />
               ) : (
                 <>
-                  <Button kind="secondary" size="lg" icon="chevron-back" accessibilityLabel="Back to ticket selection" onPress={() => setStep('select')} />
+                  <Button kind="secondary" size="lg" icon="chevron-back" accessibilityLabel={t('checkout.backToSelection')} onPress={() => setStep('select')} />
                   <Button
-                    title={paid ? 'Pay now' : 'Reserve'}
+                    title={paid ? t('checkout.payNow') : t('checkout.reserve')}
                     icon={paid ? 'lock-closed' : undefined}
                     size="lg"
                     kind="accent"
@@ -396,14 +399,14 @@ export default function Checkout() {
             </>
           ) : step === 'paying' && order ? (
             <>
-              <Button title="Cancel order" kind="secondary" size="lg" loading={busy} onPress={cancelPending} style={{ flex: 1 }} />
-              <Button title="Open payment" icon="card" size="lg" kind="accent" disabled={busy} onPress={() => pay(order)} style={{ flex: 1 }} />
+              <Button title={t('checkout.cancelOrder')} kind="secondary" size="lg" loading={busy} onPress={cancelPending} style={{ flex: 1 }} />
+              <Button title={t('checkout.openPayment')} icon="card" size="lg" kind="accent" disabled={busy} onPress={() => pay(order)} style={{ flex: 1 }} />
             </>
           ) : (
             <>
-              <Button title="Done" kind="secondary" size="lg" onPress={() => router.back()} style={{ flex: 1 }} />
+              <Button title={t('common.done')} kind="secondary" size="lg" onPress={() => router.back()} style={{ flex: 1 }} />
               <Button
-                title="My tickets"
+                title={t('account.myTickets')}
                 size="lg"
                 onPress={() => {
                   router.dismissAll();

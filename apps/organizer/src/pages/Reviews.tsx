@@ -9,10 +9,11 @@ import { useOrgAccount } from '../useOrgAccount';
 import { usePageHeader } from '../components/Shell';
 import { UserAvatar } from '../components/bits';
 import { longDate, publicOrganizerUrl } from '../lib';
+import { t } from '../i18n';
 
 export function Stars({ value, size = 16, label }: { value: number; size?: number; label?: string }) {
   return (
-    <span className="stars" role="img" aria-label={label ?? `${value} out of 5 stars`}>
+    <span className="stars" role="img" aria-label={label ?? t('reviews.valueOut5Stars', { value })}>
       {[1, 2, 3, 4, 5].map((i) => {
         const fill = Math.max(0, Math.min(1, value - (i - 1)));
         return (
@@ -33,16 +34,15 @@ export function RatingSummaryCard({ summary, followers }: { summary: RatingSumma
   return (
     <section className="card ratingsum" aria-labelledby="rs-title">
       <h2 id="rs-title" className="sr-only">
-        Rating summary
-      </h2>
+        {t('reviews.ratingSummary')}</h2>
       <div className="ratingsum__avg">
         <span className="ratingsum__num">{summary.count ? summary.average.toFixed(1) : '–'}</span>
         <Stars value={summary.average} size={20} />
         <span className="text-sm muted">
-          {summary.count} review{summary.count === 1 ? '' : 's'}
+          {t('reviews.countReview', { count: summary.count })}
         </span>
       </div>
-      <ul className="ratingsum__bars" aria-label="Rating distribution">
+      <ul className="ratingsum__bars" aria-label={t('reviews.ratingDistribution')}>
         {[5, 4, 3, 2, 1].map((s) => {
           const n = summary.distribution[s - 1] ?? 0;
           return (
@@ -55,7 +55,7 @@ export function RatingSummaryCard({ summary, followers }: { summary: RatingSumma
               </span>
               <span className="ratingsum__count tnum">
                 {n}
-                <span className="sr-only"> {s}-star review{n === 1 ? '' : 's'}</span>
+                <span className="sr-only"> {t('reviews.starReviews', { s, count: n })}</span>
               </span>
             </li>
           );
@@ -68,7 +68,7 @@ export function RatingSummaryCard({ summary, followers }: { summary: RatingSumma
           </span>
           <span>
             <strong className="ratingsum__fnum tnum">{followers.toLocaleString()}</strong>
-            <span className="text-sm muted">follower{followers === 1 ? '' : 's'}</span>
+            <span className="text-sm muted">{t('reviews.followers', { count: followers })}</span>
           </span>
         </div>
       )}
@@ -77,7 +77,7 @@ export function RatingSummaryCard({ summary, followers }: { summary: RatingSumma
 }
 
 export function ReviewsPage() {
-  usePageHeader({ title: 'Reviews' });
+  usePageHeader({ title: t('common.reviews') });
   const { user: me } = useAuth();
   const user = useOrgAccount().account ?? me;
   const list = useAsync(() => api.organizer.ratings(), []);
@@ -94,23 +94,23 @@ export function ReviewsPage() {
       <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
         {list.data ? <RatingSummaryCard summary={list.data.summary} followers={page.data?.organizer.followers} /> : <Skeleton h={260} r={16} />}
         <section className="card section reviews-tip">
-          <h3 className="h3">Replying to reviews</h3>
-          <p className="muted text-sm">Replies show under the review on your public page. Thank people, and answer concerns calmly. Future attendees read these.</p>
+          <h3 className="h3">{t('reviews.replyingReviews')}</h3>
+          <p className="muted text-sm">{t('reviews.repliesShowUnderReview')}</p>
           <a href={publicOrganizerUrl(user!.id)} target="_blank" rel="noreferrer" className="text-sm" style={{ fontWeight: 700 }}>
-            View public page <Icon name="external" size={14} />
+            {t('common.viewPublicPage')}{' '}<Icon name="external" size={14} />
           </a>
         </section>
       </div>
 
       <div className="stack" style={{ '--gap': '16px', minWidth: 0 } as React.CSSProperties}>
-        {list.error && <Alert tone="error">Couldn’t load your reviews. {list.error.message}</Alert>}
+        {list.error && <Alert tone="error">{t('reviews.couldntLoadReviewsMessage', { message: list.error.message })}</Alert>}
         {list.data && items.length > 0 && (
-          <div className="tabs" role="tablist" aria-label="Filter reviews">
+          <div className="tabs" role="tablist" aria-label={t('reviews.filterReviews')}>
             <button role="tab" className="tab" aria-selected={filter === 'all'} onClick={() => setFilter('all')}>
-              All <span className="tab__count">{items.length}</span>
+              {t('common.all')}{' '}<span className="tab__count">{items.length}</span>
             </button>
             <button role="tab" className="tab" aria-selected={filter === 'unreplied'} onClick={() => setFilter('unreplied')}>
-              Needs a reply <span className="tab__count">{unreplied.length}</span>
+              {t('reviews.needsReply')}{' '}<span className="tab__count">{unreplied.length}</span>
             </button>
           </div>
         )}
@@ -122,11 +122,11 @@ export function ReviewsPage() {
           </div>
         ) : list.data && items.length === 0 ? (
           <div className="card">
-            <EmptyState icon="star" title="No reviews yet" body="After your events, attendees can rate their experience. Reviews appear here and on your public page." />
+            <EmptyState icon="star" title={t('reviews.noReviews')} body={t('reviews.afterEventsAttendeesRate')} />
           </div>
         ) : rows.length === 0 ? (
           <div className="card">
-            <EmptyState icon="check" title="You’ve replied to everything" body="Nice work. New reviews that need a reply show up here." />
+            <EmptyState icon="check" title={t('reviews.youveRepliedEverything')} body={t('reviews.niceWorkNewReviews')} />
           </div>
         ) : (
           <ul className="reviews">
@@ -152,16 +152,16 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
 
   async function save() {
     const p = RatingReplyInput.safeParse({ body: text });
-    if (!p.success) return setErr(p.error.issues[0]?.message ?? 'Write a reply');
+    if (!p.success) return setErr(p.error.issues[0]?.message ?? t('reviews.writeReply'));
     setBusy(true);
     setErr('');
     try {
       const next = await api.organizer.replyToRating(r.userId, p.data.body);
       onSaved(next);
       setEditing(false);
-      toast(r.reply ? 'Reply updated' : 'Reply posted');
+      toast(r.reply ? t('reviews.replyUpdated') : t('reviews.replyPosted'));
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Couldn’t save your reply');
+      setErr(e instanceof ApiError ? e.message : t('reviews.couldntSaveReply'));
     } finally {
       setBusy(false);
     }
@@ -187,15 +187,15 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
               <Icon name="calendar" size={14} /> {r.eventTitle}
             </span>
           )}
-          {r.hidden && <Badge tone="warning">Hidden by Starticks</Badge>}
+          {r.hidden && <Badge tone="warning">{t('reviews.hiddenStarticks')}</Badge>}
         </div>
       )}
-      {r.comment ? <p className="review__comment">{r.comment}</p> : <p className="review__comment muted">No comment, just a rating.</p>}
+      {r.comment ? <p className="review__comment">{r.comment}</p> : <p className="review__comment muted">{t('reviews.noCommentJustRating')}</p>}
 
       {editing ? (
         <div className="review__form">
           <label htmlFor={id} className="field__label">
-            {r.reply ? 'Edit your reply' : `Reply to ${r.userName.split(' ')[0]}`}
+            {r.reply ? t('reviews.editReply') : t('reviews.replySplit', { split: r.userName.split(' ')[0] })}
           </label>
           <Textarea
             id={id}
@@ -213,7 +213,7 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
               if (e.key === 'Escape') setEditing(false);
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void save();
             }}
-            placeholder="Thanks for coming! …"
+            placeholder={t('reviews.thanksComing')}
           />
           <div className="row review__formfoot">
             {err ? (
@@ -221,14 +221,13 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
                 {err}
               </span>
             ) : (
-              <span className="text-xs muted">{text.length}/1000 · Shown publicly</span>
+              <span className="text-xs muted">{t('reviews.length1000ShownPublicly', { length: text.length })}</span>
             )}
             <span className="spacer" />
             <Button variant="ghost" size="sm" onClick={() => { setEditing(false); setText(r.reply?.body ?? ''); setErr(''); }}>
-              Cancel
-            </Button>
+              {t('common.cancel')}</Button>
             <Button size="sm" loading={busy} onClick={() => void save()}>
-              {r.reply ? 'Save reply' : 'Post reply'}
+              {r.reply ? t('reviews.saveReply') : t('reviews.postReply')}
             </Button>
           </div>
         </div>
@@ -236,11 +235,10 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
         <div className="review__reply">
           <div className="review__replyhead">
             <strong className="text-sm">{user!.organizerName}</strong>
-            <span className="text-xs muted">replied {relativeTime(r.reply.at)}</span>
+            <span className="text-xs muted">{t('reviews.repliedRelativetime', { relativeTime: relativeTime(r.reply.at) })}</span>
             <span className="spacer" />
             <button className="linkbtn text-sm" onClick={() => { setText(r.reply!.body); setEditing(true); }}>
-              <Icon name="edit" size={14} /> Edit
-            </button>
+              <Icon name="edit" size={14} /> {t('common.edit')}</button>
           </div>
           <p className="text-sm">{r.reply.body}</p>
         </div>
@@ -248,8 +246,7 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
         !r.hidden && (
           <div>
             <Button variant="secondary" size="sm" icon="message" onClick={() => setEditing(true)}>
-              Reply
-            </Button>
+              {t('reviews.reply')}</Button>
           </div>
         )
       )}

@@ -5,6 +5,7 @@ import type { CampaignView } from '@starticks/client';
 import { api } from '../../../api';
 import { CAMPAIGN_STATUS, dateLong, errMsg, money, tierName } from './format';
 import { ConfirmDialog, StatusBadge } from './ui';
+import { t } from '../../../i18n';
 
 type Dialog = null | 'end' | 'postpaid' | 'pause';
 
@@ -63,20 +64,20 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
         <h2 className="ws-header__name">{c.name}</h2>
         <dl className="ws-header__meta">
           <div>
-            <dt>Event</dt>
+            <dt>{t('common.event')}</dt>
             <dd>
               <Icon name="ticket" size={15} /> <span className="truncate">{c.eventTitle}</span>
             </dd>
           </div>
           <div>
-            <dt>Schedule</dt>
+            <dt>{t('common.schedule')}</dt>
             <dd>
-              <Icon name="calendar" size={15} /> {dateLong(c.schedule.start)} – {dateLong(c.schedule.end)} <span className="muted">· {days} days</span>
+              <Icon name="calendar" size={15} /> {dateLong(c.schedule.start)} – {dateLong(c.schedule.end)} <span className="muted">{t('header.daysDays', { days })}</span>
             </dd>
           </div>
           {c.endReason && (
             <div>
-              <dt>Ended because</dt>
+              <dt>{t('header.endedBecause')}</dt>
               <dd>{c.endReason}</dd>
             </div>
           )}
@@ -86,27 +87,24 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
         {editable && (
           <Button variant="accent" loading={busy === 'pay'} onClick={pay}>
             <Icon name={c.funding.model === 'postpaid' ? 'check' : 'dollar'} size={18} />
-            {c.funding.model === 'postpaid' ? 'Submit for review' : c.status === 'awaiting_payment' ? 'Complete payment' : `Submit and pay ${money(price)}`}
+            {c.funding.model === 'postpaid' ? t('common.submitReview') : c.status === 'awaiting_payment' ? t('header.completePayment') : t('header.submitPayPrice', { price: money(price) })}
           </Button>
         )}
         {editable && (
           <Link className={buttonClass('secondary')} to={`/marketing/campaigns/${c.id}/edit`}>
-            <Icon name="edit" size={18} /> Edit
-          </Link>
+            <Icon name="edit" size={18} /> {t('common.edit')}</Link>
         )}
         {canPause && (
           <Button variant="secondary" icon="clock" loading={busy === 'pause'} onClick={() => setDialog('pause')}>
-            Pause
-          </Button>
+            {t('header.pause')}</Button>
         )}
         {c.status === 'paused' && (
           <Button
             variant="primary"
             loading={busy === 'resume'}
-            onClick={() => run('resume', () => api.organizer.ads.resume(c.id), meta ? 'Resumed. Facebook and Instagram restart once Meta confirms.' : 'Campaign resumed')}
+            onClick={() => run('resume', () => api.organizer.ads.resume(c.id), meta ? t('header.resumedFacebookInstagramRestart') : t('header.campaignResumed'))}
           >
-            <Icon name="arrowRight" size={18} /> Resume
-          </Button>
+            <Icon name="arrowRight" size={18} /> {t('header.resume')}</Button>
         )}
         <Button
           variant="ghost"
@@ -115,52 +113,49 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
           onClick={() =>
             run('dup', async () => {
               const copy = await api.organizer.ads.duplicate(c.id);
-              toast('Copy created as a draft');
+              toast(t('header.copyCreatedDraft'));
               nav(`/marketing/campaigns/${copy.id}`);
             })
           }
         >
-          Duplicate
-        </Button>
+          {t('common.duplicate')}</Button>
         {canEnd && (
           <Button variant="ghost" className="ws-danger-ghost" icon="x" onClick={() => setDialog('end')}>
-            {editable ? 'Cancel campaign' : 'End campaign'}
+            {editable ? t('header.cancelCampaign') : t('header.endCampaign')}
           </Button>
         )}
       </div>
 
       <ConfirmDialog
         open={dialog === 'pause'}
-        title="Pause this campaign?"
-        confirmLabel="Pause campaign"
+        title={t('header.pauseCampaign')}
+        confirmLabel={t('header.pauseCampaign2')}
         onClose={() => setDialog(null)}
-        onConfirm={() => run('pause', () => api.organizer.ads.pause(c.id), 'Campaign paused')}
+        onConfirm={() => run('pause', () => api.organizer.ads.pause(c.id), t('header.campaignPaused'))}
       >
-        <p>Starticks placements stop straight away.</p>
-        {meta && <p>Facebook and Instagram show “Pause requested” until Meta confirms. That usually takes a few minutes, and a small amount of spend can still be reported meanwhile.</p>}
-        <p>Your remaining budget stays on the campaign. You can resume any time before the schedule ends.</p>
+        <p>{t('header.starticksPlacementsStopStraight')}</p>
+        {meta && <p>{t('header.facebookInstagramShowPause')}</p>}
+        <p>{t('header.remainingBudgetStaysCampaign')}</p>
       </ConfirmDialog>
 
       <ConfirmDialog
         open={dialog === 'end'}
         danger
-        title={editable ? 'Cancel this campaign?' : 'End this campaign?'}
-        confirmLabel={editable ? 'Cancel campaign' : 'End campaign'}
+        title={editable ? t('header.cancelCampaign2') : t('header.endCampaign2')}
+        confirmLabel={editable ? t('header.cancelCampaign') : t('header.endCampaign')}
         onClose={() => setDialog(null)}
-        onConfirm={() => run('end', () => api.organizer.ads.end(c.id), editable ? 'Campaign cancelled' : 'Campaign ended')}
+        onConfirm={() => run('end', () => api.organizer.ads.end(c.id), editable ? t('header.campaignCancelled') : t('header.campaignEnded'))}
       >
         {editable ? (
-          <p>The draft is closed and can’t be submitted. You haven’t been charged for it.</p>
+          <p>{t('header.draftClosedCantSubmitted')}</p>
         ) : (
           <>
-            <p>Delivery stops and can’t be restarted. {meta ? 'Starticks placements stop at once; Facebook and Instagram stop once Meta confirms.' : 'Starticks placements stop at once.'}</p>
+            <p>{t('header.deliveryStopsCantRestarted')}{' '}{meta ? 'Starticks placements stop at once; Facebook and Instagram stop once Meta confirms.' : t('header.starticksPlacementsStopOnce')}</p>
             {c.funding.model === 'prepaid' ? (
               <p>
-                Unused media budget is {c.funding.package.unusedMedia === 'credit' ? 'kept as Starticks Ads credit' : 'refunded to your card'} after provider costs settle (usually 3 days). The service
-                fee isn’t refundable once delivery has started.
-              </p>
+                {t('header.unusedMediaBudget')}{' '}{c.funding.package.unusedMedia === 'credit' ? t('header.keptStarticksAdsCredit') : t('header.refundedCard')} {t('header.afterProviderCostsSettle')}</p>
             ) : (
-              <p>Spend so far is deducted from your ticket sales. Nothing more is deducted after it ends.</p>
+              <p>{t('header.spendSoFarDeducted')}</p>
             )}
           </>
         )}
@@ -168,13 +163,13 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
 
       <ConfirmDialog
         open={dialog === 'postpaid'}
-        title="Submit with a spending limit"
-        confirmLabel="Submit for review"
+        title={t('header.submitSpendingLimit')}
+        confirmLabel={t('common.submitReview')}
         consent={`I authorise Starticks to deduct up to ${money(c.funding.model === 'postpaid' ? c.funding.capCents : 0)} for qualified impressions from my ticket-sales balance.`}
         onClose={() => setDialog(null)}
-        onConfirm={() => run('pay', () => api.organizer.ads.submit(c.id, true), 'Submitted for review')}
+        onConfirm={() => run('pay', () => api.organizer.ads.submit(c.id, true), t('header.submittedReview'))}
       >
-        <p>Pay-from-sales campaigns run on Starticks placements. Spend is deducted from your ticket-sales payouts and never goes above your limit.</p>
+        <p>{t('header.paySalesCampaignsRun')}</p>
       </ConfirmDialog>
     </header>
   );

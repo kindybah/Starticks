@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { connectRealtime, type RealtimeConnection } from '@starticks/client';
 import type { RealtimeEvent } from '@starticks/shared';
-import { useToast } from '@starticks/ui';
+import { useT, useToast } from '@starticks/ui';
 import { api } from './api';
 import { useAuth } from './auth';
 import { useNotificationCenter } from './notifications';
@@ -120,12 +120,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
 /** Small "Live" / "Reconnecting…" pill. */
 export function LiveIndicator({ status }: { status: RealtimeStatus }) {
+  const t = useT();
   if (status === 'off') return null;
   const live = status === 'live';
   return (
     <span className={`live-pill${live ? ' live-pill--on' : ''}`} role="status">
       <span className="live-pill__dot" aria-hidden="true" />
-      {live ? 'Live' : 'Reconnecting…'}
+      {live ? t('live.on') : t('live.reconnecting')}
     </span>
   );
 }

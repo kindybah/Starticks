@@ -12,6 +12,7 @@ import { VerifyEmailPanel } from '../src/components/VerifyEmail';
 import { api } from '../src/lib/api';
 import { useAuth } from '../src/lib/auth';
 import { useAsync } from '../src/lib/hooks';
+import { roleName, useT } from '../src/lib/i18n';
 import { FadeIn, PopIn, haptic, useResponsive } from '../src/lib/motion';
 import { useOrg } from '../src/lib/org';
 import { colors, radius, space } from '../src/lib/theme';
@@ -26,6 +27,7 @@ export default function JoinTeam() {
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const { user, logout } = useAuth();
+  const t = useT();
   const org = useOrg();
   const invite = useAsync(() => (token ? api.invitePreview(token) : Promise.reject(new ApiError(404, 'missing'))), [token]);
   const [busy, setBusy] = useState(false);
@@ -46,7 +48,7 @@ export default function JoinTeam() {
       }}
       keyboardShouldPersistTaps="handled"
     >
-      <Stack.Screen options={{ title: 'Join a team' }} />
+      <Stack.Screen options={{ title: t('join.title') }} />
       {children}
     </ScrollView>
   );
@@ -55,19 +57,19 @@ export default function JoinTeam() {
     return wrap(
       <EmptyState
         icon="link-outline"
-        title="This invite isn’t valid any more"
+        title={t('join.invalid')}
         body={
           !token
-            ? 'The link is missing its invite code. Open the link from your invite email again.'
+            ? t('join.missingCode')
             : invite.error instanceof ApiError && invite.error.status === 404
-              ? 'It may have been used already or withdrawn. Ask the person who invited you for a new one.'
+              ? t('join.withdrawn')
               : (invite.error?.message ?? '')
         }
         action={
           invite.error instanceof ApiError && invite.error.status === 0 ? (
-            <Button title="Try again" kind="secondary" onPress={invite.reload} />
+            <Button title={t('common.tryAgain')} kind="secondary" onPress={invite.reload} />
           ) : (
-            <Button title="Go home" kind="secondary" onPress={() => router.replace('/')} />
+            <Button title={t('join.goHome')} kind="secondary" onPress={() => router.replace('/')} />
           )
         }
       />,
@@ -97,7 +99,7 @@ export default function JoinTeam() {
     } catch (e) {
       haptic.error();
       if (e instanceof ApiError && e.status === 410) setExpiredOnAccept(true);
-      else setError(e instanceof ApiError ? e.message : 'Couldn’t accept the invite. Try again.');
+      else setError(e instanceof ApiError ? e.message : t('join.acceptFailed'));
     } finally {
       setBusy(false);
     }
@@ -128,7 +130,7 @@ export default function JoinTeam() {
             <Ionicons name="checkmark" size={40} color={colors.black} />
           </View>
           <Text variant="h1" style={{ textAlign: 'center' }}>
-            You’re on the team
+            {t('join.onTeam')}
           </Text>
           <View
             style={{
@@ -141,10 +143,10 @@ export default function JoinTeam() {
             <OrgIdentity org={joined} />
           </View>
           <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-            {joined.role === 'box_office' ? 'Open the scanner to check guests in at the door.' : 'You can now work in this organizer account. Switch accounts any time from your Account tab.'}
+            {joined.role === 'box_office' ? t('join.doorBody') : t('join.memberBody')}
           </Text>
           <Button
-            title={joined.role === 'box_office' ? 'Start scanning' : 'Open organizer tools'}
+            title={joined.role === 'box_office' ? t('join.startScanning') : t('join.openTools')}
             icon={joined.role === 'box_office' ? 'scan' : 'arrow-forward'}
             kind="accent"
             size="lg"
@@ -183,13 +185,13 @@ export default function JoinTeam() {
           <Avatar uri={inv.orgLogoUrl} name={inv.orgName} size={64} square bg={colors.yellow} fg={colors.black} />
           <View style={{ gap: 4 }}>
             <Text variant="eyebrow" color={colors.yellow}>
-              Team invite
+              {t('join.invite')}
             </Text>
             <Text variant="h1" color={colors.white}>
-              Join {inv.orgName}
+              {t('join.joinName', { name: inv.orgName })}
             </Text>
             <Text variant="small" color="rgba(255,255,255,0.72)">
-              Invited by {inv.invitedBy}{'\n'}Sent to {inv.email}
+              {t('join.invitedBy', { name: inv.invitedBy })}{'\n'}{t('join.sentTo', { email: inv.email })}
             </Text>
           </View>
           <View
@@ -203,12 +205,12 @@ export default function JoinTeam() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name={inv.role === 'box_office' ? 'scan' : 'people'} size={16} color={colors.yellow} />
               <Text variant="bodyBold" color={colors.white}>
-                {inv.roleLabel}
+                {roleName(inv.role)}
               </Text>
             </View>
             {role ? (
               <Text variant="small" color="rgba(255,255,255,0.72)">
-                {role.description}
+                {t(`role.${role.id}.desc`)}
               </Text>
             ) : null}
           </View>
@@ -226,15 +228,15 @@ export default function JoinTeam() {
         >
           {expired ? (
             <>
-              <Notice tone="error">This invite has expired. Ask {inv.invitedBy} to send you a new one.</Notice>
-              <Button title="Go home" kind="secondary" onPress={() => router.replace('/')} />
+              <Notice tone="error">{t('join.expired', { name: inv.invitedBy })}</Notice>
+              <Button title={t('join.goHome')} kind="secondary" onPress={() => router.replace('/')} />
             </>
           ) : !user ? (
             <>
               <View style={{ gap: 4 }}>
-                <Text variant="h3">Sign in to accept</Text>
+                <Text variant="h3">{t('join.signIn')}</Text>
                 <Text variant="small" color={colors.ink3}>
-                  Use {inv.email}, the address this invite was sent to. New to Starticks? Create an account with it.
+                  {t('join.useEmail', { email: inv.email })}
                 </Text>
               </View>
               <AuthForm compact verifyInline initialEmail={inv.email} initialMode="signup" />
@@ -242,28 +244,28 @@ export default function JoinTeam() {
           ) : !emailMatches ? (
             <>
               <Notice tone="warning">
-                This invite is for {inv.email}, but you’re signed in as {user.email}. Log out and sign in with {inv.email} to accept.
+                {t('join.wrongAccount', { email: inv.email, current: user.email })}
               </Notice>
-              <Button title="Log out and switch account" accessibilityLabel={`Log out and sign in as ${inv.email}`} icon="log-out-outline" kind="primary" size="lg" onPress={logout} />
+              <Button title={t('join.switchAccount')} accessibilityLabel={t('join.switchA11y', { email: inv.email })} icon="log-out-outline" kind="primary" size="lg" onPress={logout} />
             </>
           ) : user.emailVerified === false ? (
             <>
               <Text variant="small" color={colors.ink3}>
-                Confirm your email first, then accept the invite.
+                {t('join.confirmFirst')}
               </Text>
               <VerifyEmailPanel compact />
             </>
           ) : (
             <>
               <View style={{ gap: 4 }}>
-                <Text variant="h3">Ready to join</Text>
+                <Text variant="h3">{t('join.ready')}</Text>
                 <Text variant="small" color={colors.ink3}>
-                  Signed in as {user.email}.
+                  {t('delete.signedInAs', { email: user.email })}.
                 </Text>
               </View>
               {error ? <Notice tone="error">{error}</Notice> : null}
-              <Button title="Accept invite" accessibilityLabel={`Accept invite and join ${inv.orgName}`} kind="accent" size="lg" icon="checkmark" loading={busy} onPress={accept} />
-              <Button title="Not now" kind="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+              <Button title={t('join.accept')} accessibilityLabel={t('join.acceptA11y', { name: inv.orgName })} kind="accent" size="lg" icon="checkmark" loading={busy} onPress={accept} />
+              <Button title={t('common.notNow')} kind="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
             </>
           )}
         </View>

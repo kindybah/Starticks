@@ -25,22 +25,23 @@ import { contrastChecks, dominantColors, suggestPalettes, type PaletteSuggestion
 import { findPreset } from '../studio/presets';
 import { usePrintSheet } from '../studio/print';
 import '../studio/studio.css';
+import { t as tr } from '../i18n';
 
 type Draft = TicketTemplateInput;
 type PanelId = 'layout' | 'type' | 'colors' | 'background' | 'qr' | 'elements' | 'fields' | 'size';
 type Zoom = 'fit' | '100' | '200';
 
 const FIELD_LABELS: Record<keyof TicketFields, string> = {
-  date: 'Date & time',
-  venue: 'Venue',
-  tier: 'Ticket type',
-  holder: 'Attendee name',
-  price: 'Price',
-  orderId: 'Order number',
-  organizer: 'Organizer name',
-  terms: 'Terms & conditions',
+  get date() { return tr('templateEditor.dateTime'); },
+  get venue() { return tr('templateEditor.venue'); },
+  get tier() { return tr('common.ticketType'); },
+  get holder() { return tr('templateEditor.attendeeName'); },
+  get price() { return tr('templateEditor.price'); },
+  get orderId() { return tr('templateEditor.orderNumber'); },
+  get organizer() { return tr('common.organizerName'); },
+  get terms() { return tr('templateEditor.termsConditions'); },
 };
-const COLOR_LABELS = { background: 'Background', text: 'Text', accent: 'Accent', muted: 'Secondary text' } as const;
+const COLOR_LABELS = { get background() { return tr('templateEditor.background'); }, get text() { return tr('templateEditor.text'); }, get accent() { return tr('templateEditor.accent'); }, get muted() { return tr('templateEditor.secondaryText'); } } as const;
 const BADGE_IDEAS = ['VIP', 'Backstage', 'Early bird', 'Staff', 'Press'];
 
 /** Which parts of a template each inspector panel owns (for "Reset section" and error routing). */
@@ -55,14 +56,14 @@ const SECTION_KEYS: Record<PanelId, { top: (keyof Draft)[]; design: (keyof Ticke
   size: { top: ['size'], design: [] },
 };
 const PANEL_TITLES: Record<PanelId, string> = {
-  layout: 'Layout',
-  type: 'Typography',
-  colors: 'Colours',
-  background: 'Background',
-  qr: 'QR & codes',
-  elements: 'Elements',
-  fields: 'Fields',
-  size: 'Print size',
+  get layout() { return tr('templateEditor.layout'); },
+  get type() { return tr('templateEditor.typography'); },
+  get colors() { return tr('templateEditor.colours'); },
+  get background() { return tr('templateEditor.background'); },
+  get qr() { return tr('templateEditor.qrCodes'); },
+  get elements() { return tr('templateEditor.elements'); },
+  get fields() { return tr('templateEditor.fields'); },
+  get size() { return tr('templateEditor.printSize'); },
 };
 
 /** The panel an API/zod issue path belongs to, so errors open the right place. */
@@ -96,7 +97,7 @@ export function TemplateEditor() {
   const [compare, setCompare] = useState(false);
   const [open, setOpen] = useState<Set<PanelId>>(new Set(['layout', 'colors']));
   const printer = usePrintSheet();
-  usePageHeader({ title: id ? 'Edit template' : 'New template', back: { to: '/studio', label: 'Print studio' }, hideCreate: true });
+  usePageHeader({ title: id ? tr('templateEditor.editTemplate') : tr('templateEditor.newTemplate'), back: { to: '/studio', label: tr('common.printStudio') }, hideCreate: true });
 
   useEffect(() => {
     const from = search.get('from') ?? 'builtin:classic';
@@ -105,7 +106,7 @@ export function TemplateEditor() {
       if (id) {
         const { custom } = await api.organizer.templates();
         const t = custom.find((x) => x.id === id);
-        if (!t) throw new Error('Template not found');
+        if (!t) throw new Error(tr('templateEditor.templateNotFound'));
         return toInput(t);
       }
       if (preset) return toInput(preset.template);
@@ -195,7 +196,7 @@ export function TemplateEditor() {
       if (!draft) return;
       if (Object.keys(local).length) {
         setIssues(local);
-        setError('Fix the highlighted fields to save.');
+        setError(tr('templateEditor.fixHighlightedFieldsSave'));
         openPanels(Object.keys(local).map(panelFor).filter(Boolean) as PanelId[]);
         return;
       }
@@ -208,14 +209,14 @@ export function TemplateEditor() {
         setSaved(JSON.stringify(fresh));
         hist.reset(fresh);
         setBaseline(fresh);
-        toast(asNew ? `Saved as “${t.name}”` : id ? 'Template saved' : 'Template created');
+        toast(asNew ? tr('templateEditor.savedName', { name: t.name }) : id ? tr('templateEditor.templateSaved') : tr('templateEditor.templateCreated'));
         if (!id || asNew) nav(`/studio/${t.id}`, { replace: !asNew });
       } catch (e) {
         if (e instanceof ApiError) {
           setIssues(e.issues);
           setError(e.message);
           openPanels(Object.keys(e.issues).map(panelFor).filter(Boolean) as PanelId[]);
-        } else setError('Could not save the template');
+        } else setError(tr('templateEditor.couldNotSaveTemplate'));
       } finally {
         setBusy('');
       }
@@ -274,8 +275,7 @@ export function TemplateEditor() {
       <div className="sted__bar card">
         <div className="sted__name">
           <label htmlFor="tpl-name" className="sr-only">
-            Template name
-          </label>
+            {tr('templateEditor.templateName')}</label>
           <Input
             id="tpl-name"
             value={draft.name}
@@ -283,7 +283,7 @@ export function TemplateEditor() {
             aria-invalid={!!allIssues.name || undefined}
             aria-describedby={allIssues.name ? 'tpl-name-err' : undefined}
             onChange={(e) => set({ name: e.target.value }, 'name')}
-            placeholder="Template name"
+            placeholder={tr('templateEditor.templateName')}
           />
           {allIssues.name ? (
             <span id="tpl-name-err" className="field__error" role="alert">
@@ -291,26 +291,23 @@ export function TemplateEditor() {
             </span>
           ) : (
             <span className="text-xs muted" aria-live="polite">
-              {dirty ? (id ? 'Unsaved changes' : 'Not saved yet') : 'All changes saved'}
+              {dirty ? (id ? tr('common.unsavedChanges') : tr('templateEditor.notSaved')) : tr('common.allChangesSaved')}
             </span>
           )}
         </div>
         <div className="sted__actions">
           <Button variant="ghost" size="sm" icon="eye" onClick={printPreview} loading={printer.preparing}>
-            Print preview
-          </Button>
+            {tr('templateEditor.printPreview')}</Button>
           {id && (
             <>
               <Button variant="ghost" size="sm" icon="copy" onClick={() => nav(`/studio/new?from=${encodeURIComponent(id)}`)}>
-                Duplicate
-              </Button>
+                {tr('common.duplicate')}</Button>
               <Button variant="secondary" size="sm" loading={busy === 'copy'} disabled={!!busy} onClick={() => save(true)}>
-                Save as new
-              </Button>
+                {tr('templateEditor.saveNew')}</Button>
             </>
           )}
           <Button size="sm" loading={busy === 'save'} disabled={(!dirty && !!id) || !!busy} onClick={() => save()}>
-            {id ? 'Save' : 'Create template'}
+            {id ? tr('common.save') : tr('templateEditor.createTemplate')}
           </Button>
         </div>
       </div>
@@ -319,46 +316,44 @@ export function TemplateEditor() {
 
       <div className="sted__main">
         {/* ------------------------------------------------ canvas */}
-        <section className={cx('sted__canvas', `mat--${mat}`)} aria-label="Ticket canvas">
-          <div className="ctool" role="toolbar" aria-label="Canvas tools">
+        <section className={cx('sted__canvas', `mat--${mat}`)} aria-label={tr('templateEditor.ticketCanvas')}>
+          <div className="ctool" role="toolbar" aria-label={tr('templateEditor.canvasTools')}>
             <div className="ctool__group">
-              <button type="button" className="st-iconbtn" onClick={hist.undo} disabled={!hist.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
+              <button type="button" className="st-iconbtn" onClick={hist.undo} disabled={!hist.canUndo} aria-label={tr('templateEditor.undo')} title={tr('templateEditor.undoCtrlZ')}>
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              <button type="button" className="st-iconbtn" onClick={hist.redo} disabled={!hist.canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+              <button type="button" className="st-iconbtn" onClick={hist.redo} disabled={!hist.canRedo} aria-label={tr('templateEditor.redo')} title={tr('templateEditor.redoCtrlShiftZ')}>
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="m15 14 5-5-5-5m5 5H9a5 5 0 0 0 0 10h3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
               <span className="ctool__sep" />
               <button type="button" className={cx('st-chip', compare && 'st-chip--on')} aria-pressed={compare} onClick={() => setCompare((v) => !v)}>
-                Before / after
-              </button>
+                {tr('templateEditor.beforeAfter')}</button>
             </div>
             <div className="ctool__group">
-              <Segmented size="sm" label="Zoom" options={['fit', '100', '200'] as const} value={zoom} onChange={setZoom} labels={{ fit: 'Fit', '100': '100%', '200': '200%' }} />
-              <Segmented size="sm" label="Canvas background" options={['dark', 'light'] as const} value={mat} onChange={setMat} labels={{ dark: 'Dark', light: 'Light' }} />
+              <Segmented size="sm" label={tr('templateEditor.zoom')} options={['fit', '100', '200'] as const} value={zoom} onChange={setZoom} labels={{ fit: 'Fit', '100': '100%', '200': '200%' }} />
+              <Segmented size="sm" label={tr('templateEditor.canvasBackground')} options={['dark', 'light'] as const} value={mat} onChange={setMat} labels={{ dark: tr('templateEditor.dark'), light: tr('templateEditor.light') }} />
             </div>
           </div>
 
           <div className={cx('sted__stage', compare && 'sted__stage--compare', compare && specFor(draft).widthMm / specFor(draft).heightMm > 1.3 && 'sted__stage--stacked')}>
-            {compare && <Canvas label="Before" template={baseline} ticket={ticket} zoom={zoom} />}
-            <Canvas label={compare ? 'After' : undefined} template={draft} ticket={ticket} zoom={zoom} />
+            {compare && <Canvas label={tr('templateEditor.before')} template={baseline} ticket={ticket} zoom={zoom} />}
+            <Canvas label={compare ? tr('templateEditor.after') : undefined} template={draft} ticket={ticket} zoom={zoom} />
           </div>
 
           <div className="ctool ctool--foot">
             <div className="ctool__group">
-              <Toggle label="Sample data" checked={useSample} onChange={setUseSample} />
+              <Toggle label={tr('templateEditor.sampleData')} checked={useSample} onChange={setUseSample} />
               {useSample && (
                 <button type="button" className="st-chip" onClick={() => setSampleIdx((i) => i + 1)}>
-                  <Icon name="users" size={14} /> Another attendee
-                </button>
+                  <Icon name="users" size={14} /> {tr('templateEditor.anotherAttendee')}</button>
               )}
             </div>
             <div className="ctool__group">
-              <Segmented size="sm" label="Ticket kind" options={['online', 'physical'] as const} value={kind} onChange={setKind} labels={{ online: 'Online ticket', physical: 'Printed ticket' }} />
+              <Segmented size="sm" label={tr('templateEditor.ticketKind')} options={['online', 'physical'] as const} value={kind} onChange={setKind} labels={{ online: tr('templateEditor.onlineTicket'), physical: tr('templateEditor.printedTicket') }} />
               <button
                 type="button"
                 className={cx('st-chip', failing.length ? 'st-chip--warn' : 'st-chip--ok')}
@@ -367,19 +362,19 @@ export function TemplateEditor() {
                   requestAnimationFrame(() => document.getElementById('a11y-checks')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
                 }}
               >
-                {failing.length ? `${failing.length} contrast issue${failing.length > 1 ? 's' : ''}` : 'Contrast OK'}
+                {failing.length ? tr('templateEditor.lengthContrastIssueValue', { length: failing.length, value: failing.length > 1 ? 's' : '' }) : tr('templateEditor.contrastOk')}
               </button>
             </div>
           </div>
           <p className="sted__caption">
-            {TICKET_SIZE_SPECS[draft.size].label} · {useSample ? 'Sample data' : 'Field placeholders'} · {kind === 'physical' ? 'Printed ticket #1 (serial and printed mark)' : 'Online ticket'}
+            {TICKET_SIZE_SPECS[draft.size].label} · {useSample ? tr('templateEditor.sampleData') : tr('templateEditor.fieldPlaceholders')} · {kind === 'physical' ? tr('templateEditor.printedTicket1Serial') : tr('templateEditor.onlineTicket')}
           </p>
         </section>
 
         {/* ------------------------------------------------ inspector */}
-        <aside className="sted__inspector" aria-label="Design inspector">
+        <aside className="sted__inspector" aria-label={tr('templateEditor.designInspector')}>
           <Panel {...panelProps('layout', <Icon name="ticket" size={16} />)}>
-            <div className="layoutpick layoutpick--compact" role="radiogroup" aria-label="Layout">
+            <div className="layoutpick layoutpick--compact" role="radiogroup" aria-label={tr('templateEditor.layout')}>
               {TICKET_LAYOUTS.map((l) => (
                 <button key={l} type="button" role="radio" aria-checked={draft.layout === l} className={cx('layoutpick__opt', draft.layout === l && 'layoutpick__opt--on')} onClick={() => setLayout(l)}>
                   <LayoutGlyph layout={l} />
@@ -387,29 +382,29 @@ export function TemplateEditor() {
                 </button>
               ))}
             </div>
-            <p className="text-xs muted">{LAYOUT_META[draft.layout].blurb}. Changing layout picks its recommended print size.</p>
-            <Slider label="Corner radius" value={D.radius} min={0} max={32} onChange={(radius) => setD({ radius }, 'radius')} format={(v) => `${v}px`} />
-            <Row label="Border">
-              <Segmented label="Border style" options={['none', 'solid', 'dashed', 'double'] as const} value={D.border} onChange={(border) => setD({ border })} labels={{ none: 'None', solid: 'Solid', dashed: 'Dashed', double: 'Double' }} />
+            <p className="text-xs muted">{tr('templateEditor.blurbChangingLayoutPicks', { blurb: LAYOUT_META[draft.layout].blurb })}</p>
+            <Slider label={tr('templateEditor.cornerRadius')} value={D.radius} min={0} max={32} onChange={(radius) => setD({ radius }, 'radius')} format={(v) => `${v}px`} />
+            <Row label={tr('templateEditor.border')}>
+              <Segmented label={tr('templateEditor.borderStyle')} options={['none', 'solid', 'dashed', 'double'] as const} value={D.border} onChange={(border) => setD({ border })} labels={{ none: tr('templateEditor.none'), solid: tr('templateEditor.solid'), dashed: tr('templateEditor.dashed'), double: tr('templateEditor.double') }} />
             </Row>
-            {D.border !== 'none' && <ColorField compact label="Border colour" value={D.borderColor ?? draft.colors.accent} onChange={(borderColor) => setD({ borderColor }, 'borderColor')} error={allIssues['design.borderColor']} />}
-            <Toggle label="Perforation" hint="Tear-off notches and dashed rule on Classic and Perforated stub." checked={D.perforation} onChange={(perforation) => setD({ perforation })} />
-            <Row label="Alignment">
-              <Segmented label="Text alignment" options={['left', 'center'] as const} value={D.align} onChange={(align) => setD({ align })} labels={{ left: 'Left', center: 'Centre' }} />
+            {D.border !== 'none' && <ColorField compact label={tr('templateEditor.borderColour')} value={D.borderColor ?? draft.colors.accent} onChange={(borderColor) => setD({ borderColor }, 'borderColor')} error={allIssues['design.borderColor']} />}
+            <Toggle label={tr('templateEditor.perforation')} hint={tr('templateEditor.tearOffNotchesDashed')} checked={D.perforation} onChange={(perforation) => setD({ perforation })} />
+            <Row label={tr('templateEditor.alignment')}>
+              <Segmented label={tr('templateEditor.textAlignment')} options={['left', 'center'] as const} value={D.align} onChange={(align) => setD({ align })} labels={{ left: tr('templateEditor.left'), center: tr('templateEditor.centre') }} />
             </Row>
           </Panel>
 
           <Panel {...panelProps('type', <span className="ipanel__aa">Aa</span>)}>
             <FontPicker value={draft.font} onChange={(font) => set({ font })} labels={FONT_LABELS} />
-            <Slider label="Title size" value={D.titleScale} min={0.8} max={1.6} step={0.05} onChange={(titleScale) => setD({ titleScale }, 'titleScale')} format={(v) => `${Math.round(v * 100)}%`} />
-            <Row label="Title weight">
-              <Segmented label="Title weight" options={['regular', 'bold', 'black'] as const} value={D.titleWeight} onChange={(titleWeight) => setD({ titleWeight })} labels={{ regular: 'Regular', bold: 'Bold', black: 'Black' }} />
+            <Slider label={tr('templateEditor.titleSize')} value={D.titleScale} min={0.8} max={1.6} step={0.05} onChange={(titleScale) => setD({ titleScale }, 'titleScale')} format={(v) => `${Math.round(v * 100)}%`} />
+            <Row label={tr('templateEditor.titleWeight')}>
+              <Segmented label={tr('templateEditor.titleWeight')} options={['regular', 'bold', 'black'] as const} value={D.titleWeight} onChange={(titleWeight) => setD({ titleWeight })} labels={{ regular: tr('templateEditor.regular'), bold: tr('templateEditor.bold'), black: tr('templateEditor.black') }} />
             </Row>
-            <Toggle label="Uppercase title" checked={D.uppercaseTitle} onChange={(uppercaseTitle) => setD({ uppercaseTitle })} />
+            <Toggle label={tr('templateEditor.uppercaseTitle')} checked={D.uppercaseTitle} onChange={(uppercaseTitle) => setD({ uppercaseTitle })} />
           </Panel>
 
           <Panel {...panelProps('colors', <span className="ipanel__dot" />)}>
-            <div className="palettes" role="group" aria-label="Palette presets">
+            <div className="palettes" role="group" aria-label={tr('templateEditor.palettePresets')}>
               {PALETTES.map((p) => (
                 <button
                   key={p.name}
@@ -435,26 +430,26 @@ export function TemplateEditor() {
               <ColorField key={k} label={COLOR_LABELS[k]} value={draft.colors[k]} error={allIssues[`colors.${k}`]} onChange={(v) => setColor(k, v)} />
             ))}
             <div id="a11y-checks" className="a11y" aria-live="polite">
-              <span className="irow__label">Accessibility</span>
+              <span className="irow__label">{tr('templateEditor.accessibility')}</span>
               <ul>
                 {checks.map((c) => (
                   <li key={c.key} className={c.ok ? 'a11y--ok' : 'a11y--bad'}>
                     <span className="a11y__label">{c.label}</span>
                     <span className="a11y__ratio">
-                      {c.ratio.toFixed(1)}:1 <span className="a11y__pill">{c.ok ? 'Pass' : `Needs ${c.min}:1`}</span>
+                      {c.ratio.toFixed(1)}:1 <span className="a11y__pill">{c.ok ? tr('templateEditor.pass') : tr('templateEditor.needsMin1', { min: c.min })}</span>
                     </span>
                     {c.note && <span className="a11y__note">{c.note}</span>}
                   </li>
                 ))}
               </ul>
-              {draft.backgroundImageUrl && <p className="text-xs muted">With a background photo, check the preview too: contrast depends on the image.</p>}
+              {draft.backgroundImageUrl && <p className="text-xs muted">{tr('templateEditor.backgroundPhotoCheckPreview')}</p>}
             </div>
           </Panel>
 
           <Panel {...panelProps('background', <Icon name="image" size={16} />)}>
-            <Row label="Fill">
+            <Row label={tr('templateEditor.fill')}>
               <Segmented
-                label="Background fill"
+                label={tr('templateEditor.backgroundFill')}
                 options={['solid', 'gradient', 'image'] as const}
                 value={D.background.type}
                 onChange={(type) =>
@@ -465,13 +460,13 @@ export function TemplateEditor() {
                     design: { ...d.design, background: { ...d.design.background, type, color2: d.design.background.color2 ?? d.colors.accent } },
                   }))
                 }
-                labels={{ solid: 'Solid', gradient: 'Gradient', image: 'Image' }}
+                labels={{ solid: tr('templateEditor.solid'), gradient: tr('templateEditor.gradient'), image: tr('templateEditor.image') }}
               />
             </Row>
             {D.background.type === 'gradient' && (
               <>
-                <ColorField compact label="Second colour" value={D.background.color2 ?? draft.colors.accent} onChange={(color2) => setBg({ color2 }, 'color2')} error={allIssues['design.background.color2']} />
-                <Row label="Angle">
+                <ColorField compact label={tr('templateEditor.secondColour')} value={D.background.color2 ?? draft.colors.accent} onChange={(color2) => setBg({ color2 }, 'color2')} error={allIssues['design.background.color2']} />
+                <Row label={tr('templateEditor.angle')}>
                   <AngleDial value={D.background.angle} onChange={(angle) => setBg({ angle }, 'angle')} colors={[draft.colors.background, D.background.color2 ?? draft.colors.accent]} />
                 </Row>
               </>
@@ -479,17 +474,17 @@ export function TemplateEditor() {
             {D.background.type === 'image' && (
               <>
                 <ImageField
-                  label="Background image"
-                  hint="JPG, PNG or WebP under 5 MB."
+                  label={tr('templateEditor.backgroundImage')}
+                  hint={tr('templateEditor.jpgPngWebpUnder')}
                   value={draft.backgroundImageUrl}
                   error={allIssues.backgroundImageUrl}
                   onChange={(backgroundImageUrl) => set({ backgroundImageUrl })}
                 />
-                <Slider label="Image opacity" value={D.background.imageOpacity} min={0} max={1} step={0.05} onChange={(imageOpacity) => setBg({ imageOpacity }, 'imageOpacity')} format={(v) => `${Math.round(v * 100)}%`} />
-                <Slider label="Darken overlay" value={D.background.overlay} min={0} max={1} step={0.05} onChange={(overlay) => setBg({ overlay }, 'overlay')} format={(v) => `${Math.round(v * 100)}%`} />
+                <Slider label={tr('templateEditor.imageOpacity')} value={D.background.imageOpacity} min={0} max={1} step={0.05} onChange={(imageOpacity) => setBg({ imageOpacity }, 'imageOpacity')} format={(v) => `${Math.round(v * 100)}%`} />
+                <Slider label={tr('templateEditor.darkenOverlay')} value={D.background.overlay} min={0} max={1} step={0.05} onChange={(overlay) => setBg({ overlay }, 'overlay')} format={(v) => `${Math.round(v * 100)}%`} />
               </>
             )}
-            <Row label="Pattern">
+            <Row label={tr('templateEditor.pattern')}>
               <PatternPicker
                 value={D.background.pattern}
                 onChange={(pattern) => setBg({ pattern })}
@@ -497,50 +492,50 @@ export function TemplateEditor() {
               />
             </Row>
             {D.background.pattern !== 'none' && (
-              <Slider label="Pattern strength" value={D.background.patternOpacity} min={0.02} max={0.6} step={0.02} onChange={(patternOpacity) => setBg({ patternOpacity }, 'patternOpacity')} format={(v) => `${Math.round(v * 100)}%`} />
+              <Slider label={tr('templateEditor.patternStrength')} value={D.background.patternOpacity} min={0.02} max={0.6} step={0.02} onChange={(patternOpacity) => setBg({ patternOpacity }, 'patternOpacity')} format={(v) => `${Math.round(v * 100)}%`} />
             )}
-            <Toggle label="Holographic sheen" hint="Foil-style shimmer on screen; prints as a soft wash." checked={D.sheen} onChange={(sheen) => setD({ sheen })} />
+            <Toggle label={tr('templateEditor.holographicSheen')} hint="Foil-style shimmer on screen; prints as a soft wash." checked={D.sheen} onChange={(sheen) => setD({ sheen })} />
           </Panel>
 
           <Panel {...panelProps('qr', <Icon name="qr" size={16} />)}>
-            <Row label="Position">
-              <Segmented label="QR code position" options={['left', 'right'] as const} value={draft.qrPosition} onChange={(qrPosition) => set({ qrPosition })} labels={{ left: 'Left', right: 'Right' }} />
+            <Row label={tr('templateEditor.position')}>
+              <Segmented label={tr('templateEditor.qrCodePosition')} options={['left', 'right'] as const} value={draft.qrPosition} onChange={(qrPosition) => set({ qrPosition })} labels={{ left: tr('templateEditor.left'), right: tr('templateEditor.right') }} />
             </Row>
-            <Row label="Size">
-              <Segmented label="QR code size" options={['s', 'm', 'l'] as const} value={D.qr.size} onChange={(size) => setQr({ size })} labels={{ s: 'Small', m: 'Medium', l: 'Large' }} />
+            <Row label={tr('templateEditor.size')}>
+              <Segmented label={tr('templateEditor.qrCodeSize')} options={['s', 'm', 'l'] as const} value={D.qr.size} onChange={(size) => setQr({ size })} labels={{ s: tr('templateEditor.small'), m: tr('templateEditor.medium'), l: tr('templateEditor.large') }} />
             </Row>
-            <Toggle label="White frame" hint="Keeps the code scannable on dark, gradient or photo backgrounds." checked={D.qr.frame} onChange={(frame) => setQr({ frame })} />
+            <Toggle label={tr('templateEditor.whiteFrame')} hint={tr('templateEditor.keepsCodeScannableDark')} checked={D.qr.frame} onChange={(frame) => setQr({ frame })} />
             {checks
               .filter((c) => c.key === 'qr' && !c.ok)
               .map((c) => (
                 <Alert key={c.key} tone="warning">
-                  {c.note ?? 'Low contrast QR code.'}
+                  {c.note ?? tr('templateEditor.lowContrastQrCode')}
                 </Alert>
               ))}
-            <Toggle label="Show ticket code" hint="Printed under the QR so door staff can type it in." checked={D.qr.showCode} onChange={(showCode) => setQr({ showCode })} />
-            <Toggle label="Code 128 barcode" hint="For laser scanners at the door." checked={D.qr.barcode} onChange={(barcode) => setQr({ barcode })} />
+            <Toggle label={tr('templateEditor.showTicketCode')} hint={tr('templateEditor.printedUnderQrSo')} checked={D.qr.showCode} onChange={(showCode) => setQr({ showCode })} />
+            <Toggle label={tr('templateEditor.code128Barcode')} hint={tr('templateEditor.laserScannersDoor')} checked={D.qr.barcode} onChange={(barcode) => setQr({ barcode })} />
           </Panel>
 
           <Panel {...panelProps('elements', <Icon name="spark" size={16} />)}>
-            <ImageField label="Logo" hint="Transparent PNG works best." value={draft.logoUrl} error={allIssues.logoUrl} onChange={(logoUrl) => set({ logoUrl })} />
-            <Row label="Logo size">
-              <Segmented label="Logo size" options={['s', 'm', 'l'] as const} value={D.logoSize} onChange={(logoSize) => setD({ logoSize })} labels={{ s: 'S', m: 'M', l: 'L' }} />
+            <ImageField label={tr('templateEditor.logo')} hint={tr('templateEditor.transparentPngWorksBest')} value={draft.logoUrl} error={allIssues.logoUrl} onChange={(logoUrl) => set({ logoUrl })} />
+            <Row label={tr('templateEditor.logoSize')}>
+              <Segmented label={tr('templateEditor.logoSize')} options={['s', 'm', 'l'] as const} value={D.logoSize} onChange={(logoSize) => setD({ logoSize })} labels={{ s: 'S', m: 'M', l: 'L' }} />
             </Row>
-            <Row label="Logo position">
-              <Segmented label="Logo position" options={['top-left', 'center', 'top-right'] as const} value={D.logoPosition} onChange={(logoPosition) => setD({ logoPosition })} labels={{ 'top-left': 'Left', center: 'Centre', 'top-right': 'Right' }} />
+            <Row label={tr('templateEditor.logoPosition')}>
+              <Segmented label={tr('templateEditor.logoPosition')} options={['top-left', 'center', 'top-right'] as const} value={D.logoPosition} onChange={(logoPosition) => setD({ logoPosition })} labels={{ 'top-left': tr('templateEditor.left'), center: tr('templateEditor.centre'), 'top-right': tr('templateEditor.right') }} />
             </Row>
             <div className="isub">
-              <span className="irow__label">Badge</span>
+              <span className="irow__label">{tr('templateEditor.badge')}</span>
               <div className="ibadge">
                 <Input
-                  aria-label="Badge text"
-                  placeholder="e.g. VIP"
+                  aria-label={tr('templateEditor.badgeText')}
+                  placeholder={tr('templateEditor.eGVip')}
                   maxLength={24}
                   value={D.badge.text}
                   aria-invalid={!!allIssues['design.badge.text'] || undefined}
                   onChange={(e) => setD({ badge: { ...D.badge, text: e.target.value } }, 'badge')}
                 />
-                <div className="st-chips" role="group" aria-label="Badge ideas">
+                <div className="st-chips" role="group" aria-label={tr('templateEditor.badgeIdeas')}>
                   {BADGE_IDEAS.map((b) => (
                     <button key={b} type="button" className={cx('st-chip', D.badge.text === b && 'st-chip--on')} aria-pressed={D.badge.text === b} onClick={() => setD({ badge: { ...D.badge, text: D.badge.text === b ? '' : b } })}>
                       {b}
@@ -549,30 +544,30 @@ export function TemplateEditor() {
                 </div>
               </div>
               {allIssues['design.badge.text'] && <span className="field__error">{allIssues['design.badge.text']}</span>}
-              {D.badge.text && <ColorField compact label="Badge colour" value={D.badge.color ?? draft.colors.accent} onChange={(color) => setD({ badge: { ...D.badge, color } }, 'badgecolor')} error={allIssues['design.badge.color']} />}
+              {D.badge.text && <ColorField compact label={tr('templateEditor.badgeColour')} value={D.badge.color ?? draft.colors.accent} onChange={(color) => setD({ badge: { ...D.badge, color } }, 'badgecolor')} error={allIssues['design.badge.color']} />}
             </div>
             <div className="isub">
-              <span className="irow__label">Custom lines</span>
-              <span className="text-xs muted">Like “Gate: B” or “Dress code: White”. Up to 3.</span>
+              <span className="irow__label">{tr('templateEditor.customLines')}</span>
+              <span className="text-xs muted">{tr('templateEditor.likeGateBDress')}</span>
               {D.customLines.map((l, i) => (
                 <div key={i} className="cline">
                   <Input
-                    aria-label={`Line ${i + 1} label`}
-                    placeholder="Label"
+                    aria-label={tr('templateEditor.lineILabel', { i: i + 1 })}
+                    placeholder={tr('templateEditor.label')}
                     maxLength={24}
                     value={l.label}
                     aria-invalid={!!allIssues[`design.customLines.${i}.label`] || undefined}
                     onChange={(e) => setD({ customLines: D.customLines.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) }, `cl${i}l`)}
                   />
                   <Input
-                    aria-label={`Line ${i + 1} value`}
-                    placeholder="Value"
+                    aria-label={tr('templateEditor.lineIValue', { i: i + 1 })}
+                    placeholder={tr('templateEditor.value')}
                     maxLength={60}
                     value={l.value}
                     aria-invalid={!!allIssues[`design.customLines.${i}.value`] || undefined}
                     onChange={(e) => setD({ customLines: D.customLines.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) }, `cl${i}v`)}
                   />
-                  <button type="button" className="st-iconbtn" aria-label={`Remove line ${i + 1}`} onClick={() => setD({ customLines: D.customLines.filter((_, j) => j !== i) })}>
+                  <button type="button" className="st-iconbtn" aria-label={tr('templateEditor.removeLineI', { i: i + 1 })} onClick={() => setD({ customLines: D.customLines.filter((_, j) => j !== i) })}>
                     <Icon name="trash" size={16} />
                   </button>
                   {(allIssues[`design.customLines.${i}.label`] || allIssues[`design.customLines.${i}.value`]) && (
@@ -582,22 +577,21 @@ export function TemplateEditor() {
               ))}
               {D.customLines.length < 3 && (
                 <Button size="sm" variant="secondary" icon="plus" onClick={() => setD({ customLines: [...D.customLines, { label: '', value: '' }] })}>
-                  Add line
-                </Button>
+                  {tr('templateEditor.addLine')}</Button>
               )}
               {allIssues['design.customLines'] && <span className="field__error">{allIssues['design.customLines']}</span>}
             </div>
-            <Row label="Watermark" htmlFor="wm" error={allIssues['design.watermark']} hint="Large diagonal text behind the details.">
-              <Input id="wm" maxLength={30} placeholder="e.g. VIP or 2026" value={D.watermark} onChange={(e) => setD({ watermark: e.target.value }, 'watermark')} />
+            <Row label={tr('templateEditor.watermark')} htmlFor="wm" error={allIssues['design.watermark']} hint={tr('templateEditor.largeDiagonalTextBehind')}>
+              <Input id="wm" maxLength={30} placeholder={tr('templateEditor.eGVip2026')} value={D.watermark} onChange={(e) => setD({ watermark: e.target.value }, 'watermark')} />
             </Row>
-            <Row label="Admit text" htmlFor="admit" error={allIssues['design.admitText']}>
-              <Input id="admit" maxLength={24} placeholder="Admit one" value={D.admitText} onChange={(e) => setD({ admitText: e.target.value }, 'admit')} />
+            <Row label={tr('templateEditor.admitText')} htmlFor="admit" error={allIssues['design.admitText']}>
+              <Input id="admit" maxLength={24} placeholder={tr('templateEditor.admitOne')} value={D.admitText} onChange={(e) => setD({ admitText: e.target.value }, 'admit')} />
             </Row>
-            <Toggle label="Numbering" hint="Prints “No. 0001” on printed (physical) tickets." checked={D.numbering} onChange={(numbering) => setD({ numbering })} />
+            <Toggle label={tr('templateEditor.numbering')} hint={tr('templateEditor.printsNo0001Printed')} checked={D.numbering} onChange={(numbering) => setD({ numbering })} />
           </Panel>
 
           <Panel {...panelProps('fields', <Icon name="list" size={16} />)}>
-            <span className="text-xs muted">The QR code and ticket ID are always printed.</span>
+            <span className="text-xs muted">{tr('templateEditor.qrCodeTicketId')}</span>
             <div className="fieldtoggles">
               {(Object.keys(FIELD_LABELS) as (keyof TicketFields)[]).map((f) => (
                 <label key={f} className="check">
@@ -606,13 +600,13 @@ export function TemplateEditor() {
                 </label>
               ))}
             </div>
-            <Row label="Terms & conditions" htmlFor="terms" error={allIssues.terms} hint={`${draft.terms.length}/400${draft.fields.terms ? '' : ' · Turn on “Terms & conditions” above to print them.'}`}>
-              <Textarea id="terms" rows={3} maxLength={400} value={draft.terms} placeholder="e.g. Non-transferable. Valid for one entry." onChange={(e) => set({ terms: e.target.value }, 'terms')} />
+            <Row label={tr('templateEditor.termsConditions')} htmlFor="terms" error={allIssues.terms} hint={`${draft.terms.length}/400${draft.fields.terms ? '' : ' · Turn on “Terms & conditions” above to print them.'}`}>
+              <Textarea id="terms" rows={3} maxLength={400} value={draft.terms} placeholder={tr('templateEditor.eGNonTransferable')} onChange={(e) => set({ terms: e.target.value }, 'terms')} />
             </Row>
           </Panel>
 
           <Panel {...panelProps('size', <Icon name="file" size={16} />)}>
-            <div className="sizepick" role="radiogroup" aria-label="Print size">
+            <div className="sizepick" role="radiogroup" aria-label={tr('templateEditor.printSize')}>
               {TICKET_SIZES.map((s: TicketSize) => {
                 const sp = TICKET_SIZE_SPECS[s];
                 const ratio = sp.widthMm / sp.heightMm;
@@ -624,14 +618,14 @@ export function TemplateEditor() {
                     <span className="sizepick__text">
                       <strong>{SIZE_SHORT[s]}</strong>
                       <span className="text-xs muted">
-                        {Math.round(sp.widthMm)} × {Math.round(sp.heightMm)} mm{sp.perPage > 1 ? ` · ${sp.perPage} per page` : ''}
+                        {tr('templateEditor.roundRound2Mm', { round: Math.round(sp.widthMm), round2: Math.round(sp.heightMm) })}{sp.perPage > 1 ? tr('templateEditor.perpagePerPage', { perPage: sp.perPage }) : ''}
                       </span>
                     </span>
                   </button>
                 );
               })}
             </div>
-            {LAYOUT_META[draft.layout].size !== draft.size && <p className="text-xs muted">{LAYOUT_META[draft.layout].label} is designed for {SIZE_SHORT[LAYOUT_META[draft.layout].size]}; check the preview.</p>}
+            {LAYOUT_META[draft.layout].size !== draft.size && <p className="text-xs muted">{tr('templateEditor.labelDesignedSizeShort', { label: LAYOUT_META[draft.layout].label, SIZE_SHORT: SIZE_SHORT[LAYOUT_META[draft.layout].size] })}</p>}
           </Panel>
         </aside>
       </div>
@@ -661,7 +655,7 @@ function Canvas({ template, ticket, zoom, label }: { template: Draft; ticket: Re
   return (
     <div className="canvas" data-zoom={zoom}>
       {label && <span className="canvas__label">{label}</span>}
-      <div ref={ref} className="canvas__viewport" tabIndex={zoom === 'fit' ? undefined : 0} aria-label={label ? `${label} preview` : 'Ticket preview'} role="img">
+      <div ref={ref} className="canvas__viewport" tabIndex={zoom === 'fit' ? undefined : 0} aria-label={label ? tr('templateEditor.labelPreview', { label }) : tr('templateEditor.ticketPreview')} role="img">
         {scale > 0 && (
           <div className="canvas__inner" style={{ width: Math.max(box.w, natW * scale + pad), height: Math.max(box.h, natH * scale + pad) }}>
             <div className="canvas__paper" style={{ borderRadius: `${template.design.radius * scale}px` }}>
@@ -694,7 +688,7 @@ function LogoPalette({ logoUrl, onApply }: { logoUrl: string; onApply: (s: Palet
       setFrom(cols);
       setList(suggestPalettes(cols));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Couldn’t read the logo');
+      setErr(e instanceof Error ? e.message : tr('templateEditor.couldntReadLogo'));
     } finally {
       setBusy(false);
     }
@@ -703,11 +697,10 @@ function LogoPalette({ logoUrl, onApply }: { logoUrl: string; onApply: (s: Palet
     <div className="logopal">
       <div className="logopal__head">
         <Button size="sm" variant="secondary" icon="spark" loading={busy} disabled={!logoUrl} onClick={run}>
-          Suggest palette from logo
-        </Button>
-        {!logoUrl && <span className="text-xs muted">Add a logo in Elements first.</span>}
+          {tr('templateEditor.suggestPaletteLogo')}</Button>
+        {!logoUrl && <span className="text-xs muted">{tr('templateEditor.addLogoElementsFirst')}</span>}
         {from.length > 0 && list && (
-          <span className="logopal__src" aria-label={`Logo colours: ${from.join(', ')}`}>
+          <span className="logopal__src" aria-label={tr('templateEditor.logoColoursJoin', { join: from.join(', ') })}>
             {from.map((c) => (
               <span key={c} style={{ background: c }} title={c} />
             ))}
@@ -716,7 +709,7 @@ function LogoPalette({ logoUrl, onApply }: { logoUrl: string; onApply: (s: Palet
       </div>
       {err && <span className="field__error">{err}</span>}
       {list && (
-        <div className="palettes" role="group" aria-label="Palettes from your logo">
+        <div className="palettes" role="group" aria-label={tr('templateEditor.palettesLogo')}>
           {list.map((p) => (
             <button key={p.name} type="button" className="palette" onClick={() => onApply(p)}>
               <span className="palette__chips" aria-hidden="true">
@@ -743,13 +736,13 @@ function ImageField({ label, hint, value, error, onChange }: { label: string; hi
   const fieldId = `img-${label.replace(/\W+/g, '-').toLowerCase()}`;
   async function upload(file: File) {
     setErr('');
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setErr('Use a JPG, PNG or WebP image');
-    if (file.size > 5 * 1024 * 1024) return setErr('Images must be under 5 MB');
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setErr(tr('templateEditor.useJpgPngWebp'));
+    if (file.size > 5 * 1024 * 1024) return setErr(tr('templateEditor.imagesMustUnder5'));
     setBusy(true);
     try {
       onChange(await api.organizer.uploadImage(file));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Upload failed');
+      setErr(e instanceof Error ? e.message : tr('common.uploadFailed'));
     } finally {
       setBusy(false);
     }
@@ -771,33 +764,31 @@ function ImageField({ label, hint, value, error, onChange }: { label: string; hi
       }}
     >
       <label className="irow__label" htmlFor={fieldId}>
-        {label} <span className="muted" style={{ fontWeight: 500 }}>(optional)</span>
+        {label} <span className="muted" style={{ fontWeight: 500 }}>{tr('templateEditor.optional')}</span>
       </label>
       <div className="imgdrop__row">
         <div className="imgdrop__thumb">{value ? <img src={value} alt="" /> : <Icon name="image" size={20} />}</div>
         <div className="imgdrop__main">
-          <Input id={fieldId} type="url" placeholder="Paste an image URL, or upload" value={value} aria-invalid={!!msg || undefined} aria-describedby={`${fieldId}-msg`} onChange={(e) => onChange(e.target.value.trim())} />
+          <Input id={fieldId} type="url" placeholder={tr('templateEditor.pasteImageUrlUpload')} value={value} aria-invalid={!!msg || undefined} aria-describedby={`${fieldId}-msg`} onChange={(e) => onChange(e.target.value.trim())} />
           <div className="row" style={{ '--gap': '8px' } as React.CSSProperties}>
             <Button size="sm" variant="secondary" icon="upload" loading={busy} onClick={() => input.current?.click()}>
-              Upload
-            </Button>
+              {tr('common.upload')}</Button>
             {value && (
               <Button size="sm" variant="ghost" icon="x" onClick={() => onChange('')}>
-                Remove
-              </Button>
+                {tr('common.remove')}</Button>
             )}
           </div>
         </div>
       </div>
       <span id={`${fieldId}-msg`} className={msg ? 'field__error' : 'text-xs muted'} role={msg ? 'alert' : undefined}>
-        {msg ?? `${hint} Or drop a file here.`}
+        {msg ?? tr('templateEditor.hintDropFileHere', { hint })}
       </span>
       <input
         ref={input}
         type="file"
         accept="image/png,image/jpeg,image/webp"
         hidden
-        aria-label={`Upload ${label.toLowerCase()}`}
+        aria-label={tr('templateEditor.uploadTolowercase', { toLowerCase: label.toLowerCase() })}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void upload(f);

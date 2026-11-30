@@ -8,6 +8,7 @@ import { StatusChip } from '../../src/components/StatusChip';
 import { ErrorState, IconButton, Ionicons, Skeleton, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { currentLocale, tr, useT } from '../../src/lib/i18n';
 import { FadeIn, PopIn, PressableScale, haptic, useReduceMotion, useResponsive } from '../../src/lib/motion';
 import { useOnForeground, useRealtime, useRealtimeEvent, type RealtimeStatus } from '../../src/lib/realtime';
 import { categoryName } from '../../src/lib/support';
@@ -30,14 +31,14 @@ function merge(list: Msg[], incoming: Msg[]) {
   return [...map.values()].sort(byTime);
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(currentLocale(), { hour: 'numeric', minute: '2-digit' });
 function dayLabel(iso: string) {
   const d = new Date(iso);
   const today = new Date();
   const y = new Date(Date.now() - 86_400_000);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (d.toDateString() === today.toDateString()) return tr('when.today');
+  if (d.toDateString() === y.toDateString()) return tr('support.yesterday');
+  return d.toLocaleDateString(currentLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 /* ------------------------------------------------------------------ Live pill */
@@ -60,13 +61,13 @@ function LivePill({ status }: { status: RealtimeStatus }) {
   return (
     <View
       accessibilityRole="text"
-      accessibilityLabel={live ? 'Live' : 'Reconnecting'}
+      accessibilityLabel={live ? tr('support.live') : tr('support.reconnecting')}
       accessibilityLiveRegion="polite"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 24, paddingHorizontal: 9, borderRadius: radius.pill, backgroundColor: live ? 'rgba(0,217,197,0.16)' : 'rgba(255,195,44,0.16)' }}
     >
       <Animated.View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: live ? colors.teal : colors.yellow, opacity: pulse }} />
       <Text variant="caption" color={live ? colors.teal : colors.yellow} style={{ fontFamily: fonts.bold }}>
-        {live ? 'Live' : 'Reconnecting…'}
+        {live ? tr('support.live') : `${tr('support.reconnecting')}…`}
       </Text>
     </View>
   );
@@ -93,7 +94,7 @@ function TypingDots() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduce]);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(2), paddingHorizontal: space(4), paddingVertical: space(1) }} accessibilityLiveRegion="polite" accessibilityLabel="Starticks support is typing">
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(2), paddingHorizontal: space(4), paddingVertical: space(1) }} accessibilityLiveRegion="polite" accessibilityLabel={tr('support.typing')}>
       <Avatar name="Starticks" size={28} bg={colors.black} fg={colors.yellow} />
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 14, height: 36, alignItems: 'center', borderRadius: 18, borderBottomLeftRadius: 6, backgroundColor: colors.surface2 }}>
@@ -105,7 +106,7 @@ function TypingDots() {
           ))}
         </View>
         <Text variant="caption" color={colors.ink3}>
-          Starticks support is typing…
+          {tr('support.typing')}…
         </Text>
       </View>
     </View>
@@ -134,14 +135,14 @@ function Bubble({ m, first, last, onRetry, maxW }: { m: Msg; first: boolean; las
       <View style={{ maxWidth: maxW, alignItems: mine ? 'flex-end' : 'flex-start', gap: 3 }}>
         {!mine && first ? (
           <Text variant="caption" color={colors.ink3} style={{ marginLeft: 4 }}>
-            {m.authorName} · Starticks support
+            {m.authorName} · {tr('support.team')}
           </Text>
         ) : null}
         <PressableScale
           disabled={!failed}
           onPress={() => onRetry(m)}
           accessibilityRole={failed ? 'button' : 'text'}
-          accessibilityLabel={`${mine ? 'You' : m.authorName}: ${m.body}. ${failed ? 'Not sent. Tap to retry' : m.localState === 'sending' ? 'Sending' : clock(m.createdAt)}`}
+          accessibilityLabel={`${mine ? tr('support.you') : m.authorName}: ${m.body}. ${failed ? tr('support.notSent') : m.localState === 'sending' ? tr('support.sending') : clock(m.createdAt)}`}
           style={{
             paddingHorizontal: 14,
             paddingVertical: 10,
@@ -164,12 +165,12 @@ function Bubble({ m, first, last, onRetry, maxW }: { m: Msg; first: boolean; las
               <>
                 <Ionicons name="alert-circle" size={13} color={colors.danger} />
                 <Text variant="caption" color={colors.danger} style={{ fontFamily: fonts.bold }}>
-                  Not sent. Tap to retry
+                  {tr('support.notSent')}
                 </Text>
               </>
             ) : m.localState === 'sending' ? (
               <Text variant="caption" color={colors.ink3}>
-                Sending…
+                {tr('support.sending')}…
               </Text>
             ) : (
               <>
@@ -214,7 +215,7 @@ function Satisfaction({ ticket, onRated }: { ticket: SupportTicket; onRated: (t:
         <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center', padding: space(3), borderRadius: radius.lg, backgroundColor: colors.successSoft }} accessibilityLiveRegion="polite">
           <Ionicons name="heart" size={18} color={colors.success} />
           <Text variant="smallBold" color={colors.success} style={{ flex: 1 }}>
-            Thanks for the feedback. It helps us get better.
+            {tr('support.thanksFeedback')}
           </Text>
         </View>
       </PopIn>
@@ -224,10 +225,10 @@ function Satisfaction({ ticket, onRated }: { ticket: SupportTicket; onRated: (t:
       <View style={{ padding: space(4), borderRadius: radius.lg, backgroundColor: colors.black, gap: space(3) }}>
         <View style={{ gap: 2 }}>
           <Text variant="bodyBold" color={colors.white}>
-            How did we do?
+            {tr('support.howDidWeDo')}
           </Text>
           <Text variant="small" color="rgba(255,255,255,0.7)">
-            This request is resolved. Let us know how it went.
+            {tr('support.resolvedRate')}
           </Text>
         </View>
         <View style={{ flexDirection: 'row', gap: space(3) }}>
@@ -238,12 +239,12 @@ function Satisfaction({ ticket, onRated }: { ticket: SupportTicket; onRated: (t:
               disabled={!!busy}
               scaleTo={0.92}
               accessibilityRole="button"
-              accessibilityLabel={k === 'good' ? 'Good' : 'Not great'}
+              accessibilityLabel={k === 'good' ? tr('support.good') : tr('support.notGreat')}
               style={{ flex: 1, height: 48, borderRadius: radius.md, backgroundColor: k === 'good' ? colors.yellow : 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
             >
               {busy === k ? <ActivityIndicator color={k === 'good' ? colors.black : colors.white} /> : <Ionicons name={k === 'good' ? 'thumbs-up' : 'thumbs-down'} size={18} color={k === 'good' ? colors.black : colors.white} />}
               <Text variant="smallBold" color={k === 'good' ? colors.black : colors.white}>
-                {k === 'good' ? 'Good' : 'Not great'}
+                {k === 'good' ? tr('support.good') : tr('support.notGreat')}
               </Text>
             </PressableScale>
           ))}
@@ -261,6 +262,7 @@ export default function SupportChat() {
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const { user } = useAuth();
+  const t = useT();
   const { status, typing, refreshSupportUnread } = useRealtime();
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -294,7 +296,7 @@ export default function SupportChat() {
       if (th.ticket.unreadByUser > 0) markRead();
     } catch (e) {
       // Once the thread is on screen, a failed poll stays silent (the next one catches up).
-      if (!loaded.current) setLoadError(e instanceof Error ? e.message : 'Couldn’t load this request.');
+      if (!loaded.current) setLoadError(e instanceof Error ? e.message : t('support.loadFailed'));
     }
   }, [id, markRead]);
 
@@ -395,11 +397,11 @@ export default function SupportChat() {
   const header = (
     <View style={{ backgroundColor: colors.black, paddingTop: insets.top + space(1), paddingBottom: space(3) }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space(3), paddingHorizontal: space(3), width: '100%', maxWidth: r.maxContent, alignSelf: 'center' }}>
-        <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/support'))} label="Back" bg="rgba(255,255,255,0.12)" color={colors.white} />
+        <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/support'))} label={t('common.back')} bg="rgba(255,255,255,0.12)" color={colors.white} />
         <View style={{ flex: 1, gap: 6, paddingTop: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <Text variant="h3" color={colors.white} numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-              {ticket?.subject ?? 'Support'}
+              {ticket?.subject ?? t('account.support')}
             </Text>
             <LivePill status={status} />
           </View>
@@ -463,7 +465,7 @@ export default function SupportChat() {
                 <Ionicons name="chatbubbles" size={22} color={colors.black} />
               </View>
               <Text variant="small" color={colors.ink3} style={{ textAlign: 'center' }}>
-                You’re talking to the Starticks team. We usually reply within a day, and you’ll get a notification.
+                {t('support.intro')}
               </Text>
             </View>
           }
@@ -476,7 +478,7 @@ export default function SupportChat() {
         <View style={{ borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white, paddingTop: space(2), paddingBottom: Math.max(insets.bottom, space(2)) + space(1), paddingHorizontal: space(3) }}>
           {resolved ? (
             <Text variant="caption" color={colors.ink3} style={{ textAlign: 'center', marginBottom: space(2) }}>
-              This request is resolved. Send a message to reopen it.
+              {t('support.resolvedReopen')}
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space(2), width: '100%', maxWidth: r.maxContent, alignSelf: 'center' }}>
@@ -486,11 +488,11 @@ export default function SupportChat() {
                 setDraft(v);
                 if (v.trim()) typing(id!);
               }}
-              placeholder="Write a message"
+              placeholder={t('support.writeMessage')}
               placeholderTextColor="#9A9AA3"
               multiline
               maxLength={5000}
-              accessibilityLabel="Message"
+              accessibilityLabel={t('support.message')}
               onKeyPress={(e) => {
                 // Web / hardware keyboards: Enter sends, Shift+Enter adds a line.
                 const ne = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -517,7 +519,7 @@ function SendButton({ disabled, onPress }: { disabled: boolean; onPress: () => v
     Animated.spring(v, { toValue: disabled ? 0 : 1, useNativeDriver: true, speed: 18, bounciness: 10 }).start();
   }, [disabled, reduce, v]);
   return (
-    <PressableScale onPress={onPress} disabled={disabled} scaleTo={0.88} accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled }}>
+    <PressableScale onPress={onPress} disabled={disabled} scaleTo={0.88} accessibilityRole="button" accessibilityLabel={tr('support.send')} accessibilityState={{ disabled }}>
       <Animated.View
         style={{
           width: 46,

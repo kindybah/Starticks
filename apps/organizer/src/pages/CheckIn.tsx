@@ -10,6 +10,7 @@ import { usePageHeader } from '../components/Shell';
 import { FrameDecoder, codeFromQr, feedback, groupCode, nativeDetector, outcomeOf, primeAudio, reasonLabel, serialLabel, shortOrder, type Verdict } from '../scanner';
 import { downloadCsv } from '../lib';
 import '../checkin.css';
+import { t as tr, locale } from '../i18n';
 
 /** One scan on screen. Nothing else is scanned until the staff member continues. */
 interface Result {
@@ -58,37 +59,37 @@ const store = {
   },
 };
 
-const clock = (iso: string | number) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const clock = (iso: string | number) => new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 const when = (iso: string) => {
   const d = new Date(iso);
   const today = d.toDateString() === new Date().toDateString();
-  return today ? clock(iso) : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return today ? clock(iso) : d.toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
 const ago = (iso: string) => {
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
-  return `${Math.floor(s / 86_400)} d ago`;
+  if (s < 60) return tr('checkIn.justNow');
+  if (s < 3600) return tr('checkIn.minAgo', { n: Math.floor(s / 60) });
+  if (s < 86_400) return tr('checkIn.hAgo', { n: Math.floor(s / 3600) });
+  return tr('checkIn.dAgo', { n: Math.floor(s / 86_400) });
 };
 
 /** Turns the API's refusal into what the door needs to know. */
 function classify(err: unknown, code: string, source: Result['source'], id: number): Result {
   const base = { id, code, source, verdict: 'invalid' as const };
-  if (!(err instanceof ApiError)) return { ...base, title: 'Check-in failed', reason: 'error', message: 'Something went wrong. Try again.' };
-  if (err.status === 409 && err.data?.ticket) return { ...base, verdict: 'duplicate', title: 'Already checked in', ticket: err.data.ticket as Ticket };
-  if (err.status === 0) return { ...base, title: 'No connection', reason: 'offline', message: err.message };
-  if (err.status === 400 && err.issues?.event === 'other_event') return { ...base, title: 'Wrong event', reason: 'other_event', message: `${err.message}. Don’t admit to this event.` };
-  if (err.status === 403 && err.issues?.event === 'other_event') return { ...base, title: 'Not your event', reason: 'not_assigned', message: 'This ticket is for an event you’re not scanning. Don’t admit.' };
+  if (!(err instanceof ApiError)) return { ...base, title: tr('checkIn.checkFailed'), reason: 'error', message: tr('common.somethingWentWrongTry') };
+  if (err.status === 409 && err.data?.ticket) return { ...base, verdict: 'duplicate', title: tr('checkIn.alreadyChecked'), ticket: err.data.ticket as Ticket };
+  if (err.status === 0) return { ...base, title: tr('checkIn.noConnection'), reason: 'offline', message: err.message };
+  if (err.status === 400 && err.issues?.event === 'other_event') return { ...base, title: tr('checkIn.wrongEvent'), reason: 'other_event', message: `${err.message}. Don’t admit to this event.` };
+  if (err.status === 403 && err.issues?.event === 'other_event') return { ...base, title: tr('checkIn.notEvent'), reason: 'not_assigned', message: tr('checkIn.ticketEventYoureNot') };
   if (err.status === 404) {
     const reason = err.issues?.code ?? 'not_found';
-    return { ...base, title: reason === 'not_found' ? 'Ticket not found' : 'Invalid ticket', reason, message: err.message };
+    return { ...base, title: reason === 'not_found' ? tr('checkIn.ticketNotFound') : tr('checkIn.invalidTicket'), reason, message: err.message };
   }
-  return { ...base, title: 'Can’t check in', reason: 'error', message: err.message };
+  return { ...base, title: tr('checkIn.cantCheck'), reason: 'error', message: err.message };
 }
 
 export function CheckIn() {
-  usePageHeader({ title: 'Check-in', hideCreate: true });
+  usePageHeader({ title: tr('common.check'), hideCreate: true });
   const { user } = useAuth();
   const { current } = useOrg();
   const door = isDoorStaff(current);
@@ -156,7 +157,7 @@ export function CheckIn() {
       let r: Result;
       try {
         const res = await api.organizer.checkIn(c, eventRef.current || undefined);
-        r = { id, verdict: 'valid', code: c, title: 'Valid ticket', ticket: res.ticket, source };
+        r = { id, verdict: 'valid', code: c, title: tr('checkIn.validTicket'), ticket: res.ticket, source };
       } catch (err) {
         r = classify(err, c, source, id);
       }
@@ -164,7 +165,7 @@ export function CheckIn() {
       shownRef.current = true;
       setResult(r);
       const who = r.ticket ? `${r.ticket.holderName}, ${r.ticket.tierName}.` : '';
-      setAnnounce(r.verdict === 'valid' ? `Valid. Admit. ${who}` : r.verdict === 'duplicate' ? `Already checked in. ${who}` : `${r.title}. ${r.message ?? ''}`);
+      setAnnounce(r.verdict === 'valid' ? tr('checkIn.validAdmitWho', { who }) : r.verdict === 'duplicate' ? tr('checkIn.alreadyCheckedWho', { who }) : `${r.title}. ${r.message ?? ''}`);
       busyRef.current = false;
       setBusy(false);
       void loadHistory();
@@ -177,7 +178,7 @@ export function CheckIn() {
     const r = result;
     shownRef.current = false;
     setResult(null);
-    setAnnounce('Ready to scan');
+    setAnnounce(tr('checkIn.readyScan'));
     if (r?.source === 'manual' || !camLive) window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
   }, [result, camLive]);
 
@@ -196,15 +197,15 @@ export function CheckIn() {
   };
 
   if (events.loading && !events.data) return <PageSpinner />;
-  if (events.error) return <Alert tone="error">Couldn’t load events. {events.error.message}</Alert>;
+  if (events.error) return <Alert tone="error">{tr('checkIn.couldntLoadEventsMessage', { message: events.error.message })}</Alert>;
   if (!live.length)
     return (
       <div className="card">
         <EmptyState
           icon="qr"
-          title={door ? 'No events to scan right now' : 'No live events to check in'}
-          body={door ? 'When an event you’re scanning is live, it shows up here. Ask the organizer if you expected one.' : 'Publish an event to start checking in attendees at the door.'}
-          action={door ? undefined : <Link className={buttonClass('primary')} to="/events">Go to events</Link>}
+          title={door ? tr('checkIn.noEventsScanRight') : tr('checkIn.noLiveEventsCheck')}
+          body={door ? tr('checkIn.whenEventYoureScanning') : tr('checkIn.publishEventStartChecking')}
+          action={door ? undefined : <Link className={buttonClass('primary')} to="/events">{tr('checkIn.goEvents')}</Link>}
         />
       </div>
     );
@@ -221,7 +222,7 @@ export function CheckIn() {
 
       <header className="chk-top">
         <label className="chk-event">
-          <span className="chk-eyebrow">Event</span>
+          <span className="chk-eyebrow">{tr('common.event')}</span>
           <Select
             value={eventId}
             onChange={(e) => {
@@ -229,7 +230,7 @@ export function CheckIn() {
               shownRef.current = false;
               setResult(null);
             }}
-            aria-label="Event to check in"
+            aria-label={tr('checkIn.eventCheck')}
           >
             {live.map((e) => (
               <option key={e.id} value={e.id}>
@@ -238,9 +239,9 @@ export function CheckIn() {
             ))}
           </Select>
         </label>
-        <div className="chk-counter" aria-label={totals ? `Admitted ${totals.admitted} of ${totals.total}. ${totals.physicalAdmitted} physical.` : 'Loading check-in count'} role="group">
+        <div className="chk-counter" aria-label={totals ? tr('checkIn.admittedAdmittedTotalPhysicaladmitte', { admitted: totals.admitted, total: totals.total, physicalAdmitted: totals.physicalAdmitted }) : tr('checkIn.loadingCheckCount')} role="group">
           <div className="chk-counter__nums">
-            <span className="chk-eyebrow">Admitted</span>
+            <span className="chk-eyebrow">{tr('checkIn.admitted')}</span>
             <span className="chk-counter__big" data-testid="admitted">
               {totals ? totals.admitted : '–'}
               <span className="chk-counter__of"> / {totals ? totals.total : '–'}</span>
@@ -249,33 +250,30 @@ export function CheckIn() {
           <div className="chk-counter__side">
             <span className="chk-counter__pct">{pct}%</span>
             <span className="chk-tag chk-tag--physical">
-              <Icon name="ticket" size={13} /> {totals ? totals.physicalAdmitted : 0} physical
-            </span>
+              <Icon name="ticket" size={13} /> {totals ? totals.physicalAdmitted : 0} {tr('checkIn.physical')}</span>
           </div>
-          <div className="chk-meter" role="progressbar" aria-label="Admitted" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <div className="chk-meter" role="progressbar" aria-label={tr('checkIn.admitted')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
             <span style={{ width: `${pct}%` }} />
           </div>
         </div>
       </header>
 
-      <div className="chk-tabs" role="tablist" aria-label="Check-in views">
+      <div className="chk-tabs" role="tablist" aria-label={tr('checkIn.checkViews')}>
         <button type="button" role="tab" aria-selected={tab === 'scan'} className="chk-tabs__btn" onClick={() => setTab('scan')}>
-          <Icon name="qr" size={16} /> Scan
-        </button>
+          <Icon name="qr" size={16} /> {tr('checkIn.scan')}</button>
         <button type="button" role="tab" aria-selected={tab === 'history'} className="chk-tabs__btn" onClick={() => setTab('history')}>
-          <Icon name="list" size={16} /> History
-          {history && <span className="chk-tabs__count">{history.scans.length}</span>}
+          <Icon name="list" size={16} /> {tr('checkIn.history')}{history && <span className="chk-tabs__count">{history.scans.length}</span>}
         </button>
       </div>
 
       <div className="chk-grid">
-        <section className="chk-stage" aria-label="Scanner" data-pane="scan">
+        <section className="chk-stage" aria-label={tr('checkIn.scanner')} data-pane="scan">
           <div className="chk-stage__head">
             <StatusPill busy={busy} result={result} camLive={camLive} />
             <span className="spacer" />
-            <button type="button" className={cx('chk-iconbtn', sound && 'is-on')} aria-pressed={sound} onClick={toggleSound} title={sound ? 'Mute beeps' : 'Turn beeps on'}>
+            <button type="button" className={cx('chk-iconbtn', sound && 'is-on')} aria-pressed={sound} onClick={toggleSound} title={sound ? tr('checkIn.muteBeeps') : tr('checkIn.turnBeeps')}>
               <SoundIcon on={sound} />
-              <span className="sr-only">Sound</span>
+              <span className="sr-only">{tr('checkIn.sound')}</span>
             </button>
           </div>
 
@@ -283,8 +281,7 @@ export function CheckIn() {
 
           <form onSubmit={onManual} className="chk-manual">
             <label className="chk-eyebrow" htmlFor="code">
-              Type a ticket ID
-            </label>
+              {tr('checkIn.typeTicketId')}</label>
             <div className="chk-manual__row">
               <input
                 id="code"
@@ -293,7 +290,7 @@ export function CheckIn() {
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
-                placeholder="e.g. 7KQ2MX9PLA"
+                placeholder={tr('checkIn.eG7kq2mx9pla')}
                 value={code}
                 maxLength={40}
                 disabled={paused}
@@ -301,12 +298,10 @@ export function CheckIn() {
                 aria-describedby="code-hint"
               />
               <Button type="submit" size="lg" loading={busy && result === null} disabled={!code.trim() || paused}>
-                Check in
-              </Button>
+                {tr('checkIn.check')}</Button>
             </div>
             <span className="chk-hint" id="code-hint">
-              The ID is printed under the QR. USB and Bluetooth scanners work here too.
-            </span>
+              {tr('checkIn.idPrintedUnderQr')}</span>
           </form>
 
           {result && <ResultPanel key={result.id} result={result} onNext={next} you={user?.email} isOwner={current?.role === 'owner'} />}
@@ -319,7 +314,7 @@ export function CheckIn() {
 }
 
 function StatusPill({ busy, result, camLive }: { busy: boolean; result: Result | null; camLive: boolean }) {
-  const [tone, label] = busy ? ['busy', 'Checking…'] : result ? ['paused', 'Paused · tap Scan next'] : ['ready', camLive ? 'Ready to scan' : 'Ready · type or start camera'];
+  const [tone, label] = busy ? ['busy', tr('checkIn.checking')] : result ? ['paused', tr('checkIn.pausedTapScanNext')] : ['ready', camLive ? tr('checkIn.readyScan') : tr('checkIn.readyTypeStartCamera')];
   return (
     <span className={`chk-status chk-status--${tone}`} data-testid="scan-status">
       <i aria-hidden="true" />
@@ -331,9 +326,9 @@ function StatusPill({ busy, result, camLive }: { busy: boolean; result: Result |
 /* ================================================================ Result */
 
 const VERDICT: Record<Verdict, { icon: IconName; eyebrow: string }> = {
-  valid: { icon: 'check', eyebrow: 'Admit' },
-  duplicate: { icon: 'clock', eyebrow: 'Don’t admit twice' },
-  invalid: { icon: 'x', eyebrow: 'Don’t admit' },
+  valid: { icon: 'check', get eyebrow() { return tr('checkIn.admit'); } },
+  duplicate: { icon: 'clock', get eyebrow() { return tr('checkIn.dontAdmitTwice'); } },
+  invalid: { icon: 'x', get eyebrow() { return tr('checkIn.dontAdmit'); } },
 };
 
 function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext: () => void; you?: string; isOwner?: boolean }) {
@@ -362,8 +357,8 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
   }, [auto]);
 
   // No checkedInBy means the account owner scanned it.
-  const by = (email?: string) => (email ? (you && email.toLowerCase() === you.toLowerCase() ? 'you' : email) : isOwner ? 'you' : 'the account owner');
-  const title = result.verdict === 'valid' ? 'Valid ticket' : result.title;
+  const by = (email?: string) => (email ? (you && email.toLowerCase() === you.toLowerCase() ? tr('checkIn.youLower') : email) : isOwner ? tr('checkIn.youLower') : tr('checkIn.theAccountOwner'));
+  const title = result.verdict === 'valid' ? tr('checkIn.validTicket') : result.title;
 
   return (
     <div
@@ -373,7 +368,7 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
       data-testid="scan-result"
       data-kind={result.verdict}
       role="region"
-      aria-label={`${title}. Ticket ${result.code}`}
+      aria-label={tr('checkIn.titleTicketCode', { title, code: result.code })}
     >
       <div className="chk-result__hero">
         <span className="chk-result__icon" aria-hidden="true">
@@ -390,12 +385,12 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
       {result.verdict === 'invalid' && result.message && <p className="chk-result__msg">{result.message}</p>}
       {result.verdict === 'duplicate' && t?.checkedInAt && (
         <p className="chk-result__msg">
-          First checked in <strong>{when(t.checkedInAt)}</strong> ({ago(t.checkedInAt)}) by <strong>{by(t.checkedInBy)}</strong>.
+          {tr('checkIn.firstChecked')}{' '}<strong>{when(t.checkedInAt)}</strong> {tr('checkIn.ago', { ago: ago(t.checkedInAt) })}{' '}<strong>{by(t.checkedInBy)}</strong>.
         </p>
       )}
 
       <div className="chk-result__id">
-        <span className="chk-eyebrow">Ticket ID</span>
+        <span className="chk-eyebrow">{tr('checkIn.ticketId')}</span>
         <code className="chk-code" data-testid="scan-code">
           {groupCode(result.code)}
         </code>
@@ -404,15 +399,15 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
       {t && (
         <dl className="chk-facts">
           <div>
-            <dt>Holder</dt>
+            <dt>{tr('checkIn.holder')}</dt>
             <dd>{t.holderName}</dd>
           </div>
           <div>
-            <dt>Tier</dt>
+            <dt>{tr('checkIn.tier')}</dt>
             <dd>{t.tierName}</dd>
           </div>
           <div>
-            <dt>Order</dt>
+            <dt>{tr('checkIn.order')}</dt>
             <dd title={t.orderId}>{shortOrder(t.orderId)}</dd>
           </div>
         </dl>
@@ -421,7 +416,7 @@ function ResultPanel({ result, onNext, you, isOwner }: { result: Result; onNext:
       <div className="chk-result__foot">
         <button type="button" className="chk-next" onClick={onNext}>
           {auto && <Ring ms={left} total={AUTO_NEXT_MS} />}
-          <span>{auto ? `Scan next · ${Math.ceil(left / 1000)}s` : 'Scan next'}</span>
+          <span>{auto ? tr('checkIn.scanNextCeilS', { ceil: Math.ceil(left / 1000) }) : tr('checkIn.scanNext')}</span>
           <Icon name="arrowRight" size={18} />
         </button>
       </div>
@@ -443,22 +438,21 @@ function Ring({ ms, total }: { ms: number; total: number }) {
 function KindTag({ physical, serial }: { physical?: boolean; serial?: number }) {
   return physical ? (
     <span className="chk-tag chk-tag--physical">
-      <Icon name="ticket" size={13} /> Physical ticket {serialLabel(serial)}
+      <Icon name="ticket" size={13} /> {tr('checkIn.physicalTicketSeriallabel', { serialLabel: serialLabel(serial) })}
     </span>
   ) : (
     <span className="chk-tag chk-tag--online">
-      <Icon name="phone" size={13} /> Online ticket
-    </span>
+      <Icon name="phone" size={13} /> {tr('checkIn.onlineTicket')}</span>
   );
 }
 
 /* ================================================================ History */
 
 const RESULT_CHIP: Record<ScanRecord['result'], { label: string; verdict: Verdict }> = {
-  valid: { label: 'Valid', verdict: 'valid' },
-  duplicate: { label: 'Duplicate', verdict: 'duplicate' },
-  invalid: { label: 'Invalid', verdict: 'invalid' },
-  wrong_event: { label: 'Wrong event', verdict: 'invalid' },
+  valid: { get label() { return tr('checkIn.valid'); }, verdict: 'valid' },
+  duplicate: { get label() { return tr('common.duplicate'); }, verdict: 'duplicate' },
+  invalid: { get label() { return tr('checkIn.invalid'); }, verdict: 'invalid' },
+  wrong_event: { get label() { return tr('checkIn.wrongEvent'); }, verdict: 'invalid' },
 };
 const verdictOf = (s: ScanRecord) => RESULT_CHIP[s.result]?.verdict ?? 'invalid';
 
@@ -490,14 +484,14 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
     );
   }, [scans, filter, q]);
 
-  const who = (email: string) => (you && email.toLowerCase() === you.toLowerCase() ? 'You' : email);
+  const who = (email: string) => (you && email.toLowerCase() === you.toLowerCase() ? tr('checkIn.you') : email);
 
   const exportCsv = async () => {
     setExporting(true);
     try {
       const h = await api.organizer.scanHistory(eventId, 500);
       downloadCsv(`scan-history-${eventTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || eventId}.csv`, [
-        ['Scanned at', 'Result', 'Reason', 'Message', 'Ticket ID', 'Holder', 'Tier', 'Order', 'Type', 'Serial', 'First checked in', 'Scanned by'],
+        [tr('checkIn.scanned'), tr('checkIn.result'), tr('checkIn.reason'), tr('checkIn.message'), tr('checkIn.ticketId'), tr('checkIn.holder'), tr('checkIn.tier'), tr('checkIn.order'), tr('checkIn.type'), tr('checkIn.serial'), tr('checkIn.firstChecked'), tr('checkIn.scanned2')],
         ...h.scans.map((s) => [
           s.scannedAt,
           RESULT_CHIP[s.result]?.label ?? s.result,
@@ -507,7 +501,7 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
           s.holderName ?? '',
           s.tierName ?? '',
           s.orderId ?? '',
-          s.holderName ? (s.physical ? 'Physical' : 'Online') : '',
+          s.holderName ? (s.physical ? tr('checkIn.physical') : tr('checkIn.online')) : '',
           s.serial ?? '',
           s.firstCheckedInAt ?? '',
           s.scannedBy,
@@ -521,10 +515,10 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
   };
 
   const filters: { v: Filter; label: string }[] = [
-    { v: 'all', label: 'All' },
-    { v: 'valid', label: 'Valid' },
-    { v: 'duplicate', label: 'Duplicate' },
-    { v: 'invalid', label: 'Invalid' },
+    { v: 'all', label: tr('common.all') },
+    { v: 'valid', label: tr('checkIn.valid') },
+    { v: 'duplicate', label: tr('common.duplicate') },
+    { v: 'invalid', label: tr('checkIn.invalid') },
   ];
 
   return (
@@ -532,24 +526,22 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
       <div className="chk-history__head">
         <div>
           <h2 className="chk-history__title" id="hist-title">
-            Scan history
-          </h2>
+            {tr('checkIn.scanHistory')}</h2>
           <span className="chk-live">
             <i aria-hidden="true" className={cx(error && 'is-off')} />
-            {error ? 'Offline · retrying' : history ? `Live · updated ${ago(new Date(history.at).toISOString())}` : 'Loading…'}
+            {error ? tr('checkIn.offlineRetrying') : history ? tr('checkIn.liveUpdatedAgo', { ago: ago(new Date(history.at).toISOString()) }) : tr('checkIn.loading')}
           </span>
         </div>
         <span className="spacer" />
-        <button type="button" className="chk-iconbtn" onClick={() => void onRefresh()} title="Refresh">
+        <button type="button" className="chk-iconbtn" onClick={() => void onRefresh()} title={tr('checkIn.refresh')}>
           <RefreshIcon />
-          <span className="sr-only">Refresh</span>
+          <span className="sr-only">{tr('checkIn.refresh')}</span>
         </button>
         <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} loading={exporting} disabled={!scans.length}>
-          <span className="chk-hide-sm">Export </span>CSV
-        </Button>
+          <span className="chk-hide-sm">{tr('checkIn.export')}{' '}</span>{tr('checkIn.csv')}</Button>
       </div>
 
-      <div className="chk-seg" role="group" aria-label="Filter scans">
+      <div className="chk-seg" role="group" aria-label={tr('checkIn.filterScans')}>
         {filters.map((f) => (
           <button key={f.v} type="button" aria-pressed={filter === f.v} className={cx('chk-seg__btn', f.v !== 'all' && `chk-seg__btn--${f.v}`)} onClick={() => setFilter(f.v)}>
             {f.label} <span>{counts[f.v]}</span>
@@ -559,15 +551,15 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
 
       <label className="chk-search">
         <Icon name="search" size={18} />
-        <input className="input" type="search" placeholder="Search ticket ID, name or order" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search scans" />
+        <input className="input" type="search" placeholder={tr('checkIn.searchTicketIdName')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr('checkIn.searchScans')} />
       </label>
 
       {!history ? (
-        <div className="chk-history__empty">{error ? 'Couldn’t load scan history. Retrying…' : 'Loading scans…'}</div>
+        <div className="chk-history__empty">{error ? tr('checkIn.couldntLoadScanHistory') : tr('checkIn.loadingScans')}</div>
       ) : shown.length === 0 ? (
         <div className="chk-history__empty">
           <Icon name="qr" size={26} />
-          <span>{scans.length ? 'No scans match.' : 'No scans yet. Every attempt at the door, valid or not, shows up here for all staff.'}</span>
+          <span>{scans.length ? tr('checkIn.noScansMatch') : tr('checkIn.noScansEveryAttempt')}</span>
         </div>
       ) : (
         <ul className="chk-log" data-testid="scan-history">
@@ -583,7 +575,7 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
                       <code className="chk-log__code">{groupCode(s.code)}</code>
                       {s.physical && (
                         <span className="chk-tag chk-tag--physical chk-tag--sm">
-                          <Icon name="ticket" size={12} /> {s.serial ? serialLabel(s.serial) : 'Physical'}
+                          <Icon name="ticket" size={12} /> {s.serial ? serialLabel(s.serial) : tr('checkIn.physical2')}
                         </span>
                       )}
                     </span>
@@ -594,11 +586,11 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
                           {s.tierName && <> · {s.tierName}</>}
                         </>
                       ) : (
-                        <span className="chk-log__reason">{reasonLabel(s.reason) || 'Unknown ticket'}</span>
+                        <span className="chk-log__reason">{reasonLabel(s.reason) || tr('checkIn.unknownTicket')}</span>
                       )}
                       {s.holderName && chip.verdict === 'invalid' && s.reason && <span className="chk-log__reason"> · {reasonLabel(s.reason)}</span>}
                     </span>
-                    <span className="chk-log__by">by {who(s.scannedBy)}</span>
+                    <span className="chk-log__by">{tr('checkIn.who', { who: who(s.scannedBy) })}</span>
                   </span>
                   <Icon name="chevronRight" size={16} className="chk-log__chev" />
                 </button>
@@ -608,7 +600,7 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
         </ul>
       )}
 
-      <Modal open={!!open} onClose={() => setOpen(null)} title="Scan details" width={460}>
+      <Modal open={!!open} onClose={() => setOpen(null)} title={tr('checkIn.scanDetails')} width={460}>
         {open && <ScanDetails s={open} who={who} />}
       </Modal>
     </section>
@@ -618,17 +610,17 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
 function ScanDetails({ s, who }: { s: ScanRecord; who: (e: string) => string }) {
   const chip = RESULT_CHIP[s.result] ?? RESULT_CHIP.invalid;
   const rows: [string, React.ReactNode][] = [
-    ['Result', <span className={`chk-chip chk-chip--${chip.verdict}`}>{chip.label}</span>],
-    ...(s.reason ? ([['Reason', reasonLabel(s.reason)]] as [string, string][]) : []),
-    ...(s.message && s.result !== 'valid' ? ([['Message', s.message]] as [string, string][]) : []),
-    ['Ticket ID', <code className="chk-code chk-code--sm">{groupCode(s.code)}</code>],
-    ...(s.holderName ? ([['Holder', s.holderName]] as [string, string][]) : []),
-    ...(s.tierName ? ([['Tier', s.tierName]] as [string, string][]) : []),
-    ...(s.orderId ? ([['Order', <span title={s.orderId}>{shortOrder(s.orderId)} <span className="chk-muted">({s.orderId})</span></span>]] as [string, React.ReactNode][]) : []),
-    ...(s.holderName ? ([['Type', <KindTag physical={s.physical} serial={s.serial} />]] as [string, React.ReactNode][]) : []),
-    ...(s.firstCheckedInAt ? ([['First checked in', `${new Date(s.firstCheckedInAt).toLocaleString('en-US')} (${ago(s.firstCheckedInAt)})`]] as [string, string][]) : []),
-    ['Scanned at', new Date(s.scannedAt).toLocaleString('en-US')],
-    ['Scanned by', who(s.scannedBy)],
+    [tr('checkIn.result'), <span className={`chk-chip chk-chip--${chip.verdict}`}>{chip.label}</span>],
+    ...(s.reason ? ([[tr('checkIn.reason'), reasonLabel(s.reason)]] as [string, string][]) : []),
+    ...(s.message && s.result !== 'valid' ? ([[tr('checkIn.message'), s.message]] as [string, string][]) : []),
+    [tr('checkIn.ticketId'), <code className="chk-code chk-code--sm">{groupCode(s.code)}</code>],
+    ...(s.holderName ? ([[tr('checkIn.holder'), s.holderName]] as [string, string][]) : []),
+    ...(s.tierName ? ([[tr('checkIn.tier'), s.tierName]] as [string, string][]) : []),
+    ...(s.orderId ? ([[tr('checkIn.order'), <span title={s.orderId}>{shortOrder(s.orderId)} <span className="chk-muted">({s.orderId})</span></span>]] as [string, React.ReactNode][]) : []),
+    ...(s.holderName ? ([[tr('checkIn.type'), <KindTag physical={s.physical} serial={s.serial} />]] as [string, React.ReactNode][]) : []),
+    ...(s.firstCheckedInAt ? ([[tr('checkIn.firstChecked'), `${new Date(s.firstCheckedInAt).toLocaleString(locale())} (${ago(s.firstCheckedInAt)})`]] as [string, string][]) : []),
+    [tr('checkIn.scanned'), new Date(s.scannedAt).toLocaleString(locale())],
+    [tr('checkIn.scanned2'), who(s.scannedBy)],
   ];
   return (
     <dl className={cx('chk-details', `chk-details--${chip.verdict}`)}>
@@ -799,7 +791,7 @@ function Camera({
   const tone = verdict ?? (busy ? 'busy' : null);
 
   return (
-    <div className={cx('chk-cam', state === 'live' && 'chk-cam--live', tone && `chk-cam--${tone}`)} aria-label="Camera scanner" role="group">
+    <div className={cx('chk-cam', state === 'live' && 'chk-cam--live', tone && `chk-cam--${tone}`)} aria-label={tr('checkIn.cameraScanner')} role="group">
       <div className="chk-cam__view">
         <video ref={video} className={cx('chk-cam__video', facing === 'user' && 'chk-cam__video--mirror')} muted playsInline autoPlay aria-hidden="true" />
         {state === 'live' && (
@@ -812,7 +804,7 @@ function Camera({
               {!paused && <span className="chk-finder__laser" />}
             </div>
             <div className="chk-cam__hint" aria-hidden="true">
-              {busy ? 'Checking…' : paused ? 'Paused' : `Point at a ticket QR · ${eventTitle}`}
+              {busy ? tr('checkIn.checking') : paused ? tr('common.paused') : tr('checkIn.pointTicketQrEventtitle', { eventTitle })}
             </div>
           </>
         )}
@@ -821,17 +813,17 @@ function Camera({
       {(state === 'live' || state === 'starting') && (
         <div className="chk-cam__controls">
           <button type="button" className="chk-camctl" onClick={stop}>
-            <Icon name="x" size={16} /> <span>Stop camera</span>
+            <Icon name="x" size={16} /> <span>{tr('checkIn.stopCamera')}</span>
           </button>
           <span className="spacer" />
           {state === 'live' && torch.supported && (
             <button type="button" className={cx('chk-camctl', torch.on && 'is-on')} aria-pressed={torch.on} onClick={toggleTorch}>
-              <TorchIcon /> <span>Torch</span>
+              <TorchIcon /> <span>{tr('checkIn.torch')}</span>
             </button>
           )}
           {state === 'live' && cams > 1 && (
-            <button type="button" className="chk-camctl" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} aria-label={facing === 'environment' ? 'Switch to front camera' : 'Switch to back camera'}>
-              <FlipIcon /> <span>{facing === 'environment' ? 'Front' : 'Back'}</span>
+            <button type="button" className="chk-camctl" onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} aria-label={facing === 'environment' ? tr('checkIn.switchFrontCamera') : tr('checkIn.switchBackCamera')}>
+              <FlipIcon /> <span>{facing === 'environment' ? tr('checkIn.front') : tr('checkIn.back')}</span>
             </button>
           )}
         </div>
@@ -849,8 +841,8 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
     return (
       <div className="chk-cam__idle">
         <span className="spinner" />
-        <p>Starting camera…</p>
-        <p className="chk-cam__muted">If your browser asks, allow camera access.</p>
+        <p>{tr('checkIn.startingCamera')}</p>
+        <p className="chk-cam__muted">{tr('checkIn.ifBrowserAsksAllow')}</p>
       </div>
     );
   if (state === 'insecure')
@@ -860,9 +852,9 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
           <Icon name="lock" size={26} />
         </span>
         <p>
-          <strong>Camera scanning needs a secure connection</strong>
+          <strong>{tr('checkIn.cameraScanningNeedsSecure')}</strong>
         </p>
-        <p className="chk-cam__muted">Open the organizer app over https to use the camera. You can still type ticket IDs below.</p>
+        <p className="chk-cam__muted">{tr('checkIn.openOrganizerAppOver')}</p>
       </div>
     );
   if (state === 'denied')
@@ -872,39 +864,35 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
           <Icon name="camera" size={26} />
         </span>
         <p>
-          <strong>Camera access is blocked</strong>
+          <strong>{tr('checkIn.cameraAccessBlocked')}</strong>
         </p>
         <ol className="chk-cam__steps">
           {ios ? (
             <>
               <li>
-                Open the <strong>Settings</strong> app, then <strong>Safari</strong> (or your browser) → <strong>Camera</strong>.
+                {tr('checkIn.open')}{' '}<strong>{tr('checkIn.settings')}</strong> {tr('checkIn.appThen')}{' '}<strong>{tr('checkIn.safari')}</strong> {tr('checkIn.browser')}{' '}<strong>{tr('checkIn.camera')}</strong>.
               </li>
               <li>
-                Choose <strong>Allow</strong> (or Ask), then come back and reload this page.
-              </li>
+                {tr('checkIn.choose')}{' '}<strong>{tr('checkIn.allow')}</strong> {tr('checkIn.askThenComeBack')}</li>
             </>
           ) : (
             <>
               <li>
-                Tap the <strong>lock</strong> or <strong>camera</strong> icon in the address bar.
-              </li>
+                {tr('checkIn.tap')}{' '}<strong>{tr('checkIn.lock')}</strong> {tr('checkIn.or')}{' '}<strong>{tr('checkIn.camera2')}</strong> {tr('checkIn.iconAddressBar')}</li>
               <li>
-                Set Camera to <strong>Allow</strong>, then try again.
-              </li>
+                {tr('checkIn.setCamera')}{' '}<strong>{tr('checkIn.allow')}</strong>{tr('checkIn.thenTryAgain')}</li>
             </>
           )}
-          <li>Or type the ticket ID below.</li>
+          <li>{tr('checkIn.typeTicketIdBelow')}</li>
         </ol>
         <Button variant="accent" icon="camera" onClick={onStart}>
-          Try again
-        </Button>
+          {tr('common.tryAgain')}</Button>
       </div>
     );
   const msg: Partial<Record<CamState, [string, string]>> = {
-    nocamera: ['No camera found', 'This device doesn’t have a camera we can use. Type ticket IDs instead, or plug in a scanner.'],
-    busy: ['Camera is in use', 'Another app or tab is using the camera. Close it and try again.'],
-    error: ['Camera didn’t start', 'Something went wrong starting the camera. Try again, or type ticket IDs.'],
+    nocamera: [tr('checkIn.noCameraFound'), tr('checkIn.deviceDoesntHaveCamera')],
+    busy: [tr('checkIn.cameraUse'), tr('checkIn.anotherAppTabUsing')],
+    error: [tr('checkIn.cameraDidntStart'), tr('checkIn.somethingWentWrongStarting')],
   };
   const m = msg[state];
   return (
@@ -919,11 +907,11 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
         <Icon name={m ? 'x' : 'qr'} size={28} />
       </span>
       <p>
-        <strong>{m ? m[0] : 'Ready to scan'}</strong>
+        <strong>{m ? m[0] : tr('checkIn.readyScan')}</strong>
       </p>
-      <p className="chk-cam__muted">{m ? m[1] : 'Start the camera and hold a ticket QR inside the frame. One ticket at a time.'}</p>
+      <p className="chk-cam__muted">{m ? m[1] : tr('checkIn.startCameraHoldTicket')}</p>
       <Button variant="accent" size="lg" icon="camera" onClick={onStart}>
-        {m ? 'Try again' : 'Start camera'}
+        {m ? tr('common.tryAgain') : tr('checkIn.startCamera')}
       </Button>
     </div>
   );

@@ -1,5 +1,6 @@
 import { ApiError } from '@starticks/client';
 import type { PublicEvent } from '@starticks/shared';
+import { locale } from './i18n';
 
 export type EventPhase = 'draft' | 'on_sale' | 'sold_out' | 'ended';
 
@@ -29,11 +30,11 @@ export function downloadCsv(filename: string, rows: (string | number)[][]) {
 }
 
 export function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(iso).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export function shortDateTime(iso: string) {
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 /** True when the API refused because the account's email isn't confirmed yet. */
@@ -68,7 +69,7 @@ export function formatBytes(n: number): string {
 
 export function longDate(iso: string) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale(), { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 /**

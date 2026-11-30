@@ -9,6 +9,7 @@ import { usePageHeader } from './Shell';
 import { UserAvatar } from './bits';
 import { VerifiedSeal, useVerificationStatus } from './verification';
 import { AppearanceDialog } from './Appearance';
+import { t } from '../i18n';
 
 export function OrgAvatar({ org, size = 36 }: { org: Pick<OrgMembership, 'orgName' | 'logoUrl'>; size?: number }) {
   return <UserAvatar name={org.orgName} url={org.logoUrl} size={size} square />;
@@ -17,7 +18,7 @@ export function OrgAvatar({ org, size = 36 }: { org: Pick<OrgMembership, 'orgNam
 /** "Owner", "Door staff · 1 event"… */
 export function roleLine(m: OrgMembership) {
   const label = roleMeta(m.role).label;
-  if (m.role === 'box_office' && m.eventIds?.length) return `${label} · ${m.eventIds.length} event${m.eventIds.length === 1 ? '' : 's'}`;
+  if (m.role === 'box_office' && m.eventIds?.length) return t('orgSwitcher.roleEvents', { label, count: m.eventIds.length });
   return label;
 }
 
@@ -79,7 +80,7 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={`${current.orgName}, ${roleLine(current)}. Switch organization or account`}
+        aria-label={t('orgSwitcher.orgnameRolelineSwitchOrganization', { orgName: current.orgName, roleLine: roleLine(current) })}
       >
         <OrgAvatar org={current} size={compact ? 32 : 36} />
         <span className="usermenu__text">
@@ -92,7 +93,7 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
         <Icon name="chevronDown" size={16} />
       </button>
       {open && (
-        <div className={cx('menu orgswitch__menu', placement === 'up' ? 'menu--up' : 'menu--down')} role="menu" aria-label="Organizations and account" onKeyDown={onMenuKey}>
+        <div className={cx('menu orgswitch__menu', placement === 'up' ? 'menu--up' : 'menu--down')} role="menu" aria-label={t('orgSwitcher.organizationsAccount')} onKeyDown={onMenuKey}>
           <div className="orgswitch__me">
             <UserAvatar name={user.name} url={user.avatarUrl} size={28} />
             <span className="stack" style={{ '--gap': '0px', minWidth: 0 } as React.CSSProperties}>
@@ -102,7 +103,7 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
           </div>
           {(orgs?.length ?? 0) > 1 && (
             <>
-              <div className="orgswitch__label" id="orgswitch-orgs">Switch organization</div>
+              <div className="orgswitch__label" id="orgswitch-orgs">{t('orgSwitcher.switchOrganization')}</div>
               <div role="group" aria-labelledby="orgswitch-orgs">
                 {orgs!.map((m) => (
                   <button key={m.orgId} role="menuitemradio" aria-checked={m.orgId === current.orgId} className="menu__item orgswitch__org" onClick={() => switchTo(m)}>
@@ -120,13 +121,11 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
           )}
           {can('settings') && (
             <Link role="menuitem" className="menu__item" to="/profile" onClick={() => setOpen(false)}>
-              <Icon name="user" size={18} /> Organizer profile
-            </Link>
+              <Icon name="user" size={18} /> {t('orgSwitcher.organizerProfile')}</Link>
           )}
           {!isDoorStaff(current) && (
             <Link role="menuitem" className="menu__item" to="/support" onClick={() => setOpen(false)}>
-              <Icon name="message" size={18} /> My support requests
-            </Link>
+              <Icon name="message" size={18} /> {t('orgSwitcher.mySupportRequests')}</Link>
           )}
           {!owner && (
             <button
@@ -137,8 +136,7 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
                 setLeaving(current);
               }}
             >
-              <Icon name="x" size={18} /> Leave team
-            </button>
+              <Icon name="x" size={18} /> {t('orgSwitcher.leaveTeam')}</button>
           )}
           <button
             role="menuitem"
@@ -148,11 +146,9 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
               setAppearance(true);
             }}
           >
-            <Icon name="eye" size={18} /> Appearance
-          </button>
+            <Icon name="eye" size={18} /> {t('orgSwitcher.appearance')}</button>
           <button role="menuitem" className="menu__item" onClick={logout}>
-            <Icon name="logout" size={18} /> Log out
-          </button>
+            <Icon name="logout" size={18} /> {t('orgSwitcher.logOut')}</button>
         </div>
       )}
       <LeaveDialog org={leaving} onClose={() => setLeaving(null)} />
@@ -171,13 +167,12 @@ function LeaveDialog({ org, onClose }: { org: OrgMembership | null; onClose: () 
     <Modal
       open={!!org}
       onClose={onClose}
-      title={org ? `Leave ${org.orgName}?` : ''}
+      title={org ? t('orgSwitcher.leaveOrgname', { orgName: org.orgName }) : ''}
       width={440}
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+            {t('common.cancel')}</Button>
           <Button
             variant="danger"
             loading={busy}
@@ -189,22 +184,20 @@ function LeaveDialog({ org, onClose }: { org: OrgMembership | null; onClose: () 
                 onClose();
                 nav('/', { replace: true });
               } catch (e) {
-                setError(e instanceof ApiError ? e.message : 'Couldn’t leave the team');
+                setError(e instanceof ApiError ? e.message : t('orgSwitcher.couldntLeaveTeam'));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            Leave team
-          </Button>
+            {t('orgSwitcher.leaveTeam')}</Button>
         </div>
       }
     >
       {org && (
         <div className="stack">
           <p>
-            You’ll lose your <strong>{roleMeta(org.role).label}</strong> access to {org.orgName} straight away. To come back, someone on the team has to invite you again.
-          </p>
+            {t('orgSwitcher.youllLose')}{' '}<strong>{roleMeta(org.role).label}</strong> {t('orgSwitcher.accessOrgnameStraightAway', { orgName: org.orgName })}</p>
           {error && <Alert tone="error"><span>{error}</span></Alert>}
         </div>
       )}
@@ -218,7 +211,7 @@ export function OrgPicker() {
   const { orgs, select, error, reload, notice, dismissNotice } = useOrg();
   const nav = useNavigate();
   useEffect(() => {
-    document.title = 'Choose an organization · Starticks Organizer';
+    document.title = t('orgSwitcher.chooseOrganizationStarticksOrganizer');
   }, []);
   return (
     <div className="orgpick">
@@ -226,31 +219,29 @@ export function OrgPicker() {
         <Logo product="Organizer" size={28} />
         <span className="spacer" />
         <Button variant="ghost" size="sm" onClick={logout}>
-          Log out
-        </Button>
+          {t('orgSwitcher.logOut')}</Button>
       </header>
       <main className="orgpick__main">
         <div className="orgpick__card card">
-          <span className="eyebrow">Hi {user?.name.split(' ')[0]}</span>
-          <h1 className="orgpick__title">Which team are you working with?</h1>
+          <span className="eyebrow">{t('orgSwitcher.hiSplit', { split: user?.name.split(' ')[0] })}</span>
+          <h1 className="orgpick__title">{t('orgSwitcher.whichTeamWorking')}</h1>
           <p className="muted">
             {(orgs?.length ?? 0) > 1
               ? 'You’re on more than one organizer team. Pick one; you can switch any time from the menu.'
               : (orgs?.length ?? 0) === 1
-                ? 'Choose the organization to work with.'
-                : 'You’re not on any organizer team right now. Ask the team for a new invite, or set up your own organizer account.'}
+                ? t('orgSwitcher.chooseOrganizationWork')
+                : t('orgSwitcher.youreNotAnyOrganizer')}
           </p>
           {notice && (
             <div className="orgpick__notice" role="status">
               <Alert tone="warning"><span>{notice}</span></Alert>
               <button className="linkbtn text-sm" onClick={dismissNotice}>
-                Dismiss
-              </button>
+                {t('common.dismiss')}</button>
             </div>
           )}
           {error && (
             <Alert tone="error"><span>
-              {error} <button className="linkbtn" onClick={() => void reload()}>Try again</button>
+              {error} <button className="linkbtn" onClick={() => void reload()}>{t('common.tryAgain')}</button>
             </span></Alert>
           )}
           <ul className="orgpick__list">
@@ -275,8 +266,7 @@ export function OrgPicker() {
           </ul>
           {!user?.organizerName && orgs?.length === 0 && (
             <Button variant="secondary" onClick={dismissNotice} style={{ alignSelf: 'flex-start' }}>
-              Set up my own organizer account
-            </Button>
+              {t('orgSwitcher.setUpMyOwn')}</Button>
           )}
         </div>
       </main>
@@ -286,7 +276,7 @@ export function OrgPicker() {
 
 /** Shown instead of a page the current role can't use. */
 export function NoAccess() {
-  usePageHeader({ title: 'No access', hideCreate: true });
+  usePageHeader({ title: t('orgSwitcher.noAccess'), hideCreate: true });
   const { current } = useOrg();
   if (!current) return null;
   const role = roleMeta(current.role);
@@ -296,13 +286,13 @@ export function NoAccess() {
       <span className="noaccess__icon" aria-hidden="true">
         <Icon name="lock" size={28} />
       </span>
-      <h2 id="noaccess-title">Your role doesn’t include this</h2>
+      <h2 id="noaccess-title">{t('orgSwitcher.roleDoesntInclude')}</h2>
       <p className="muted">
-        You’re signed in to <strong>{current.orgName}</strong> as <strong>{role.label}</strong>. {role.description}
+        {t('orgSwitcher.youreSigned')}{' '}<strong>{current.orgName}</strong> {t('orgSwitcher.as')}{' '}<strong>{role.label}</strong>. {role.description}
       </p>
-      <p className="muted text-sm">If you need access, ask the account owner to change your role on the Team page.</p>
+      <p className="muted text-sm">{t('orgSwitcher.ifNeedAccessAsk')}</p>
       <Link to={home} className={buttonClass('primary')}>
-        {home === '/check-in' ? 'Go to check-in' : 'Go to home'}
+        {home === '/check-in' ? t('orgSwitcher.goCheck') : t('orgSwitcher.goHome')}
       </Link>
     </div>
   );

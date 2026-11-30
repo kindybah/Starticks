@@ -7,6 +7,7 @@ import { CodeInput } from '../src/components/VerifyEmail';
 import { Button, Field, Ionicons, Notice, Text } from '../src/components/ui';
 import { api } from '../src/lib/api';
 import { useAuth } from '../src/lib/auth';
+import { useT } from '../src/lib/i18n';
 import { FadeIn, haptic, useResponsive } from '../src/lib/motion';
 import { colors, space } from '../src/lib/theme';
 
@@ -18,6 +19,7 @@ export default function ForgotPassword() {
   const params = useLocalSearchParams<{ email?: string }>();
   const r = useResponsive();
   const { resetPassword } = useAuth();
+  const t = useT();
   const [step, setStep] = useState<'email' | 'reset' | 'done'>('email');
   const [email, setEmail] = useState(params.email ?? '');
   const [code, setCode] = useState('');
@@ -39,7 +41,7 @@ export default function ForgotPassword() {
 
   async function send(isResend = false) {
     const addr = email.trim();
-    if (!EMAIL_RE.test(addr)) return setIssues({ email: 'Enter a valid email address' });
+    if (!EMAIL_RE.test(addr)) return setIssues({ email: t('forgot.invalidEmail') });
     setBusy(!isResend);
     setError(undefined);
     setIssues({});
@@ -49,9 +51,9 @@ export default function ForgotPassword() {
       setSentAt(Date.now());
       setNow(Date.now());
       setStep('reset');
-      if (isResend) setNote('If an account exists for that email, a new code is on its way.');
+      if (isResend) setNote(t('forgot.newCode'));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+      setError(e instanceof ApiError ? e.message : t('common.genericError'));
     } finally {
       setBusy(false);
     }
@@ -60,8 +62,8 @@ export default function ForgotPassword() {
   async function reset() {
     setError(undefined);
     setIssues({});
-    if (code.length !== 6) return setIssues({ code: 'Enter the 6-digit code' });
-    if (password.length < 8) return setIssues({ password: 'Use at least 8 characters' });
+    if (code.length !== 6) return setIssues({ code: t('forgot.enterCode') });
+    if (password.length < 8) return setIssues({ password: t('forgot.passwordShort') });
     setBusy(true);
     try {
       await resetPassword({ email: email.trim(), code, password });
@@ -71,12 +73,13 @@ export default function ForgotPassword() {
       if (e instanceof ApiError) {
         setIssues(e.issues);
         setError(Object.keys(e.issues).length ? undefined : e.message);
-      } else setError('Something went wrong. Please try again.');
+      } else setError(t('common.genericError'));
     } finally {
       setBusy(false);
     }
   }
 
+  const sentTo = t('forgot.sent', { email: '\u0000' }).split('\u0000');
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: r.gutter, paddingTop: space(4), gap: space(4), width: '100%', maxWidth: 520, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
@@ -85,15 +88,15 @@ export default function ForgotPassword() {
             <SuccessCheck />
             <FadeIn delay={200}>
               <Text variant="h1" accessibilityRole="header" style={{ textAlign: 'center' }}>
-                Password updated
+                {t('forgot.updated')}
               </Text>
             </FadeIn>
             <FadeIn delay={300}>
               <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-                You’re signed in. For your security, other devices were signed out.
+                {t('forgot.signedIn')}
               </Text>
             </FadeIn>
-            <Button title="Continue" size="lg" onPress={() => router.back()} style={{ alignSelf: 'stretch', marginTop: space(4) }} />
+            <Button title={t('common.continue')} size="lg" onPress={() => router.back()} style={{ alignSelf: 'stretch', marginTop: space(4) }} />
           </View>
         ) : (
           <>
@@ -103,14 +106,16 @@ export default function ForgotPassword() {
                   <Ionicons name={step === 'email' ? 'key' : 'mail-unread'} size={26} color={colors.black} />
                 </View>
                 <Text variant="h1" accessibilityRole="header">
-                  {step === 'email' ? 'Forgot your password?' : 'Check your email'}
+                  {step === 'email' ? t('forgot.title') : t('verify.checkEmail')}
                 </Text>
                 <Text color={colors.ink2}>
                   {step === 'email' ? (
-                    'Enter the email you use for Starticks and we’ll send you a 6-digit code to reset it.'
+                    t('forgot.intro')
                   ) : (
                     <>
-                      If an account exists for <Text variant="bodyBold">{email.trim()}</Text>, we’ve sent a 6-digit code. It expires in 15 minutes.
+                      {sentTo[0]}
+                      <Text variant="bodyBold">{email.trim()}</Text>
+                      {sentTo[1]}
                     </>
                   )}
                 </Text>
@@ -123,7 +128,7 @@ export default function ForgotPassword() {
               <FadeIn index={1}>
                 <View style={{ gap: space(4) }}>
                   <Field
-                    label="Email"
+                    label={t('auth.email')}
                     value={email}
                     onChangeText={setEmail}
                     autoCapitalize="none"
@@ -136,14 +141,14 @@ export default function ForgotPassword() {
                     onSubmitEditing={() => send()}
                     returnKeyType="send"
                   />
-                  <Button title="Send code" size="lg" loading={busy} onPress={() => send()} />
+                  <Button title={t('forgot.sendCode')} size="lg" loading={busy} onPress={() => send()} />
                 </View>
               </FadeIn>
             ) : (
               <FadeIn index={1}>
                 <View style={{ gap: space(4) }}>
                   <View style={{ gap: 6 }}>
-                    <Text variant="smallBold">Reset code</Text>
+                    <Text variant="smallBold">{t('forgot.resetCode')}</Text>
                     <CodeInput
                       value={code}
                       onChangeText={(d) => {
@@ -153,7 +158,7 @@ export default function ForgotPassword() {
                       }}
                       error={!!issues.code}
                       busy={busy}
-                      label="6-digit reset code"
+                      label={t('forgot.codeLabel')}
                     />
                     {issues.code ? (
                       <Text variant="small" color={colors.danger}>
@@ -163,18 +168,18 @@ export default function ForgotPassword() {
                   </View>
                   <Field
                     ref={pwd}
-                    label="New password"
+                    label={t('forgot.newPassword')}
                     value={password}
                     onChangeText={setPassword}
                     secureTextEntry
                     autoComplete="new-password"
                     textContentType="newPassword"
-                    hint="At least 8 characters"
+                    hint={t('auth.passwordHint')}
                     error={issues.password}
                     onSubmitEditing={reset}
                     returnKeyType="go"
                   />
-                  <Button title="Reset password and sign in" size="lg" loading={busy} onPress={reset} />
+                  <Button title={t('forgot.reset')} size="lg" loading={busy} onPress={reset} />
                   <Pressable
                     onPress={cooldown > 0 ? undefined : () => send(true)}
                     disabled={cooldown > 0}
@@ -183,7 +188,7 @@ export default function ForgotPassword() {
                     style={{ alignSelf: 'center', padding: 10 }}
                   >
                     <Text variant="smallBold" color={cooldown > 0 ? colors.ink3 : colors.tealInk}>
-                      {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Didn’t get it? Resend code'}
+                      {cooldown > 0 ? t('verify.resendIn', { s: cooldown }) : t('verify.resend')}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -197,7 +202,7 @@ export default function ForgotPassword() {
                     style={{ alignSelf: 'center', padding: 6 }}
                   >
                     <Text variant="small" color={colors.ink3}>
-                      Use a different email
+                      {t('forgot.differentEmail')}
                     </Text>
                   </Pressable>
                 </View>

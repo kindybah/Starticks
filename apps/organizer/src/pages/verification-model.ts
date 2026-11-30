@@ -1,19 +1,12 @@
-import {
-  ENTITY_TYPES,
-  VERIFICATION_DOC_TYPES,
-  VerificationInput,
-  type DocRef,
-  type EntityType,
-  type OrganizerVerificationView,
-  type User,
-  type VerificationDocType,
-} from '@starticks/shared';
+import { ENTITY_TYPES, VerificationInput, type DocRef, type EntityType, type OrganizerVerificationView, type User, type VerificationDocType } from '@starticks/shared';
+import { VERIFICATION_DOC_TYPES } from '../i18n/shared';
+import { t as tr } from '../i18n';
 
 export const VSTEPS = [
-  { id: 'business', label: 'Business', hint: 'Legal details' },
-  { id: 'contact', label: 'Contact', hint: 'Person in charge' },
-  { id: 'documents', label: 'Documents', hint: 'ID and formation' },
-  { id: 'review', label: 'Review', hint: 'Check and submit' },
+  { id: 'business', get label() { return tr('verificationModel.business'); }, get hint() { return tr('verificationModel.legalDetails'); } },
+  { id: 'contact', get label() { return tr('verificationModel.contact'); }, get hint() { return tr('verificationModel.personCharge'); } },
+  { id: 'documents', get label() { return tr('verificationModel.documents'); }, get hint() { return tr('verificationModel.idFormation'); } },
+  { id: 'review', get label() { return tr('verificationModel.review'); }, get hint() { return tr('verificationModel.checkSubmit'); } },
 ] as const;
 export type VStep = (typeof VSTEPS)[number]['id'];
 
@@ -45,7 +38,7 @@ export function blankForm(user?: Pick<User, 'name' | 'email'>): VForm {
       ein: '',
       formationState: '',
       formationDate: '',
-      address: { line1: '', line2: '', city: '', state: '', postalCode: '', country: 'United States' },
+      address: { line1: '', line2: '', city: '', state: '', postalCode: '', country: tr('verificationModel.unitedStates') },
       phone: '',
       email: user?.email ?? '',
       website: '',
@@ -106,8 +99,8 @@ export function toPayload(f: VForm) {
 }
 
 const DOC_MESSAGES: Record<string, string> = {
-  governmentIdFront: 'Upload the front of a government-issued photo ID',
-  formationDocument: 'Upload your business formation document',
+  get governmentIdFront() { return tr('verificationModel.uploadFrontGovernmentIssued'); },
+  get formationDocument() { return tr('verificationModel.uploadBusinessFormationDocument'); },
 };
 
 /** All client-side problems, keyed like the server's `issues` (business.ein, documents.governmentIdFront, …). */
@@ -118,21 +111,21 @@ export function validateForm(f: VForm): Record<string, string> {
     for (const i of r.error.issues) {
       const key = i.path.join('.');
       if (issues[key]) continue;
-      if (key === 'business.entityType') issues[key] = 'Choose your business type';
-      else if (key.startsWith('documents.')) issues[key] = DOC_MESSAGES[key.slice(10)] ?? 'Upload this document';
-      else if (key === 'attest') issues[key] = 'Confirm the information is accurate to submit';
-      else if (key === 'contact.dateOfBirth' && !f.contact.dateOfBirth) issues[key] = 'Enter their date of birth';
+      if (key === 'business.entityType') issues[key] = tr('verificationModel.chooseBusinessType');
+      else if (key.startsWith('documents.')) issues[key] = DOC_MESSAGES[key.slice(10)] ?? tr('verificationModel.uploadDocument');
+      else if (key === 'attest') issues[key] = tr('verificationModel.confirmInformationAccurateSubmit');
+      else if (key === 'contact.dateOfBirth' && !f.contact.dateOfBirth) issues[key] = tr('verificationModel.enterTheirDateBirth');
       else issues[key] = i.message;
     }
   // Sole proprietors can leave the EIN blank; everyone else needs one.
   if (f.business.entityType && f.business.entityType !== 'sole_proprietor' && !f.business.ein.trim() && !issues['business.ein'])
-    issues['business.ein'] = 'Enter the 9-digit EIN, e.g. 12-3456789';
+    issues['business.ein'] = tr('verificationModel.enter9DigitEin');
   if (f.contact.dateOfBirth && !issues['contact.dateOfBirth']) {
     const t = Date.parse(f.contact.dateOfBirth);
-    if (Number.isNaN(t) || t > Date.now() - 18 * 365.25 * 86_400_000) issues['contact.dateOfBirth'] = 'The person of contact must be 18 or older';
+    if (Number.isNaN(t) || t > Date.now() - 18 * 365.25 * 86_400_000) issues['contact.dateOfBirth'] = tr('verificationModel.personContactMust18');
   }
   if (f.business.formationDate && Date.parse(f.business.formationDate) > Date.now() && !issues['business.formationDate'])
-    issues['business.formationDate'] = 'The formation date can’t be in the future';
+    issues['business.formationDate'] = tr('verificationModel.formationDateCantFuture');
   return issues;
 }
 

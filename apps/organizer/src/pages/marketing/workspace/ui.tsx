@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Badge, Button, Icon, Modal, type IconName } from '@starticks/ui';
 import type { Tone } from './format';
 import { errMsg } from './format';
+import { t, locale } from '../../../i18n';
 
 /** Confirm step for destructive or money-moving actions. */
 export function ConfirmDialog({
@@ -42,8 +43,7 @@ export function ConfirmDialog({
       footer={
         <div className="ws-modal-actions">
           <Button variant="ghost" onClick={close} disabled={busy}>
-            Cancel
-          </Button>
+            {t('common.cancel')}</Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
             loading={busy}
@@ -93,16 +93,16 @@ export function StatusBadge({ tone, icon, children }: { tone: Tone; icon?: IconN
 /** Change vs the previous period, with an arrow and words (never colour alone). */
 export function Delta({ cur, prev, inverse, format }: { cur: number | null; prev: number | null | undefined; inverse?: boolean; format?: (n: number) => string }) {
   if (prev === undefined) return null;
-  if (cur === null || prev === null) return <span className="ws-delta">No comparison</span>;
-  if (prev === 0) return <span className="ws-delta">{cur === 0 ? 'No change' : 'New vs previous period'}</span>;
+  if (cur === null || prev === null) return <span className="ws-delta">{t('workspaceUi.noComparison')}</span>;
+  if (prev === 0) return <span className="ws-delta">{cur === 0 ? t('workspaceUi.noChange') : t('workspaceUi.newVsPreviousPeriod')}</span>;
   const d = (cur - prev) / Math.abs(prev);
   const up = d > 0;
   const good = inverse ? !up : up;
   const flat = Math.abs(d) < 0.005;
   return (
     <span className={`ws-delta ${flat ? '' : good ? 'ws-delta--good' : 'ws-delta--bad'}`}>
-      {flat ? 'No change' : `${up ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}%`}
-      <span className="muted"> vs {format ? format(prev) : prev.toLocaleString('en-US')}</span>
+      {flat ? t('workspaceUi.noChange') : `${up ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}%`}
+      <span className="muted"> {t('workspaceUi.vs')}{' '}{format ? format(prev) : prev.toLocaleString(locale())}</span>
     </span>
   );
 }

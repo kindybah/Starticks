@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { EmptyState, Logo, PageSpinner, buttonClass, useAsync } from '@starticks/ui';
+import { EmptyState, Logo, PageSpinner, buttonClass, useAsync, useT } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { AuthForm } from '../components/AuthForm';
@@ -12,9 +12,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const t = useT();
   const next = safeNext(params.get('next'));
   // While a new account is confirming its email, stay on this page instead of redirecting.
   const [verifying, setVerifying] = useState(false);
+  useEffect(() => {
+    document.title = `${mode === 'login' ? t('nav.login') : t('nav.signup')} · Starticks`;
+  }, [mode, t]);
   if (user && !verifying) return <Navigate to={next} replace />;
   return (
     <div className="auth-page">
@@ -24,9 +28,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         </div>
         {!verifying && (
           <>
-            <h1 className="auth-card__title">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
+            <h1 className="auth-card__title">{mode === 'login' ? t('authPage.welcome') : t('authPage.create')}</h1>
             <p className="text-sm muted" style={{ marginBottom: 24 }}>
-              {mode === 'login' ? 'Log in to see your tickets and liked events.' : 'Get tickets, save events and never miss a night out.'}
+              {mode === 'login' ? t('authPage.loginBody') : t('authPage.signupBody')}
             </p>
           </>
         )}
@@ -46,21 +50,25 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
 export function Likes() {
   const { likes } = useAuth();
+  const t = useT();
+  useEffect(() => {
+    document.title = `${t('nav.likes')} · Starticks`;
+  }, [t]);
   const res = useAsync(() => api.likes(), []);
   // Hide events un-liked on this page without a refetch.
   const events = res.data?.events.filter((e) => likes.has(e.id));
   return (
     <div className="container page">
-      <h1 className="page__title">Likes</h1>
-      <p className="muted" style={{ marginBottom: 24 }}>Events you’ve saved for later.</p>
+      <h1 className="page__title">{t('nav.likes')}</h1>
+      <p className="muted" style={{ marginBottom: 24 }}>{t('likes.body')}</p>
       {events && events.length === 0 ? (
         <EmptyState
           icon="heart"
-          title="No liked events yet"
-          body="Tap the heart on any event to save it here."
+          title={t('likes.emptyTitle')}
+          body={t('likes.emptyBody')}
           action={
             <Link to="/search" className={buttonClass('primary')}>
-              Explore events
+              {t('likes.explore')}
             </Link>
           }
         />
@@ -72,18 +80,19 @@ export function Likes() {
 }
 
 export function NotFound() {
+  const t = useT();
   useEffect(() => {
-    document.title = 'Page not found · Starticks';
-  }, []);
+    document.title = `${t('notFound.docTitle')} · Starticks`;
+  }, [t]);
   return (
     <div className="container page">
       <EmptyState
         icon="search"
-        title="This page wandered off"
-        body="The page you’re looking for doesn’t exist or has moved."
+        title={t('notFound.title')}
+        body={t('notFound.body')}
         action={
           <Link to="/" className={buttonClass('primary')}>
-            Back to home
+            {t('notFound.home')}
           </Link>
         }
       />

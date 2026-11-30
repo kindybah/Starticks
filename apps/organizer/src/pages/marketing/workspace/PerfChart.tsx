@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CampaignPerformance } from '@starticks/shared';
 import { dateShort, money, moneyShort, num } from './format';
+import { t } from '../../../i18n';
 
 type Metric = 'impressions' | 'clicks' | 'spendCents' | 'attributedOrders';
 const METRICS: {
@@ -11,15 +12,15 @@ const METRICS: {
 }[] = [
   {
     id: 'impressions',
-    label: 'Impressions',
+    get label() { return t('common.impressions'); },
     fmt: num,
     axis: (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n)),
   },
-  { id: 'clicks', label: 'Clicks', fmt: num, axis: String },
-  { id: 'spendCents', label: 'Spend', fmt: money, axis: moneyShort },
+  { id: 'clicks', get label() { return t('common.clicks'); }, fmt: num, axis: String },
+  { id: 'spendCents', get label() { return t('common.spend'); }, fmt: money, axis: moneyShort },
   {
     id: 'attributedOrders',
-    label: 'Attributed orders',
+    get label() { return t('common.attributedOrders'); },
     fmt: num,
     axis: String,
   },
@@ -80,7 +81,7 @@ export function PerfChart({ daily }: { daily: Day[] }) {
   return (
     <div className="ws-chart">
       <div className="ws-chart__bar">
-        <div className="ws-seg" role="radiogroup" aria-label="Chart metric">
+        <div className="ws-seg" role="radiogroup" aria-label={t('perfChart.chartMetric')}>
           {METRICS.map((x) => (
             <button key={x.id} role="radio" aria-checked={metric === x.id} className="ws-seg__opt" onClick={() => setMetric(x.id)}>
               {x.label}
@@ -89,37 +90,32 @@ export function PerfChart({ daily }: { daily: Day[] }) {
         </div>
         <span className="spacer" />
         <button className="linkbtn text-sm" aria-pressed={table} onClick={() => setTable((t) => !t)}>
-          {table ? 'Show chart' : 'Show as table'}
+          {table ? t('perfChart.showChart') : t('perfChart.showTable')}
         </button>
       </div>
       <p className="ws-chart__total">
         <strong className="tnum">{m.fmt(total)}</strong>{' '}
         <span className="muted text-sm">
-          {m.label.toLowerCase()} in this range
-          {metric === 'attributedOrders' ? ' (Starticks-attributed)' : metric === 'spendCents' ? ' (Starticks + Meta-reported)' : ''}
+          {t('perfChart.tolowercaseRange', { toLowerCase: m.label.toLowerCase() })}{metric === 'attributedOrders' ? t('perfChart.starticksAttributed') : metric === 'spendCents' ? t('perfChart.starticksMetaReported') : ''}
         </span>
       </p>
       {!daily.length ? (
-        <p className="muted text-sm ws-chart__empty">No delivery in this date range yet.</p>
+        <p className="muted text-sm ws-chart__empty">{t('perfChart.noDeliveryDateRange')}</p>
       ) : table ? (
         <div className="table-wrap">
           <table className="table">
-            <caption className="sr-only">Daily performance</caption>
+            <caption className="sr-only">{t('perfChart.dailyPerformance')}</caption>
             <thead>
               <tr>
-                <th scope="col">Date</th>
+                <th scope="col">{t('common.date')}</th>
                 <th scope="col" className="num">
-                  Impressions
-                </th>
+                  {t('common.impressions')}</th>
                 <th scope="col" className="num">
-                  Clicks
-                </th>
+                  {t('common.clicks')}</th>
                 <th scope="col" className="num">
-                  Spend
-                </th>
+                  {t('common.spend')}</th>
                 <th scope="col" className="num">
-                  Attributed orders
-                </th>
+                  {t('common.attributedOrders')}</th>
               </tr>
             </thead>
             <tbody>
@@ -141,7 +137,7 @@ export function PerfChart({ daily }: { daily: Day[] }) {
             viewBox={`0 0 ${W} ${H}`}
             role="img"
             tabIndex={0}
-            aria-label={`Daily ${m.label.toLowerCase()}, ${dateShort(daily[0]!.date)} to ${dateShort(daily[daily.length - 1]!.date)}. Total ${m.fmt(total)}. Use the arrow keys to read each day, or show as table.`}
+            aria-label={t('perfChart.dailyTolowercaseDateshortDateshort2', { toLowerCase: m.label.toLowerCase(), dateShort: dateShort(daily[0]!.date), dateShort2: dateShort(daily[daily.length - 1]!.date), total: m.fmt(total) })}
             aria-describedby={h ? tipId : undefined}
             onMouseLeave={() => setHover(null)}
             onKeyDown={onKey}
@@ -193,12 +189,10 @@ export function PerfChart({ daily }: { daily: Day[] }) {
             >
               <strong>{dateShort(h.date)}</strong>
               <span>
-                {num(h.impressions)} impressions · {num(h.clicks)} clicks
-              </span>
-              <span>{money(h.spendCents)} spend</span>
+                {t('perfChart.numImpressionsNum2Clicks', { num: num(h.impressions), num2: num(h.clicks) })}</span>
+              <span>{t('perfChart.spendcentsSpend', { spendCents: money(h.spendCents) })}</span>
               <span>
-                {h.attributedOrders} attributed order
-                {h.attributedOrders === 1 ? '' : 's'}
+                {t('perfChart.attributedordersAttributedOrder', { count: h.attributedOrders })}
               </span>
             </div>
           )}

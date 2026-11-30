@@ -2,44 +2,45 @@
 import { Link } from 'react-router-dom';
 import { Badge, Icon, buttonClass, cx } from '@starticks/ui';
 import type { AdChannel, CampaignStatus, ChannelStatus, PublicEvent } from '@starticks/shared';
+import { t, locale } from './i18n';
 
 /** Money is integer cents; always shown in dollars with cents, e.g. $1,234.50. */
 export function usd(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return '–';
   const sign = cents < 0 ? '−' : '';
-  return `${sign}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return sign + new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(cents) / 100);
 }
 
-export const num = (n: number) => n.toLocaleString('en-US');
+export const num = (n: number) => n.toLocaleString(locale());
 
 export const CHANNEL_LABEL: Record<AdChannel, string> = { starticks: 'Starticks', facebook: 'Facebook', instagram: 'Instagram' };
 
 type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger';
 
 export const CAMPAIGN_STATUS: Record<CampaignStatus, { label: string; tone: Tone; hint: string }> = {
-  draft: { label: 'Draft', tone: 'neutral', hint: 'Not submitted yet' },
-  awaiting_payment: { label: 'Awaiting payment', tone: 'warning', hint: 'Complete checkout to send it for review' },
-  in_review: { label: 'In review', tone: 'brand', hint: 'Starticks is checking your ad' },
-  rejected: { label: 'Needs changes', tone: 'danger', hint: 'Edit the creative and resubmit' },
-  scheduled: { label: 'Scheduled', tone: 'brand', hint: 'Approved and waiting for the start date' },
-  active: { label: 'Active', tone: 'success', hint: 'Delivering now' },
-  paused: { label: 'Paused', tone: 'warning', hint: 'Not delivering' },
-  ended: { label: 'Ended', tone: 'neutral', hint: 'Finished' },
-  canceled: { label: 'Canceled', tone: 'neutral', hint: 'Stopped before it ran' },
+  draft: { get label() { return t('common.draft'); }, tone: 'neutral', get hint() { return t('marketingShared.notSubmitted'); } },
+  awaiting_payment: { get label() { return t('marketingShared.awaitingPayment'); }, tone: 'warning', get hint() { return t('marketingShared.completeCheckoutSendReview'); } },
+  in_review: { get label() { return t('common.review'); }, tone: 'brand', get hint() { return t('marketingShared.starticksCheckingAd'); } },
+  rejected: { get label() { return t('common.needsChanges'); }, tone: 'danger', get hint() { return t('marketingShared.editCreativeResubmit'); } },
+  scheduled: { get label() { return t('marketingShared.scheduled'); }, tone: 'brand', get hint() { return t('marketingShared.approvedWaitingStartDate'); } },
+  active: { get label() { return t('common.active'); }, tone: 'success', get hint() { return t('marketingShared.deliveringNow'); } },
+  paused: { get label() { return t('common.paused'); }, tone: 'warning', get hint() { return t('marketingShared.notDelivering'); } },
+  ended: { get label() { return t('common.ended'); }, tone: 'neutral', get hint() { return t('marketingShared.finished'); } },
+  canceled: { get label() { return t('marketingShared.canceled'); }, tone: 'neutral', get hint() { return t('marketingShared.stoppedBeforeRan'); } },
 };
 
 export const CHANNEL_STATUS: Record<ChannelStatus, { label: string; tone: Tone }> = {
-  draft: { label: 'Draft', tone: 'neutral' },
-  pending_review: { label: 'In review', tone: 'brand' },
-  rejected: { label: 'Rejected', tone: 'danger' },
-  provisioning: { label: 'Setting up', tone: 'brand' },
-  ready: { label: 'Ready', tone: 'brand' },
-  active: { label: 'Active', tone: 'success' },
-  pause_requested: { label: 'Pausing', tone: 'warning' },
-  paused: { label: 'Paused', tone: 'warning' },
-  stop_requested: { label: 'Stopping', tone: 'neutral' },
-  ended: { label: 'Ended', tone: 'neutral' },
-  error: { label: 'Needs attention', tone: 'danger' },
+  draft: { get label() { return t('common.draft'); }, tone: 'neutral' },
+  pending_review: { get label() { return t('common.review'); }, tone: 'brand' },
+  rejected: { get label() { return t('common.rejected'); }, tone: 'danger' },
+  provisioning: { get label() { return t('marketingShared.settingUp'); }, tone: 'brand' },
+  ready: { get label() { return t('marketingShared.ready'); }, tone: 'brand' },
+  active: { get label() { return t('common.active'); }, tone: 'success' },
+  pause_requested: { get label() { return t('marketingShared.pausing'); }, tone: 'warning' },
+  paused: { get label() { return t('common.paused'); }, tone: 'warning' },
+  stop_requested: { get label() { return t('marketingShared.stopping'); }, tone: 'neutral' },
+  ended: { get label() { return t('common.ended'); }, tone: 'neutral' },
+  error: { get label() { return t('common.needsAttention'); }, tone: 'danger' },
 };
 
 export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
@@ -69,7 +70,7 @@ export function ChannelMark({ channel, size = 18 }: { channel: AdChannel; size?:
 export function ChannelChips({ channels }: { channels: { channel: AdChannel; status: string; reason?: string }[] }) {
   if (!channels.length) return null;
   return (
-    <ul className="chchips" aria-label="Channel status">
+    <ul className="chchips" aria-label={t('marketingShared.channelStatus')}>
       {channels.map((c) => {
         const m = CHANNEL_STATUS[c.status as ChannelStatus] ?? { label: c.status, tone: 'neutral' as Tone };
         return (
@@ -97,13 +98,12 @@ export function boostState(e: Pick<PublicEvent, 'status' | 'startsAt' | 'soldOut
 export const boostUrl = (eventId: string) => `/marketing/campaigns/new?eventId=${encodeURIComponent(eventId)}`;
 
 /** "Boost event" call to action. Drafts get an explanation instead of the button. */
-export function BoostButton({ event, size = 'sm', block, label = 'Boost event' }: { event: Pick<PublicEvent, 'id' | 'status' | 'startsAt' | 'soldOut' | 'title'>; size?: 'sm' | 'md'; block?: boolean; label?: string }) {
+export function BoostButton({ event, size = 'sm', block, label = t('marketingShared.boostEvent') }: { event: Pick<PublicEvent, 'id' | 'status' | 'startsAt' | 'soldOut' | 'title'>; size?: 'sm' | 'md'; block?: boolean; label?: string }) {
   const s = boostState(event);
   if (s === 'draft')
     return (
       <span className="boost-note text-xs muted">
-        <Icon name="lock" size={14} /> Publish your event to boost it
-      </span>
+        <Icon name="lock" size={14} /> {t('marketingShared.publishEventBoost')}</span>
     );
   if (s !== 'ok') return null;
   return (
@@ -135,7 +135,7 @@ export function dateRange(startIso: string, endIso: string): string {
   const s = new Date(startIso);
   const e = new Date(endIso);
   const sameYear = s.getFullYear() === e.getFullYear();
-  const f = (d: Date, year: boolean) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  const f = (d: Date, year: boolean) => d.toLocaleDateString(locale(), { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
   return `${f(s, !sameYear)} – ${f(e, true)}`;
 }
 export const DAY_MS = 86_400_000;
@@ -154,12 +154,12 @@ export function pctChange(cur: number, prev: number | null | undefined): number 
 export function Delta({ cur, prev, goodWhenUp = true, fmt = num }: { cur: number | null; prev: number | null | undefined; goodWhenUp?: boolean; fmt?: (n: number) => string }) {
   if (cur === null || prev === undefined) return null;
   if (cur === 0 && !prev) return null;
-  const title = `Previous period: ${prev === null ? 'none' : fmt(prev)}`;
+  const title = t('marketingShared.previousPeriod', { value: prev === null ? t('marketingShared.none') : fmt(prev) });
   const p = pctChange(cur, prev);
   if (p === null)
     return (
       <span className="delta delta--flat" title={title}>
-        New<span className="sr-only">, {title}</span>
+        {t('marketingShared.new')}<span className="sr-only">, {title}</span>
       </span>
     );
   const r = Math.round(p);

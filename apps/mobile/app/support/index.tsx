@@ -7,47 +7,49 @@ import { Button, EmptyState, ErrorState, IconButton, Ionicons, Skeleton, Text } 
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
 import { useAsync } from '../../src/lib/hooks';
+import { useT } from '../../src/lib/i18n';
 import { FadeIn, PressableScale, useResponsive } from '../../src/lib/motion';
 import { useOnForeground, useRealtimeEvent } from '../../src/lib/realtime';
 import { StatusChip } from '../../src/components/StatusChip';
 import { CATEGORY_ICON, STATUS, categoryName, shortTime } from '../../src/lib/support';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
-function TicketRow({ t, index }: { t: SupportTicket; index: number }) {
-  const unread = t.unreadByUser > 0;
+function TicketRow({ t: ticket, index }: { t: SupportTicket; index: number }) {
+  const t = useT();
+  const unread = ticket.unreadByUser > 0;
   return (
     <FadeIn index={index}>
       <PressableScale
-        onPress={() => router.push(`/support/${t.id}`)}
+        onPress={() => router.push(`/support/${ticket.id}`)}
         scaleTo={0.985}
         accessibilityRole="button"
-        accessibilityLabel={`${unread ? `${t.unreadByUser} unread. ` : ''}${t.subject}. ${STATUS[t.status].label}. ${t.lastMessagePreview}`}
+        accessibilityLabel={`${unread ? `${t('account.unread', { count: ticket.unreadByUser })}. ` : ''}${ticket.subject}. ${STATUS[ticket.status].label}. ${ticket.lastMessagePreview}`}
         style={{ flexDirection: 'row', gap: space(3), padding: space(4), borderRadius: radius.lg, backgroundColor: unread ? '#FFFCF2' : colors.white, borderWidth: 1, borderColor: unread ? '#FFE29A' : colors.line }}
       >
         <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={CATEGORY_ICON[t.category] ?? 'chatbubble-outline'} size={20} color={colors.black} />
+          <Ionicons name={CATEGORY_ICON[ticket.category] ?? 'chatbubble-outline'} size={20} color={colors.black} />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <Text variant="bodyBold" numberOfLines={1} style={{ flex: 1 }}>
-              {t.subject}
+              {ticket.subject}
             </Text>
             <Text variant="caption" color={unread ? colors.ink : colors.ink3} style={unread ? { fontFamily: fonts.bold } : undefined}>
-              {shortTime(t.lastMessageAt)}
+              {shortTime(ticket.lastMessageAt)}
             </Text>
           </View>
           <Text variant="small" color={unread ? colors.ink : colors.ink3} numberOfLines={2} style={unread ? { fontFamily: fonts.semibold } : undefined}>
-            {t.lastMessageBy === 'agent' ? 'Starticks: ' : 'You: '}
-            {t.lastMessagePreview}
+            {ticket.lastMessageBy === 'agent' ? 'Starticks: ' : `${t('support.you')}: `}
+            {ticket.lastMessagePreview}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), marginTop: 2 }}>
-            <StatusChip status={t.status} />
+            <StatusChip status={ticket.status} />
             <Text variant="caption" color={colors.ink3} numberOfLines={1} style={{ flex: 1 }}>
-              {t.ref} · {categoryName(t.category)}
+              {ticket.ref} · {categoryName(ticket.category)}
             </Text>
             {unread ? (
               <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: fonts.extrabold, fontSize: 11, lineHeight: 14 }}>{t.unreadByUser}</Text>
+                <Text style={{ fontFamily: fonts.extrabold, fontSize: 11, lineHeight: 14 }}>{ticket.unreadByUser}</Text>
               </View>
             ) : null}
           </View>
@@ -61,6 +63,7 @@ export default function MyRequests() {
   const insets = useSafeAreaInsets();
   const r = useResponsive();
   const { user } = useAuth();
+  const t = useT();
   const res = useAsync(() => (user ? api.supportTickets() : Promise.resolve([] as SupportTicket[])), [user?.id]);
   useFocusEffect(useCallback(() => void res.refresh(), [])); // eslint-disable-line react-hooks/exhaustive-deps
   useOnForeground(() => void res.refresh());
@@ -77,12 +80,12 @@ export default function MyRequests() {
     <>
       <Stack.Screen
         options={{
-          title: 'My requests',
-          headerRight: () => (user ? <IconButton icon="add" onPress={() => router.push('/support/new')} label="New request" bg={colors.yellow} size={36} /> : null),
+          title: t('support.myRequests'),
+          headerRight: () => (user ? <IconButton icon="add" onPress={() => router.push('/support/new')} label={t('support.newRequest')} bg={colors.yellow} size={36} /> : null),
         }}
       />
       {!user ? (
-        <EmptyState icon="chatbubbles-outline" title="Log in to see your requests" action={<Button title="Log in" onPress={() => router.push('/login')} />} />
+        <EmptyState icon="chatbubbles-outline" title={t('support.guestTitle')} action={<Button title={t('auth.login')} onPress={() => router.push('/login')} />} />
       ) : res.loading && !res.data ? (
         <View style={{ padding: r.gutter, gap: space(3) }}>
           {[0, 1, 2].map((i) => (
@@ -94,7 +97,7 @@ export default function MyRequests() {
       ) : (
         <FlatList
           data={res.data ?? []}
-          keyExtractor={(t) => t.id}
+          keyExtractor={(x) => x.id}
           renderItem={({ item, index }) => <TicketRow t={item} index={index} />}
           ItemSeparatorComponent={() => <View style={{ height: space(3) }} />}
           refreshControl={<RefreshControl refreshing={res.refreshing} onRefresh={res.refresh} tintColor={colors.black} />}
@@ -102,9 +105,9 @@ export default function MyRequests() {
           ListEmptyComponent={
             <EmptyState
               icon="chatbubbles-outline"
-              title="No requests yet"
-              body="If something’s not right with an order or your account, send us a message."
-              action={<Button title="Contact support" kind="accent" icon="create-outline" onPress={() => router.push('/support/new')} />}
+              title={t('support.emptyTitle')}
+              body={t('support.emptyBody')}
+              action={<Button title={t('help.contact')} kind="accent" icon="create-outline" onPress={() => router.push('/support/new')} />}
             />
           }
           style={{ backgroundColor: colors.white }}

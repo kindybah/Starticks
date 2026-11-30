@@ -37,6 +37,8 @@ export const tr: TFunction = (key, vars) => currentT(key, vars);
 /** BCP-47 locale for Intl / toLocale*String calls ("en-US" or "fr-FR"). */
 export const currentLocale = () => localeFor(current);
 export const currentLanguage = () => current;
+/** Organizer team role name in the current language ("Door staff" / "Contrôle d’accès"). */
+export const roleName = (role: string) => tr(`role.${role}`);
 
 /** Reads the language saved on this device, if any. */
 export async function savedLanguage(): Promise<LanguageId | null> {

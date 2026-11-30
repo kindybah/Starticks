@@ -5,11 +5,12 @@ import type { AdSuggestion } from '@starticks/shared';
 import { api } from '../../../api';
 import { CHANNEL_LABEL, errMsg, hasFeature, money } from './format';
 import { SectionCard } from './ui';
+import { t } from '../../../i18n';
 
 const TYPE_LABEL: Record<AdSuggestion['type'], string> = {
-  creative_refresh: 'Creative',
-  schedule: 'Schedule',
-  budget_shift: 'Budget',
+  get creative_refresh() { return t('common.creative'); },
+  get schedule() { return t('common.schedule'); },
+  get budget_shift() { return t('common.budget'); },
 };
 
 export function Suggestions({ view, onChange }: { view: CampaignView; onChange: () => void }) {
@@ -30,7 +31,7 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
     setBusy(s.id);
     try {
       await api.organizer.ads.applySuggestion(c.id, s.id, s.change && s.requiresApproval ? consent[s.id] === true : undefined);
-      toast(s.change ? 'Budget moved' : 'Marked as done');
+      toast(s.change ? t('suggestions.budgetMoved') : t('suggestions.markedDone'));
       reload();
       onChange();
     } catch (e) {
@@ -54,7 +55,7 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
     setBusy('rule');
     try {
       await api.organizer.ads.setAutoRule(c.id, ruleOn ? { allowMetaReallocationBps: Math.round(rule * 100) } : null);
-      toast(ruleOn ? `Saved: up to ${rule}% can move between Facebook and Instagram automatically` : 'Automatic reallocation turned off');
+      toast(ruleOn ? t('suggestions.savedUpRuleMove', { rule }) : t('suggestions.automaticReallocationTurnedOff'));
       onChange();
     } catch (e) {
       toast(errMsg(e), 'error');
@@ -64,7 +65,7 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
   };
 
   return (
-    <SectionCard title="Suggestions" id="ov-sugg" sub="Based on your campaign’s own results. Nothing changes unless you apply it.">
+    <SectionCard title={t('suggestions.suggestions')} id="ov-sugg" sub={t('suggestions.basedCampaignsOwnResults')}>
       {error ? (
         <Alert tone="error">{error.message}</Alert>
       ) : !data ? (
@@ -75,7 +76,7 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
           <p className="text-sm">{data.reason}</p>
         </div>
       ) : !data.items.length ? (
-        <p className="muted text-sm">No suggestions right now. Your campaign is doing fine; we’ll let you know if something changes.</p>
+        <p className="muted text-sm">{t('suggestions.noSuggestionsRightNow')}</p>
       ) : (
         <ul className="ws-sugg">
           {data.items.map((s) => (
@@ -86,25 +87,22 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
                 <p className="muted text-sm">{s.detail}</p>
                 {s.change && (
                   <p className="text-sm">
-                    Moves {money(s.change.amountCents)} of approved budget from {CHANNEL_LABEL[s.change.from]} to {CHANNEL_LABEL[s.change.to]}. Your total doesn’t change and you aren’t charged.
-                  </p>
+                    {t('suggestions.movesAmountcentsApprovedBudget', { amountCents: money(s.change.amountCents), CHANNEL_LABEL: CHANNEL_LABEL[s.change.from], CHANNEL_LABEL2: CHANNEL_LABEL[s.change.to] })}</p>
                 )}
                 {s.change && s.requiresApproval && (
                   <label className="check ws-consent">
                     <input type="checkbox" checked={!!consent[s.id]} onChange={(e) => setConsent({ ...consent, [s.id]: e.target.checked })} />
                     <span>
-                      I approve moving {money(s.change.amountCents)} from {CHANNEL_LABEL[s.change.from]} to {CHANNEL_LABEL[s.change.to]}.
-                    </span>
+                      {t('suggestions.iApproveMovingAmountcents', { amountCents: money(s.change.amountCents), CHANNEL_LABEL: CHANNEL_LABEL[s.change.from], CHANNEL_LABEL2: CHANNEL_LABEL[s.change.to] })}</span>
                   </label>
                 )}
-                {s.change && !s.requiresApproval && <p className="text-xs muted">Covered by your automatic reallocation rule.</p>}
+                {s.change && !s.requiresApproval && <p className="text-xs muted">{t('suggestions.coveredAutomaticReallocationRule')}</p>}
                 <div className="row" style={{ '--gap': '8px' } as React.CSSProperties}>
                   <Button size="sm" loading={busy === s.id} disabled={!!s.change && s.requiresApproval && !consent[s.id]} onClick={() => apply(s)}>
-                    {s.change ? 'Apply' : 'Mark as done'}
+                    {s.change ? t('suggestions.apply') : t('suggestions.markDone')}
                   </Button>
                   <Button size="sm" variant="ghost" disabled={busy === s.id} onClick={() => dismiss(s)}>
-                    Dismiss
-                  </Button>
+                    {t('common.dismiss')}</Button>
                 </div>
               </div>
             </li>
@@ -114,15 +112,14 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
 
       {meta2 && hasFeature(c, 'suggestions') && (
         <div className="ws-autorule">
-          <h3 className="ws-subhead">Automatic reallocation</h3>
+          <h3 className="ws-subhead">{t('suggestions.automaticReallocation')}</h3>
           <label className="check">
             <input type="checkbox" checked={ruleOn} onChange={(e) => setRuleOn(e.target.checked)} />
-            <span>Let Starticks move budget between Facebook and Instagram without asking each time</span>
+            <span>{t('suggestions.letStarticksMoveBudget')}</span>
           </label>
           <div className="row ws-autorule__row" style={{ '--gap': '10px' } as React.CSSProperties}>
             <label htmlFor="autorule-pct" className="text-sm">
-              Up to
-            </label>
+              {t('suggestions.up')}</label>
             <input
               id="autorule-pct"
               className="input ws-autorule__pct"
@@ -133,12 +130,11 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
               disabled={!ruleOn}
               onChange={(e) => setRule(Math.max(1, Math.min(50, Number(e.target.value) || 0)))}
             />
-            <span className="text-sm">% of a platform’s approved budget</span>
+            <span className="text-sm">{t('suggestions.platformsApprovedBudget')}</span>
             <Button size="sm" variant="secondary" loading={busy === 'rule'} onClick={saveRule}>
-              Save
-            </Button>
+              {t('common.save')}</Button>
           </div>
-          <p className="text-xs muted">Never moves money to or from Starticks placements, and never charges you more.</p>
+          <p className="text-xs muted">{t('suggestions.neverMovesMoneyStarticks')}</p>
         </div>
       )}
     </SectionCard>

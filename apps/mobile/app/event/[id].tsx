@@ -2,22 +2,23 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { Animated, FlatList, Linking, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { categoryLabel, formatDateRange, type PublicEvent } from '@starticks/shared';
+import { formatDateRange, type PublicEvent } from '@starticks/shared';
 import { EventCard, priceText } from '../../src/components/EventCard';
 import { OrganizerRow } from '../../src/components/OrganizerRow';
 import { Badge, Button, Cover, Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconName } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
 import { feedKey, saveAttribution, useNestedAdViewability, useSponsored } from '../../src/lib/ads';
 import { useAsync } from '../../src/lib/hooks';
+import { tr, useT } from '../../src/lib/i18n';
 import { useLikes } from '../../src/lib/likes';
 import { FadeIn, haptic, useReduceMotion, useResponsive } from '../../src/lib/motion';
 import { colors, radius, shadow, space } from '../../src/lib/theme';
 
 const REFUND: Record<string, string> = {
-  none: 'No refunds.',
-  '1_day': 'Refunds available up to 1 day before the event.',
-  '7_days': 'Refunds available up to 7 days before the event.',
-  '30_days': 'Refunds available up to 30 days before the event.',
+  none: 'refund.none',
+  '1_day': 'refund.1day',
+  '7_days': 'refund.7days',
+  '30_days': 'refund.30days',
 };
 
 function InfoRow({ icon, title, lines, action }: { icon: IconName; title: string; lines: string[]; action?: { label: string; onPress: () => void } }) {
@@ -44,8 +45,8 @@ function InfoRow({ icon, title, lines, action }: { icon: IconName; title: string
 }
 
 function ticketCta(e: PublicEvent) {
-  if (e.soldOut) return 'Sold out';
-  return e.maxPrice === 0 ? 'Reserve a spot' : 'Get tickets';
+  if (e.soldOut) return tr('event.soldOut');
+  return e.maxPrice === 0 ? tr('event.reserve') : tr('event.getTickets');
 }
 
 export default function EventScreen() {
@@ -53,6 +54,7 @@ export default function EventScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const likes = useLikes();
+  const t = useT();
   const r = useResponsive();
   const reduce = useReduceMotion();
   const res = useAsync(() => api.event(id!), [id]);
@@ -107,15 +109,15 @@ export default function EventScreen() {
     return (
       <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.white }}>
         <View style={{ padding: space(4) }}>
-          <IconButton icon="chevron-back" onPress={() => router.back()} label="Back" bg={colors.surface2} />
+          <IconButton icon="chevron-back" onPress={() => router.back()} label={t('common.back')} bg={colors.surface2} />
         </View>
-        <ErrorState message={res.error?.message ?? 'Event not found'} onRetry={res.reload} />
+        <ErrorState message={res.error?.message ?? t('event.notFound')} onRetry={res.reload} />
       </View>
     );
 
   const { event: e } = res.data;
   const liked = likes.ids.has(e.id);
-  const share = () => Share.share({ message: `${e.title} on Starticks: ${API_URL.replace(/\/api$/, '')}/e/${e.slug}-${e.id}` }).catch(() => {});
+  const share = () => Share.share({ message: `${t('event.shareOn', { title: e.title })} ${API_URL.replace(/\/api$/, '')}/e/${e.slug}-${e.id}` }).catch(() => {});
   const mapsQuery = encodeURIComponent([e.venue?.name, e.venue?.address, e.venue?.city].filter(Boolean).join(', '));
   const toggleLike = () => {
     haptic[liked ? 'tap' : 'success']();
@@ -158,9 +160,9 @@ export default function EventScreen() {
           <View style={[{ padding: pad, paddingTop: space(6), gap: space(3) }, readable]}>
             <FadeIn>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                <Badge label={categoryLabel(e.category)} tone="teal" />
-                {e.isDemo ? <Badge label="Demo event" tone="neutral" /> : null}
-                {e.soldOut ? <Badge label="Sold out" tone="dark" /> : null}
+                <Badge label={t(`category.${e.category}`)} tone="teal" />
+                {e.isDemo ? <Badge label={t('event.demo')} tone="neutral" /> : null}
+                {e.soldOut ? <Badge label={t('event.soldOut')} tone="dark" /> : null}
               </View>
             </FadeIn>
             <FadeIn index={1}>
@@ -180,37 +182,37 @@ export default function EventScreen() {
 
             <FadeIn index={4}>
               <View style={{ gap: space(5), marginTop: space(4) }}>
-                <InfoRow icon="calendar-outline" title="Date and time" lines={[formatDateRange(e.startsAt, e.endsAt, e.timezone), e.timezone]} />
+                <InfoRow icon="calendar-outline" title={t('event.dateTime')} lines={[formatDateRange(e.startsAt, e.endsAt, e.timezone), e.timezone]} />
                 {e.format === 'online' ? (
-                  <InfoRow icon="globe-outline" title="Online event" lines={['The link is shared with ticket holders.']} />
+                  <InfoRow icon="globe-outline" title={t('event.online')} lines={[t('event.onlineLink')]} />
                 ) : (
                   <InfoRow
                     icon="location-outline"
-                    title={e.venue?.name ?? 'Venue'}
+                    title={e.venue?.name ?? t('event.venue')}
                     lines={[[e.venue?.address, e.venue?.city, e.venue?.country].filter(Boolean).join(', ')]}
-                    action={{ label: 'Get directions', onPress: () => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`) }}
+                    action={{ label: t('event.directions'), onPress: () => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`) }}
                   />
                 )}
               </View>
             </FadeIn>
 
             <Divider style={{ marginVertical: space(4) }} />
-            <Text variant="h2">About this event</Text>
+            <Text variant="h2">{t('event.about')}</Text>
             <Text color={colors.ink2}>{e.description || e.summary}</Text>
 
             <Text variant="h3" style={{ marginTop: space(4) }}>
-              Refund policy
+              {t('event.refundPolicy')}
             </Text>
             <Text variant="small" color={colors.ink3}>
-              {REFUND[e.refundPolicy] ?? ''}
+              {REFUND[e.refundPolicy] ? t(REFUND[e.refundPolicy]!) : ''}
             </Text>
 
             {e.tags.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: space(3) }}>
-                {e.tags.map((t) => (
-                  <View key={t} style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
+                {e.tags.map((tag) => (
+                  <View key={tag} style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
                     <Text variant="smallBold" color={colors.ink2}>
-                      #{t}
+                      #{tag}
                     </Text>
                   </View>
                 ))}
@@ -226,7 +228,7 @@ export default function EventScreen() {
               }}
             >
               <Text variant="h2" style={[{ paddingHorizontal: pad, marginBottom: space(3) }, readable]}>
-                More like this
+                {t('event.moreLikeThis')}
               </Text>
               <FlatList
                 horizontal
@@ -256,14 +258,14 @@ export default function EventScreen() {
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: barH }} pointerEvents="box-none">
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, opacity: barOpacity }]} pointerEvents="none" />
         <View style={{ position: 'absolute', top: insets.top + 8, left: space(4), right: space(4), flexDirection: 'row', alignItems: 'center', gap: space(3) }} pointerEvents="box-none">
-          <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label="Back" />
+          <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} label={t('common.back')} />
           <Animated.View style={{ flex: 1, opacity: barOpacity, transform: [{ translateY: titleShift }] }} pointerEvents="none">
             <Text variant="h3" numberOfLines={1}>
               {e.title}
             </Text>
           </Animated.View>
-          <IconButton icon="share-outline" onPress={share} label="Share event" />
-          <IconButton icon={liked ? 'heart' : 'heart-outline'} color={liked ? colors.like : colors.black} onPress={toggleLike} label={liked ? 'Remove from likes' : 'Save to likes'} />
+          <IconButton icon="share-outline" onPress={share} label={t('event.share')} />
+          <IconButton icon={liked ? 'heart' : 'heart-outline'} color={liked ? colors.like : colors.black} onPress={toggleLike} label={liked ? t('likes.remove') : t('likes.save')} />
         </View>
       </View>
 
@@ -287,9 +289,9 @@ export default function EventScreen() {
         >
           <View style={{ flex: 1 }}>
             <Text variant="caption" color={colors.ink3}>
-              {e.soldOut ? 'This event is' : 'Tickets'}
+              {e.soldOut ? t('event.thisEventIs') : t('event.ticketsLabel')}
             </Text>
-            <Text variant="h3">{e.soldOut ? 'Sold out' : priceText(e)}</Text>
+            <Text variant="h3">{e.soldOut ? t('event.soldOut') : priceText(e)}</Text>
           </View>
           <Button title={ticketCta(e)} size="lg" kind="accent" disabled={e.soldOut} onPress={() => router.push(`/checkout/${e.id}`)} style={{ minWidth: r.isSmall ? 140 : 170 }} />
         </View>

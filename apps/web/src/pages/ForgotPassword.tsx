@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { Alert, Button, Field, Icon, Input, Logo } from '@starticks/ui';
+import { Alert, Button, Field, Icon, Input, Logo, useT } from '@starticks/ui';
 import { OtpInput } from '@starticks/ui/notifications';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -15,6 +15,7 @@ export function ForgotPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { refresh } = useAuth();
+  const t = useT();
   const next = safeNext(params.get('next'));
   const [step, setStep] = useState<'email' | 'reset' | 'done'>('email');
   const [email, setEmail] = useState(params.get('email') ?? '');
@@ -28,6 +29,10 @@ export function ForgotPassword() {
   const [resent, setResent] = useState(false);
 
   useEffect(() => {
+    document.title = `${t('forgot.title')} · Starticks`;
+  }, [t]);
+
+  useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
@@ -38,14 +43,14 @@ export function ForgotPassword() {
       // The API's per-field label for the code is terse ("Incorrect code"); show its full sentence instead.
       setIssues(err.issues.code ? { ...err.issues, code: err.message } : err.issues);
       if (!Object.keys(err.issues).length) setError(err.message);
-    } else setError('Something went wrong. Please try again.');
+    } else setError(t('common.genericError'));
   };
 
   async function sendCode(e?: FormEvent) {
     e?.preventDefault();
     setError('');
     setIssues({});
-    if (!EMAIL_RE.test(email.trim())) return setIssues({ email: 'Enter a valid email address' });
+    if (!EMAIL_RE.test(email.trim())) return setIssues({ email: t('forgot.errEmail') });
     setBusy(true);
     try {
       await api.forgotPassword(email.trim());
@@ -75,8 +80,8 @@ export function ForgotPassword() {
     e.preventDefault();
     setError('');
     setIssues({});
-    if (code.length !== 6) return setIssues({ code: 'Enter the 6-digit code from the email' });
-    if (password.length < 8) return setIssues({ password: 'Use at least 8 characters' });
+    if (code.length !== 6) return setIssues({ code: t('forgot.errCode') });
+    if (password.length < 8) return setIssues({ password: t('forgot.errPassword') });
     setBusy(true);
     try {
       await api.resetPassword({ email: email.trim(), code, password });
@@ -99,18 +104,18 @@ export function ForgotPassword() {
         {step === 'email' && (
           <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={sendCode} noValidate>
             <div>
-              <h1 className="auth-card__title">Reset your password</h1>
-              <p className="text-sm muted">Enter the email you use for Starticks and we’ll send you a 6-digit code.</p>
+              <h1 className="auth-card__title">{t('forgot.title')}</h1>
+              <p className="text-sm muted">{t('forgot.intro')}</p>
             </div>
             {error && <Alert tone="error">{error}</Alert>}
-            <Field label="Email address" error={issues.email}>
+            <Field label={t('auth.email')} error={issues.email}>
               {(p) => <Input {...p} type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} required />}
             </Field>
             <Button type="submit" size="lg" block loading={busy}>
-              Send code
+              {t('forgot.send')}
             </Button>
             <p className="text-sm muted" style={{ textAlign: 'center' }}>
-              Remembered it? <Link to={`/login${next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`}>Back to log in</Link>
+              {t('forgot.remembered')} <Link to={`/login${next !== '/' ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('forgot.backToLogin')}</Link>
             </p>
           </form>
         )}
@@ -118,19 +123,19 @@ export function ForgotPassword() {
         {step === 'reset' && (
           <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={reset} noValidate>
             <div>
-              <h1 className="auth-card__title">Check your email</h1>
+              <h1 className="auth-card__title">{t('verify.title')}</h1>
               <p className="text-sm muted">
-                If there’s a Starticks account for <strong>{email.trim()}</strong>, we’ve sent it a 6-digit code. It expires in 15 minutes.
+                {t('forgot.sentPre')} <strong>{email.trim()}</strong>{t('forgot.sentPost')}
               </p>
             </div>
             {error && <Alert tone="error">{error}</Alert>}
-            {resent && !error && <Alert>A new code is on its way. Earlier codes no longer work.</Alert>}
+            {resent && !error && <Alert>{t('forgot.resent')}</Alert>}
             <div className="forgot__field">
-              <span className="forgot__label" id="code-label">6-digit code</span>
-              <OtpInput value={code} onChange={setCode} autoFocus invalid={!!issues.code} label="6-digit code" />
+              <span className="forgot__label" id="code-label">{t('forgot.code')}</span>
+              <OtpInput value={code} onChange={setCode} autoFocus invalid={!!issues.code} label={t('forgot.code')} />
               {issues.code && <p className="forgot__error" role="alert">{issues.code}</p>}
             </div>
-            <Field label="New password" error={issues.password} hint={issues.password ? undefined : 'At least 8 characters'}>
+            <Field label={t('forgot.newPassword')} error={issues.password} hint={issues.password ? undefined : t('auth.passwordHint')}>
               {(p) => (
                 <div className="pw-input">
                   <Input
@@ -141,19 +146,19 @@ export function ForgotPassword() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
-                  <button type="button" className="pw-input__toggle" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? 'Hide password' : 'Show password'}>
+                  <button type="button" className="pw-input__toggle" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? t('forgot.hidePassword') : t('forgot.showPassword')}>
                     <Icon name="eye" size={18} />
-                    <span>{show ? 'Hide' : 'Show'}</span>
+                    <span>{show ? t('forgot.hide') : t('forgot.show')}</span>
                   </button>
                 </div>
               )}
             </Field>
             <Button type="submit" size="lg" block loading={busy}>
-              Reset password and log in
+              {t('forgot.submit')}
             </Button>
             <div className="forgot__links text-sm">
               <button type="button" className="link-btn" onClick={resend} disabled={cooldown > 0}>
-                {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+                {cooldown > 0 ? t('forgot.resendIn', { s: cooldown }) : t('forgot.resend')}
               </button>
               <button
                 type="button"
@@ -165,7 +170,7 @@ export function ForgotPassword() {
                   setResent(false);
                 }}
               >
-                Use a different email
+                {t('verify.change')}
               </button>
             </div>
           </form>
@@ -174,8 +179,8 @@ export function ForgotPassword() {
         {step === 'done' && (
           <div className="forgot__done" role="status">
             <div className="checkout-result__icon"><Icon name="check" size={28} /></div>
-            <h1 className="auth-card__title">Password updated</h1>
-            <p className="text-sm muted">You’re logged in. Other devices have been signed out. Taking you back…</p>
+            <h1 className="auth-card__title">{t('forgot.updated')}</h1>
+            <p className="text-sm muted">{t('forgot.updatedBody')}</p>
           </div>
         )}
       </div>

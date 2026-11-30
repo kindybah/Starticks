@@ -10,7 +10,7 @@ import {
   type OrderWithEvent,
   type PublicEvent,
 } from '@starticks/shared';
-import { Alert, Badge, Button, Cover, Field, Icon, Input, Modal, QtyStepper, buttonClass } from '@starticks/ui';
+import { Alert, Badge, Button, Cover, Field, Icon, Input, Modal, QtyStepper, buttonClass, useI18n } from '@starticks/ui';
 import { attributionFor, marketingFields, trackPurchase } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -47,6 +47,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function CheckoutModal({ event, open, onClose, onPurchased }: { event: PublicEvent; open: boolean; onClose: () => void; onPurchased?: () => void }) {
   const { user, verifyEmail, resendCode, logout, refresh } = useAuth();
+  const { t, locale } = useI18n();
+  const tr = t; // `t` is shadowed by ticket tiers in the lists below
   // A code is emailed at sign-up; only allow "resend" once the 60 s cooldown since then has passed.
   const verifyCooldown = user ? resendCooldown(user.createdAt) : 0;
   const [step, setStep] = useState<Step>('tickets');
@@ -101,9 +103,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
 
   function guestIssues() {
     const v: Record<string, string> = {};
-    if (name.trim().length < 2) v.name = 'Enter the attendee name';
-    if (!EMAIL_RE.test(email.trim())) v.email = 'Enter a valid email';
-    else if (confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase()) v.confirmEmail = 'The emails don’t match';
+    if (name.trim().length < 2) v.name = t('co.errName');
+    if (!EMAIL_RE.test(email.trim())) v.email = t('co.errEmail');
+    else if (confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase()) v.confirmEmail = t('co.errMatch');
     return v;
   }
 
@@ -176,7 +178,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         const fieldIssues = Object.fromEntries(Object.entries(err.issues).map(([k, v]) => [k.replace(/^buyer\./, ''), v]));
         setIssues(fieldIssues);
         setError(err.message);
-      } else setError('Something went wrong. Please try again.');
+      } else setError(t('common.genericError'));
     }
     setBusy(false);
   }
@@ -186,14 +188,14 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
 
   const title =
     step === 'done' ? (
-      'You’re going!'
+      t('co.going')
     ) : (
       <span className="co-title">
         {step === 'details' && (
           <button
             className="co-back"
             onClick={() => (!user && guestMode !== 'choose' ? setGuestMode('choose') : setStep('tickets'))}
-            aria-label={!user && guestMode !== 'choose' ? 'Back to checkout options' : 'Back to tickets'}
+            aria-label={!user && guestMode !== 'choose' ? t('co.backOptions') : t('co.backTickets')}
           >
             <Icon name="arrowLeft" size={18} />
           </button>
@@ -202,13 +204,13 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
           <span className="co-title__main">
             {step === 'tickets'
               ? free
-                ? 'Reserve a spot'
-                : 'Select tickets'
+                ? t('event.reserve')
+                : t('co.select')
               : !user && guestMode === 'choose'
-                ? 'How would you like to check out?'
+                ? t('co.how')
                 : !user && guestMode === 'auth'
-                  ? 'Sign in or create an account'
-                  : 'Contact information'}
+                  ? t('co.signInOrCreate')
+                  : t('co.contact')}
           </span>
           <span className="co-title__sub">{formatCardDate(event.startsAt, event.timezone)}</span>
         </span>
@@ -222,34 +224,32 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         <Alert tone="warning">
           <Icon name="shield" size={18} />
           <span>
-            <strong>Card payments are temporarily unavailable.</strong> Free tickets can still be reserved. Please try again soon.
+            <strong>{t('co.paymentsOffTitle')}</strong> {t('co.paymentsOffBody')}
           </span>
         </Alert>
       ) : (
         total > 0 && (
           <div className="co-secure">
             <Icon name="shield" size={18} />
-            <span>
-              You’ll pay on Stripe’s secure checkout. Cards, Apple Pay and Google Pay accepted. Your seats are held while you pay.
-            </span>
+            <span>{t('co.stripe')}</span>
           </div>
         )
       )}
       {total > 0 && paymentsMode === 'test' && (
         <p className="co-testmode" role="note">
-          <strong>Test mode</strong> — use card <code>4242 4242 4242 4242</code>, any future date, any CVC. No real money moves.
+          <strong>{t('co.testMode')}</strong> — {t('co.testCard1')} <code>4242 4242 4242 4242</code>{t('co.testCard2')}
         </p>
       )}
       <p className="text-xs muted">
-        By placing this order you agree to the organizer’s refund policy and Starticks <Link to="/terms">terms</Link>.
+        {t('co.agree')} <Link to="/terms">{t('co.terms')}</Link>.
       </p>
       <div className="co-actions">
         <div className="co-actions__total">
-          <span className="text-xs muted">Total</span>
-          <strong>{total ? formatMoney(total, event.currency) : 'Free'}</strong>
+          <span className="text-xs muted">{t('co.total')}</span>
+          <strong>{total ? formatMoney(total, event.currency) : t('price.free')}</strong>
         </div>
         <Button type="submit" size="lg" loading={busy} disabled={paymentsOff}>
-          {total ? 'Continue to secure payment' : 'Register'}
+          {total ? t('co.continuePay') : t('co.register')}
           {total > 0 && !busy && <Icon name="arrowRight" size={18} />}
         </Button>
       </div>
@@ -263,7 +263,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         <h4 className="co-summary__title">{event.title}</h4>
         {totalQty === 0 ? (
           <p className="text-sm muted co-summary__empty">
-            <Icon name="ticket" size={18} /> Your selected tickets appear here.
+            <Icon name="ticket" size={18} /> {t('co.summaryEmpty')}
           </p>
         ) : (
           <>
@@ -279,34 +279,34 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                   </div>
                 ))}
               <div className="co-line muted">
-                <span>Subtotal</span>
+                <span>{t('co.subtotal')}</span>
                 <span>{formatMoney(subtotal, event.currency)}</span>
               </div>
               {finance.feePaidBy === 'organizer' ? (
                 subtotal > 0 && (
                   <div className="co-line muted">
-                    <span>Fees</span>
-                    <span>Included</span>
+                    <span>{t('co.fees')}</span>
+                    <span>{t('co.included')}</span>
                   </div>
                 )
               ) : (
                 <div className="co-line muted">
-                  <span>Service fee</span>
-                  <span>{fees ? formatMoney(fees, event.currency) : 'Free'}</span>
+                  <span>{t('co.serviceFee')}</span>
+                  <span>{fees ? formatMoney(fees, event.currency) : t('price.free')}</span>
                 </div>
               )}
               {tax > 0 && (
                 <div className="co-line muted">
                   <span>
-                    {finance.taxLabel} ({(finance.taxRateBps / 100).toLocaleString('en-US', { maximumFractionDigits: 3 })}%)
+                    {finance.taxLabel} ({(finance.taxRateBps / 100).toLocaleString(locale, { maximumFractionDigits: 3 })}%)
                   </span>
                   <span>{formatMoney(tax, event.currency)}</span>
                 </div>
               )}
             </div>
             <div className="co-line co-line--total">
-              <span>Total</span>
-              <span>{total ? formatMoney(total, event.currency) : 'Free'}</span>
+              <span>{t('co.total')}</span>
+              <span>{total ? formatMoney(total, event.currency) : t('price.free')}</span>
             </div>
           </>
         )}
@@ -320,10 +320,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         <div className={`co-timer${left < 60 ? ' co-timer--urgent' : ''}`} role="timer" aria-live="off">
           <Icon name="clock" size={16} />
           {expired ? (
-            <span>Your hold expired. Tickets are still available while they last.</span>
+            <span>{t('co.holdExpired')}</span>
           ) : (
             <span>
-              Tickets held for <strong>{mm}:{ss}</strong>
+              {t('co.heldFor')} <strong>{mm}:{ss}</strong>
             </span>
           )}
         </div>
@@ -343,13 +343,13 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                     <div className="tier__name">{t.name}</div>
                     <div className="tier__price">{formatMoney(t.price, event.currency)}</div>
                     {t.price > 0 && finance.feePaidBy === 'buyer' && (
-                      <div className="text-xs muted">+ {formatMoney(ticketFee(t.price, finance), event.currency)} fee</div>
+                      <div className="text-xs muted">{tr('co.plusFee', { fee: formatMoney(ticketFee(t.price, finance), event.currency) })}</div>
                     )}
                     {t.description && <p className="text-sm muted">{t.description}</p>}
                     {rem === 0 ? (
-                      <Badge>Sold out</Badge>
+                      <Badge>{tr('event.soldOut')}</Badge>
                     ) : rem < 20 ? (
-                      <span className="tier__left">Only {rem} left</span>
+                      <span className="tier__left">{tr('co.onlyLeft', { count: rem })}</span>
                     ) : null}
                   </div>
                   {rem > 0 && (
@@ -358,14 +358,14 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                 </div>
               );
             })}
-            {totalQty >= MAX_TOTAL && <p className="text-sm muted">Limit of {MAX_TOTAL} tickets per order.</p>}
+            {totalQty >= MAX_TOTAL && <p className="text-sm muted">{t('co.limit', { n: MAX_TOTAL })}</p>}
             <div className="co-actions">
               <div className="co-actions__total">
-                <span className="text-xs muted">Total</span>
-                <strong>{totalQty ? (total ? formatMoney(total, event.currency) : 'Free') : '—'}</strong>
+                <span className="text-xs muted">{t('co.total')}</span>
+                <strong>{totalQty ? (total ? formatMoney(total, event.currency) : t('price.free')) : '—'}</strong>
               </div>
               <Button size="lg" disabled={totalQty === 0} onClick={() => setStep('details')}>
-                {free ? 'Reserve' : 'Check out'}
+                {free ? t('co.reserve') : t('co.checkout')}
               </Button>
             </div>
           </div>
@@ -377,20 +377,20 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         <div className="co-grid">
           {!user && guestMode === 'choose' ? (
             <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-              <div className="guest-choice" role="group" aria-label="Checkout options">
+              <div className="guest-choice" role="group" aria-label={t('co.options')}>
                 <button type="button" className="guest-choice__opt guest-choice__opt--primary" onClick={() => setGuestMode('guest')}>
                   <span className="guest-choice__icon"><Icon name="ticket" size={22} /></span>
                   <span className="guest-choice__text">
-                    <span className="guest-choice__title">Continue as guest</span>
-                    <span className="guest-choice__desc">No account needed. We’ll email your tickets.</span>
+                    <span className="guest-choice__title">{t('co.guest')}</span>
+                    <span className="guest-choice__desc">{t('co.guestDesc')}</span>
                   </span>
                   <Icon name="chevronRight" size={20} className="guest-choice__chev" />
                 </button>
                 <button type="button" className="guest-choice__opt" onClick={() => setGuestMode('auth')}>
                   <span className="guest-choice__icon"><Icon name="user" size={22} /></span>
                   <span className="guest-choice__text">
-                    <span className="guest-choice__title">Sign in / create account</span>
-                    <span className="guest-choice__desc">Keep all your tickets in one place and check out faster next time.</span>
+                    <span className="guest-choice__title">{t('co.signIn')}</span>
+                    <span className="guest-choice__desc">{t('co.signInDesc')}</span>
                   </span>
                   <Icon name="chevronRight" size={20} className="guest-choice__chev" />
                 </button>
@@ -398,67 +398,66 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
             </div>
           ) : !user && guestMode === 'auth' ? (
             <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
-              <p className="text-sm muted">Log in or create an account to keep your tickets in one place.</p>
+              <p className="text-sm muted">{t('co.authIntro')}</p>
               <AuthForm onDone={() => {}} />
               <p className="text-sm muted guest-switch">
-                Rather not sign in?{' '}
+                {t('co.ratherNot')}{' '}
                 <button type="button" className="link-btn" onClick={() => setGuestMode('guest')}>
-                  Continue as guest
+                  {t('co.guest')}
                 </button>
               </p>
             </div>
           ) : !user ? (
             <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={place} noValidate>
               <p className="text-sm muted guest-switch">
-                Checking out as a guest.{' '}
+                {t('co.asGuest')}{' '}
                 <button type="button" className="link-btn" onClick={() => setGuestMode('auth')}>
-                  Sign in instead
+                  {t('co.signInInstead')}
                 </button>
               </p>
               {error && <Alert tone="error">{error}</Alert>}
               <div className="guest-fields">
-                <Field label="Attendee name" error={issues.name}>
+                <Field label={t('co.attendee')} error={issues.name}>
                   {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
                 </Field>
-                <Field label="Email" error={issues.email}>
+                <Field label={t('co.email')} error={issues.email}>
                   {(p) => <Input {...p} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
                 </Field>
-                <Field label="Confirm email" error={issues.confirmEmail}>
+                <Field label={t('co.confirmEmail')} error={issues.confirmEmail}>
                   {(p) => <Input {...p} type="email" inputMode="email" autoComplete="email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} />}
                 </Field>
               </div>
               <div className="guest-note">
                 <Icon name="mail" size={18} />
-                <span>
-                  Your tickets are emailed to this address. Create an account later with the same email and they’ll be added to it automatically.
-                </span>
+                <span>{t('co.guestNote')}</span>
               </div>
               {payment}
             </form>
           ) : user.emailVerified === false ? (
             <VerifyEmailCard
               email={user.email}
-              title="Confirm your email to continue"
-              reason="Your tickets will be sent here."
+              title={t('co.verifyTitle')}
+              reason={t('co.verifyReason')}
+              laterLabel={t('verify.later')}
               initialCooldown={verifyCooldown}
               onVerify={async (code) => {
                 await verifyEmail(code);
               }}
               onResend={resendCode}
               onChangeEmail={logout}
-              changeLabel="Use a different account"
+              changeLabel={t('co.differentAccount')}
             />
           ) : (
             <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={place} noValidate>
               <p className="text-sm muted">
-                Logged in as <strong>{user.email}</strong>. Tickets are sent to the email below.
+                {t('co.loggedInAs')} <strong>{user.email}</strong>. {t('co.sentBelow')}
               </p>
               {error && <Alert tone="error">{error}</Alert>}
               <div className="co-fields">
-                <Field label="Attendee name" error={issues.name}>
+                <Field label={t('co.attendee')} error={issues.name}>
                   {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
                 </Field>
-                <Field label="Email" error={issues.email}>
+                <Field label={t('co.email')} error={issues.email}>
                   {(p) => <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
                 </Field>
               </div>
@@ -476,9 +475,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
               <Icon name="check" size={28} />
             </div>
             <div>
-              <h3>Order #{order.id.slice(0, 8).toUpperCase()} confirmed</h3>
+              <h3>{t('co.orderConfirmed', { ref: order.id.slice(0, 8).toUpperCase() })}</h3>
               <p className="text-sm muted">
-                {order.tickets.length} ticket{order.tickets.length > 1 ? 's' : ''} for <strong>{order.event.title}</strong> · sent to {order.buyerEmail}
+                {t('co.ticketsFor', { count: order.tickets.length })} <strong>{order.event.title}</strong> · {t('co.sentTo', { email: order.buyerEmail })}
               </p>
             </div>
           </div>
@@ -493,10 +492,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
           </div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <Link to="/tickets" className={buttonClass('primary', 'lg')} onClick={onClose}>
-              View my tickets
+              {t('common.viewMyTickets')}
             </Link>
             <Button variant="secondary" size="lg" icon="calendar" onClick={() => downloadIcs({ ...event, summary: event.summary })}>
-              Add to calendar
+              {t('common.addToCalendar')}
             </Button>
           </div>
         </div>

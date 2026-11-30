@@ -3,6 +3,7 @@ import { ApiError } from '@starticks/client';
 import type { OrgMembership, OrgPermission } from '@starticks/shared';
 import { api, saveOrg } from './api';
 import { useAuth } from './auth';
+import { tr } from './i18n';
 
 /** A 403 that means the user was removed from the organizer account they're acting for. */
 export const isNotMember = (e: unknown) => e instanceof ApiError && e.status === 403 && e.issues?.org === 'not_member';
@@ -51,7 +52,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     }
     const saved = api.orgId;
     let pick = list.find((o) => o.orgId === (prefer ?? saved));
-    if (saved && !prefer && !pick) setNotice('You’re no longer on that organizer team. Ask the account owner if you need access again.');
+    if (saved && !prefer && !pick) setNotice(tr('org.removedTeam'));
     pick ??= list[0];
     if ((pick?.orgId ?? null) !== saved) await saveOrg(pick?.orgId ?? null);
     setOrgs(list);
@@ -89,7 +90,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       const name = currentRef.current?.orgName;
       void saveOrg(null).then(() => refresh());
       setCurrent(null);
-      setNotice(`You’re no longer a member of ${name ?? 'that organizer account'}. Ask the account owner if you need access again.`);
+      setNotice(name ? tr('org.removedNamed', { name }) : tr('org.removedTeam'));
       return true;
     },
     [refresh],

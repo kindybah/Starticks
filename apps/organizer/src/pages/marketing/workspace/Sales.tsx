@@ -4,6 +4,7 @@ import type { CampaignPerformance } from '@starticks/shared';
 import { CHANNEL_LABEL, isMeta, money, num } from './format';
 import { RangeBar, type Range } from './Range';
 import { ChannelGlyph, Delta, SectionCard, Stat } from './ui';
+import { t as tr } from '../../../i18n';
 
 export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; perf?: CampaignPerformance; range: Range; setRange: (r: Range) => void }) {
   const c = view.campaign;
@@ -17,40 +18,39 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
     <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
       <RangeBar value={range} onChange={setRange} campaign={c} />
       <p className="ws-attrib text-sm">
-        <Icon name="help" size={16} /> An order counts when the buyer clicked this campaign’s ad in the 7 days before ordering (last click wins, once per order, same event).
-      </p>
+        <Icon name="help" size={16} /> {tr('sales.orderCountsWhenBuyer')}</p>
 
       <div>
-        <h2 className="ws-group-title">Starticks-attributed results</h2>
+        <h2 className="ws-group-title">{tr('sales.starticksAttributedResults')}</h2>
         <div className="ws-stats ws-stats--3">
           {!t ? (
             Array.from({ length: 6 }, (_, i) => <Skeleton key={i} h={104} r={16} />)
           ) : (
             <>
-              <Stat label="Attributed orders" value={num(t.attributedOrders)} sub="Includes refunded orders" delta={<Delta cur={t.attributedOrders} prev={pv(p?.attributedOrders)} />} />
+              <Stat label={tr('common.attributedOrders')} value={num(t.attributedOrders)} sub={tr('sales.includesRefundedOrders')} delta={<Delta cur={t.attributedOrders} prev={pv(p?.attributedOrders)} />} />
               <Stat
-                label="Net attributed orders"
+                label={tr('sales.netAttributedOrders')}
                 value={num(t.netAttributedOrders)}
-                sub="Fully refunded orders removed"
+                sub={tr('sales.fullyRefundedOrdersRemoved')}
                 delta={<Delta cur={t.netAttributedOrders} prev={pv(p?.netAttributedOrders)} />}
               />
-              <Stat label="Tickets" value={num(t.attributedTickets)} sub="In net attributed orders" delta={<Delta cur={t.attributedTickets} prev={pv(p?.attributedTickets)} />} />
+              <Stat label={tr('common.tickets')} value={num(t.attributedTickets)} sub={tr('sales.netAttributedOrders2')} delta={<Delta cur={t.attributedTickets} prev={pv(p?.attributedTickets)} />} />
               <Stat
-                label="Net ticket revenue"
+                label={tr('sales.netTicketRevenue')}
                 value={money(t.netRevenueCents)}
-                sub="Ticket prices, refunds deducted, no fees or tax"
+                sub={tr('sales.ticketPricesRefundsDeducted')}
                 delta={<Delta cur={t.netRevenueCents} prev={pv(p?.netRevenueCents)} format={money} />}
               />
               <Stat
-                label="Cost per attributed order"
+                label={tr('sales.costPerAttributedOrder')}
                 value={t.costPerOrderCents === null ? '—' : money(t.costPerOrderCents)}
-                sub={`${money(t.spendCents)} spend ÷ net orders`}
+                sub={tr('sales.spendcentsSpendNetOrders', { spendCents: money(t.spendCents) })}
                 delta={<Delta cur={t.costPerOrderCents} prev={pv(p?.costPerOrderCents)} inverse format={money} />}
               />
               <Stat
                 label="ROAS"
                 value={t.roas === null ? '—' : `${t.roas.toFixed(2)}×`}
-                sub="Net ticket revenue ÷ spend"
+                sub={tr('sales.netTicketRevenueSpend')}
                 delta={<Delta cur={t.roas} prev={pv(p?.roas)} format={(n) => `${n.toFixed(2)}×`} />}
               />
             </>
@@ -62,31 +62,29 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
         <section className="card ws-total" aria-labelledby="sales-total">
           <div>
             <h2 id="sales-total" className="ws-total__title">
-              Total event sales
-            </h2>
+              {tr('sales.totalEventSales')}</h2>
             <p className="muted text-sm">
-              Every paid order for {c.eventTitle} in this range, from any source: ads, links, search or direct. This is a separate number. Ad-attributed orders aren’t added to it or taken from it.
-            </p>
+              {tr('sales.everyPaidOrderEventtitle', { eventTitle: c.eventTitle })}</p>
           </div>
           <dl className="ws-total__nums">
             <div>
-              <dt>Orders</dt>
+              <dt>{tr('common.orders')}</dt>
               <dd className="tnum">{num(t.totalEventOrders)}</dd>
             </div>
             <div>
-              <dt>Ticket revenue</dt>
+              <dt>{tr('sales.ticketRevenue')}</dt>
               <dd className="tnum">{money(t.totalEventRevenueCents)}</dd>
             </div>
           </dl>
         </section>
       )}
 
-      <SectionCard title="By channel" id="sales-ch" sub="Reach is counted by each platform separately and can’t be added up across platforms.">
+      <SectionCard title={tr('sales.channel')} id="sales-ch" sub={tr('sales.reachCountedEachPlatform')}>
         {!perf ? (
           <Skeleton h={180} r={12} />
         ) : (
           <>
-            <ul className="ws-chfunds ws-show-sm" aria-label="Attributed results by channel">
+            <ul className="ws-chfunds ws-show-sm" aria-label={tr('sales.attributedResultsChannel')}>
               {rows.map((r) => (
                 <li key={r.channel}>
                   <strong className="row" style={{ '--gap': '8px' } as React.CSSProperties}>
@@ -94,28 +92,28 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
                   </strong>
                   <dl>
                     <div>
-                      <dt>Spend</dt>
+                      <dt>{tr('common.spend')}</dt>
                       <dd className="tnum">{money(r.spendCents)}</dd>
                     </div>
                     <div>
-                      <dt>Clicks</dt>
+                      <dt>{tr('common.clicks')}</dt>
                       <dd className="tnum">{num(r.clicks)}</dd>
                     </div>
                     <div>
-                      <dt>Reach ({CHANNEL_LABEL[r.channel]} only)</dt>
-                      <dd className="tnum">{r.reach !== undefined ? num(r.reach) : 'Not reported'}</dd>
+                      <dt>{tr('sales.reachChannelLabelOnly', { CHANNEL_LABEL: CHANNEL_LABEL[r.channel] })}</dt>
+                      <dd className="tnum">{r.reach !== undefined ? num(r.reach) : tr('sales.notReported')}</dd>
                     </div>
                     <div>
-                      <dt>Starticks-attributed orders</dt>
+                      <dt>{tr('sales.starticksAttributedOrders')}</dt>
                       <dd className="tnum">{num(r.attributedOrders)}</dd>
                     </div>
                     <div>
-                      <dt>Net ticket revenue</dt>
+                      <dt>{tr('sales.netTicketRevenue')}</dt>
                       <dd className="tnum">{money(r.netRevenueCents)}</dd>
                     </div>
                     {isMeta(r.channel) && (
                       <div className="ws-td-meta ws-metabox">
-                        <dt>Meta-reported conversions (not Starticks orders)</dt>
+                        <dt>{tr('sales.metaReportedConversionsNot')}</dt>
                         <dd className="tnum">{num(r.providerConversions ?? 0)}</dd>
                       </div>
                     )}
@@ -125,28 +123,23 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
             </ul>
             <div className="table-wrap hide-sm">
               <table className="table ws-table">
-                <caption className="sr-only">Attributed results by channel</caption>
+                <caption className="sr-only">{tr('sales.attributedResultsChannel')}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Channel</th>
+                    <th scope="col">{tr('common.channel')}</th>
                     <th scope="col" className="num">
-                      Spend
-                    </th>
+                      {tr('common.spend')}</th>
                     <th scope="col" className="num">
-                      Clicks
-                    </th>
+                      {tr('common.clicks')}</th>
                     <th scope="col" className="num">
-                      Reach (per platform)
-                    </th>
+                      {tr('sales.reachPerPlatform')}</th>
                     <th scope="col" className="num">
-                      Starticks-attributed orders
-                    </th>
+                      {tr('sales.starticksAttributedOrders')}</th>
                     <th scope="col" className="num">
-                      Net ticket revenue
-                    </th>
+                      {tr('sales.netTicketRevenue')}</th>
                     {hasMeta && (
                       <th scope="col" className="num ws-th-meta">
-                        Meta-reported conversions <span className="ws-th-note">(not Starticks orders)</span>
+                        {tr('sales.metaReportedConversions')}{' '}<span className="ws-th-note">{tr('sales.notStarticksOrders')}</span>
                       </th>
                     )}
                   </tr>
@@ -161,7 +154,7 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
                       </th>
                       <td className="num tnum">{money(r.spendCents)}</td>
                       <td className="num tnum">{num(r.clicks)}</td>
-                      <td className="num tnum">{r.reach !== undefined ? num(r.reach) : <span className="muted">Not reported</span>}</td>
+                      <td className="num tnum">{r.reach !== undefined ? num(r.reach) : <span className="muted">{tr('sales.notReported')}</span>}</td>
                       <td className="num tnum">{num(r.attributedOrders)}</td>
                       <td className="num tnum">{money(r.netRevenueCents)}</td>
                       {hasMeta && <td className="num tnum ws-td-meta">{isMeta(r.channel) ? num(r.providerConversions ?? 0) : <span className="muted">—</span>}</td>}
@@ -171,13 +164,13 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
                 {t && (
                   <tfoot>
                     <tr>
-                      <th scope="row">All channels</th>
+                      <th scope="row">{tr('sales.allChannels')}</th>
                       <td className="num tnum">{money(t.spendCents)}</td>
                       <td className="num tnum">{num(t.clicks)}</td>
-                      <td className="num muted">Not summed</td>
+                      <td className="num muted">{tr('sales.notSummed')}</td>
                       <td className="num tnum">{num(t.attributedOrders)}</td>
                       <td className="num tnum">{money(t.netRevenueCents)}</td>
-                      {hasMeta && <td className="num muted">Not summed</td>}
+                      {hasMeta && <td className="num muted">{tr('sales.notSummed')}</td>}
                     </tr>
                   </tfoot>
                 )}
@@ -186,7 +179,7 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
           </>
         )}
         {hasMeta && (
-          <p className="text-xs muted ws-foot">Meta counts conversions with its own rules (different windows, view-throughs). They’re shown for reference and never added to Starticks orders.</p>
+          <p className="text-xs muted ws-foot">{tr('sales.metaCountsConversionsOwn')}</p>
         )}
       </SectionCard>
     </div>

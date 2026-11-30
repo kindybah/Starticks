@@ -1,26 +1,28 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { ApiError } from '@starticks/client';
-import { ORG_ROLES, formatCardDate, type InvitableRole, type OrgPermission, type OrgRole, type PublicEvent, type TeamMember } from '@starticks/shared';
+import { formatCardDate, type InvitableRole, type OrgPermission, type OrgRole, type PublicEvent, type TeamMember } from '@starticks/shared';
+import { ORG_ROLES } from '../i18n/shared';
 import { Alert, Badge, Button, EmptyState, Field, Icon, Input, Modal, PageSpinner, Skeleton, cx, useAsync, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { roleMeta, useOrg } from '../org';
 import { usePageHeader } from '../components/Shell';
 import { ActionMenu, UserAvatar } from '../components/bits';
 import { shortDate } from '../lib';
+import { t } from '../i18n';
 
 type Member = TeamMember & { expired: boolean };
 const INVITABLE = ORG_ROLES.filter((r) => r.id !== 'owner') as unknown as { id: InvitableRole; label: string; description: string }[];
 
 const PERM_LABELS: { id: OrgPermission; label: string }[] = [
-  { id: 'events.read', label: 'See events and sales' },
-  { id: 'events.write', label: 'Create and edit events' },
-  { id: 'orders', label: 'Orders and attendees' },
-  { id: 'checkin', label: 'Check people in' },
-  { id: 'print', label: 'Print tickets' },
-  { id: 'marketing', label: 'Starticks Ads campaigns' },
-  { id: 'finance', label: 'Payouts and billing' },
-  { id: 'settings', label: 'Profile, reviews, verification' },
-  { id: 'team', label: 'Manage the team' },
+  { id: 'events.read', get label() { return t('team.seeEventsSales'); } },
+  { id: 'events.write', get label() { return t('team.createEditEvents'); } },
+  { id: 'orders', get label() { return t('team.ordersAttendees'); } },
+  { id: 'checkin', get label() { return t('team.checkPeople'); } },
+  { id: 'print', get label() { return t('common.printTickets'); } },
+  { id: 'marketing', get label() { return t('team.starticksAdsCampaigns'); } },
+  { id: 'finance', get label() { return t('team.payoutsBilling'); } },
+  { id: 'settings', get label() { return t('team.profileReviewsVerification'); } },
+  { id: 'team', get label() { return t('team.manageTeam'); } },
 ];
 
 /** Mirrors the API: owners manage everyone; admins manage everyone except admins. */
@@ -29,7 +31,7 @@ const canManage = (you: OrgRole, role: InvitableRole) => you === 'owner' || (you
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 export function TeamPage() {
-  usePageHeader({ title: 'Team', hideCreate: true });
+  usePageHeader({ title: t('team.team'), hideCreate: true });
   const toast = useToast();
   const { current } = useOrg();
   const team = useAsync(() => api.organizer.team.list(), []);
@@ -43,13 +45,13 @@ export function TeamPage() {
   if (team.error || !team.data)
     return (
       <Alert tone="error"><span>
-        {team.error?.message ?? 'Couldn’t load your team.'} <button className="linkbtn" onClick={team.reload}>Try again</button>
+        {team.error?.message ?? t('team.couldntLoadTeam')} <button className="linkbtn" onClick={team.reload}>{t('common.tryAgain')}</button>
       </span></Alert>
     );
 
   const { owner, members, permissions, you } = team.data;
   const evs = events.data ?? [];
-  const eventName = (id: string) => evs.find((e) => e.id === id)?.title ?? 'Removed event';
+  const eventName = (id: string) => evs.find((e) => e.id === id)?.title ?? t('team.removedEvent');
   const active = members.filter((m) => m.status === 'active').length;
   const pending = members.length - active;
 
@@ -57,10 +59,10 @@ export function TeamPage() {
     setBusy(m.id);
     try {
       await api.organizer.team.resend(m.id);
-      toast(`Invite sent again to ${m.email}`);
+      toast(t('team.inviteSentAgainEmail', { email: m.email }));
       team.reload();
     } catch (e) {
-      toast(errorText(e, 'Couldn’t resend the invite'), 'error');
+      toast(errorText(e, t('team.couldntResendInvite')), 'error');
     } finally {
       setBusy(null);
     }
@@ -70,30 +72,27 @@ export function TeamPage() {
     <div className="stack team" style={{ '--gap': '24px' } as React.CSSProperties}>
       <div className="team__intro">
         <div className="stack" style={{ '--gap': '4px' } as React.CSSProperties}>
-          <h2 className="h3">People at {current?.orgName}</h2>
+          <h2 className="h3">{t('team.peopleOrgname', { orgName: current?.orgName })}</h2>
           <p className="muted text-sm">
-            {active + 1} active{pending ? ` · ${pending} pending invite${pending === 1 ? '' : 's'}` : ''}. Everyone signs in with their own Starticks login.
-          </p>
+            {t('team.activeActive', { active: active + 1 })}{pending ? t('team.pendingPendingInviteValue', { count: pending }) : ''}{t('team.everyoneSignsTheirOwn')}</p>
         </div>
         <span className="spacer" />
         <Button icon="plus" onClick={() => setInviting(true)}>
-          Invite teammate
-        </Button>
+          {t('team.inviteTeammate')}</Button>
       </div>
 
-      <section className="card team__owner" aria-label="Account owner">
+      <section className="card team__owner" aria-label={t('team.accountOwner')}>
         <UserAvatar name={owner.name} url={owner.avatarUrl} size={48} />
         <div className="stack" style={{ '--gap': '2px', minWidth: 0, flex: 1 } as React.CSSProperties}>
           <div className="row" style={{ '--gap': '8px', flexWrap: 'wrap' } as React.CSSProperties}>
             <strong className="truncate">{owner.name}</strong>
-            {owner.id === you.userId && <span className="text-xs muted">(you)</span>}
+            {owner.id === you.userId && <span className="text-xs muted">{t('team.you')}</span>}
           </div>
           <span className="text-sm muted truncate">{owner.email}</span>
         </div>
         <div className="team__ownerrole">
           <span className="rolechip rolechip--owner">
-            <Icon name="star" size={14} filled /> Owner
-          </span>
+            <Icon name="star" size={14} filled /> {t('team.owner')}</span>
           <span className="text-xs muted hide-sm">{roleMeta('owner').description}</span>
         </div>
       </section>
@@ -102,28 +101,27 @@ export function TeamPage() {
         <div className="card">
           <EmptyState
             icon="users"
-            title="It’s just you so far"
-            body="Invite door staff to scan tickets, an event manager to build events, or finance to handle payouts. Each person gets only what their role needs."
+            title={t('team.justSoFar')}
+            body={t('team.inviteDoorStaffScan')}
             action={
               <Button icon="plus" onClick={() => setInviting(true)}>
-                Invite your first teammate
-              </Button>
+                {t('team.inviteFirstTeammate')}</Button>
             }
           />
         </div>
       ) : (
         <div className="card table-wrap">
           <table className="table team__table">
-            <caption className="sr-only">Team members</caption>
+            <caption className="sr-only">{t('team.teamMembers')}</caption>
             <thead>
               <tr>
-                <th scope="col">Member</th>
-                <th scope="col">Role</th>
-                <th scope="col">Status</th>
-                <th scope="col">Events</th>
-                <th scope="col">Invited</th>
+                <th scope="col">{t('team.member')}</th>
+                <th scope="col">{t('team.role')}</th>
+                <th scope="col">{t('common.status')}</th>
+                <th scope="col">{t('common.events')}</th>
+                <th scope="col">{t('team.invited')}</th>
                 <th scope="col">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t('common.actions')}</span>
                 </th>
               </tr>
             </thead>
@@ -131,7 +129,7 @@ export function TeamPage() {
               {members.map((m) => {
                 const self = m.userId === you.userId;
                 const manage = canManage(you.role, m.role) && !self;
-                const why = self ? 'You can’t change your own role' : !canManage(you.role, m.role) ? 'Only the owner can manage admins' : '';
+                const why = self ? t('team.cantChangeOwnRole') : !canManage(you.role, m.role) ? t('team.onlyOwnerManageAdmins') : '';
                 return (
                   <tr key={m.id}>
                     <td data-label="Member">
@@ -139,9 +137,9 @@ export function TeamPage() {
                         <UserAvatar name={m.name ?? m.email} size={36} />
                         <span className="stack" style={{ '--gap': '0px', minWidth: 0 } as React.CSSProperties}>
                           <strong className="truncate">
-                            {m.name ?? m.email} {self && <span className="text-xs muted">(you)</span>}
+                            {m.name ?? m.email} {self && <span className="text-xs muted">{t('team.you')}</span>}
                           </strong>
-                          <span className="text-xs muted truncate">{m.name ? m.email : 'Hasn’t joined yet'}</span>
+                          <span className="text-xs muted truncate">{m.name ? m.email : t('team.hasntJoined')}</span>
                         </span>
                       </div>
                     </td>
@@ -153,27 +151,27 @@ export function TeamPage() {
                     </td>
                     <td data-label="Events">
                       {m.role !== 'box_office' ? (
-                        <span className="muted text-sm">All</span>
+                        <span className="muted text-sm">{t('common.all')}</span>
                       ) : m.eventIds.length === 0 ? (
-                        <span className="text-sm">All events</span>
+                        <span className="text-sm">{t('team.allEvents')}</span>
                       ) : (
                         <span className="team__events text-sm" title={m.eventIds.map(eventName).join(', ')}>
-                          {m.eventIds.length === 1 ? eventName(m.eventIds[0]!) : `${m.eventIds.length} events`}
+                          {m.eventIds.length === 1 ? eventName(m.eventIds[0]!) : t('team.lengthEvents', { length: m.eventIds.length })}
                         </span>
                       )}
                     </td>
                     <td data-label="Invited">
                       <span className="text-sm">{shortDate(m.invitedAt)}</span>
-                      <div className="text-xs muted truncate">by {m.invitedBy}</div>
+                      <div className="text-xs muted truncate">{t('team.invitedby', { invitedBy: m.invitedBy })}</div>
                     </td>
                     <td className="team__actions">
                       {manage ? (
                         <ActionMenu
-                          label={`Actions for ${m.name ?? m.email}`}
+                          label={t('team.actionsName', { name: m.name ?? m.email })}
                           items={[
-                            { label: m.role === 'box_office' ? 'Change role or events' : 'Change role', icon: 'edit', onClick: () => setEditing(m) },
-                            ...(m.status === 'invited' ? [{ label: busy === m.id ? 'Sending…' : 'Resend invite', icon: 'send' as const, onClick: () => void resend(m), disabled: busy === m.id }] : []),
-                            { label: m.status === 'invited' ? 'Cancel invite' : 'Remove from team', icon: 'trash', danger: true, onClick: () => setRemoving(m) },
+                            { label: m.role === 'box_office' ? t('team.changeRoleEvents') : t('team.changeRole'), icon: 'edit', onClick: () => setEditing(m) },
+                            ...(m.status === 'invited' ? [{ label: busy === m.id ? t('team.sending') : t('team.resendInvite'), icon: 'send' as const, onClick: () => void resend(m), disabled: busy === m.id }] : []),
+                            { label: m.status === 'invited' ? t('team.cancelInvite') : t('team.removeTeam'), icon: 'trash', danger: true, onClick: () => setRemoving(m) },
                           ]}
                         />
                       ) : (
@@ -217,18 +215,18 @@ function RoleChip({ role }: { role: OrgRole }) {
 }
 
 function MemberStatus({ m }: { m: Member }) {
-  if (m.status === 'active') return <Badge tone="success" dot>Active</Badge>;
+  if (m.status === 'active') return <Badge tone="success" dot>{t('common.active')}</Badge>;
   if (m.expired)
     return (
       <span className="stack" style={{ '--gap': '2px' } as React.CSSProperties}>
-        <Badge tone="danger" dot>Expired</Badge>
-        <span className="text-xs muted">Resend to try again</span>
+        <Badge tone="danger" dot>{t('team.expired')}</Badge>
+        <span className="text-xs muted">{t('team.resendTryAgain')}</span>
       </span>
     );
   return (
     <span className="stack" style={{ '--gap': '2px' } as React.CSSProperties}>
-      <Badge tone="warning" dot>Invited</Badge>
-      <span className="text-xs muted">Expires {shortDate(m.expiresAt)}</span>
+      <Badge tone="warning" dot>{t('team.invited')}</Badge>
+      <span className="text-xs muted">{t('team.expiresShortdate', { shortDate: shortDate(m.expiresAt) })}</span>
     </span>
   );
 }
@@ -238,7 +236,7 @@ function RoleMatrix({ permissions }: { permissions: Record<OrgRole, OrgPermissio
   return (
     <section className="card section" aria-labelledby="roles-title">
       <div className="section__head">
-        <h2 id="roles-title">What each role can do</h2>
+        <h2 id="roles-title">{t('team.whatEachRoleDo')}</h2>
       </div>
       <div className="rolecards-sm">
         {ORG_ROLES.map((r) => (
@@ -252,7 +250,7 @@ function RoleMatrix({ permissions }: { permissions: Record<OrgRole, OrgPermissio
         <table className="table matrix">
           <thead>
             <tr>
-              <th scope="col">Permission</th>
+              <th scope="col">{t('team.permission')}</th>
               {ORG_ROLES.map((r) => (
                 <th key={r.id} scope="col">
                   {r.label}
@@ -269,7 +267,7 @@ function RoleMatrix({ permissions }: { permissions: Record<OrgRole, OrgPermissio
                   return (
                     <td key={r.id} className={cx('matrix__cell', yes && 'matrix__cell--yes')}>
                       {yes ? <Icon name="check" size={16} /> : <span aria-hidden="true">–</span>}
-                      <span className="sr-only">{yes ? 'Yes' : 'No'}</span>
+                      <span className="sr-only">{yes ? t('team.yes') : t('team.no')}</span>
                     </td>
                   );
                 })}
@@ -278,7 +276,7 @@ function RoleMatrix({ permissions }: { permissions: Record<OrgRole, OrgPermissio
           </tbody>
         </table>
       </div>
-      <p className="text-xs muted">Door staff can be limited to specific events: they’ll only see and scan those.</p>
+      <p className="text-xs muted">{t('team.doorStaffLimitedSpecific')}</p>
     </section>
   );
 }
@@ -288,7 +286,7 @@ function RoleMatrix({ permissions }: { permissions: Record<OrgRole, OrgPermissio
 function RolePicker({ value, onChange, youRole }: { value: InvitableRole; onChange: (r: InvitableRole) => void; youRole: OrgRole }) {
   return (
     <fieldset className="rolepick">
-      <legend className="field__label">Role</legend>
+      <legend className="field__label">{t('team.role')}</legend>
       <div className="rolepick__grid">
         {INVITABLE.map((r) => {
           const locked = !canManage(youRole, r.id);
@@ -297,7 +295,7 @@ function RolePicker({ value, onChange, youRole }: { value: InvitableRole; onChan
               <input type="radio" name="role" value={r.id} checked={value === r.id} disabled={locked} onChange={() => onChange(r.id)} />
               <span className="rolepick__body">
                 <strong>{r.label}</strong>
-                <span className="text-xs muted">{locked ? 'Only the owner can add admins.' : r.description}</span>
+                <span className="text-xs muted">{locked ? t('team.onlyOwnerAddAdmins') : r.description}</span>
               </span>
             </label>
           );
@@ -312,8 +310,8 @@ function EventScope({ events, value, onChange, loading }: { events: PublicEvent[
   const sorted = useMemo(() => [...events].sort((a, b) => b.startsAt.localeCompare(a.startsAt)), [events]);
   return (
     <fieldset className="scopepick">
-      <legend className="field__label">Which events can they scan?</legend>
-      <div className="seg" role="radiogroup" aria-label="Event access">
+      <legend className="field__label">{t('team.whichEventsTheyScan')}</legend>
+      <div className="seg" role="radiogroup" aria-label={t('team.eventAccess')}>
         <label className={cx('seg__opt', !specific && 'is-on')}>
           <input
             type="radio"
@@ -324,18 +322,16 @@ function EventScope({ events, value, onChange, loading }: { events: PublicEvent[
               onChange([]);
             }}
           />
-          All events
-        </label>
+          {t('team.allEvents')}</label>
         <label className={cx('seg__opt', specific && 'is-on')}>
           <input type="radio" name="scope" checked={specific} onChange={() => setSpecific(true)} />
-          Specific events
-        </label>
+          {t('team.specificEvents')}</label>
       </div>
       {specific &&
         (loading ? (
           <Skeleton h={120} />
         ) : sorted.length === 0 ? (
-          <p className="text-sm muted">You don’t have any events yet.</p>
+          <p className="text-sm muted">{t('team.dontHaveAnyEvents')}</p>
         ) : (
           <ul className="scopepick__list">
             {sorted.map((e) => (
@@ -346,7 +342,7 @@ function EventScope({ events, value, onChange, loading }: { events: PublicEvent[
                     <span className="truncate">{e.title}</span>
                     <span className="text-xs muted">
                       {formatCardDate(e.startsAt, e.timezone)}
-                      {e.status !== 'published' ? ' · Draft' : ''}
+                      {e.status !== 'published' ? t('team.draft') : ''}
                     </span>
                   </span>
                 </label>
@@ -354,7 +350,7 @@ function EventScope({ events, value, onChange, loading }: { events: PublicEvent[
             ))}
           </ul>
         ))}
-      {specific && value.length === 0 && !loading && sorted.length > 0 && <span className="field__hint">Pick at least one event, or choose All events.</span>}
+      {specific && value.length === 0 && !loading && sorted.length > 0 && <span className="field__hint">{t('team.pickLeastOneEvent')}</span>}
     </fieldset>
   );
 }
@@ -388,7 +384,7 @@ function InviteDialog({ open, onClose, youRole, events, eventsLoading, onDone }:
     setError('');
     try {
       const m = await api.organizer.team.invite({ email, role, eventIds: role === 'box_office' ? eventIds : [] });
-      toast(`Invite sent to ${m.email}`);
+      toast(t('team.inviteSentEmail', { email: m.email }));
       onDone();
       onClose();
     } catch (err) {
@@ -396,28 +392,26 @@ function InviteDialog({ open, onClose, youRole, events, eventsLoading, onDone }:
         // Validation issues are short field hints; conflicts carry a fuller sentence from the server.
         setIssues(err.issues.email && err.status !== 400 ? { ...err.issues, email: err.message } : err.issues);
         if (!err.issues.email) setError(err.message);
-      } else setError('Couldn’t send the invite');
+      } else setError(t('team.couldntSendInvite'));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Invite a teammate" width={640}>
+    <Modal open={open} onClose={onClose} title={t('team.inviteTeammate2')} width={640}>
       <form className="stack" style={{ '--gap': '20px' } as React.CSSProperties} onSubmit={submit} noValidate>
-        <Field label="Email" hint="They’ll get an email with a link to join. Only this address can accept." error={issues.email}>
-          {(p) => <Input {...p} type="email" autoComplete="off" value={email} placeholder="name@example.com" onChange={(e) => setEmail(e.target.value)} data-autofocus />}
+        <Field label={t('common.email')} hint={t('team.theyllGetEmailLink')} error={issues.email}>
+          {(p) => <Input {...p} type="email" autoComplete="off" value={email} placeholder={t('team.nameExampleCom')} onChange={(e) => setEmail(e.target.value)} data-autofocus />}
         </Field>
         <RolePicker value={role} onChange={setRole} youRole={youRole} />
         {role === 'box_office' && <EventScope key={scopeKey} events={events} value={eventIds} onChange={setEventIds} loading={eventsLoading} />}
         {error && <Alert tone="error"><span>{error}</span></Alert>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+            {t('common.cancel')}</Button>
           <Button type="submit" icon="send" loading={busy} disabled={!email.trim()}>
-            Send invite
-          </Button>
+            {t('team.sendInvite')}</Button>
         </div>
       </form>
     </Modal>
@@ -445,18 +439,18 @@ function EditDialog({ member, onClose, youRole, events, onDone }: { member: Memb
     setError('');
     try {
       await api.organizer.team.update(member.id, role === 'box_office' ? { role, eventIds } : { role });
-      toast(`${member.name ?? member.email} is now ${roleMeta(role).label}`);
+      toast(t('team.nameNowLabel', { name: member.name ?? member.email, label: roleMeta(role).label }));
       onDone();
       onClose();
     } catch (err) {
-      setError(errorText(err, 'Couldn’t save the change'));
+      setError(errorText(err, t('team.couldntSaveChange')));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Modal open={!!member} onClose={onClose} title={member ? `Edit ${member.name ?? member.email}` : ''} width={640}>
+    <Modal open={!!member} onClose={onClose} title={member ? t('team.editName', { name: member.name ?? member.email }) : ''} width={640}>
       {member && (
         <form className="stack" style={{ '--gap': '20px' } as React.CSSProperties} onSubmit={save}>
           <RolePicker value={role} onChange={setRole} youRole={youRole} />
@@ -464,11 +458,9 @@ function EditDialog({ member, onClose, youRole, events, onDone }: { member: Memb
           {error && <Alert tone="error"><span>{error}</span></Alert>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+              {t('common.cancel')}</Button>
             <Button type="submit" loading={busy}>
-              Save changes
-            </Button>
+              {t('team.saveChanges')}</Button>
           </div>
         </form>
       )}
@@ -486,13 +478,12 @@ function RemoveDialog({ member, onClose, onDone }: { member: Member | null; onCl
     <Modal
       open={!!member}
       onClose={onClose}
-      title={invite ? 'Cancel this invite?' : `Remove ${member?.name ?? member?.email ?? ''}?`}
+      title={invite ? t('team.cancelInvite2') : t('team.removeName', { name: member?.name ?? member?.email ?? '' })}
       width={460}
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            Keep
-          </Button>
+            {t('team.keep')}</Button>
           <Button
             variant="danger"
             loading={busy}
@@ -501,17 +492,17 @@ function RemoveDialog({ member, onClose, onDone }: { member: Member | null; onCl
               setBusy(true);
               try {
                 await api.organizer.team.remove(member.id);
-                toast(invite ? 'Invite cancelled' : `${member.name ?? member.email} was removed`);
+                toast(invite ? t('team.inviteCancelled') : t('team.nameWasRemoved', { name: member.name ?? member.email }));
                 onDone();
                 onClose();
               } catch (err) {
-                setError(errorText(err, 'Couldn’t remove them'));
+                setError(errorText(err, t('team.couldntRemoveThem')));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {invite ? 'Cancel invite' : 'Remove'}
+            {invite ? t('team.cancelInvite') : t('common.remove')}
           </Button>
         </div>
       }
@@ -520,8 +511,8 @@ function RemoveDialog({ member, onClose, onDone }: { member: Member | null; onCl
         <div className="stack">
           <p>
             {invite
-              ? `The link we emailed to ${member.email} will stop working.`
-              : `${member.name ?? member.email} will lose access to this account straight away, including any scanner they have open.`}
+              ? t('team.linkEmailedEmailStop', { email: member.email })
+              : t('team.nameLoseAccessAccount', { name: member.name ?? member.email })}
           </p>
           {error && <Alert tone="error"><span>{error}</span></Alert>}
         </div>

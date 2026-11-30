@@ -12,11 +12,12 @@ import { LAYOUT_META, SIZE_SHORT, sampleTicket, useTemplates } from '../studio/l
 import { TicketPreview } from '../studio/TicketPreview';
 import { STUDIO_PRESETS } from '../studio/presets';
 import '../studio/studio.css';
+import { t as tr } from '../i18n';
 
 type Tab = 'all' | 'presets' | 'mine';
 
 export function Studio() {
-  usePageHeader({ title: 'Print studio' });
+  usePageHeader({ title: tr('common.printStudio') });
   const { user } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
@@ -52,10 +53,10 @@ export function Studio() {
     try {
       await api.organizer.deleteTemplate(del.id);
       tpl.setCustom(tpl.custom.filter((t) => t.id !== del.id));
-      toast('Template deleted');
+      toast(tr('studio.templateDeleted'));
       setDel(null);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Could not delete the template', 'error');
+      toast(e instanceof ApiError ? e.message : tr('studio.couldNotDeleteTemplate'), 'error');
     } finally {
       setBusy(false);
     }
@@ -65,19 +66,15 @@ export function Studio() {
     <div className="stack" style={{ '--gap': '24px' } as React.CSSProperties}>
       <section className="studio-hero card">
         <div className="studio-hero__copy">
-          <span className="eyebrow">Print studio</span>
-          <h1 className="h3">Design tickets people keep</h1>
+          <span className="eyebrow">{tr('common.printStudio')}</span>
+          <h1 className="h3">{tr('studio.designTicketsPeopleKeep')}</h1>
           <p className="muted">
-            Start from a professionally designed preset or build your own. Every ticket carries a scannable QR code and its unique ticket ID, and prints at
-            true size on ticket stock, A4/Letter sheets, 80 mm thermal printers or lanyard badges.
-          </p>
+            {tr('studio.startProfessionallyDesignedPreset')}</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <Link to="/studio/new" className={buttonClass('primary')}>
-              <Icon name="plus" size={18} /> New template
-            </Link>
+              <Icon name="plus" size={18} /> {tr('studio.newTemplate')}</Link>
             <Link to="/events" className={buttonClass('secondary')}>
-              <Icon name="ticket" size={18} /> Print tickets for an event
-            </Link>
+              <Icon name="ticket" size={18} /> {tr('studio.printTicketsEvent')}</Link>
           </div>
         </div>
         <div className="studio-hero__art" aria-hidden="true">
@@ -96,20 +93,18 @@ export function Studio() {
         <div className="presets__head">
           <div>
             <h2 id="presets-h" className="h3">
-              Start from a preset
-            </h2>
-            <p className="text-sm muted">Modern designs with gradients, patterns, foil and barcodes. Customise one and it’s saved as your own template.</p>
+              {tr('studio.startPreset')}</h2>
+            <p className="text-sm muted">{tr('studio.modernDesignsGradientsPatterns')}</p>
           </div>
         </div>
         <div className="presets__row">
           {STUDIO_PRESETS.map((p) => (
-            <button key={p.key} type="button" className="preset" onClick={() => nav(`/studio/new?preset=${p.key}`)} aria-label={`Start from ${p.name}: ${p.blurb}`}>
+            <button key={p.key} type="button" className="preset" onClick={() => nav(`/studio/new?preset=${p.key}`)} aria-label={tr('studio.startNameBlurb', { name: p.name, blurb: p.blurb })}>
               <span className="preset__art" aria-hidden="true">
                 <TicketPreview template={p.template} ticket={sample} maxHeight={112} />
               </span>
               <span className="preset__new" aria-hidden="true">
-                New
-              </span>
+                {tr('studio.new')}</span>
               <span className="preset__name">{p.name}</span>
               <span className="text-xs muted">{p.blurb}</span>
             </button>
@@ -118,20 +113,20 @@ export function Studio() {
       </section>
 
       <Tabs
-        label="Templates"
+        label={tr('studio.templates')}
         value={tab}
         onChange={setTab}
         items={[
-          { value: 'all', label: 'All templates', count: tpl.all.length },
-          { value: 'presets', label: 'Presets', count: tpl.builtin.length },
-          { value: 'mine', label: 'My templates', count: tpl.custom.length },
+          { value: 'all', label: tr('studio.allTemplates'), count: tpl.all.length },
+          { value: 'presets', label: tr('common.presets'), count: tpl.builtin.length },
+          { value: 'mine', label: tr('common.myTemplates'), count: tpl.custom.length },
         ]}
       />
 
       <div className="gtools">
-        <SearchBox value={q} onChange={setQ} placeholder="Search templates" />
-        <Select aria-label="Filter by print size" value={size} onChange={(e) => setSize(e.target.value as TicketSize | 'all')}>
-          <option value="all">All sizes</option>
+        <SearchBox value={q} onChange={setQ} placeholder={tr('studio.searchTemplates')} />
+        <Select aria-label={tr('studio.filterPrintSize')} value={size} onChange={(e) => setSize(e.target.value as TicketSize | 'all')}>
+          <option value="all">{tr('studio.allSizes')}</option>
           {TICKET_SIZES.map((s) => (
             <option key={s} value={s}>
               {SIZE_SHORT[s]}
@@ -139,10 +134,10 @@ export function Studio() {
           ))}
         </Select>
       </div>
-      <div className="gfilters" role="group" aria-label="Filter by layout">
+      <div className="gfilters" role="group" aria-label={tr('studio.filterLayout')}>
         {(['all', ...TICKET_LAYOUTS] as const).map((l) => (
           <button key={l} type="button" className={cx('st-chip', layout === l && 'st-chip--on')} aria-pressed={layout === l} onClick={() => setLayout(l)}>
-            {l === 'all' ? 'All layouts' : LAYOUT_META[l].label}
+            {l === 'all' ? tr('studio.allLayouts') : LAYOUT_META[l].label}
           </button>
         ))}
       </div>
@@ -151,23 +146,21 @@ export function Studio() {
         filtering ? (
           <EmptyState
             icon="search"
-            title="No templates match"
-            body="Try another search or clear the filters."
+            title={tr('studio.noTemplatesMatch')}
+            body={tr('studio.tryAnotherSearchClear')}
             action={
               <Button variant="secondary" onClick={clearFilters}>
-                Clear filters
-              </Button>
+                {tr('studio.clearFilters')}</Button>
             }
           />
         ) : (
           <EmptyState
             icon="ticket"
-            title="No custom templates yet"
-            body="Start from a preset above or duplicate one below to make it yours: add your logo, colours and terms."
+            title={tr('studio.noCustomTemplates')}
+            body={tr('studio.startPresetAboveDuplicate')}
             action={
               <Link to="/studio/new" className={buttonClass('primary')}>
-                <Icon name="plus" size={18} /> New template
-              </Link>
+                <Icon name="plus" size={18} /> {' '}{tr('studio.newTemplate')}</Link>
             }
           />
         )
@@ -187,21 +180,18 @@ export function Studio() {
                     </p>
                     <DesignTags t={t} />
                   </div>
-                  {t.builtin ? <Badge>Preset</Badge> : <Badge tone="brand">Yours</Badge>}
+                  {t.builtin ? <Badge>{tr('studio.preset')}</Badge> : <Badge tone="brand">{tr('studio.yours')}</Badge>}
                 </div>
                 <div className="tcard__actions">
                   <Button size="sm" onClick={() => setApply(t)}>
-                    Use
-                  </Button>
+                    {tr('studio.use')}</Button>
                   <Button size="sm" variant="secondary" icon="copy" onClick={() => nav(`/studio/new?from=${encodeURIComponent(t.id)}`)}>
-                    Duplicate
-                  </Button>
+                    {tr('common.duplicate')}</Button>
                   {!t.builtin && (
                     <>
                       <Button size="sm" variant="ghost" icon="edit" onClick={() => nav(`/studio/${t.id}`)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="ghost" icon="trash" aria-label={`Delete ${t.name}`} onClick={() => setDel(t)} />
+                        {tr('common.edit')}</Button>
+                      <Button size="sm" variant="ghost" icon="trash" aria-label={tr('studio.deleteName', { name: t.name })} onClick={() => setDel(t)} />
                     </>
                   )}
                 </div>
@@ -216,21 +206,18 @@ export function Studio() {
       <Modal
         open={!!del}
         onClose={() => setDel(null)}
-        title="Delete template?"
+        title={tr('studio.deleteTemplate')}
         footer={
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setDel(null)}>
-              Cancel
-            </Button>
+              {tr('common.cancel')}</Button>
             <Button variant="danger" loading={busy} onClick={remove}>
-              Delete template
-            </Button>
+              {tr('studio.deleteTemplate2')}</Button>
           </div>
         }
       >
         <p>
-          <strong>{del?.name}</strong> will be removed. Templates used by an event can’t be deleted until those events use another design.
-        </p>
+          <strong>{del?.name}</strong> {tr('studio.removedTemplatesUsedEvent')}</p>
       </Modal>
     </div>
   );
@@ -286,10 +273,10 @@ function ApplyModal({ template, onClose }: { template: TicketTemplate; onClose: 
         const e: PublicEvent = await api.organizer.event(id);
         await api.organizer.update(id, { ...toPayload(fromEvent(e)), ticketTemplateId: template.id } as EventInput);
       }
-      toast(`“${template.name}” is now the ticket design for ${picked.size} event${picked.size === 1 ? '' : 's'}`);
+      toast(tr('studio.nameNowTicketDesign', { name: template.name, count: picked.size }));
       onClose();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not update the events');
+      setError(e instanceof ApiError ? e.message : tr('studio.couldNotUpdateEvents'));
     } finally {
       setBusy(false);
     }
@@ -299,26 +286,25 @@ function ApplyModal({ template, onClose }: { template: TicketTemplate; onClose: 
     <Modal
       open
       onClose={onClose}
-      title={`Use “${template.name}”`}
+      title={tr('studio.useName', { name: template.name })}
       width={560}
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+            {tr('common.cancel')}</Button>
           <Button disabled={!picked.size} loading={busy} onClick={save}>
-            Apply to {picked.size || ''} event{picked.size === 1 ? '' : 's'}
+            {picked.size ? tr('studio.applyToEvents', { count: picked.size }) : tr('studio.applyToEventsNone')}
           </Button>
         </div>
       }
     >
       <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-        <p className="muted text-sm">Attendees’ printable tickets and your box-office prints will use this design.</p>
+        <p className="muted text-sm">{tr('studio.attendeesPrintableTicketsBox')}</p>
         {error && <Alert tone="error">{error}</Alert>}
         {events.loading ? (
           <PageSpinner />
         ) : list.length === 0 ? (
-          <p className="muted">You have no upcoming events yet.</p>
+          <p className="muted">{tr('studio.haveNoUpcomingEvents')}</p>
         ) : (
           <div className="applylist">
             {list.map((e) => (
@@ -331,7 +317,7 @@ function ApplyModal({ template, onClose }: { template: TicketTemplate; onClose: 
                   </strong>
                   <span className="text-xs muted">{formatCardDate(e.startsAt, e.timezone)}</span>
                 </span>
-                {e.ticketTemplateId === template.id && <Badge tone="success">In use</Badge>}
+                {e.ticketTemplateId === template.id && <Badge tone="success">{tr('studio.use2')}</Badge>}
               </label>
             ))}
           </div>

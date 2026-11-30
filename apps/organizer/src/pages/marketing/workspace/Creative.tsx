@@ -1,26 +1,28 @@
 import { useRef, useState } from 'react';
 import { Alert, Button, Field, Icon, Input, Select, Textarea, useToast } from '@starticks/ui';
 import type { CampaignView } from '@starticks/client';
-import { ASPECT_RATIOS, CTA_TYPES, CreativeInput, changedVariable, validateAspect, type AdImage, type AspectRatioId, type CreativeVersion, type CtaType } from '@starticks/shared';
+import { CreativeInput, changedVariable, validateAspect, type AdImage, type AspectRatioId, type CreativeVersion, type CtaType } from '@starticks/shared';
+import { ASPECT_RATIOS, CTA_TYPES } from '../../../i18n/shared';
 import { api } from '../../../api';
 import { useAuth } from '../../../auth';
 import { displayUrl } from '../../../lib';
 import { AdPreviews } from './AdPreviews';
 import { dateTime, errMsg } from './format';
 import { SectionCard, StatusBadge } from './ui';
+import { t } from '../../../i18n';
 
 const REVIEW = {
   pending: {
-    label: 'In review',
+    get label() { return t('common.review'); },
     tone: 'brand' as const,
     icon: 'clock' as const,
   },
   approved: {
-    label: 'Approved',
+    get label() { return t('common.approved'); },
     tone: 'success' as const,
     icon: 'check' as const,
   },
-  rejected: { label: 'Rejected', tone: 'danger' as const, icon: 'x' as const },
+  rejected: { get label() { return t('common.rejected'); }, tone: 'danger' as const, icon: 'x' as const },
 };
 
 export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: () => void }) {
@@ -37,18 +39,17 @@ export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: 
   return (
     <div className="ws-creative ws-tab">
       <SectionCard
-        title="Versions"
+        title={t('creative.versions')}
         id="cr-versions"
-        sub="Every edit is a new version. Each one is reviewed before it runs."
+        sub={t('creative.everyEditNewVersion')}
         action={
           !closed && !composing ? (
             <Button size="sm" icon="plus" onClick={() => setComposing(true)}>
-              New version
-            </Button>
+              {t('creative.newVersion')}</Button>
           ) : undefined
         }
       >
-        <ul className="ws-versions" role="listbox" aria-label="Creative versions">
+        <ul className="ws-versions" role="listbox" aria-label={t('creative.creativeVersions')}>
           {versions.map((v) => {
             const r = REVIEW[v.review];
             const live = v.id === c.liveCreativeId;
@@ -56,8 +57,8 @@ export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: 
               <li key={v.id}>
                 <button role="option" aria-selected={v.id === sel?.id} className="ws-version" onClick={() => setSelected(v.id)}>
                   <span className="ws-version__top">
-                    <strong>Version {v.version}</strong>
-                    {live && <span className="ws-live">Live now</span>}
+                    <strong>{t('creative.versionVersion', { version: v.version })}</strong>
+                    {live && <span className="ws-live">{t('creative.liveNow')}</span>}
                     <span className="spacer" />
                     <StatusBadge tone={r.tone} icon={r.icon}>
                       {r.label}
@@ -68,13 +69,13 @@ export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: 
                     {dateTime(v.createdAt)}
                     {v.note ? ` · ${v.note}` : ''}
                   </span>
-                  {v.review === 'rejected' && v.reviewReason && <span className="ws-version__reason">Why: {v.reviewReason}</span>}
+                  {v.review === 'rejected' && v.reviewReason && <span className="ws-version__reason">{t('creative.whyReviewreason', { reviewReason: v.reviewReason })}</span>}
                 </button>
               </li>
             );
           })}
         </ul>
-        {versions.some((v) => v.review === 'pending') && c.liveCreativeId && <p className="text-xs muted ws-foot">The approved version keeps running while a new one is in review.</p>}
+        {versions.some((v) => v.review === 'pending') && c.liveCreativeId && <p className="text-xs muted ws-foot">{t('creative.approvedVersionKeepsRunning')}</p>}
       </SectionCard>
 
       <div className="stack" style={{ '--gap': '20px', minWidth: 0 } as React.CSSProperties}>
@@ -96,7 +97,7 @@ export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: 
           />
         )}
         {sel && !composing && (
-          <SectionCard title={`Version ${sel.version} preview`} id="cr-prev" sub={sel.id === c.liveCreativeId ? 'This is the version people see now.' : REVIEW[sel.review].label}>
+          <SectionCard title={t('creative.versionVersionPreview', { version: sel.version })} id="cr-prev" sub={sel.id === c.liveCreativeId ? t('creative.versionPeopleSeeNow') : REVIEW[sel.review].label}>
             <AdPreviews creative={sel} eventTitle={c.eventTitle} organizer={organizer} seed={c.id} showMeta={showMeta} />
           </SectionCard>
         )}
@@ -117,7 +118,7 @@ function readSize(file: File): Promise<{ width: number; height: number }> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('That file isn’t an image we can read. Use JPG, PNG or WebP.'));
+      reject(new Error(t('creative.fileIsntImageRead')));
     };
     img.src = url;
   });
@@ -162,8 +163,8 @@ function NewVersion({
     if (!file) return;
     setImgErr((e) => ({ ...e, [id]: undefined }));
     try {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Use a JPG, PNG or WebP image.');
-      if (file.size > 5 * 1024 * 1024) throw new Error('Keep images under 5 MB.');
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error(t('common.useJpgPngWebp'));
+      if (file.size > 5 * 1024 * 1024) throw new Error(t('creative.keepImagesUnder5'));
       const size = await readSize(file);
       const bad = validateAspect(id, size);
       if (bad) throw new Error(bad);
@@ -173,7 +174,7 @@ function NewVersion({
     } catch (e) {
       setImgErr((x) => ({
         ...x,
-        [id]: errMsg(e, 'Upload failed. Try again.'),
+        [id]: errMsg(e, t('common.uploadFailedTryAgain')),
       }));
     } finally {
       setUploading(null);
@@ -197,19 +198,19 @@ function NewVersion({
     const parsed = CreativeInput.safeParse(draft);
     const errs: Record<string, string> = {};
     if (!parsed.success) for (const i of parsed.error.issues) errs[i.path.join('.')] ??= i.message;
-    if (needsFeed && !images.square && !images.portrait) errs['images.square'] = 'Facebook and Instagram feeds need a square (1:1) or portrait (4:5) image';
-    if (needsVertical && !images.vertical) errs['images.vertical'] = 'Stories and Reels need a vertical (9:16) image';
+    if (needsFeed && !images.square && !images.portrait) errs['images.square'] = t('creative.facebookInstagramFeedsNeed');
+    if (needsVertical && !images.vertical) errs['images.vertical'] = t('creative.storiesReelsNeedVertical');
     setErrors(errs);
     if (Object.keys(errs).length || !parsed.success) return;
     if (changedVariable(base, parsed.data) === null) {
-      setFormErr('Nothing has changed from version ' + base.version + '. Change something to create a new version.');
+      setFormErr(`${t('creative.nothingHasChangedVersion')} ` + base.version + '. Change something to create a new version.');
       return;
     }
     setBusy(true);
     try {
       const next = await api.organizer.ads.addCreative(campaignId, parsed.data);
       const v = next.creatives[next.creatives.length - 1]!;
-      toast(hasLive ? `Version ${v.version} sent for review. The approved version keeps running meanwhile.` : `Version ${v.version} sent for review`);
+      toast(hasLive ? t('creative.versionVersionSentReview', { version: v.version }) : t('creative.versionVersionSentReview2', { version: v.version }));
       onDone(v.id);
     } catch (err) {
       setFormErr(errMsg(err));
@@ -218,19 +219,19 @@ function NewVersion({
   };
 
   return (
-    <SectionCard title={`New version (based on version ${base.version})`} id="cr-new" sub="It goes to review again. Until it’s approved, the approved version keeps running.">
+    <SectionCard title={t('creative.newVersionBasedVersion', { version: base.version })} id="cr-new" sub={t('creative.goesReviewAgainUntil')}>
       <form className="ws-newcr" onSubmit={submit} noValidate>
         <div className="stack" style={{ '--gap': '14px', minWidth: 0 } as React.CSSProperties}>
-          <Field label="Headline" hint={`${headline.length}/40`} error={errors.headline}>
+          <Field label={t('common.headline')} hint={`${headline.length}/40`} error={errors.headline}>
             {(p) => <Input {...p} value={headline} maxLength={40} onChange={(e) => setHeadline(e.target.value)} />}
           </Field>
-          <Field label="Ad text" hint={`${primaryText.length}/500`} error={errors.primaryText}>
+          <Field label={t('creative.adText')} hint={`${primaryText.length}/500`} error={errors.primaryText}>
             {(p) => <Textarea {...p} rows={4} value={primaryText} maxLength={500} onChange={(e) => setPrimaryText(e.target.value)} />}
           </Field>
-          <Field label="Link description" optional hint="Shown under the headline on Facebook" error={errors.description}>
+          <Field label={t('creative.linkDescription')} optional hint={t('creative.shownUnderHeadlineFacebook')} error={errors.description}>
             {(p) => <Input {...p} value={description} maxLength={60} onChange={(e) => setDescription(e.target.value)} />}
           </Field>
-          <Field label="Button" error={errors.cta}>
+          <Field label={t('common.button')} error={errors.cta}>
             {(p) => (
               <Select {...p} value={cta} onChange={(e) => setCta(e.target.value as CtaType)}>
                 {CTA_TYPES.map((x) => (
@@ -242,7 +243,7 @@ function NewVersion({
             )}
           </Field>
           <fieldset className="ws-imgs">
-            <legend className="field__label">Images</legend>
+            <legend className="field__label">{t('creative.images')}</legend>
             {ASPECT_RATIOS.map((a) => {
               const img = images[a.id];
               const err = imgErr[a.id] ?? errors[`images.${a.id}`];
@@ -255,8 +256,7 @@ function NewVersion({
                   <div className="ws-img__main">
                     <strong className="text-sm">{a.label}</strong>
                     <span className="muted text-xs">
-                      {a.use} · at least {a.minWidth}px wide
-                      {img ? ` · ${img.width}×${img.height}` : ''}
+                      {t('creative.useLeastMinwidthPx', { use: a.use, minWidth: a.minWidth })}{img ? ` · ${img.width}×${img.height}` : ''}
                     </span>
                     {err && (
                       <span className="field__error" role="alert">
@@ -283,29 +283,27 @@ function NewVersion({
                       onClick={() => inputs.current[a.id]?.click()}
                       aria-label={`${img ? 'Replace' : 'Upload'} ${a.label} image`}
                     >
-                      {img ? 'Replace' : 'Upload'}
+                      {img ? t('common.replace') : t('common.upload')}
                     </Button>
-                    {img && <Button size="sm" variant="ghost" icon="trash" aria-label={`Remove ${a.label} image`} onClick={() => setImages((im) => ({ ...im, [a.id]: undefined }))} />}
+                    {img && <Button size="sm" variant="ghost" icon="trash" aria-label={t('creative.removeLabelImage', { label: a.label })} onClick={() => setImages((im) => ({ ...im, [a.id]: undefined }))} />}
                   </div>
                 </div>
               );
             })}
           </fieldset>
-          <Field label="Note for reviewers" optional hint="What changed and why">
+          <Field label={t('creative.noteReviewers')} optional hint={t('creative.whatChangedWhy')}>
             {(p) => <Input {...p} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />}
           </Field>
           {formErr && <Alert tone="error">{formErr}</Alert>}
           <div className="row" style={{ '--gap': '8px', flexWrap: 'wrap' } as React.CSSProperties}>
             <Button type="submit" loading={busy}>
-              Send for review
-            </Button>
+              {t('creative.sendReview')}</Button>
             <Button variant="ghost" onClick={onCancel} disabled={busy}>
-              Cancel
-            </Button>
+              {t('common.cancel')}</Button>
           </div>
         </div>
         <div className="ws-newcr__preview">
-          <span className="field__label">Live preview</span>
+          <span className="field__label">{t('common.livePreview')}</span>
           <AdPreviews creative={{ ...draft, images }} eventTitle={eventTitle} organizer={organizer} seed={campaignId} showMeta={needsFeed} compact />
         </div>
       </form>

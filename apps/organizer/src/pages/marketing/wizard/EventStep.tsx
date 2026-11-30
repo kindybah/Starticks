@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AD_OBJECTIVES, formatCardDate, type AdObjective } from '@starticks/shared';
+import { formatCardDate, type AdObjective } from '@starticks/shared';
+import { AD_OBJECTIVES } from '../../../i18n/shared';
 import { Field, Icon, Input, buttonClass, cx } from '@starticks/ui';
 import { SearchBox, Thumb } from '../../../components/bits';
 import { boostState } from '../../../marketing-shared';
 import { GroupError, Panel, type StepProps } from './ui';
+import { t } from '../../../i18n';
 
 const OBJECTIVE_COPY: Record<AdObjective, { body: string; icon: 'ticket' | 'external' | 'users' }> = {
-  ticket_sales: { body: 'Show your ad to people most likely to buy. Best for most events.', icon: 'ticket' },
-  traffic: { body: 'Get more people to open your event page.', icon: 'external' },
-  awareness: { body: 'Reach as many people nearby as possible.', icon: 'users' },
+  ticket_sales: { get body() { return t('eventStep.showAdPeopleMost'); }, icon: 'ticket' },
+  traffic: { get body() { return t('eventStep.getMorePeopleOpen'); }, icon: 'external' },
+  awareness: { get body() { return t('eventStep.reachManyPeopleNearby'); }, icon: 'users' },
 };
 
 export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps & { onPickEvent: (id: string) => void }) {
@@ -24,21 +26,20 @@ export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps
 
   return (
     <>
-      <Panel title="Which event are you promoting?" sub="Ads link straight to your event page, so people can buy in a couple of taps." id="wz-event">
-        {options.length > 6 && <SearchBox value={q} onChange={setQ} placeholder="Search your events" />}
+      <Panel title={t('eventStep.whichEventPromoting')} sub={t('eventStep.adsLinkStraightEvent')} id="wz-event">
+        {options.length > 6 && <SearchBox value={q} onChange={setQ} placeholder={t('eventStep.searchEvents')} />}
         {options.length === 0 ? (
           <div className="wz-empty">
             <p>
-              <strong>You don’t have any upcoming events yet.</strong>
+              <strong>{t('eventStep.dontHaveAnyUpcoming')}</strong>
             </p>
-            <p className="muted text-sm">Create and publish an event, then come back to boost it.</p>
+            <p className="muted text-sm">{t('eventStep.createPublishEventThen')}</p>
             <Link to="/events/new" className={buttonClass('primary', 'sm')}>
-              <Icon name="plus" size={16} /> Create event
-            </Link>
+              <Icon name="plus" size={16} /> {t('common.createEvent')}</Link>
           </div>
         ) : (
           <fieldset className="wz-events">
-            <legend className="sr-only">Event</legend>
+            <legend className="sr-only">{t('common.event')}</legend>
             {shown.map((e) => {
               const s = boostState(e);
               const disabled = s !== 'ok' && e.id !== draft.eventId;
@@ -49,14 +50,13 @@ export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps
                   <span className="wz-event__text">
                     <strong className="truncate">{e.title}</strong>
                     <span className="text-xs muted">
-                      {formatCardDate(e.startsAt, e.timezone)} · {e.format === 'online' ? 'Online' : e.venue?.city}
+                      {formatCardDate(e.startsAt, e.timezone)} · {e.format === 'online' ? t('common.online') : e.venue?.city}
                     </span>
                     {s === 'draft' && (
                       <span className="text-xs wz-event__why">
-                        <Icon name="lock" size={12} /> Publish your event to boost it
-                      </span>
+                        <Icon name="lock" size={12} /> {t('eventStep.publishEventBoost')}</span>
                     )}
-                    {s === 'sold_out' && <span className="text-xs wz-event__why">Sold out, so there’s nothing to promote</span>}
+                    {s === 'sold_out' && <span className="text-xs wz-event__why">{t('eventStep.soldOutSoTheres')}</span>}
                   </span>
                   <span className="wz-event__check" aria-hidden="true">
                     <Icon name="check" size={14} />
@@ -69,9 +69,9 @@ export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps
         <GroupError>{issues.eventId}</GroupError>
       </Panel>
 
-      <Panel title="Goal and name" id="wz-goal">
+      <Panel title={t('eventStep.goalName')} id="wz-goal">
         <fieldset className="wz-objectives">
-          <legend className="field__label">What matters most?</legend>
+          <legend className="field__label">{t('eventStep.whatMattersMost')}</legend>
           {AD_OBJECTIVES.map((o) => (
             <label key={o.id} className={cx('wz-option', draft.objective === o.id && 'is-on')}>
               <input type="radio" name="wz-objective" value={o.id} checked={draft.objective === o.id} onChange={() => update({ objective: o.id })} />
@@ -81,15 +81,15 @@ export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps
               <span>
                 <strong>
                   {o.label}
-                  {o.id === 'ticket_sales' && <span className="wz-tag">Recommended</span>}
+                  {o.id === 'ticket_sales' && <span className="wz-tag">{t('eventStep.recommended')}</span>}
                 </strong>
                 <span className="muted text-sm">{OBJECTIVE_COPY[o.id].body}</span>
               </span>
             </label>
           ))}
         </fieldset>
-        <Field label="Campaign name" error={issues.name} hint="Only you see this. It helps you find the campaign later.">
-          {(p) => <Input {...p} maxLength={80} value={draft.name} placeholder="e.g. Jazz on the Water: December push" onChange={(e) => update({ name: e.target.value })} />}
+        <Field label={t('eventStep.campaignName')} error={issues.name} hint={t('eventStep.onlySeeHelpsFind')}>
+          {(p) => <Input {...p} maxLength={80} value={draft.name} placeholder={t('eventStep.eGJazzWater')} onChange={(e) => update({ name: e.target.value })} />}
         </Field>
       </Panel>
     </>

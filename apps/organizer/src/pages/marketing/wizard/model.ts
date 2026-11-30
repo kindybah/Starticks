@@ -1,29 +1,16 @@
-import {
-  ASPECT_RATIOS,
-  STARTICKS_PLACEMENTS,
-  allocatePackage,
-  validateAspect,
-  type AdCampaign,
-  type AdImage,
-  type AdObjective,
-  type AdPackage,
-  type AspectRatioId,
-  type CampaignInput,
-  type CtaType,
-  type MetaPosition,
-  type PublicEvent,
-  type StarticksPlacement,
-} from '@starticks/shared';
+import { STARTICKS_PLACEMENTS, allocatePackage, validateAspect, type AdCampaign, type AdImage, type AdObjective, type AdPackage, type AspectRatioId, type CampaignInput, type CtaType, type MetaPosition, type PublicEvent, type StarticksPlacement } from '@starticks/shared';
+import { ASPECT_RATIOS } from '../../../i18n/shared';
 import { DAY_MS, fromLocalInput, toLocalInput, usd } from '../../../marketing-shared';
+import { t } from '../../../i18n';
 
 export type StepId = 'event' | 'package' | 'schedule' | 'channels' | 'creative' | 'review';
 export const STEPS: { id: StepId; label: string; hint: string }[] = [
-  { id: 'event', label: 'Event and goal', hint: 'What you’re promoting' },
-  { id: 'package', label: 'Package', hint: 'Budget and payment' },
-  { id: 'schedule', label: 'Schedule and audience', hint: 'When and who' },
-  { id: 'channels', label: 'Channels', hint: 'Where ads appear' },
-  { id: 'creative', label: 'Creative', hint: 'Image and text' },
-  { id: 'review', label: 'Review and pay', hint: 'Check and submit' },
+  { id: 'event', get label() { return t('model.eventGoal'); }, get hint() { return t('model.whatYourePromoting'); } },
+  { id: 'package', get label() { return t('common.package'); }, get hint() { return t('model.budgetPayment'); } },
+  { id: 'schedule', get label() { return t('model.scheduleAudience'); }, get hint() { return t('model.whenWho'); } },
+  { id: 'channels', get label() { return t('model.channels'); }, get hint() { return t('model.whereAdsAppear'); } },
+  { id: 'creative', get label() { return t('common.creative'); }, get hint() { return t('model.imageText'); } },
+  { id: 'review', get label() { return t('model.reviewPay'); }, get hint() { return t('model.checkSubmit'); } },
 ];
 
 /** Which step an API issue key (`creative.images.vertical`, `schedule.end`, …) belongs to. */
@@ -135,7 +122,7 @@ export function allowedChannels(d: Draft, pkg: AdPackage | undefined, socialAvai
 export function toInput(d: Draft, allowed: ReturnType<typeof allowedChannels>): CampaignInput {
   const radius =
     d.where === 'radius' && d.radius.lat !== '' && d.radius.lng !== '' && Number.isFinite(Number(d.radius.lat)) && Number.isFinite(Number(d.radius.lng))
-      ? { lat: Number(d.radius.lat), lng: Number(d.radius.lng), km: d.radius.km, label: d.radius.label.trim() || 'Selected area' }
+      ? { lat: Number(d.radius.lat), lng: Number(d.radius.lng), km: d.radius.km, label: d.radius.label.trim() || t('model.selectedArea') }
       : undefined;
   const fb = d.facebook.enabled && allowed.facebook;
   const ig = d.instagram.enabled && allowed.instagram;
@@ -200,45 +187,45 @@ export function dayLimits(d: Draft, pkg: AdPackage | undefined) {
 /** Client-side checks, keyed like the API's `issues`. The API stays the source of truth. */
 export function validate(d: Draft, ctx: { pkg?: AdPackage; event?: PublicEvent; allowed: ReturnType<typeof allowedChannels>; isNew: boolean }): Record<string, string> {
   const i: Record<string, string> = {};
-  if (!d.eventId) i.eventId = 'Choose an event to promote';
-  if (d.name.trim().length < 3) i.name = 'Name the campaign';
+  if (!d.eventId) i.eventId = t('model.chooseEventPromote');
+  if (d.name.trim().length < 3) i.name = t('model.nameCampaign');
   if (isPostpaid(d)) {
-    if (!(d.capCents >= POSTPAID_MIN)) i['funding.capCents'] = 'The spending limit is at least $10.00';
-    if (d.capCents > POSTPAID_MAX) i['funding.capCents'] = 'The spending limit is at most $5,000.00';
-  } else if (!ctx.pkg) i.funding = 'Choose a package';
+    if (!(d.capCents >= POSTPAID_MIN)) i['funding.capCents'] = t('model.spendingLimitLeast10');
+    if (d.capCents > POSTPAID_MAX) i['funding.capCents'] = t('model.spendingLimitMost5');
+  } else if (!ctx.pkg) i.funding = t('common.choosePackage');
   const s = Date.parse(fromLocalInput(d.start));
   const e = Date.parse(fromLocalInput(d.end));
-  if (!Number.isFinite(s)) i['schedule.start'] = 'Choose a start date';
-  if (!Number.isFinite(e)) i['schedule.end'] = 'Choose an end date';
+  if (!Number.isFinite(s)) i['schedule.start'] = t('model.chooseStartDate');
+  if (!Number.isFinite(e)) i['schedule.end'] = t('model.chooseEndDate');
   if (Number.isFinite(s) && Number.isFinite(e)) {
     const lim = dayLimits(d, ctx.pkg);
     const days = Math.ceil((e - s) / DAY_MS);
-    if (ctx.isNew && s < Date.now() - 3_600_000) i['schedule.start'] = 'Start today or later';
-    if (e <= s) i['schedule.end'] = 'End after the start date';
-    else if (ctx.event && e > Date.parse(ctx.event.startsAt)) i['schedule.end'] = 'The campaign must end before your event starts';
-    else if (days < lim.min || days > lim.max) i['schedule.end'] = `${isPostpaid(d) ? 'Pay-from-sales campaigns run' : `${ctx.pkg?.name ?? 'This package'} runs`} for ${lim.min}–${lim.max} days (this is ${days})`;
+    if (ctx.isNew && s < Date.now() - 3_600_000) i['schedule.start'] = t('model.startTodayLater');
+    if (e <= s) i['schedule.end'] = t('model.endAfterStartDate');
+    else if (ctx.event && e > Date.parse(ctx.event.startsAt)) i['schedule.end'] = t('model.campaignMustEndBefore');
+    else if (days < lim.min || days > lim.max) i['schedule.end'] = `${isPostpaid(d) ? t('model.paySalesCampaignsRun') : `${ctx.pkg?.name ?? t('model.package')} runs`} for ${lim.min}–${lim.max} days (this is ${days})`;
   }
   if (d.where === 'radius') {
     const lat = Number(d.radius.lat);
     const lng = Number(d.radius.lng);
-    if (d.radius.lat === '' || !(lat >= -90 && lat <= 90)) i['targeting.radius.lat'] = 'Enter a latitude between −90 and 90';
-    if (d.radius.lng === '' || !(lng >= -180 && lng <= 180)) i['targeting.radius.lng'] = 'Enter a longitude between −180 and 180';
+    if (d.radius.lat === '' || !(lat >= -90 && lat <= 90)) i['targeting.radius.lat'] = t('model.enterLatitudeBetween90');
+    if (d.radius.lng === '' || !(lng >= -180 && lng <= 180)) i['targeting.radius.lng'] = t('model.enterLongitudeBetween180');
   }
   const fb = d.facebook.enabled && ctx.allowed.facebook;
   const ig = d.instagram.enabled && ctx.allowed.instagram;
   const st = d.starticks.enabled && ctx.allowed.starticks;
-  if (!fb && !ig && !st) i.channels = 'Turn on at least one channel';
-  else if (st && !d.starticks.placements.length) i['channels.starticks'] = 'Pick at least one Starticks placement';
-  else if (fb && !d.facebook.positions.length) i['channels.facebook'] = 'Pick at least one Facebook placement';
-  else if (ig && !d.instagram.positions.length) i['channels.instagram'] = 'Pick at least one Instagram placement';
+  if (!fb && !ig && !st) i.channels = t('model.turnLeastOneChannel');
+  else if (st && !d.starticks.placements.length) i['channels.starticks'] = t('model.pickLeastOneStarticks');
+  else if (fb && !d.facebook.positions.length) i['channels.facebook'] = t('model.pickLeastOneFacebook');
+  else if (ig && !d.instagram.positions.length) i['channels.instagram'] = t('model.pickLeastOneInstagram');
   else if (!fb && !ig && !isPostpaid(d) && ctx.pkg && allocation(d, ctx.pkg).meta > 0 && (ctx.allowed.facebook || ctx.allowed.instagram))
     i.channels = `${ctx.pkg.name} includes ${usd(allocation(d, ctx.pkg).meta)} for Facebook and Instagram. Turn on at least one, or choose Marketplace Boost.`;
   const c = d.creative;
-  if (c.headline.trim().length < 3) i['creative.headline'] = 'Add a headline';
-  else if (c.headline.trim().length > 40) i['creative.headline'] = 'Keep the headline under 40 characters';
-  if (c.primaryText.trim().length < 10) i['creative.primaryText'] = 'Add the ad text (at least 10 characters)';
-  else if (c.primaryText.trim().length > 500) i['creative.primaryText'] = 'Keep the text under 500 characters';
-  if (c.description.trim().length > 60) i['creative.description'] = 'Keep the description under 60 characters';
+  if (c.headline.trim().length < 3) i['creative.headline'] = t('model.addHeadline');
+  else if (c.headline.trim().length > 40) i['creative.headline'] = t('model.keepHeadlineUnder40');
+  if (c.primaryText.trim().length < 10) i['creative.primaryText'] = t('model.addAdTextLeast');
+  else if (c.primaryText.trim().length > 500) i['creative.primaryText'] = t('model.keepTextUnder500');
+  if (c.description.trim().length > 60) i['creative.description'] = t('model.keepDescriptionUnder60');
   for (const a of ASPECT_RATIOS) {
     const img = c.images[a.id];
     const err = img && validateAspect(a.id, img);

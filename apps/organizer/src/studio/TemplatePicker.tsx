@@ -3,6 +3,7 @@ import { Badge, Icon, cx } from '@starticks/ui';
 import type { PrintableTicket, TicketTemplate } from '@starticks/shared';
 import { LAYOUT_META, SIZE_SHORT } from './lib';
 import { TicketPreview } from './TicketPreview';
+import { t as tr } from '../i18n';
 
 /** Gallery-style single choice of ticket template (built-ins + the organizer's own). */
 export function TemplatePicker({
@@ -20,7 +21,7 @@ export function TemplatePicker({
 }) {
   return (
     <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
-      <div className="tpick" role="radiogroup" aria-label="Ticket design">
+      <div className="tpick" role="radiogroup" aria-label={tr('templatePicker.ticketDesign')}>
         {templates.map((t) => {
           const on = t.id === value;
           return (
@@ -34,7 +35,7 @@ export function TemplatePicker({
                   {LAYOUT_META[t.layout].label} · {SIZE_SHORT[t.size]}
                 </span>
               </div>
-              {t.builtin ? <Badge>Preset</Badge> : <Badge tone="brand">Yours</Badge>}
+              {t.builtin ? <Badge>{tr('templatePicker.preset')}</Badge> : <Badge tone="brand">{tr('templatePicker.yours')}</Badge>}
               {on && (
                 <span className="tpick__check" aria-hidden="true">
                   <Icon name="check" size={14} />
@@ -46,7 +47,7 @@ export function TemplatePicker({
       </div>
       {manageLink && (
         <Link to="/studio" className="text-sm" target="_blank">
-          Design your own in the Print studio <Icon name="external" size={14} />
+          {tr('templatePicker.designOwnPrintStudio')}{' '}<Icon name="external" size={14} />
         </Link>
       )}
     </div>

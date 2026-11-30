@@ -6,6 +6,7 @@ import { PerfChart } from './PerfChart';
 import { RangeBar, type Range } from './Range';
 import { Suggestions } from './Suggestions';
 import { ChannelGlyph, Delta, SectionCard, Stat, StatusBadge } from './ui';
+import { t as tr } from '../../../i18n';
 
 export function OverviewTab({
   view,
@@ -38,32 +39,32 @@ export function OverviewTab({
           Array.from({ length: 5 }, (_, i) => <Skeleton key={i} h={104} r={16} />)
         ) : (
           <>
-            <Stat label="Impressions" value={num(t.impressions)} sub="Starticks qualified + Meta-reported" delta={<Delta cur={t.impressions} prev={prevOr(p?.impressions)} />} />
-            <Stat label="Clicks" value={num(t.clicks)} sub={`CTR ${ctr(t.clicks, t.impressions)}`} delta={<Delta cur={t.clicks} prev={prevOr(p?.clicks)} />} />
-            <Stat label="Spend" value={money(t.spendCents)} sub="Includes Meta-reported spend" delta={<Delta cur={t.spendCents} prev={prevOr(p?.spendCents)} format={money} />} />
+            <Stat label={tr('common.impressions')} value={num(t.impressions)} sub={tr('overview.starticksQualifiedMetaReported')} delta={<Delta cur={t.impressions} prev={prevOr(p?.impressions)} />} />
+            <Stat label={tr('common.clicks')} value={num(t.clicks)} sub={tr('overview.ctrCtr', { ctr: ctr(t.clicks, t.impressions) })} delta={<Delta cur={t.clicks} prev={prevOr(p?.clicks)} />} />
+            <Stat label={tr('common.spend')} value={money(t.spendCents)} sub={tr('overview.includesMetaReportedSpend')} delta={<Delta cur={t.spendCents} prev={prevOr(p?.spendCents)} format={money} />} />
             <Stat
-              label="Attributed orders"
+              label={tr('common.attributedOrders')}
               value={num(t.netAttributedOrders)}
-              sub="Starticks-attributed, net of refunds"
+              sub={tr('overview.starticksAttributedNetRefunds')}
               delta={<Delta cur={t.netAttributedOrders} prev={prevOr(p?.netAttributedOrders)} />}
             />
             <Stat
-              label="Cost per order"
+              label={tr('overview.costPerOrder')}
               value={t.costPerOrderCents === null ? '—' : money(t.costPerOrderCents)}
-              sub="Spend ÷ attributed orders"
+              sub={tr('overview.spendAttributedOrders')}
               delta={<Delta cur={t.costPerOrderCents} prev={prevOr(p?.costPerOrderCents)} inverse format={money} />}
             />
           </>
         )}
       </div>
 
-      <SectionCard title="Daily performance" id="ov-perf" sub="Impressions, clicks and spend across all channels. Orders are Starticks-attributed (7-day last click).">
+      <SectionCard title={tr('overview.dailyPerformance')} id="ov-perf" sub={tr('overview.impressionsClicksSpendAcross')}>
         {perf ? <PerfChart daily={perf.daily} /> : <Skeleton h={240} r={12} />}
       </SectionCard>
 
       <div className="ws-grid2">
         <Pacing view={view} />
-        <SectionCard title="Delivery by channel" id="ov-delivery">
+        <SectionCard title={tr('overview.deliveryChannel')} id="ov-delivery">
           <ul className="ws-delivery">
             {c.channels
               .filter((x) => x.enabled)
@@ -78,7 +79,7 @@ export function OverviewTab({
                     <ChannelGlyph channel={st.channel} size={24} />
                     <div className="ws-delivery__main">
                       <strong>{CHANNEL_LABEL[st.channel]}</strong>
-                      <span className="muted text-xs">{row ? `${num(row.impressions)} impressions · ${money(row.spendCents)}${isMeta(st.channel) ? ' (Meta-reported)' : ''}` : 'No delivery yet'}</span>
+                      <span className="muted text-xs">{row ? `${num(row.impressions)} impressions · ${money(row.spendCents)}${isMeta(st.channel) ? ' (Meta-reported)' : ''}` : tr('overview.noDelivery')}</span>
                     </div>
                     <StatusBadge tone={s.tone} icon={s.icon}>
                       {s.label}
@@ -87,7 +88,7 @@ export function OverviewTab({
                 );
               })}
           </ul>
-          <h3 className="ws-subhead">Actions you need to take</h3>
+          <h3 className="ws-subhead">{tr('overview.actionsNeedTake')}</h3>
           {view.actions.length || failedJobs.length ? (
             <ul className="ws-todo">
               {view.actions.map((a) => (
@@ -97,15 +98,12 @@ export function OverviewTab({
               ))}
               {failedJobs.map((j, i) => (
                 <li key={`j${i}`}>
-                  <Icon name="help" size={16} /> {j.channel ? `${CHANNEL_LABEL[j.channel]}: ` : ''}We couldn’t finish a sync with Meta
-                  {j.lastError ? ` (${j.lastError})` : ''}. We’ll retry automatically.
-                </li>
+                  <Icon name="help" size={16} /> {j.channel ? `${CHANNEL_LABEL[j.channel]}: ` : ''}{tr('overview.couldntFinishSyncMeta')}{j.lastError ? ` (${j.lastError})` : ''}{tr('overview.wellRetryAutomatically')}</li>
               ))}
             </ul>
           ) : (
             <p className="muted text-sm ws-allgood">
-              <Icon name="check" size={16} /> Nothing needs your attention right now.
-            </p>
+              <Icon name="check" size={16} /> {tr('overview.nothingNeedsAttentionRight')}</p>
           )}
         </SectionCard>
       </div>
@@ -121,9 +119,9 @@ function Pacing({ view }: { view: CampaignView }) {
   const frac = elapsed(c);
   const rows = view.funds.channels.filter((f) => c.channels.some((x) => x.channel === f.channel && x.enabled));
   return (
-    <SectionCard title="Budget pacing" id="ov-pacing" sub={`${Math.round(frac * 100)}% of the schedule has passed. The line marks where spend would be at an even pace.`}>
+    <SectionCard title={tr('overview.budgetPacing')} id="ov-pacing" sub={tr('overview.roundScheduleHasPassed', { round: Math.round(frac * 100) })}>
       {!rows.length ? (
-        <p className="muted text-sm">Budgets appear here once payment is confirmed.</p>
+        <p className="muted text-sm">{tr('overview.budgetsAppearHereOnce')}</p>
       ) : (
         <div className="stack" style={{ '--gap': '18px' } as React.CSSProperties}>
           {rows.map((f) => (
@@ -131,14 +129,11 @@ function Pacing({ view }: { view: CampaignView }) {
           ))}
           <div className="ws-legend text-xs" aria-hidden="true">
             <span>
-              <i className="ws-key ws-key--spent" /> Spent (posted)
-            </span>
+              <i className="ws-key ws-key--spent" /> {tr('overview.spentPosted')}</span>
             <span>
-              <i className="ws-key ws-key--est" /> Estimated, not yet reported by Meta
-            </span>
+              <i className="ws-key ws-key--est" /> {tr('overview.estimatedNotReportedMeta')}</span>
             <span>
-              <i className="ws-key ws-key--pace" /> Expected pace
-            </span>
+              <i className="ws-key ws-key--pace" /> {tr('overview.expectedPace')}</span>
           </div>
         </div>
       )}
@@ -154,7 +149,7 @@ function PaceRow({ f, frac, sharedMeta }: { f: ChannelFunds; frac: number; share
   const expected = f.approved * frac;
   const used = f.posted + f.estimatedUnposted;
   const ratio = expected ? used / expected : 0;
-  const verdict = !f.approved ? '' : used >= f.approved ? 'Budget used up' : frac === 0 ? 'Not started' : ratio > 1.15 ? 'Ahead of pace' : ratio < 0.85 ? 'Behind pace' : 'On pace';
+  const verdict = !f.approved ? '' : used >= f.approved ? tr('overview.budgetUsedUp') : frac === 0 ? tr('overview.notStarted') : ratio > 1.15 ? tr('overview.aheadPace') : ratio < 0.85 ? tr('overview.behindPace') : 'On pace';
   const over = f.posted - f.approved;
   return (
     <div className="ws-pace">
@@ -163,23 +158,23 @@ function PaceRow({ f, frac, sharedMeta }: { f: ChannelFunds; frac: number; share
         <span className="muted text-xs">{verdict}</span>
         <span className="spacer" />
         <span className="text-sm tnum">
-          {money(f.posted)} <span className="muted">of {money(f.approved)}</span>
+          {money(f.posted)} <span className="muted">{tr('overview.approved', { approved: money(f.approved) })}</span>
         </span>
       </div>
       <div
         className="ws-pace__track"
         role="img"
-        aria-label={`${CHANNEL_LABEL[f.channel]}: ${money(f.posted)} spent${f.estimatedUnposted ? `, about ${money(f.estimatedUnposted)} more not yet reported by Meta` : ''}, of ${money(f.approved)} approved. Expected by now: ${money(Math.round(expected))}. ${verdict}.`}
+        aria-label={tr('overview.channelLabelPostedSpent', { CHANNEL_LABEL: CHANNEL_LABEL[f.channel], posted: money(f.posted), value: f.estimatedUnposted ? `, about ${money(f.estimatedUnposted)} more not yet reported by Meta` : '', approved: money(f.approved), round: money(Math.round(expected)), verdict })}
       >
         <span className="ws-pace__spent" style={{ width: `${spent * 100}%` }} />
         {est > 0 && <span className="ws-pace__est" style={{ left: `${spent * 100}%`, width: `${est * 100}%` }} />}
         {f.approved > 0 && <span className="ws-pace__mark" style={{ left: `${(expected / scale) * 100}%` }} />}
       </div>
       <div className="ws-pace__sub text-xs muted">
-        {f.estimatedUnposted > 0 && isMeta(f.channel) && <span>~{money(f.estimatedUnposted)} estimated, not yet reported · </span>}
-        <span>{f.released ? `${money(f.released)} unused, released after settlement` : `${money(f.remaining)} remaining`}</span>
-        {over > 0 && sharedMeta && <span> · Shared budget: Meta moved {money(over)} here from the other platform.</span>}
-        {over > 0 && !sharedMeta && <span className="ws-over"> · Meta reported {money(over)} above your approved budget. You’re never charged for that.</span>}
+        {f.estimatedUnposted > 0 && isMeta(f.channel) && <span>{tr('overview.estimatedunpostedEstimatedNotReporte', { estimatedUnposted: money(f.estimatedUnposted) })}{' '}</span>}
+        <span>{f.released ? tr('overview.releasedUnusedReleasedAfter', { released: money(f.released) }) : tr('overview.remainingRemaining', { remaining: money(f.remaining) })}</span>
+        {over > 0 && sharedMeta && <span> {tr('overview.sharedBudgetMetaMoved', { over: money(over) })}</span>}
+        {over > 0 && !sharedMeta && <span className="ws-over"> {tr('overview.metaReportedOverAbove', { over: money(over) })}</span>}
       </div>
     </div>
   );

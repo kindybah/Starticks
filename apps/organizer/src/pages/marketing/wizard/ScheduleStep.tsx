@@ -1,10 +1,12 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { CATEGORIES, formatCardDate } from '@starticks/shared';
+import { formatCardDate } from '@starticks/shared';
+import { CATEGORIES } from '../../../i18n/shared';
 import { Field, Icon, Input, Skeleton, cx } from '@starticks/ui';
 import { api } from '../../../api';
 import { DAY_MS, fromLocalInput, num, toLocalInput } from '../../../marketing-shared';
 import { dayLimits, daysOf, pointFor, type Draft } from './model';
 import { GroupError, Panel, gap, type StepProps } from './ui';
+import { t } from '../../../i18n';
 
 export function ScheduleStep({ draft, update, issues, ctx }: StepProps) {
   const ev = ctx.event;
@@ -22,42 +24,39 @@ export function ScheduleStep({ draft, update, issues, ctx }: StepProps) {
 
   return (
     <>
-      <Panel title="When should it run?" sub={ev ? `Your event starts ${formatCardDate(ev.startsAt, ev.timezone)}. Ads stop before then.` : undefined} id="wz-when">
+      <Panel title={t('scheduleStep.whenShouldRun')} sub={ev ? t('scheduleStep.eventStartsCarddateAds', { cardDate: formatCardDate(ev.startsAt, ev.timezone) }) : undefined} id="wz-when">
         <div className="grid2">
-          <Field label="Start" error={issues['schedule.start']}>
+          <Field label={t('scheduleStep.start')} error={issues['schedule.start']}>
             {(p) => <Input {...p} type="datetime-local" value={draft.start} min={toLocalInput(Date.now())} onChange={(e) => update({ start: e.target.value })} />}
           </Field>
-          <Field label="End" error={issues['schedule.end']} hint={days > 0 ? `${days} day${days === 1 ? '' : 's'} · this option runs ${lim.min}–${lim.max} days` : undefined}>
+          <Field label={t('scheduleStep.end')} error={issues['schedule.end']} hint={days > 0 ? t('scheduleStep.daysDayValueOption', { count: days, min: lim.min, max: lim.max }) : undefined}>
             {(p) => <Input {...p} type="datetime-local" value={draft.end} min={draft.start} max={ev ? toLocalInput(evStart - 60_000) : undefined} onChange={(e) => update({ end: e.target.value })} />}
           </Field>
         </div>
         {(presets.length > 0 || untilEvent >= lim.min) && (
-          <div className="row" style={{ ...gap(8), flexWrap: 'wrap' }} role="group" aria-label="Quick lengths">
-            <span className="text-xs muted">Quick pick:</span>
+          <div className="row" style={{ ...gap(8), flexWrap: 'wrap' }} role="group" aria-label={t('scheduleStep.quickLengths')}>
+            <span className="text-xs muted">{t('scheduleStep.quickPick')}</span>
             {presets.map((n) => (
               <button key={n} type="button" className="chip chip--sm" aria-pressed={days === n} onClick={() => setLength(n)}>
-                {n} days
-              </button>
+                {t('scheduleStep.nDays', { n })}</button>
             ))}
             {untilEvent >= lim.min && untilEvent <= lim.max && (
               <button type="button" className="chip chip--sm" aria-pressed={days === untilEvent} onClick={() => setLength('event')}>
-                Until the event
-              </button>
+                {t('scheduleStep.untilEvent')}</button>
             )}
           </div>
         )}
       </Panel>
 
-      <Panel title="Who should see it?" sub="Start with people near your event. You can narrow it down with categories." id="wz-who">
+      <Panel title={t('scheduleStep.whoShouldSee')} sub={t('scheduleStep.startPeopleNearEvent')} id="wz-who">
         <div className="field">
           <span className="field__label" id="wz-where">
-            Location
-          </span>
+            {t('scheduleStep.location')}</span>
           <div className="segmented" role="radiogroup" aria-labelledby="wz-where">
             {(
               [
                 ['cities', 'Cities', 'pin'],
-                ['radius', 'Radius around a point', 'globe'],
+                ['radius', t('scheduleStep.radiusAroundPoint'), 'globe'],
               ] as const
             ).map(([v, l, ic]) => (
               <button
@@ -87,9 +86,9 @@ export function ScheduleStep({ draft, update, issues, ctx }: StepProps) {
 
         <fieldset className="field wz-cats">
           <legend className="field__label">
-            Interests <span className="muted" style={{ fontWeight: 500 }}>(optional)</span>
+            {t('scheduleStep.interests')}{' '}<span className="muted" style={{ fontWeight: 500 }}>{t('scheduleStep.optional')}</span>
           </legend>
-          <span className="field__hint">People browsing these categories on Starticks. Leave empty to use your event’s category.</span>
+          <span className="field__hint">{t('scheduleStep.peopleBrowsingTheseCategories')}</span>
           <div className="row" style={{ ...gap(8), flexWrap: 'wrap' }}>
             {CATEGORIES.map((c) => {
               const on = draft.categories.includes(c.id);
@@ -128,18 +127,18 @@ function CityInput({ cities, onChange, error, fallback }: { cities: string[]; on
     } else if (e.key === 'Backspace' && !text && cities.length) onChange(cities.slice(0, -1));
   };
   return (
-    <Field label="Cities" error={error} hint={cities.length ? 'Press Enter to add another city. Up to 20.' : `Press Enter to add a city.${fallback ? ` Leave empty to use ${fallback}.` : ''}`}>
+    <Field label={t('scheduleStep.cities')} error={error} hint={cities.length ? t('scheduleStep.pressEnterAddAnother') : t('scheduleStep.pressEnterAddCity', { value: fallback ? ` ${t('scheduleStep.leaveEmptyUseFallback', { fallback })}` : '' })}>
       {(p) => (
         <div className="taginput">
           {cities.map((c) => (
             <span key={c} className="tag">
               {c}
-              <button type="button" aria-label={`Remove ${c}`} onClick={() => onChange(cities.filter((x) => x !== c))}>
+              <button type="button" aria-label={t('scheduleStep.removeC', { c })} onClick={() => onChange(cities.filter((x) => x !== c))}>
                 <Icon name="x" size={12} />
               </button>
             </span>
           ))}
-          <input {...p} value={text} placeholder={cities.length ? '' : 'e.g. Chicago'} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={add} />
+          <input {...p} value={text} placeholder={cities.length ? '' : t('scheduleStep.eGChicago')} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={add} />
         </div>
       )}
     </Field>
@@ -151,7 +150,7 @@ function RadiusFields({ draft, update, issues }: Pick<StepProps, 'draft' | 'upda
   const set = (patch: Partial<Draft['radius']>) => update({ radius: { ...r, ...patch } });
   return (
     <div className="stack wz-sub" style={gap(16)}>
-      <Field label="Area name" hint="Shown in your campaign summary, e.g. “Downtown Chicago”.">
+      <Field label={t('scheduleStep.areaName')} hint={t('scheduleStep.shownCampaignSummaryE')}>
         {(p) => (
           <Input
             {...p}
@@ -165,24 +164,23 @@ function RadiusFields({ draft, update, issues }: Pick<StepProps, 'draft' | 'upda
         )}
       </Field>
       <div className="grid2">
-        <Field label="Latitude" error={issues['targeting.radius.lat']}>
+        <Field label={t('scheduleStep.latitude')} error={issues['targeting.radius.lat']}>
           {(p) => <Input {...p} inputMode="decimal" value={r.lat} placeholder="41.8781" onChange={(e) => set({ lat: e.target.value.trim() })} />}
         </Field>
-        <Field label="Longitude" error={issues['targeting.radius.lng']}>
+        <Field label={t('scheduleStep.longitude')} error={issues['targeting.radius.lng']}>
           {(p) => <Input {...p} inputMode="decimal" value={r.lng} placeholder="-87.6298" onChange={(e) => set({ lng: e.target.value.trim() })} />}
         </Field>
       </div>
       <div className="stack" style={gap(8)}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <label htmlFor="wz-km" className="field__label">
-            Radius
-          </label>
-          <strong className="tnum">{r.km} km</strong>
+            {t('scheduleStep.radius')}</label>
+          <strong className="tnum">{t('scheduleStep.kmKm', { km: r.km })}</strong>
         </div>
-        <input id="wz-km" type="range" className="range" min={5} max={200} step={5} value={r.km} aria-valuetext={`${r.km} kilometers`} onChange={(e) => set({ km: Number(e.target.value) })} />
+        <input id="wz-km" type="range" className="range" min={5} max={200} step={5} value={r.km} aria-valuetext={t('scheduleStep.kmKilometers', { km: r.km })} onChange={(e) => set({ km: Number(e.target.value) })} />
         <div className="row text-xs muted" style={{ justifyContent: 'space-between' }}>
-          <span>5 km</span>
-          <span>200 km</span>
+          <span>{t('scheduleStep.5Km')}</span>
+          <span>{t('scheduleStep.200Km')}</span>
         </div>
       </div>
       <GroupError>{issues['targeting.radius']}</GroupError>
@@ -216,18 +214,18 @@ function AudienceEstimate({ draft, fallbackCity, fallbackCategory }: { draft: Dr
         <Icon name="users" size={20} />
       </span>
       <div className="audience__text">
-        <span className="kpi__label">Estimated reach on Starticks</span>
+        <span className="kpi__label">{t('scheduleStep.estimatedReachStarticks')}</span>
         {state.error && !loading ? (
-          <span className="text-sm muted">We couldn’t estimate this audience right now.</span>
+          <span className="text-sm muted">{t('scheduleStep.couldntEstimateAudienceRight')}</span>
         ) : !state.data ? (
           <Skeleton h={24} w={200} />
         ) : (
           <>
             <strong className="audience__value tnum">
-              {num(state.data.dailyImpressions.low)}–{num(state.data.dailyImpressions.high)} <span>daily impressions</span>
+              {num(state.data.dailyImpressions.low)}–{num(state.data.dailyImpressions.high)} <span>{t('scheduleStep.dailyImpressions')}</span>
             </strong>
             <span className="text-xs muted">
-              {state.data.basis} {state.data.matchingEvents > 0 && `Based on ${state.data.matchingEvents} similar event${state.data.matchingEvents === 1 ? '' : 's'}.`}
+              {state.data.basis} {state.data.matchingEvents > 0 && t('scheduleStep.basedMatchingeventsSimilarEvent', { count: state.data.matchingEvents })}
             </span>
           </>
         )}

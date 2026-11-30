@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { PLACEMENT_LABELS, type AdChannel, type MetaPosition, type StarticksPlacement } from '@starticks/shared';
+import { type AdChannel, type MetaPosition, type StarticksPlacement } from '@starticks/shared';
+import { PLACEMENT_LABELS } from '../../../i18n/shared';
 import { Icon, cx } from '@starticks/ui';
 import { CHANNEL_LABEL, ChannelMark, Switch, usd } from '../../../marketing-shared';
 import { channelBudgets, isPostpaid, type MetaChannelDraft } from './model';
 import { GroupError, Panel, gap, type StepProps } from './ui';
+import { t } from '../../../i18n';
 
 const PLACEMENT_HINT: Record<StarticksPlacement, string> = {
   search: 'Top of search results',
@@ -11,7 +13,7 @@ const PLACEMENT_HINT: Record<StarticksPlacement, string> = {
   category: 'Category pages',
   related: '“You might also like” on event pages',
 };
-const POSITION_LABEL: Record<MetaPosition, string> = { feed: 'Feed', story: 'Stories', reels: 'Reels' };
+const POSITION_LABEL: Record<MetaPosition, string> = { get feed() { return t('common.feed'); }, get story() { return t('common.stories'); }, get reels() { return t('common.reels'); } };
 
 export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
   const b = channelBudgets(draft, ctx.pkg, ctx.allowed);
@@ -19,8 +21,8 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
   const why = (ch: AdChannel): string | undefined => {
     if (ctx.allowed[ch]) return undefined;
     if (killed[ch]) return `${CHANNEL_LABEL[ch]} ads are temporarily unavailable.`;
-    if (isPostpaid(draft)) return 'Pay-from-sales campaigns run on Starticks only.';
-    if (ch !== 'starticks' && !ctx.catalogue.socialAvailable) return 'Coming soon.';
+    if (isPostpaid(draft)) return t('channelsStep.paySalesCampaignsRun');
+    if (ch !== 'starticks' && !ctx.catalogue.socialAvailable) return t('channelsStep.comingSoon');
     return `Not included in ${ctx.pkg?.name ?? 'this package'}.`;
   };
   const both = b.metaOn && draft.facebook.enabled && draft.instagram.enabled && ctx.allowed.facebook && ctx.allowed.instagram;
@@ -28,11 +30,11 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
 
   return (
     <>
-      <Panel title="Where should your ads appear?" sub={isPostpaid(draft) ? 'Pay-from-sales campaigns run on Starticks placements.' : 'Your package decides which channels you can use.'} id="wz-channels">
+      <Panel title={t('channelsStep.whereShouldAdsAppear')} sub={isPostpaid(draft) ? t('channelsStep.paySalesCampaignsRun2') : t('channelsStep.packageDecidesWhichChannels')} id="wz-channels">
         <GroupError>{issues.channels}</GroupError>
         <ChannelCard channel="starticks" on={draft.starticks.enabled && ctx.allowed.starticks} disabledReason={why('starticks')} onToggle={(v) => update({ starticks: { ...draft.starticks, enabled: v } })} budget={b.starticks} error={issues['channels.starticks']}>
           <fieldset className="wz-checks">
-            <legend className="sr-only">Starticks placements</legend>
+            <legend className="sr-only">{t('common.starticksPlacements')}</legend>
             {ctx.catalogue.placements.map((p) => (
               <label key={p} className="check wz-check">
                 <input
@@ -47,7 +49,7 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
               </label>
             ))}
           </fieldset>
-          <p className="text-xs muted">Every sponsored spot shows a visible “Sponsored” label. You’re charged only for impressions people actually see.</p>
+          <p className="text-xs muted">{t('channelsStep.everySponsoredSpotShows')}</p>
         </ChannelCard>
 
         {(['facebook', 'instagram'] as const).map((ch) => (
@@ -58,11 +60,11 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
             disabledReason={why(ch)}
             onToggle={(v) => setMeta(ch, { enabled: v })}
             budget={b.shared ? undefined : b[ch]}
-            budgetNote={b.shared ? 'Shared budget' : undefined}
+            budgetNote={b.shared ? t('channelsStep.sharedBudget') : undefined}
             error={issues[`channels.${ch}`]}
           >
             <fieldset className="wz-checks wz-checks--row">
-              <legend className="sr-only">{CHANNEL_LABEL[ch]} placements</legend>
+              <legend className="sr-only">{t('channelsStep.channelLabelPlacements', { CHANNEL_LABEL: CHANNEL_LABEL[ch] })}</legend>
               {(['feed', 'story', 'reels'] as MetaPosition[]).map((p) => (
                 <label key={p} className="check wz-check">
                   <input type="checkbox" checked={draft[ch].positions.includes(p)} onChange={(e) => setMeta(ch, { positions: e.target.checked ? [...draft[ch].positions, p] : draft[ch].positions.filter((x) => x !== p) })} />
@@ -75,16 +77,16 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
             </fieldset>
           </ChannelCard>
         ))}
-        {b.metaOn && <p className="text-xs muted">Facebook and Instagram ads run from the Starticks account and say “Presented by {ctx.organizer}”. Meta also reviews them before they go live.</p>}
+        {b.metaOn && <p className="text-xs muted">{t('channelsStep.facebookInstagramAdsRun', { organizer: ctx.organizer })}</p>}
       </Panel>
 
       {both && (
-        <Panel title="Facebook and Instagram budget" id="wz-metabudget">
-          <div className="segmented" role="radiogroup" aria-label="Budget mode">
+        <Panel title={t('channelsStep.facebookInstagramBudget')} id="wz-metabudget">
+          <div className="segmented" role="radiogroup" aria-label={t('channelsStep.budgetMode')}>
             {(
               [
-                ['shared', 'Shared budget'],
-                ['split', 'Set the split'],
+                ['shared', t('channelsStep.sharedBudget')],
+                ['split', t('channelsStep.setSplit')],
               ] as const
             ).map(([v, l]) => (
               <button key={v} type="button" role="radio" aria-checked={draft.metaBudgetMode === v} className="segmented__opt" onClick={() => update({ metaBudgetMode: v })}>
@@ -93,7 +95,7 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
             ))}
           </div>
           {draft.metaBudgetMode === 'shared' ? (
-            <p className="text-sm muted">Recommended. Meta decides the split between Facebook and Instagram to get you the best results. You’ll see the actual spend on each platform.</p>
+            <p className="text-sm muted">{t('channelsStep.recommendedMetaDecidesSplit')}</p>
           ) : (
             <div className="stack" style={gap(8)}>
               <div className="row text-sm" style={{ justifyContent: 'space-between' }}>
@@ -112,7 +114,7 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
                 max={9000}
                 step={500}
                 value={draft.metaSplitFacebookBps}
-                aria-valuetext={`Facebook ${draft.metaSplitFacebookBps / 100}%, Instagram ${100 - draft.metaSplitFacebookBps / 100}%`}
+                aria-valuetext={t('channelsStep.facebookMetasplitfacebookbpsInstagra', { metaSplitFacebookBps: draft.metaSplitFacebookBps / 100, value: 100 - draft.metaSplitFacebookBps / 100 })}
                 onChange={(e) => update({ metaSplitFacebookBps: Number(e.target.value) })}
               />
               <GroupError>{issues.metaBudgetMode}</GroupError>
@@ -123,7 +125,7 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
 
       <section className="card panel wz-inline-preview" aria-labelledby="wz-breakdown">
         <header>
-          <h2 id="wz-breakdown">Budget by channel</h2>
+          <h2 id="wz-breakdown">{t('channelsStep.budgetChannel')}</h2>
         </header>
         <BudgetBreakdown draft={draft} ctx={ctx} />
       </section>
@@ -163,10 +165,10 @@ function ChannelCard({
               <Icon name="lock" size={12} /> {disabledReason}
             </span>
           ) : (
-            <span className="text-xs muted">{on ? (budgetNote ?? (budget !== undefined ? `${usd(budget)} budget` : '')) : 'Off'}</span>
+            <span className="text-xs muted">{on ? (budgetNote ?? (budget !== undefined ? t('channelsStep.usdBudget', { usd: usd(budget) }) : '')) : t('channelsStep.off')}</span>
           )}
         </span>
-        <Switch checked={on} disabled={unavailable} onChange={onToggle} label={`${CHANNEL_LABEL[channel]} ads`} />
+        <Switch checked={on} disabled={unavailable} onChange={onToggle} label={t('channelsStep.channelLabelAds', { CHANNEL_LABEL: CHANNEL_LABEL[channel] })} />
       </header>
       {on && <div className="chcard__body">{children}</div>}
       <GroupError>{error}</GroupError>
@@ -179,7 +181,7 @@ export function BudgetBreakdown({ draft, ctx }: Pick<StepProps, 'draft' | 'ctx'>
   const b = channelBudgets(draft, ctx.pkg, ctx.allowed);
   const rows: { k: string; label: ReactNode; v: number; note?: string }[] = [];
   if (b.starticks) rows.push({ k: 'st', label: <><ChannelMark channel="starticks" size={16} /> Starticks</>, v: b.starticks });
-  if (b.shared) rows.push({ k: 'meta', label: <><ChannelMark channel="facebook" size={16} /><ChannelMark channel="instagram" size={16} /> Facebook and Instagram</>, v: b.facebook + b.instagram, note: 'Shared budget, Meta decides the split' });
+  if (b.shared) rows.push({ k: 'meta', label: <><ChannelMark channel="facebook" size={16} /><ChannelMark channel="instagram" size={16} /> {t('channelsStep.facebookInstagram')}</>, v: b.facebook + b.instagram, note: t('channelsStep.sharedBudgetMetaDecides') });
   else {
     if (b.facebook) rows.push({ k: 'fb', label: <><ChannelMark channel="facebook" size={16} /> Facebook</>, v: b.facebook });
     if (b.instagram) rows.push({ k: 'ig', label: <><ChannelMark channel="instagram" size={16} /> Instagram</>, v: b.instagram });
@@ -187,7 +189,7 @@ export function BudgetBreakdown({ draft, ctx }: Pick<StepProps, 'draft' | 'ctx'>
   const unused = b.alloc.meta && !b.metaOn ? b.alloc.meta : 0;
   return (
     <table className="breakdown">
-      <caption className="sr-only">Budget by channel</caption>
+      <caption className="sr-only">{t('channelsStep.budgetChannel')}</caption>
       <tbody>
         {rows.map((r) => (
           <tr key={r.k}>
@@ -200,20 +202,19 @@ export function BudgetBreakdown({ draft, ctx }: Pick<StepProps, 'draft' | 'ctx'>
         ))}
         {unused > 0 && (
           <tr className="breakdown__warn">
-            <th scope="row">Social budget not used</th>
+            <th scope="row">{t('channelsStep.socialBudgetNotUsed')}</th>
             <td className="tnum">{usd(unused)}</td>
           </tr>
         )}
         {b.alloc.fee > 0 && (
           <tr>
             <th scope="row" className="muted">
-              Service fee
-            </th>
+              {t('common.serviceFee')}</th>
             <td className="tnum muted">{usd(b.alloc.fee)}</td>
           </tr>
         )}
         <tr className="breakdown__total">
-          <th scope="row">{isPostpaid(draft) ? 'Spending limit' : 'Total'}</th>
+          <th scope="row">{isPostpaid(draft) ? t('common.spendingLimit') : t('channelsStep.total')}</th>
           <td className="tnum">{usd(b.alloc.total)}</td>
         </tr>
       </tbody>
