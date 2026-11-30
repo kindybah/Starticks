@@ -119,10 +119,12 @@ export function Attendees() {
         <span className="spacer" />
         <SearchBox value={q} onChange={setQ} placeholder={t('attendees.searchNameEmailCode')} />
         <Button variant="secondary" icon="download" onClick={exportCsv} disabled={!attendees.length}>
-          {t('common.exportCsv')}</Button>
+          {t('common.exportCsv')}
+        </Button>
         {can('print') && (
           <Link to={`/events/${event!.id}/print`} className={buttonClass('primary')}>
-            <Icon name="ticket" size={18} /> {t('common.printTickets')}</Link>
+            <Icon name="ticket" size={18} /> {t('common.printTickets')}
+          </Link>
         )}
       </div>
 
@@ -170,7 +172,8 @@ export function Attendees() {
                       </Badge>
                     ) : (
                       <Button size="sm" variant="secondary" loading={busy === a.code} onClick={() => checkIn(a)}>
-                        {t('attendees.check')}</Button>
+                        {t('attendees.check')}
+                      </Button>
                     )}
                   </td>
                 </tr>

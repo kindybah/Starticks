@@ -21,7 +21,8 @@ export function AudienceTab({ view }: { view: CampaignView }) {
         <dl className="ws-facts">
           <div>
             <dt>
-              <Icon name="pin" size={16} /> {tr('audience.location')}</dt>
+              <Icon name="pin" size={16} /> {tr('audience.location')}
+            </dt>
             <dd>
               {t.radius ? (
                 <>
@@ -43,7 +44,8 @@ export function AudienceTab({ view }: { view: CampaignView }) {
           </div>
           <div>
             <dt>
-              <Icon name="calendar" size={16} /> {tr('audience.dates')}</dt>
+              <Icon name="calendar" size={16} /> {tr('audience.dates')}
+            </dt>
             <dd>
               {dateLong(c.schedule.start)} – {dateLong(c.schedule.end)}
               <span className="muted text-sm"> {tr('audience.endsBeforeEventStarts')}</span>
@@ -51,7 +53,8 @@ export function AudienceTab({ view }: { view: CampaignView }) {
           </div>
           <div>
             <dt>
-              <Icon name="list" size={16} /> {tr('audience.categories')}</dt>
+              <Icon name="list" size={16} /> {tr('audience.categories')}
+            </dt>
             <dd>
               {t.categories.length ? (
                 <span className="ws-chips">
@@ -68,7 +71,8 @@ export function AudienceTab({ view }: { view: CampaignView }) {
           </div>
           <div>
             <dt>
-              <Icon name="users" size={16} /> {tr('audience.age')}</dt>
+              <Icon name="users" size={16} /> {tr('audience.age')}
+            </dt>
             <dd>
               {t.ageMin}+ {meta.length ? <span className="muted text-sm">{tr('audience.facebookInstagram')}</span> : null}
             </dd>
@@ -76,14 +80,16 @@ export function AudienceTab({ view }: { view: CampaignView }) {
           {st && (
             <div>
               <dt>
-                <Icon name="search" size={16} /> {tr('common.starticksPlacements')}</dt>
+                <Icon name="search" size={16} /> {tr('common.starticksPlacements')}
+              </dt>
               <dd>{st.placements.map((p) => PLACEMENT_LABELS[p]).join(', ')}</dd>
             </div>
           )}
           {meta.length > 0 && (
             <div>
               <dt>
-                <Icon name="globe" size={16} /> {tr('audience.social')}</dt>
+                <Icon name="globe" size={16} /> {tr('audience.social')}
+              </dt>
               <dd>
                 {meta.map((m) => CHANNEL_LABEL[m.channel]).join(' and ')} · {meta[0]!.positions.map((p) => ({ feed: tr('common.feed'), story: tr('common.stories'), reels: tr('common.reels') })[p]).join(', ')}
               </dd>
@@ -109,7 +115,8 @@ export function AudienceTab({ view }: { view: CampaignView }) {
             </div>
             <p className="text-sm">{est.data.basis}</p>
             <p className="text-sm muted">
-              {tr('audience.matchingeventsPublishedEvent', { count: est.data.matchingEvents })} {tr('audience.matchTheseCitiesCategories')}</p>
+              {tr('audience.matchingeventsPublishedEvent', { count: est.data.matchingEvents })} {tr('audience.matchTheseCitiesCategories')}
+            </p>
           </div>
         )}
       </SectionCard>

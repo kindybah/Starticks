@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { SUPPORT_CATEGORIES, fillReply, type AdminUser, type SavedReply, type SupportMessage, type SupportTicket } from '@starticks/shared';
+import { fillReply, type AdminUser, type SavedReply, type SupportMessage, type SupportTicket } from '@starticks/shared';
+import { SUPPORT_CATEGORIES } from '../i18n/shared';
 import type { AdminSupportThread } from '@starticks/client';
 import { Alert, Avatar, Badge, Button, EmptyState, Icon, Skeleton, Spinner, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
@@ -8,13 +9,14 @@ import { useAuth } from '../auth';
 import { SearchBox, VerificationBadge } from '../components/bits';
 import { LivePill, useLive } from '../live';
 import { ago, dateTime, money, shortDate } from '../lib';
+import { t as tr, locale } from '../i18n';
 
 type StatusTab = 'open' | 'pending' | 'resolved' | 'all';
 type Priority = SupportTicket['priority'];
 const PRIORITIES: Priority[] = ['urgent', 'high', 'normal', 'low'];
-const PRIORITY_LABEL: Record<Priority, string> = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
-const STATUS_LABEL: Record<SupportTicket['status'], string> = { open: 'Open', pending: 'Waiting on customer', resolved: 'Resolved' };
-const APP_LABEL: Record<SupportTicket['app'], string> = { web: 'Customer site', organizer: 'Organizer app', mobile: 'Mobile app' };
+const PRIORITY_LABEL: Record<Priority, string> = { get urgent() { return tr('support.urgent'); }, get high() { return tr('support.high'); }, get normal() { return tr('support.normal'); }, get low() { return tr('support.low'); } };
+const STATUS_LABEL: Record<SupportTicket['status'], string> = { get open() { return tr('support.open'); }, get pending() { return tr('support.waitingCustomer'); }, get resolved() { return tr('support.resolved'); } };
+const APP_LABEL: Record<SupportTicket['app'], string> = { get web() { return tr('support.customerSite'); }, get organizer() { return tr('support.organizerApp'); }, get mobile() { return tr('support.mobileApp'); } };
 const categoryLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
 /** Unsent drafts per request, kept while the console is open. */
@@ -80,39 +82,39 @@ export function Support() {
 
   return (
     <div className={`inbox ${id ? 'has-ticket' : ''} ${details ? 'show-details' : ''}`}>
-      <section className="inbox__list" aria-label="Support requests">
+      <section className="inbox__list" aria-label={tr('support.supportRequests')}>
         <div className="inbox__listhead">
           <div className="row" style={{ gap: 8 }}>
-            <h2 className="inbox__title">Inbox</h2>
+            <h2 className="inbox__title">{tr('support.inbox')}</h2>
             <LivePill />
             <span className="spacer" />
-            <Link to="/help-center/replies" className="btn btn--ghost btn--sm btn--icon" aria-label="Manage saved replies" title="Manage saved replies">
+            <Link to="/help-center/replies" className="btn btn--ghost btn--sm btn--icon" aria-label={tr('support.manageSavedReplies')} title={tr('support.manageSavedReplies')}>
               <Icon name="settings" size={16} />
             </Link>
           </div>
-          <div className="segtabs" role="tablist" aria-label="Filter by status">
+          <div className="segtabs" role="tablist" aria-label={tr('support.filterStatus')}>
             {(['open', 'pending', 'resolved', 'all'] as const).map((s) => (
               <button key={s} role="tab" aria-selected={tab === s} className="segtabs__tab" onClick={() => setTab(s)}>
-                {s === 'open' ? 'Open' : s === 'pending' ? 'Pending' : s === 'resolved' ? 'Resolved' : 'All'}
+                {s === 'open' ? tr('support.open') : s === 'pending' ? tr('common.pending') : s === 'resolved' ? tr('support.resolved') : tr('common.all')}
                 <span className="segtabs__count">{counts[s]}</span>
               </button>
             ))}
           </div>
-          <SearchBox label="Search requests" placeholder="Search ref, name, email or subject" value={q} onChange={setQ} />
+          <SearchBox label={tr('support.searchRequests')} placeholder={tr('support.searchRefNameEmail')} value={q} onChange={setQ} />
           <div className="inbox__filters">
             <label className="sr-only" htmlFor="f-who">
-              Filter by assignee
+              {tr('support.filterAssignee')}
             </label>
             <select id="f-who" className="input input--sm" value={who} onChange={(e) => setWho(e.target.value as typeof who)}>
-              <option value="all">Everyone</option>
-              <option value="me">Assigned to me</option>
-              <option value="unassigned">Unassigned</option>
+              <option value="all">{tr('support.everyone')}</option>
+              <option value="me">{tr('support.assignedMe')}</option>
+              <option value="unassigned">{tr('support.unassigned')}</option>
             </select>
             <label className="sr-only" htmlFor="f-priority">
-              Filter by priority
+              {tr('support.filterPriority')}
             </label>
             <select id="f-priority" className="input input--sm" value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)}>
-              <option value="any">Any priority</option>
+              <option value="any">{tr('support.anyPriority')}</option>
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>
                   {PRIORITY_LABEL[p]}
@@ -130,13 +132,13 @@ export function Support() {
             </div>
           )}
           {live.ticketsError && !live.tickets && (
-            <EmptyState icon="x" title="Couldn’t load requests" body={errorMessage(live.ticketsError)} action={<Button onClick={() => void live.reloadTickets()}>Try again</Button>} />
+            <EmptyState icon="x" title={tr('support.couldntLoadRequests')} body={errorMessage(live.ticketsError)} action={<Button onClick={() => void live.reloadTickets()}>{tr('common.tryAgain')}</Button>} />
           )}
           {live.tickets && rows.length === 0 && (
             <div className="inbox__none">
               <Icon name={hasFilters ? 'search' : 'check'} size={22} />
-              <strong>{hasFilters ? 'No requests match' : tab === 'open' ? 'Inbox zero' : 'Nothing here'}</strong>
-              <span className="muted text-sm">{hasFilters ? 'Try clearing the filters.' : tab === 'open' ? 'New requests appear here as they come in.' : 'Requests with this status show up here.'}</span>
+              <strong>{hasFilters ? tr('support.noRequestsMatch') : tab === 'open' ? tr('support.inboxZero') : tr('support.nothingHere')}</strong>
+              <span className="muted text-sm">{hasFilters ? tr('support.tryClearingFilters') : tab === 'open' ? tr('support.newRequestsAppearHere') : tr('support.requestsStatusShowUp')}</span>
             </div>
           )}
           <ul className="trows">
@@ -158,14 +160,14 @@ export function Support() {
           detailsOpen={details}
         />
       ) : (
-        <section className="inbox__thread inbox__thread--empty" aria-label="Conversation">
+        <section className="inbox__thread inbox__thread--empty" aria-label={tr('support.conversation')}>
           <div className="inbox__placeholder">
             <span className="inbox__placeholder-icon">
               <Icon name="message" size={26} />
             </span>
-            <strong>Pick a request to start</strong>
+            <strong>{tr('support.pickRequestStart')}</strong>
             <span className="muted text-sm">
-              Use <kbd>j</kbd> and <kbd>k</kbd> to move through the list.
+              {tr('support.use')}{' '}<kbd>j</kbd> {' '}{tr('support.and')}{' '}<kbd>k</kbd> {' '}{tr('support.moveThroughList')}
             </span>
           </div>
         </section>
@@ -185,7 +187,7 @@ function TicketRow({ t, active, typing }: { t: SupportTicket; active: boolean; t
         <div className="trow__main">
           <div className="trow__top">
             <span className="trow__name">{t.userName}</span>
-            {t.isOrganizer && <span className="trow__tag">Organizer</span>}
+            {t.isOrganizer && <span className="trow__tag">{tr('common.organizer')}</span>}
             <span className="spacer" />
             <time className="trow__time" dateTime={t.lastMessageAt} title={dateTime(t.lastMessageAt)}>
               {ago(t.lastMessageAt)}
@@ -194,22 +196,22 @@ function TicketRow({ t, active, typing }: { t: SupportTicket; active: boolean; t
           <div className="trow__subject">{t.subject}</div>
           <div className="trow__bottom">
             <span className={`trow__preview ${typing ? 'is-typing' : ''}`}>
-              {typing ? 'Typing…' : (
+              {typing ? tr('support.typing') : (
                 <>
-                  {t.lastMessageBy === 'agent' && <span className="trow__you">Agent: </span>}
+                  {t.lastMessageBy === 'agent' && <span className="trow__you">{tr('support.agent')}{' '}</span>}
                   {t.lastMessagePreview}
                 </>
               )}
             </span>
             {t.status === 'resolved' && t.satisfaction && (
-              <span className="trow__csat" title={t.satisfaction === 'good' ? 'Customer was happy' : 'Customer was unhappy'}>
+              <span className="trow__csat" title={t.satisfaction === 'good' ? tr('support.customerWasHappy') : tr('support.customerWasUnhappy')}>
                 {t.satisfaction === 'good' ? '👍' : '👎'}
               </span>
             )}
             {t.priority !== 'normal' && <PriorityChip p={t.priority} />}
             {unread && (
-              <span className="trow__dot" title={`${t.unreadByAgent} unread`}>
-                <span className="sr-only">{t.unreadByAgent} unread</span>
+              <span className="trow__dot" title={tr('support.unreadbyagentUnread', { unreadByAgent: t.unreadByAgent })}>
+                <span className="sr-only">{tr('support.unreadbyagentUnread', { unreadByAgent: t.unreadByAgent })}</span>
               </span>
             )}
           </div>
@@ -343,21 +345,21 @@ function Conversation({
 
   if (error && !thread)
     return (
-      <section className="inbox__thread" aria-label="Conversation">
+      <section className="inbox__thread" aria-label={tr('support.conversation')}>
         <div className="thread__head">
-          <Link to="/support" className="btn btn--ghost btn--icon btn--sm thread__back" aria-label="Back to inbox">
+          <Link to="/support" className="btn btn--ghost btn--icon btn--sm thread__back" aria-label={tr('support.backInbox')}>
             <Icon name="arrowLeft" size={18} />
           </Link>
         </div>
-        <EmptyState icon="x" title="Couldn’t open this request" body={errorMessage(error)} action={<Button onClick={() => void load()}>Try again</Button>} />
+        <EmptyState icon="x" title={tr('support.couldntOpenRequest')} body={errorMessage(error)} action={<Button onClick={() => void load()}>{tr('common.tryAgain')}</Button>} />
       </section>
     );
 
   if (!thread)
     return (
-      <section className="inbox__thread" aria-label="Conversation" aria-busy="true">
+      <section className="inbox__thread" aria-label={tr('support.conversation')} aria-busy="true">
         <div className="inbox__loading">
-          <Spinner label="Loading conversation" />
+          <Spinner label={tr('support.loadingConversation')} />
         </div>
       </section>
     );
@@ -370,9 +372,9 @@ function Conversation({
 
   return (
     <>
-      <section className="inbox__thread" aria-label={`Conversation with ${t.userName}`}>
+      <section className="inbox__thread" aria-label={tr('support.conversationUsername', { userName: t.userName })}>
         <header className="thread__head">
-          <Link to="/support" className="btn btn--ghost btn--icon btn--sm thread__back" aria-label="Back to inbox">
+          <Link to="/support" className="btn btn--ghost btn--icon btn--sm thread__back" aria-label={tr('support.backInbox')}>
             <Icon name="arrowLeft" size={18} />
           </Link>
           <div className="thread__title">
@@ -381,20 +383,20 @@ function Conversation({
               <code className="code">{t.ref}</code>
               <StatusPill s={t.status} />
               <PriorityChip p={t.priority} />
-              <span className="muted text-xs thread__assignee">{t.assigneeName ? `Assigned to ${t.assigneeId === me!.id ? 'you' : t.assigneeName}` : 'Unassigned'}</span>
+              <span className="muted text-xs thread__assignee">{t.assigneeName ? tr('support.assignedTo', { name: t.assigneeId === me!.id ? tr('support.youLower') : t.assigneeName }) : tr('support.unassigned')}</span>
             </div>
           </div>
           <div className="thread__actions">
             {t.status !== 'resolved' ? (
               <Button size="sm" variant="secondary" icon="check" onClick={() => void patch({ status: 'resolved' }, `${t.ref} resolved`)}>
-                Resolve
+                {tr('support.resolve')}
               </Button>
             ) : (
               <Button size="sm" variant="secondary" onClick={() => void patch({ status: 'open' }, `${t.ref} reopened`)}>
-                Reopen
+                {tr('support.reopen')}
               </Button>
             )}
-            <Button size="sm" variant="ghost" className="thread__detailsbtn" icon="user" aria-label="Customer details" aria-expanded={detailsOpen} onClick={onShowDetails} />
+            <Button size="sm" variant="ghost" className="thread__detailsbtn" icon="user" aria-label={tr('support.customerDetails')} aria-expanded={detailsOpen} onClick={onShowDetails} />
           </div>
         </header>
 
@@ -405,10 +407,10 @@ function Conversation({
               {t.satisfaction ? (
                 <>
                   <span aria-hidden="true">{t.satisfaction === 'good' ? '👍' : '👎'}</span>
-                  {t.userName.split(' ')[0]} rated this support {t.satisfaction === 'good' ? 'good' : 'bad'}
+                  {tr('support.splitRatedSupport', { split: t.userName.split(' ')[0] })}{' '}{t.satisfaction === 'good' ? 'good' : 'bad'}
                 </>
               ) : (
-                <span className="muted">Resolved · waiting for the customer’s rating</span>
+                <span className="muted">{tr('support.resolvedWaitingCustomersRating')}</span>
               )}
             </div>
           )}
@@ -420,8 +422,7 @@ function Conversation({
                   <i />
                   <i />
                 </span>
-                {typing.name.split(' ')[0]} is typing…
-              </>
+                {tr('support.splitTyping', { split: typing.name.split(' ')[0] })}</>
             )}
           </div>
         </div>
@@ -446,7 +447,7 @@ function StatusPill({ s }: { s: SupportTicket['status'] }) {
   const tone = s === 'open' ? 'brand' : s === 'pending' ? 'warning' : 'success';
   return (
     <Badge tone={tone} dot>
-      {s === 'pending' ? 'Pending' : STATUS_LABEL[s]}
+      {s === 'pending' ? tr('common.pending') : STATUS_LABEL[s]}
     </Badge>
   );
 }
@@ -458,11 +459,11 @@ function dayLabel(iso: string) {
   const today = new Date();
   const y = new Date();
   y.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (d.toDateString() === today.toDateString()) return tr('support.today');
+  if (d.toDateString() === y.toDateString()) return tr('support.yesterday');
+  return d.toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' });
 }
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
 
 function Messages({ messages, me }: { messages: SupportMessage[]; me: string }) {
   const out: React.ReactNode[] = [];
@@ -499,7 +500,7 @@ function Messages({ messages, me }: { messages: SupportMessage[]; me: string }) 
         <div className="msg__col">
           {!grouped && (
             <div className="msg__meta">
-              <strong>{m.role === 'agent' && m.authorId === me ? 'You' : m.authorName}</strong>
+              <strong>{m.role === 'agent' && m.authorId === me ? tr('support.you') : m.authorName}</strong>
               <time dateTime={m.createdAt} title={dateTime(m.createdAt)}>
                 {clock(m.createdAt)}
               </time>
@@ -508,7 +509,7 @@ function Messages({ messages, me }: { messages: SupportMessage[]; me: string }) 
           <div className="msg__bubble">
             {kind === 'note' && (
               <div className="msg__notelabel">
-                <Icon name="lock" size={12} /> Internal note · Only agents see this
+                <Icon name="lock" size={12} /> {' '}{tr('support.internalNoteOnlyAgents')}
               </div>
             )}
             <div className="msg__body">{m.body}</div>
@@ -560,7 +561,7 @@ function Composer({
       await onSend(text, internal);
       setBody('');
       drafts.delete(ticket.id);
-      if (internal) toast('Note added');
+      if (internal) toast(tr('support.noteAdded'));
     } catch (e) {
       toast(errorMessage(e), 'error');
     } finally {
@@ -591,24 +592,24 @@ function Composer({
   return (
     <div className={`composer ${internal ? 'composer--note' : ''}`}>
       <div className="composer__bar">
-        <div className="composer__modes" role="radiogroup" aria-label="Message type">
+        <div className="composer__modes" role="radiogroup" aria-label={tr('support.messageType')}>
           <button type="button" role="radio" aria-checked={!internal} className="composer__mode" onClick={() => setInternal(false)}>
-            <Icon name="send" size={14} /> Reply
+            <Icon name="send" size={14} /> {' '}{tr('support.reply')}
           </button>
           <button type="button" role="radio" aria-checked={internal} className="composer__mode composer__mode--note" onClick={() => setInternal(true)}>
-            <Icon name="lock" size={14} /> Internal note
+            <Icon name="lock" size={14} /> {' '}{tr('support.internalNote')}
           </button>
         </div>
         <span className="spacer" />
         <div className="composer__pickwrap">
           <button type="button" className="btn btn--ghost btn--sm" aria-haspopup="dialog" aria-expanded={picker} onClick={() => setPicker((p) => !p)}>
-            <Icon name="list" size={16} /> Saved replies
+            <Icon name="list" size={16} /> {' '}{tr('common.savedReplies')}
           </button>
           {picker && <ReplyPicker replies={replies} customer={customerName} ticket={ticket} agent={agentName} onPick={insert} onClose={() => setPicker(false)} />}
         </div>
       </div>
       <label className="sr-only" htmlFor="composer-body">
-        {internal ? 'Internal note' : `Reply to ${customerName}`}
+        {internal ? tr('support.internalNote') : tr('support.replyCustomername', { customerName })}
       </label>
       <textarea
         id="composer-body"
@@ -617,7 +618,7 @@ function Composer({
         rows={3}
         maxLength={5000}
         value={body}
-        placeholder={internal ? 'Add a note only agents can see…' : `Reply to ${customerName.split(' ')[0]}…`}
+        placeholder={internal ? tr('support.addNoteOnlyAgents') : tr('support.replySplit', { split: customerName.split(' ')[0] })}
         onChange={(e) => {
           setBody(e.target.value);
           if (!internal && e.target.value) onTyping();
@@ -628,12 +629,11 @@ function Composer({
         <span className="muted text-xs">
           {internal ? (
             <>
-              <Icon name="lock" size={12} /> Only agents see notes.
-            </>
+              <Icon name="lock" size={12} /> {' '}{tr('support.onlyAgentsSeeNotes')}</>
           ) : ticket.status === 'resolved' ? (
-            'Sending a reply moves this request back to pending.'
+            tr('support.sendingReplyMovesRequest')
           ) : (
-            'Sent in the app, and by email if they’re away.'
+            tr('support.sentAppEmailIf')
           )}
         </span>
         <span className="spacer" />
@@ -641,7 +641,7 @@ function Composer({
           <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd>Enter</kbd>
         </span>
         <Button size="sm" variant={internal ? 'accent' : 'primary'} onClick={() => void submit()} loading={busy} disabled={!body.trim()} icon={internal ? 'lock' : 'send'}>
-          {internal ? 'Add note' : 'Send'}
+          {internal ? tr('support.addNote') : tr('support.send')}
         </Button>
       </div>
     </div>
@@ -701,18 +701,18 @@ function ReplyPicker({
   };
 
   return (
-    <div className="rpick" role="dialog" aria-label="Saved replies" ref={ref} onKeyDown={onKey}>
+    <div className="rpick" role="dialog" aria-label={tr('common.savedReplies')} ref={ref} onKeyDown={onKey}>
       <div className="rpick__search">
         <Icon name="search" size={16} />
-        <input autoFocus aria-label="Search saved replies" placeholder="Search saved replies" value={q} onChange={(e) => setQ(e.target.value)} aria-controls="rpick-list" aria-activedescendant={list[active] ? `rpick-${list[active]!.id}` : undefined} />
+        <input autoFocus aria-label={tr('support.searchSavedReplies')} placeholder={tr('support.searchSavedReplies')} value={q} onChange={(e) => setQ(e.target.value)} aria-controls="rpick-list" aria-activedescendant={list[active] ? `rpick-${list[active]!.id}` : undefined} />
       </div>
-      <ul className="rpick__list" id="rpick-list" role="listbox" aria-label="Saved replies">
+      <ul className="rpick__list" id="rpick-list" role="listbox" aria-label={tr('common.savedReplies')}>
         {!replies && (
           <li className="rpick__empty">
             <Spinner />
           </li>
         )}
-        {replies && list.length === 0 && <li className="rpick__empty muted text-sm">No saved replies match.</li>}
+        {replies && list.length === 0 && <li className="rpick__empty muted text-sm">{tr('support.noSavedRepliesMatch')}</li>}
         {list.map((r, i) => (
           <li
             key={r.id}
@@ -727,16 +727,16 @@ function ReplyPicker({
           >
             <div className="rpick__title">
               {r.title}
-              {r.category === ticket.category && <span className="rpick__match">Matches category</span>}
+              {r.category === ticket.category && <span className="rpick__match">{tr('support.matchesCategory')}</span>}
             </div>
             <div className="rpick__preview">{fillReply(r.body, { name: customer, ref: ticket.ref, agent })}</div>
           </li>
         ))}
       </ul>
       <div className="rpick__foot">
-        <span className="muted text-xs">↑ ↓ to choose · Enter to insert</span>
+        <span className="muted text-xs">{tr('support.chooseEnterInsert')}</span>
         <Link to="/help-center/replies" className="text-xs">
-          Manage
+          {tr('support.manage')}
         </Link>
       </div>
     </div>
@@ -772,12 +772,12 @@ function Details({
   }, [admins, t.assigneeId, t.assigneeName]);
 
   return (
-    <aside className="inbox__details" aria-label="Request details">
+    <aside className="inbox__details" aria-label={tr('support.requestDetails')}>
       <div className="details__mhead">
-        <button className="btn btn--ghost btn--icon btn--sm" aria-label="Back to conversation" onClick={onClose}>
+        <button className="btn btn--ghost btn--icon btn--sm" aria-label={tr('support.backConversation')} onClick={onClose}>
           <Icon name="arrowLeft" size={18} />
         </button>
-        <strong>Details</strong>
+        <strong>{tr('common.details')}</strong>
       </div>
 
       <section className="dcard">
@@ -793,9 +793,9 @@ function Details({
         <div className="dcust__tags">
           {c?.organizerName || t.isOrganizer ? (
             <>
-              <Badge tone="brand">Organizer</Badge>
+              <Badge tone="brand">{tr('common.organizer')}</Badge>
               {c?.organizerVerification && c.organizerVerification !== 'unverified' ? (
-                <Link to={`/verifications/${c.id}`} className="dcust__vlink" aria-label="Open verification">
+                <Link to={`/verifications/${c.id}`} className="dcust__vlink" aria-label={tr('support.openVerification')}>
                   <VerificationBadge status={c.organizerVerification} />
                 </Link>
               ) : (
@@ -803,37 +803,37 @@ function Details({
               )}
             </>
           ) : (
-            <Badge>Attendee</Badge>
+            <Badge>{tr('support.attendee')}</Badge>
           )}
-          {c?.suspended && <Badge tone="danger">Suspended</Badge>}
+          {c?.suspended && <Badge tone="danger">{tr('support.suspended')}</Badge>}
         </div>
         {c?.organizerName && <div className="text-sm muted">{c.organizerName}</div>}
         <dl className="dlist">
           <div>
-            <dt>Member since</dt>
+            <dt>{tr('support.memberSince')}</dt>
             <dd>{c ? shortDate(c.createdAt) : '—'}</dd>
           </div>
           <div>
-            <dt>Open requests</dt>
+            <dt>{tr('support.openRequests')}</dt>
             <dd>{c?.openTickets ?? '—'}</dd>
           </div>
           {c?.phone && (
             <div>
-              <dt>Phone</dt>
+              <dt>{tr('support.phone')}</dt>
               <dd>
                 <a href={`tel:${c.phone}`}>{c.phone}</a>
               </dd>
             </div>
           )}
         </dl>
-        {!c && <Alert tone="warning">This customer’s account no longer exists.</Alert>}
+        {!c && <Alert tone="warning">{tr('support.customersAccountNoLonger')}</Alert>}
       </section>
 
       {c && (
         <section className="dcard">
-          <h3 className="dcard__title">Recent orders</h3>
+          <h3 className="dcard__title">{tr('support.recentOrders')}</h3>
           {c.orders.length === 0 ? (
-            <p className="muted text-sm">No orders yet.</p>
+            <p className="muted text-sm">{tr('support.noOrders')}</p>
           ) : (
             <ul className="dorders">
               {c.orders.map((o) => (
@@ -842,7 +842,7 @@ function Details({
                     <span className="dorder__title">{o.eventTitle}</span>
                     <span className="dorder__meta">
                       {money(o.total, o.currency)} · {o.status} · {shortDate(o.createdAt)}
-                      {o.id === t.orderId && <strong> · This request</strong>}
+                      {o.id === t.orderId && <strong> {' '}{tr('support.request')}</strong>}
                     </span>
                   </Link>
                 </li>
@@ -853,29 +853,29 @@ function Details({
       )}
 
       <section className="dcard">
-        <h3 className="dcard__title">Request</h3>
+        <h3 className="dcard__title">{tr('support.request2')}</h3>
         <dl className="dlist">
           <div>
-            <dt>Reference</dt>
+            <dt>{tr('support.reference')}</dt>
             <dd>
               <code className="code">{t.ref}</code>
             </dd>
           </div>
           <div>
-            <dt>Category</dt>
+            <dt>{tr('support.category')}</dt>
             <dd>{categoryLabel(t.category)}</dd>
           </div>
           <div>
-            <dt>Sent from</dt>
+            <dt>{tr('support.sent')}</dt>
             <dd>{APP_LABEL[t.app] ?? t.app}</dd>
           </div>
           <div>
-            <dt>Created</dt>
+            <dt>{tr('support.created')}</dt>
             <dd>{dateTime(t.createdAt)}</dd>
           </div>
           {t.orderId && !c?.orders.some((o) => o.id === t.orderId) && (
             <div>
-              <dt>Order</dt>
+              <dt>{tr('common.order')}</dt>
               <dd>
                 <Link to={`/orders?q=${encodeURIComponent(t.orderId)}`}>
                   <code className="code">{t.orderId}</code>
@@ -885,26 +885,26 @@ function Details({
           )}
           {t.status === 'resolved' && (
             <div>
-              <dt>Satisfaction</dt>
-              <dd>{t.satisfaction ? (t.satisfaction === 'good' ? '👍 Good' : '👎 Bad') : <span className="muted">Not rated</span>}</dd>
+              <dt>{tr('support.satisfaction')}</dt>
+              <dd>{t.satisfaction ? (t.satisfaction === 'good' ? tr('support.good') : tr('support.bad')) : <span className="muted">{tr('support.notRated')}</span>}</dd>
             </div>
           )}
         </dl>
       </section>
 
       <section className="dcard">
-        <h3 className="dcard__title">Manage</h3>
+        <h3 className="dcard__title">{tr('support.manage')}</h3>
         <div className="dctl">
-          <label htmlFor="d-status">Status</label>
-          <select id="d-status" className="input input--sm" value={t.status} disabled={busy === 'status'} onChange={(e) => void run('status', { status: e.target.value as SupportTicket['status'] }, 'Status updated')}>
-            <option value="open">Open</option>
-            <option value="pending">Pending (waiting on customer)</option>
-            <option value="resolved">Resolved</option>
+          <label htmlFor="d-status">{tr('common.status')}</label>
+          <select id="d-status" className="input input--sm" value={t.status} disabled={busy === 'status'} onChange={(e) => void run('status', { status: e.target.value as SupportTicket['status'] }, tr('support.statusUpdated'))}>
+            <option value="open">{tr('support.open')}</option>
+            <option value="pending">{tr('support.pendingWaitingCustomer')}</option>
+            <option value="resolved">{tr('support.resolved')}</option>
           </select>
         </div>
         <div className="dctl">
-          <label htmlFor="d-priority">Priority</label>
-          <select id="d-priority" className="input input--sm" value={t.priority} disabled={busy === 'priority'} onChange={(e) => void run('priority', { priority: e.target.value as Priority }, 'Priority updated')}>
+          <label htmlFor="d-priority">{tr('support.priority')}</label>
+          <select id="d-priority" className="input input--sm" value={t.priority} disabled={busy === 'priority'} onChange={(e) => void run('priority', { priority: e.target.value as Priority }, tr('support.priorityUpdated'))}>
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>
                 {PRIORITY_LABEL[p]}
@@ -913,25 +913,25 @@ function Details({
           </select>
         </div>
         <div className="dctl">
-          <label htmlFor="d-assignee">Assignee</label>
+          <label htmlFor="d-assignee">{tr('support.assignee')}</label>
           <select
             id="d-assignee"
             className="input input--sm"
             value={t.assigneeId ?? ''}
             disabled={busy === 'assignee'}
-            onChange={(e) => void run('assignee', { assigneeId: e.target.value || null }, e.target.value ? 'Assigned' : 'Unassigned')}
+            onChange={(e) => void run('assignee', { assigneeId: e.target.value || null }, e.target.value ? tr('support.assigned') : tr('support.unassigned'))}
           >
-            <option value="">Unassigned</option>
+            <option value="">{tr('support.unassigned')}</option>
             {assigneeOptions.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
-                {a.id === me!.id ? ' (you)' : ''}
+                {a.id === me!.id ? tr('common.you') : ''}
               </option>
             ))}
           </select>
           {t.assigneeId !== me!.id && (
-            <button type="button" className="linkbtn text-sm" disabled={busy === 'assignee'} onClick={() => void run('assignee', { assigneeId: me!.id }, 'Assigned to you')}>
-              Assign to me
+            <button type="button" className="linkbtn text-sm" disabled={busy === 'assignee'} onClick={() => void run('assignee', { assigneeId: me!.id }, tr('support.assigned'))}>
+              {tr('support.assignMe')}
             </button>
           )}
         </div>

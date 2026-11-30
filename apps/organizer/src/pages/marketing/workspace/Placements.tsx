@@ -96,13 +96,17 @@ export function PlacementsTab({ view, perf, range, setRange }: { view: CampaignV
                 <tr>
                   <th scope="col">{t('placements.placement')}</th>
                   <th scope="col" className="num">
-                    {t('common.impressions')}</th>
+                    {t('common.impressions')}
+                  </th>
                   <th scope="col" className="num">
-                    {t('common.clicks')}</th>
+                    {t('common.clicks')}
+                  </th>
                   <th scope="col" className="num">
-                    {t('placements.ctr')}</th>
+                    {t('placements.ctr')}
+                  </th>
                   <th scope="col" className="num">
-                    {t('common.spend')}</th>
+                    {t('common.spend')}
+                  </th>
                 </tr>
               </thead>
               <tbody>

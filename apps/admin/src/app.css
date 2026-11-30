@@ -3635,3 +3635,9 @@ kbd {
   font-size: var(--fs-xs);
   color: var(--c-ink-3);
 }
+
+/* Language switch (account menu + sign-in page) */
+.lang-switch--sm .lang-switch__opt { padding: 6px 10px; font-size: 12px; }
+.acct__lang { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+.login__formside { position: relative; }
+.login__lang { position: absolute; top: 20px; right: 20px; z-index: 1; }

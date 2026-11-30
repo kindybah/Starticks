@@ -5,13 +5,14 @@ import { api, errorMessage } from '../api';
 import { PageHead, SearchBox, StarIcon, TableSkeleton, useConfirm } from '../components/bits';
 import { ago, dateTime } from '../lib';
 import { RowMenu } from './Users';
+import { t } from '../i18n';
 
 type Row = OrganizerRating & { organizerName: string };
 type Vis = 'all' | 'visible' | 'hidden';
 
 function Stars({ n }: { n: number }) {
   return (
-    <span className="stars" role="img" aria-label={`${n} out of 5 stars`}>
+    <span className="stars" role="img" aria-label={t('reviews.nOut5Stars', { n })}>
       {[1, 2, 3, 4, 5].map((i) => (
         <StarIcon key={i} filled={i <= n} size={15} />
       ))}
@@ -50,7 +51,7 @@ export function Reviews() {
     try {
       await api.admin.hideRating(r.organizerId, r.userId, hidden);
       setData((data ?? []).map((x) => (key(x) === key(r) ? { ...x, hidden: hidden || undefined } : x)));
-      toast(hidden ? 'Review hidden from the public page' : 'Review is visible again');
+      toast(hidden ? t('reviews.reviewHiddenPublicPage') : t('reviews.reviewVisibleAgain'));
     } catch (e) {
       toast(errorMessage(e), 'error');
     }
@@ -59,14 +60,12 @@ export function Reviews() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <PageHead
-        title="Reviews"
+        title={t('reviews.reviews')}
         sub={
           <>
-            Ratings attendees leave for organizers. Hide reviews that break the guidelines; hidden reviews don’t count towards the average.
-            {data && data.length > 0 && (
+            {t('reviews.ratingsAttendeesLeaveOrganizers')}{data && data.length > 0 && (
               <>
-                {' '}
-                Average of visible reviews: <strong>{avg} ★</strong>
+                {' '}{t('reviews.averageVisibleReviews')}{' '}<strong>{avg} ★</strong>
               </>
             )}
           </>
@@ -75,45 +74,45 @@ export function Reviews() {
       <div className="card">
         <div className="toolbar">
           <Tabs
-            label="Filter reviews"
+            label={t('reviews.filterReviews')}
             value={vis}
             onChange={setVis}
             items={[
-              { value: 'all', label: 'All', count: counts.all },
-              { value: 'visible', label: 'Visible', count: counts.visible },
-              { value: 'hidden', label: 'Hidden', count: counts.hidden },
+              { value: 'all', label: t('common.all'), count: counts.all },
+              { value: 'visible', label: t('reviews.visible'), count: counts.visible },
+              { value: 'hidden', label: t('common.hidden'), count: counts.hidden },
             ]}
           />
           <div className="row toolbar__right">
             <label className="sr-only" htmlFor="f-stars">
-              Filter by rating
+              {t('reviews.filterRating')}
             </label>
             <select id="f-stars" className="input input--sm" value={stars} onChange={(e) => setStars(e.target.value as typeof stars)}>
-              <option value="any">Any rating</option>
+              <option value="any">{t('reviews.anyRating')}</option>
               {[5, 4, 3, 2, 1].map((n) => (
                 <option key={n} value={n}>
-                  {n} star{n === 1 ? '' : 's'}
+                  {t('reviews.nStar', { count: n })}
                 </option>
               ))}
             </select>
-            <SearchBox label="Search reviews" placeholder="Search organizer, reviewer or text" value={q} onChange={setQ} />
+            <SearchBox label={t('reviews.searchReviews')} placeholder={t('reviews.searchOrganizerReviewerText')} value={q} onChange={setQ} />
           </div>
         </div>
         {loading && !data && <TableSkeleton />}
-        {error && <EmptyState icon="x" title="Couldn’t load reviews" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />}
-        {data && rows.length === 0 && <EmptyState icon="star" title={data.length ? 'No reviews match' : 'No reviews yet'} body={data.length ? 'Try a different filter.' : 'Reviews appear here after attendees rate organizers.'} />}
+        {error && <EmptyState icon="x" title={t('reviews.couldntLoadReviews')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />}
+        {data && rows.length === 0 && <EmptyState icon="star" title={data.length ? t('reviews.noReviewsMatch') : t('reviews.noReviews')} body={data.length ? t('reviews.tryDifferentFilter') : t('reviews.reviewsAppearHereAfter')} />}
         {data && rows.length > 0 && (
           <div className="table-scroll">
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th>Reviewer</th>
-                  <th>Organizer</th>
-                  <th>Rating</th>
-                  <th>Comment</th>
-                  <th>Event</th>
-                  <th>Date</th>
-                  <th aria-label="Actions" />
+                  <th>{t('reviews.reviewer')}</th>
+                  <th>{t('common.organizer')}</th>
+                  <th>{t('reviews.rating')}</th>
+                  <th>{t('reviews.comment')}</th>
+                  <th>{t('common.event')}</th>
+                  <th>{t('common.date')}</th>
+                  <th aria-label={t('common.actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -131,14 +130,14 @@ export function Reviews() {
                         <Stars n={r.stars} />
                         {r.hidden && (
                           <span>
-                            <Badge tone="warning">Hidden</Badge>
+                            <Badge tone="warning">{t('common.hidden')}</Badge>
                           </span>
                         )}
                       </div>
                     </td>
                     <td className="review-cell">
-                      {r.comment ? <p className="review-text">{r.comment}</p> : <span className="muted">No comment</span>}
-                      {r.reply && <p className="review-reply">Organizer replied: {r.reply.body}</p>}
+                      {r.comment ? <p className="review-text">{r.comment}</p> : <span className="muted">{t('reviews.noComment')}</span>}
+                      {r.reply && <p className="review-reply">{t('reviews.organizerRepliedBody', { body: r.reply.body })}</p>}
                     </td>
                     <td className="cell-clip">{r.eventTitle ?? <span className="muted">—</span>}</td>
                     <td className="nowrap" title={dateTime(r.createdAt)}>
@@ -146,30 +145,30 @@ export function Reviews() {
                     </td>
                     <td className="actions-cell">
                       <RowMenu
-                        label={`Actions for ${r.userName}’s review`}
+                        label={t('reviews.actionsUsernameSReview', { userName: r.userName })}
                         items={[
-                          r.hidden ? { label: 'Unhide', icon: 'eye', run: () => void setHidden(r, false) } : { label: 'Hide from public page', icon: 'eye', run: () => void setHidden(r, true) },
+                          r.hidden ? { label: t('reviews.unhide'), icon: 'eye', run: () => void setHidden(r, false) } : { label: t('reviews.hidePublicPage'), icon: 'eye', run: () => void setHidden(r, true) },
                           {
-                            label: 'Delete review',
+                            label: t('reviews.deleteReview'),
                             icon: 'trash',
                             danger: true,
                             run: () =>
                               confirm.ask({
-                                title: 'Delete this review?',
+                                title: t('reviews.deleteReview2'),
                                 body: (
                                   <>
                                     <p>
-                                      {r.userName}’s {r.stars}-star review of <strong>{r.organizerName}</strong> will be removed for good, and the organizer’s average recalculated.
+                                      {t('reviews.usernameSStarsStar', { userName: r.userName, stars: r.stars })}{' '}<strong>{r.organizerName}</strong> {' '}{t('reviews.removedGoodOrganizersAverage')}
                                     </p>
-                                    <p className="muted text-sm">To keep a record, hide it instead.</p>
+                                    <p className="muted text-sm">{t('reviews.keepRecordHideInstead')}</p>
                                   </>
                                 ),
-                                confirmLabel: 'Delete review',
+                                confirmLabel: t('reviews.deleteReview'),
                                 danger: true,
                                 run: async () => {
                                   await api.admin.deleteRating(r.organizerId, r.userId);
                                   setData((data ?? []).filter((x) => key(x) !== key(r)));
-                                  toast('Review deleted');
+                                  toast(t('reviews.reviewDeleted'));
                                 },
                               }),
                           },

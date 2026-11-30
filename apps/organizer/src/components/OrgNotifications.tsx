@@ -59,9 +59,11 @@ export function OrgVerifyBanner({ onDismiss }: { onDismiss: () => void }) {
         <Icon name="shield" size={16} />
       </span>
       <span className="verify-banner__text">
-        <strong>{t('common.confirmEmailPublishEvents')}</strong> {t('orgNotifications.sent6DigitCode', { email: user.email })}</span>
+        <strong>{t('common.confirmEmailPublishEvents')}</strong> {t('orgNotifications.sent6DigitCode', { email: user.email })}
+      </span>
       <button className="verify-banner__cta" onClick={() => void requireVerified(t('common.confirmEmailPublishEvents'))}>
-        {t('orgNotifications.enterCode')}</button>
+        {t('orgNotifications.enterCode')}
+      </button>
       <button
         className="verify-banner__close"
         aria-label={t('orgNotifications.dismissNow')}

@@ -59,7 +59,8 @@ export function HelpPage() {
         {cats.length > 0 && (
           <div className="helpcats" role="group" aria-label={t('help.filterTopic')}>
             <button className="chip" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
-              {t('help.allTopics')}</button>
+              {t('help.allTopics')}
+            </button>
             {cats.map((c) => (
               <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
                 {c.label}
@@ -87,7 +88,8 @@ export function HelpPage() {
                 body={t('help.tryOtherWordsAsk')}
                 action={
                   <Link to="/support/new" className={buttonClass('primary')}>
-                    {t('help.contactSupport')}</Link>
+                    {t('help.contactSupport')}
+                  </Link>
                 }
               />
             </div>
@@ -95,7 +97,8 @@ export function HelpPage() {
             <>
               {dq && (
                 <p className="muted text-sm" aria-live="polite">
-                  {t('help.lengthResult', { count: shown.length })} {t('help.dq', { dq })}</p>
+                  {t('help.lengthResult', { count: shown.length })} {t('help.dq', { dq })}
+                </p>
               )}
               {groups.map((g) => (
                 <section key={g.id} className="card section" aria-labelledby={`hc-${g.id}`}>
@@ -142,9 +145,11 @@ function ContactCard({ category }: { category?: string }) {
       <h3>{t('help.stillNeedHelp')}</h3>
       <p className="muted text-sm">{t('help.sendUsMessageChat')}</p>
       <Link to={`/support/new${category ? `?category=${category}` : ''}`} className={buttonClass('primary', 'md', { block: true })}>
-        {t('help.contactSupport')}</Link>
+        {t('help.contactSupport')}
+      </Link>
       <Link to="/support" className="text-sm helpcontact__link">
-        {t('help.viewMyRequests')}</Link>
+        {t('help.viewMyRequests')}
+      </Link>
     </aside>
   );
 }
@@ -165,7 +170,8 @@ export function HelpArticlePage() {
           body={t('help.mayHaveMovedSearch')}
           action={
             <Link to="/help" className={buttonClass('primary')}>
-              {t('help.goHelpCentre')}</Link>
+              {t('help.goHelpCentre')}
+            </Link>
           }
         />
       </div>
@@ -202,7 +208,8 @@ export function HelpArticlePage() {
           <section className="card section" aria-labelledby="ha-related">
             <div className="section__head">
               <h2 id="ha-related" className="h3">
-                {t('help.relatedArticles')}</h2>
+                {t('help.relatedArticles')}
+              </h2>
             </div>
             <ul className="helplist helplist--compact">
               {related.map((r) => (
@@ -272,9 +279,11 @@ function Feedback({ article }: { article: HelpArticle }) {
           <strong>{t('help.wasHelpful')}</strong>
           <span className="spacer" />
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void vote(true)}>
-            {t('help.yes')}</Button>
+            {t('help.yes')}
+          </Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void vote(false)}>
-            {t('help.no')}</Button>
+            {t('help.no')}
+          </Button>
         </>
       )}
     </div>

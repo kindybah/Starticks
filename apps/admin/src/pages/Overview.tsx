@@ -6,40 +6,41 @@ import { Kpi, PageHead } from '../components/bits';
 import { useAuth } from '../auth';
 import { ago, money } from '../lib';
 import { useLive } from '../live';
+import { t } from '../i18n';
 
 export function Overview() {
   const { user } = useAuth();
   const live = useLive();
   const { data: s, error, loading, reload } = useAsync(() => api.admin.stats(), []);
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greet = hour < 12 ? t('overview.goodMorning') : hour < 18 ? t('overview.goodAfternoon') : t('overview.goodEvening');
 
   if (error)
     return (
       <div className="card">
-        <EmptyState icon="x" title="Couldn’t load platform stats" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />
+        <EmptyState icon="x" title={t('overview.couldntLoadPlatformStats')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />
       </div>
     );
 
   const last30 = s?.series.reduce((a, p) => ({ sales: a.sales + p.sales, orders: a.orders + p.orders, signups: a.signups + p.signups }), { sales: 0, orders: 0, signups: 0 });
   const statusRows = s
     ? [
-        { label: 'Published', value: s.events.published, cls: 'teal' },
-        { label: 'Draft', value: s.events.draft, cls: 'grey' },
-        { label: 'Cancelled', value: s.events.cancelled, cls: 'red' },
+        { label: t('common.published'), value: s.events.published, cls: 'teal' },
+        { label: t('common.draft'), value: s.events.draft, cls: 'grey' },
+        { label: t('common.cancelled'), value: s.events.cancelled, cls: 'red' },
       ]
     : [];
 
   return (
     <div className="stack" style={{ '--gap': '24px' } as React.CSSProperties}>
-      <PageHead title={`${greet}, ${user!.name.split(' ')[0]}`} sub="Here’s what’s happening across Starticks." actions={<Button variant="secondary" size="sm" icon="chart" onClick={reload} loading={loading && !!s}>Refresh</Button>} />
+      <PageHead title={`${greet}, ${user!.name.split(' ')[0]}`} sub={t('overview.heresWhatsHappeningAcross')} actions={<Button variant="secondary" size="sm" icon="chart" onClick={reload} loading={loading && !!s}>{t('common.refresh')}</Button>} />
 
       {s && s.demo.events > 0 && (
         <Alert tone="warning">
           <Icon name="spark" size={18} />
           <span>
-            <strong>Demo data present:</strong> {s.demo.events} demo events and {s.demo.users} demo accounts are live on the public site.{' '}
-            <Link to="/demo">Manage demo data</Link>
+            <strong>{t('overview.demoDataPresent')}</strong> {' '}{t('overview.eventsDemoEventsUsers', { events: s.demo.events, users: s.demo.users })}{' '}
+            <Link to="/demo">{t('overview.manageDemoData')}</Link>
           </span>
         </Alert>
       )}
@@ -57,13 +58,13 @@ export function Overview() {
           ))
         ) : (
           <>
-            <Kpi icon="dollar" tone="yellow" label="Gross sales" value={money(s.grossSales, s.currency)} hint={`${money(last30!.sales, s.currency)} in 30 days`} />
-            <Kpi icon="spark" tone="teal" label="Fee revenue" value={money(s.feeRevenue, s.currency)} hint="Starticks service fees" />
-            <Kpi icon="ticket" label="Tickets sold" value={s.ticketsSold.toLocaleString()} hint={`${s.orders.toLocaleString()} orders`} />
-            <Kpi icon="list" label="Orders" value={s.orders.toLocaleString()} hint={`${last30!.orders} in 30 days`} />
-            <Kpi icon="calendar" label="Upcoming events" value={s.events.upcoming.toLocaleString()} hint={`${s.events.total} total`} />
-            <Kpi icon="users" label="Users" value={s.users.toLocaleString()} hint={`${last30!.signups} new in 30 days`} />
-            <Kpi icon="user" label="Organizers" value={s.organizers.toLocaleString()} hint={`${s.admins} admin${s.admins === 1 ? '' : 's'} · ${s.suspended} suspended`} />
+            <Kpi icon="dollar" tone="yellow" label={t('overview.grossSales')} value={money(s.grossSales, s.currency)} hint={t('overview.sales30Days', { sales: money(last30!.sales, s.currency) })} />
+            <Kpi icon="spark" tone="teal" label={t('overview.feeRevenue')} value={money(s.feeRevenue, s.currency)} hint={t('overview.starticksServiceFees')} />
+            <Kpi icon="ticket" label={t('overview.ticketsSold')} value={s.ticketsSold.toLocaleString()} hint={t('overview.tolocalestringOrders', { toLocaleString: s.orders.toLocaleString() })} />
+            <Kpi icon="list" label={t('common.orders')} value={s.orders.toLocaleString()} hint={t('overview.orders30Days', { orders: last30!.orders })} />
+            <Kpi icon="calendar" label={t('overview.upcomingEvents')} value={s.events.upcoming.toLocaleString()} hint={t('overview.totalTotal', { total: s.events.total })} />
+            <Kpi icon="users" label={t('common.users')} value={s.users.toLocaleString()} hint={t('overview.signupsNew30Days', { signups: last30!.signups })} />
+            <Kpi icon="user" label={t('common.organizers')} value={s.organizers.toLocaleString()} hint={t('overview.adminsAdminValueSuspended', { count: s.admins, suspended: s.suspended })} />
           </>
         )}
       </div>
@@ -72,8 +73,8 @@ export function Overview() {
         <section className="card card--pad panel panel--wide">
           <div className="panel__head">
             <div>
-              <h3>Platform activity</h3>
-              <p className="muted text-sm">Last 30 days</p>
+              <h3>{t('overview.platformActivity')}</h3>
+              <p className="muted text-sm">{t('overview.last30Days')}</p>
             </div>
           </div>
           {s ? <ActivityChart series={s.series} currency={s.currency} /> : <Skeleton h={260} />}
@@ -81,9 +82,9 @@ export function Overview() {
 
         <section className="card card--pad panel">
           <div className="panel__head">
-            <h3>Events by status</h3>
+            <h3>{t('overview.eventsStatus')}</h3>
             <Link to="/events" className="text-sm">
-              View all
+              {t('overview.viewAll')}
             </Link>
           </div>
           {s ? (
@@ -103,7 +104,7 @@ export function Overview() {
                 </div>
               ))}
               <div className="statusrow statusrow--total">
-                <span>Upcoming & on sale</span>
+                <span>{t('overview.upcomingSale')}</span>
                 <span className="spacer" />
                 <strong>{s.events.upcoming}</strong>
               </div>
@@ -116,22 +117,22 @@ export function Overview() {
 
       <section className="card panel">
         <div className="panel__head panel__head--pad">
-          <h3>Top organizers</h3>
+          <h3>{t('overview.topOrganizers')}</h3>
           <Link to="/users" className="text-sm">
-            Manage users
+            {t('overview.manageUsers')}
           </Link>
         </div>
-        {s && s.topOrganizers.length === 0 && <EmptyState icon="users" title="No organizers yet" body="Organizers appear here once they create events." />}
+        {s && s.topOrganizers.length === 0 && <EmptyState icon="users" title={t('overview.noOrganizers')} body={t('overview.organizersAppearHereOnce')} />}
         {s && s.topOrganizers.length > 0 && (
           <div className="table-scroll">
             <table className="table table--flush">
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Organizer</th>
-                  <th>Events</th>
-                  <th>Share of sales</th>
-                  <th className="num">Gross</th>
+                  <th>{t('common.organizer')}</th>
+                  <th>{t('common.events')}</th>
+                  <th>{t('overview.shareSales')}</th>
+                  <th className="num">{t('common.gross')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -178,12 +179,12 @@ function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
           <Icon name="verified" size={18} />
         </span>
         <span className="attn__text">
-          <span className="kpi__label">Organizers awaiting verification</span>
+          <span className="kpi__label">{t('overview.organizersAwaitingVerification')}</span>
           <span className="attn__value">{pending ? pending.length : <Skeleton h={28} w={40} />}</span>
-          <span className="kpi__hint">{!pending ? '\u00a0' : pending.length ? `Oldest submitted ${ago(oldestPending)}` : 'All caught up'}</span>
+          <span className="kpi__hint">{!pending ? '\u00a0' : pending.length ? t('overview.oldestSubmittedAgo', { ago: ago(oldestPending) }) : t('overview.allCaughtUp')}</span>
         </span>
         <span className="attn__go">
-          Review queue <Icon name="arrowRight" size={16} />
+          {t('overview.reviewQueue')}{' '}<Icon name="arrowRight" size={16} />
         </span>
       </Link>
       <Link to="/support" className="attn__card card">
@@ -191,12 +192,12 @@ function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
           <Icon name="message" size={18} />
         </span>
         <span className="attn__text">
-          <span className="kpi__label">Open support requests</span>
+          <span className="kpi__label">{t('overview.openSupportRequests')}</span>
           <span className="attn__value">{open ? open.length : <Skeleton h={28} w={40} />}</span>
-          <span className="kpi__hint">{!open ? '\u00a0' : open.length ? `${unread} unread · ${urgent} high priority` : 'Inbox zero'}</span>
+          <span className="kpi__hint">{!open ? '\u00a0' : open.length ? t('overview.unreadUnreadUrgentHigh', { unread, urgent }) : t('overview.inboxZero')}</span>
         </span>
         <span className="attn__go">
-          Open inbox <Icon name="arrowRight" size={16} />
+          {t('overview.openInbox')}{' '}<Icon name="arrowRight" size={16} />
         </span>
       </Link>
       <Link to="/ads/moderation" className="attn__card card">
@@ -204,12 +205,12 @@ function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
           <Icon name="image" size={18} />
         </span>
         <span className="attn__text">
-          <span className="kpi__label">Ads awaiting review</span>
+          <span className="kpi__label">{t('overview.adsAwaitingReview')}</span>
           <span className="attn__value">{ads ? ads.review : <Skeleton h={28} w={40} />}</span>
-          <span className="kpi__hint">{!ads ? '\u00a0' : ads.review ? 'Paid campaigns with a new creative version' : 'All caught up'}</span>
+          <span className="kpi__hint">{!ads ? '\u00a0' : ads.review ? t('overview.paidCampaignsNewCreative') : t('overview.allCaughtUp')}</span>
         </span>
         <span className="attn__go">
-          Review creatives <Icon name="arrowRight" size={16} />
+          {t('overview.reviewCreatives')}{' '}<Icon name="arrowRight" size={16} />
         </span>
       </Link>
       <Link to="/ads/settlements" className="attn__card card">
@@ -217,12 +218,12 @@ function AttentionCards({ live }: { live: ReturnType<typeof useLive> }) {
           <Icon name="clock" size={18} />
         </span>
         <span className="attn__text">
-          <span className="kpi__label">Pending settlements</span>
+          <span className="kpi__label">{t('overview.pendingSettlements')}</span>
           <span className="attn__value">{ads ? ads.settlements : <Skeleton h={28} w={40} />}</span>
-          <span className="kpi__hint">{!ads ? '\u00a0' : ads.settlements ? 'Ended campaigns with unused media to settle' : 'Nothing waiting'}</span>
+          <span className="kpi__hint">{!ads ? '\u00a0' : ads.settlements ? t('overview.endedCampaignsUnusedMedia') : t('overview.nothingWaiting')}</span>
         </span>
         <span className="attn__go">
-          Open settlements <Icon name="arrowRight" size={16} />
+          {t('overview.openSettlements')}{' '}<Icon name="arrowRight" size={16} />
         </span>
       </Link>
     </div>

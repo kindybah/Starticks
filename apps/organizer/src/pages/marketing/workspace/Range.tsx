@@ -37,24 +37,29 @@ export function RangeBar({ value, onChange, campaign }: { value: Range; onChange
     <div className="ws-range" role="group" aria-label={t('range.dateRange')}>
       <div className="ws-range__presets">
         <button className="chip" aria-pressed={isAll} onClick={() => onChange({ ...value, from: all.from, to: all.to })}>
-          {t('range.wholeCampaign')}</button>
+          {t('range.wholeCampaign')}
+        </button>
         <button className="chip" aria-pressed={is7} onClick={() => onChange({ ...value, from: last7.from, to: last7.to })}>
-          {t('common.last7Days')}</button>
+          {t('common.last7Days')}
+        </button>
       </div>
       <div className="ws-range__dates">
         <label htmlFor={`${id}-from`} className="sr-only">
-          {t('common.from')}</label>
+          {t('common.from')}
+        </label>
         <input id={`${id}-from`} className="input ws-range__date" type="date" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} />
         <span className="muted" aria-hidden="true">
           –
         </span>
         <label htmlFor={`${id}-to`} className="sr-only">
-          {t('range.to')}</label>
+          {t('range.to')}
+        </label>
         <input id={`${id}-to`} className="input ws-range__date" type="date" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} />
       </div>
       <label className="check ws-range__compare">
         <input type="checkbox" checked={value.compare} onChange={(e) => onChange({ ...value, compare: e.target.checked })} />
-        {t('range.comparePreviousPeriod')}</label>
+        {t('range.comparePreviousPeriod')}
+      </label>
     </div>
   );
 }

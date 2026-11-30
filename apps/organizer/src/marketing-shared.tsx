@@ -103,7 +103,8 @@ export function BoostButton({ event, size = 'sm', block, label = t('marketingSha
   if (s === 'draft')
     return (
       <span className="boost-note text-xs muted">
-        <Icon name="lock" size={14} /> {t('marketingShared.publishEventBoost')}</span>
+        <Icon name="lock" size={14} /> {t('marketingShared.publishEventBoost')}
+      </span>
     );
   if (s !== 'ok') return null;
   return (

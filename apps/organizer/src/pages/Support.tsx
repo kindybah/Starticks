@@ -46,14 +46,16 @@ export function SupportListPage() {
           <Icon name="help" size={18} /> <span className="hide-sm">{tr('pagesSupport.helpCentre')}</span>
         </Link>
         <Link to="/support/new" className={buttonClass('primary')}>
-          <Icon name="plus" size={18} /> {tr('pagesSupport.newRequest')}</Link>
+          <Icon name="plus" size={18} /> {tr('pagesSupport.newRequest')}
+        </Link>
       </div>
 
       {error && !tickets && (
         <Alert tone="error">
           {tr('pagesSupport.couldntLoadRequests')}{' '}
           <button className="linkbtn" onClick={() => void reload()}>
-            {tr('common.tryAgain')}</button>
+            {tr('common.tryAgain')}
+          </button>
         </Alert>
       )}
 
@@ -71,7 +73,8 @@ export function SupportListPage() {
             body={tr('pagesSupport.questionsAboutVerificationPayouts')}
             action={
               <Link to="/support/new" className={buttonClass('primary')}>
-                <Icon name="plus" size={18} /> {' '}{tr('pagesSupport.newRequest')}</Link>
+                <Icon name="plus" size={18} /> {' '}{tr('pagesSupport.newRequest')}
+              </Link>
             }
           />
         </div>
@@ -258,9 +261,11 @@ export function SupportNewPage() {
           </Field>
           <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Link to="/support" className={buttonClass('ghost')}>
-              {tr('common.cancel')}</Link>
+              {tr('common.cancel')}
+            </Link>
             <Button type="submit" loading={busy} icon="send">
-              {tr('pagesSupport.sendRequest')}</Button>
+              {tr('pagesSupport.sendRequest')}
+            </Button>
           </div>
         </div>
       </form>
@@ -486,7 +491,8 @@ export function SupportThreadPage() {
                 <span />
                 <span />
               </span>
-              {tr('pagesSupport.starticksSupportTyping')}</div>
+              {tr('pagesSupport.starticksSupportTyping')}
+            </div>
           )}
         </div>
 
@@ -494,7 +500,8 @@ export function SupportThreadPage() {
           <div className="csat" aria-live="polite">
             {ticket.satisfaction ? (
               <p className="text-sm">
-                <Icon name="check" size={16} /> {tr('pagesSupport.thanksRatingConversation')}{ticket.satisfaction === 'good' ? ' 👍' : '. We’ll use it to improve'}{tr('pagesSupport.replyBelowIfNeed')}</p>
+                <Icon name="check" size={16} /> {tr('pagesSupport.thanksRatingConversation')}{ticket.satisfaction === 'good' ? ' 👍' : '. We’ll use it to improve'}{tr('pagesSupport.replyBelowIfNeed')}
+              </p>
             ) : (
               <>
                 <span className="csat__text">
@@ -503,9 +510,11 @@ export function SupportThreadPage() {
                 </span>
                 <span className="csat__actions">
                   <Button size="sm" variant="secondary" disabled={rating} onClick={() => void rate('good')}>
-                    <span aria-hidden="true">👍</span> {tr('pagesSupport.good')}</Button>
+                    <span aria-hidden="true">👍</span> {tr('pagesSupport.good')}
+                  </Button>
                   <Button size="sm" variant="secondary" disabled={rating} onClick={() => void rate('bad')}>
-                    <span aria-hidden="true">👎</span> {tr('pagesSupport.notGood')}</Button>
+                    <span aria-hidden="true">👎</span> {tr('pagesSupport.notGood')}
+                  </Button>
                 </span>
               </>
             )}
@@ -514,7 +523,8 @@ export function SupportThreadPage() {
 
         <form className="composer" onSubmit={onSubmit}>
           <label htmlFor="composer" className="sr-only">
-            {tr('pagesSupport.message')}</label>
+            {tr('pagesSupport.message')}
+          </label>
           <textarea
             id="composer"
             ref={inputRef}
@@ -560,7 +570,8 @@ export function SupportThreadPage() {
         </dl>
         <p className="text-xs muted">{tr('pagesSupport.emailWhenReplyYoure')}</p>
         <Link to="/help" className="text-sm" style={{ fontWeight: 700 }}>
-          {tr('pagesSupport.browseHelpCentre')}</Link>
+          {tr('pagesSupport.browseHelpCentre')}
+        </Link>
       </aside>
     </div>
   );
@@ -602,7 +613,8 @@ function Bubble({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
             <>
               <span className="bubble__err">{tr('pagesSupport.notSent')}</span>{' '}
               <button className="linkbtn" onClick={onRetry}>
-                {tr('pagesSupport.retry')}</button>
+                {tr('pagesSupport.retry')}
+              </button>
             </>
           ) : m.pending ? (
             tr('pagesSupport.sending')

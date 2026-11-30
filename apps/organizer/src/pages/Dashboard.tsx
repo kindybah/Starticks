@@ -44,7 +44,7 @@ export function Dashboard() {
           {greeting()}, {user!.name.split(' ')[0]}
         </h2>
         <p className="muted">
-          {t('dashboard.heresHow')}{' '}{current?.orgName ?? user!.organizerName} {t('dashboard.doing')}{!owner && current && <> {t('dashboard.youreSigned')}{' '}<strong>{ROLE_LABEL[current.role]}</strong>.</>}
+          {t('dashboard.howIsDoing', { name: current?.orgName ?? user!.organizerName })}{!owner && current && <> {t('dashboard.youreSigned')}{' '}<strong>{ROLE_LABEL[current.role]}</strong>.</>}
         </p>
       </div>
 
@@ -142,7 +142,8 @@ function Onboarding() {
         <h2>{t('dashboard.launchFirstEvent')}</h2>
         <p className="muted">{t('dashboard.mostOrganizersGoLive')}</p>
         <Link to="/events/new" className={buttonClass('primary')} style={{ alignSelf: 'flex-start' }}>
-          <Icon name="plus" size={18} /> {t('common.createEvent')}</Link>
+          <Icon name="plus" size={18} /> {t('common.createEvent')}
+        </Link>
       </div>
       <ol className="checklist">
         {steps.map((st) => (
@@ -175,7 +176,8 @@ function VerificationCard() {
           <p className="muted text-sm">{t('dashboard.reviewsUsuallyTake1')}</p>
         </div>
         <Link to="/verification" className={buttonClass('secondary')}>
-          {t('common.viewStatus')}</Link>
+          {t('common.viewStatus')}
+        </Link>
       </section>
     );
   if (status === 'rejected')
@@ -189,7 +191,8 @@ function VerificationCard() {
           <p className="text-sm">{v.data?.rejectionReason ?? t('dashboard.updateDetailsResubmitStart')}</p>
         </div>
         <Link to="/verification" className={buttonClass('primary')}>
-          {t('common.fixResubmit')}</Link>
+          {t('common.fixResubmit')}
+        </Link>
       </section>
     );
   return (

@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ApiError } from '@starticks/client';
-import { PLACEMENT_LABELS, type PlacementConfig, type StarticksPlacement } from '@starticks/shared';
+import { type PlacementConfig, type StarticksPlacement } from '@starticks/shared';
+import { PLACEMENT_LABELS } from '../../i18n/shared';
 import { Alert, Badge, Button, Icon, Input, Select, Skeleton, useAsync, useToast } from '@starticks/ui';
 import { api } from '../../api';
 import { money } from '../../lib';
 import { AdsHead, LoadError, PermButton, dollars, parseCents, usePerms } from './common';
+import { t } from '../../i18n';
 
 interface Row {
   placement: StarticksPlacement;
@@ -24,32 +26,32 @@ const toRow = (p: PlacementConfig): Row => ({
 });
 
 const HINT: Record<StarticksPlacement, string> = {
-  search: 'Search results',
-  discovery: 'Home page feed',
-  category: 'Category pages',
-  related: 'Related events on an event page',
+  get search() { return t('adsPlacements.searchResults'); },
+  get discovery() { return t('adsPlacements.homePageFeed'); },
+  get category() { return t('adsPlacements.categoryPages'); },
+  get related() { return t('adsPlacements.relatedEventsEventPage'); },
 };
 
 function parseRow(r: Row): { value: PlacementConfig | null; errors: Partial<Record<keyof Row, string>>; warnings: string[] } {
   const errors: Partial<Record<keyof Row, string>> = {};
   const warnings: string[] = [];
   const cpmCents = parseCents(r.cpm);
-  if (!(cpmCents >= 50 && cpmCents <= 10_000)) errors.cpm = 'From $0.50 to $100.00';
+  if (!(cpmCents >= 50 && cpmCents <= 10_000)) errors.cpm = t('adsPlacements.05010000');
   const maxSlots = /^\d+$/.test(r.maxSlots.trim()) ? Number(r.maxSlots) : NaN;
-  if (!(maxSlots >= 0 && maxSlots <= 4)) errors.maxSlots = 'From 0 to 4';
+  if (!(maxSlots >= 0 && maxSlots <= 4)) errors.maxSlots = t('adsPlacements.04');
   const parts = r.positions
     .split(/[\s,]+/)
     .map((s) => s.trim())
     .filter(Boolean);
   const positions = parts.map((s) => (/^\d+$/.test(s) ? Number(s) : NaN));
-  if (!positions.length) errors.positions = 'Add at least one position';
-  else if (positions.some((n) => !(n >= 1 && n <= 50))) errors.positions = 'Whole numbers from 1 to 50';
-  else if (positions.length > 4) errors.positions = 'Up to 4 positions';
-  else if (new Set(positions).size !== positions.length) errors.positions = 'Each position once';
+  if (!positions.length) errors.positions = t('adsPlacements.addLeastOnePosition');
+  else if (positions.some((n) => !(n >= 1 && n <= 50))) errors.positions = t('adsPlacements.wholeNumbers150');
+  else if (positions.length > 4) errors.positions = t('adsPlacements.up4Positions');
+  else if (new Set(positions).size !== positions.length) errors.positions = t('adsPlacements.eachPositionOnce');
   const minRelevance = /^(0(\.\d+)?|1(\.0+)?)$/.test(r.minRelevance.trim()) ? Number(r.minRelevance) : NaN;
-  if (!(minRelevance >= 0 && minRelevance <= 1)) errors.minRelevance = 'From 0 to 1';
-  if (!errors.maxSlots && !errors.positions && maxSlots > positions.length) warnings.push(`${maxSlots} slots but only ${positions.length} position${positions.length === 1 ? '' : 's'}: extra units stack at position ${positions[positions.length - 1]}.`);
-  if (r.enabled && maxSlots === 0) warnings.push('Enabled with 0 slots, so nothing is served here.');
+  if (!(minRelevance >= 0 && minRelevance <= 1)) errors.minRelevance = t('adsPlacements.01');
+  if (!errors.maxSlots && !errors.positions && maxSlots > positions.length) warnings.push(t('adsPlacements.maxslotsSlotsButOnly', { maxSlots, count: positions.length, positions: positions[positions.length - 1] }));
+  if (r.enabled && maxSlots === 0) warnings.push(t('adsPlacements.enabled0SlotsSo'));
   if (Object.keys(errors).length) return { value: null, errors, warnings };
   return { value: { placement: r.placement, enabled: r.enabled, cpmCents, maxSlots, positions: [...positions].sort((a, b) => a - b), minRelevance }, errors, warnings };
 }
@@ -81,9 +83,9 @@ export function AdsPlacements() {
     try {
       const next = await api.admin.ads.savePlacements(parsed.map((p) => p.value!));
       setData(next);
-      toast('Placements saved. The ad server uses them on the next request.');
+      toast(t('adsPlacements.placementsSavedAdServer'));
     } catch (e) {
-      setSaveError(e instanceof ApiError ? e.message : 'Something went wrong');
+      setSaveError(e instanceof ApiError ? e.message : t('common.somethingWentWrong'));
     } finally {
       setSaving(false);
     }
@@ -94,15 +96,15 @@ export function AdsPlacements() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <AdsHead
-        title="Placements"
-        sub="Where sponsored units can appear on Starticks, and what each qualified impression costs."
+        title={t('adsPlacements.placements')}
+        sub={t('adsPlacements.whereSponsoredUnitsAppear')}
         actions={
           <>
             <Button variant="secondary" disabled={!dirty || saving} onClick={() => data && (setRows(data.map(toRow)), setSaveError(''))}>
-              Discard
+              {t('common.discard')}
             </Button>
             <PermButton perm="ops" onClick={save} loading={saving} disabled={!dirty || !valid}>
-              Save placements
+              {t('adsPlacements.savePlacements')}
             </PermButton>
           </>
         }
@@ -111,7 +113,7 @@ export function AdsPlacements() {
       {!canEdit && (
         <Alert tone="warning">
           <Icon name="lock" size={18} />
-          <span>You can view placements, but changing them needs the ops permission.</span>
+          <span>{t('adsPlacements.viewPlacementsButChanging')}</span>
         </Alert>
       )}
       {saveError && <Alert tone="error">{saveError}</Alert>}
@@ -119,15 +121,15 @@ export function AdsPlacements() {
       {rows && (
         <section className="card">
           <div className="table-scroll">
-            <table className="table table--flush placetable" aria-label="Placement settings">
+            <table className="table table--flush placetable" aria-label={t('adsPlacements.placementSettings')}>
               <thead>
                 <tr>
-                  <th>Placement</th>
-                  <th>Enabled</th>
-                  <th>CPM</th>
-                  <th>Max slots</th>
-                  <th>Positions</th>
-                  <th>Min relevance</th>
+                  <th>{t('adsPlacements.placement')}</th>
+                  <th>{t('adsPlacements.enabled')}</th>
+                  <th>{t('adsPlacements.cpm')}</th>
+                  <th>{t('adsPlacements.maxSlots')}</th>
+                  <th>{t('adsPlacements.positions')}</th>
+                  <th>{t('adsPlacements.minRelevance')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -151,7 +153,7 @@ export function AdsPlacements() {
                           <input type="checkbox" checked={r.enabled} disabled={!canEdit} onChange={(e) => set(i, { enabled: e.target.checked })} aria-labelledby={id} aria-describedby={`${id}-en`} />
                           <span className="switch__track" aria-hidden="true" />
                           <span id={`${id}-en`} className="text-xs">
-                            {r.enabled ? 'On' : 'Off'}
+                            {r.enabled ? t('adsPlacements.on') : t('adsPlacements.off')}
                           </span>
                         </label>
                       </td>
@@ -161,18 +163,18 @@ export function AdsPlacements() {
                             <span className="affix__part" aria-hidden="true">
                               $
                             </span>
-                            <Input {...a} className="input--sm" inputMode="decimal" aria-label={`${label} CPM in dollars`} value={r.cpm} disabled={!canEdit} onChange={(e) => set(i, { cpm: e.target.value })} />
+                            <Input {...a} className="input--sm" inputMode="decimal" aria-label={t('adsPlacements.labelCpmDollars', { label })} value={r.cpm} disabled={!canEdit} onChange={(e) => set(i, { cpm: e.target.value })} />
                           </div>
                         )}
                       </Cell>
                       <Cell error={p.errors.maxSlots}>
-                        {(a) => <Input {...a} className="input--sm placetable__num" inputMode="numeric" aria-label={`${label} max slots`} value={r.maxSlots} disabled={!canEdit} onChange={(e) => set(i, { maxSlots: e.target.value })} />}
+                        {(a) => <Input {...a} className="input--sm placetable__num" inputMode="numeric" aria-label={t('adsPlacements.labelMaxSlots', { label })} value={r.maxSlots} disabled={!canEdit} onChange={(e) => set(i, { maxSlots: e.target.value })} />}
                       </Cell>
                       <Cell error={p.errors.positions}>
-                        {(a) => <Input {...a} className="input--sm placetable__pos" aria-label={`${label} positions, comma separated`} value={r.positions} disabled={!canEdit} onChange={(e) => set(i, { positions: e.target.value })} placeholder="1, 6" />}
+                        {(a) => <Input {...a} className="input--sm placetable__pos" aria-label={t('adsPlacements.labelPositionsCommaSeparated', { label })} value={r.positions} disabled={!canEdit} onChange={(e) => set(i, { positions: e.target.value })} placeholder="1, 6" />}
                       </Cell>
                       <Cell error={p.errors.minRelevance}>
-                        {(a) => <Input {...a} className="input--sm placetable__num" inputMode="decimal" aria-label={`${label} minimum relevance, 0 to 1`} value={r.minRelevance} disabled={!canEdit} onChange={(e) => set(i, { minRelevance: e.target.value })} />}
+                        {(a) => <Input {...a} className="input--sm placetable__num" inputMode="decimal" aria-label={t('adsPlacements.labelMinimumRelevance0', { label })} value={r.minRelevance} disabled={!canEdit} onChange={(e) => set(i, { minRelevance: e.target.value })} />}
                       </Cell>
                     </tr>
                   );
@@ -181,7 +183,7 @@ export function AdsPlacements() {
             </table>
           </div>
           <p className="muted text-xs placetable__foot">
-            CPM is the price per 1,000 qualified impressions (at least 50% visible for 1 second). Positions are 1-based places in the results list. Relevance runs from 0 to 1; campaigns below the minimum aren’t shown.
+            {t('adsPlacements.cpmPricePer1')}
           </p>
         </section>
       )}
@@ -190,14 +192,14 @@ export function AdsPlacements() {
         <section className="card card--pad panel" aria-labelledby="mix-title">
           <div className="panel__head">
             <div>
-              <h3 id="mix-title">How results mix</h3>
-              <p className="muted text-sm">Sponsored units never exceed 25% of visible results, and an organic duplicate is removed in favour of the sponsored card.</p>
+              <h3 id="mix-title">{t('adsPlacements.howResultsMix')}</h3>
+              <p className="muted text-sm">{t('adsPlacements.sponsoredUnitsNeverExceed')}</p>
             </div>
-            {dirty && <Badge tone="warning">Unsaved settings</Badge>}
+            {dirty && <Badge tone="warning">{t('adsPlacements.unsavedSettings')}</Badge>}
           </div>
           <div className="mixctl">
             <label className="field">
-              <span className="field__label">Placement</span>
+              <span className="field__label">{t('adsPlacements.placement')}</span>
               <Select className="input--sm" value={preview} onChange={(e) => setPreview(e.target.value as StarticksPlacement)}>
                 {(rows ?? []).map((r) => (
                   <option key={r.placement} value={r.placement}>
@@ -207,7 +209,7 @@ export function AdsPlacements() {
               </Select>
             </label>
             <label className="field">
-              <span className="field__label">Results on screen</span>
+              <span className="field__label">{t('adsPlacements.resultsScreen')}</span>
               <Select className="input--sm" value={visible} onChange={(e) => setVisible(Number(e.target.value))}>
                 {[4, 8, 12, 20].map((n) => (
                   <option key={n} value={n}>
@@ -256,27 +258,25 @@ function MixPreview({ cfg, visible }: { cfg: PlacementConfig; visible: number })
     organic++;
     return { pos, sponsored: false as const, n: organic };
   });
-  const limitedBy = !cfg.enabled ? 'This placement is off.' : cfg.maxSlots > cap ? `Limited to ${cap} by the 25% rule (${visible} results).` : `${slots} of ${cfg.maxSlots} slot${cfg.maxSlots === 1 ? '' : 's'} used.`;
+  const limitedBy = !cfg.enabled ? t('adsPlacements.placementOff') : cfg.maxSlots > cap ? t('adsPlacements.limitedCap25Rule', { cap, visible }) : t('adsPlacements.slotsUsed', { slots, count: cfg.maxSlots });
   const hidden = sorted.filter((p) => p > visible);
   return (
     <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
       <p className="text-sm">
         <strong>
-          {sponsoredAt.size} sponsored · {organic} organic
-        </strong>{' '}
+          {t('adsPlacements.sizeSponsoredOrganicOrganic', { size: sponsoredAt.size, organic })}</strong>{' '}
         <span className="muted">
-          · {limitedBy} {money(cfg.cpmCents)} CPM.
-          {hidden.length > 0 && slots > 0 && ` Position ${hidden.join(', ')} is below the fold here.`}
+          {t('adsPlacements.limitedbyCpmcentsCpm', { limitedBy, cpmCents: money(cfg.cpmCents) })}{hidden.length > 0 && slots > 0 && t('adsPlacements.positionJoinBelowFold', { join: hidden.join(', ') })}
         </span>
       </p>
-      <ol className="mix" aria-label="Simulated results list">
+      <ol className="mix" aria-label={t('adsPlacements.simulatedResultsList')}>
         {items.map((it) => (
           <li key={it.pos} className={`mix__item ${it.sponsored ? 'mix__item--ad' : ''}`}>
             <span className="mix__pos">{it.pos}</span>
             <span className="mix__thumb" aria-hidden="true" />
             <span className="mix__text">
-              <span className="mix__title">{it.sponsored ? 'Promoted event' : `Organic result ${it.n}`}</span>
-              {it.sponsored && <span className="mix__label">Sponsored</span>}
+              <span className="mix__title">{it.sponsored ? t('adsPlacements.promotedEvent') : t('adsPlacements.organicResultN', { n: it.n })}</span>
+              {it.sponsored && <span className="mix__label">{t('adsPlacements.sponsored')}</span>}
             </span>
           </li>
         ))}

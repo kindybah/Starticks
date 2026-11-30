@@ -536,8 +536,6 @@ export const en = {
   'dashboard.goodAfternoon': "Good afternoon",
   'dashboard.goodEvening': "Good evening",
   'dashboard.home': "Home",
-  'dashboard.heresHow': "Here’s how",
-  'dashboard.doing': "is doing.",
   'dashboard.youreSigned': "You’re signed in as",
   'dashboard.couldntLoadDashboard': "Couldn’t load your dashboard.",
   'dashboard.grossSales': "Gross sales",
@@ -2598,4 +2596,9 @@ export const en = {
   'welcome.getStarted': "Get started",
   'templateEditor.lengthContrastIssue_one': "{count} contrast issue",
   'templateEditor.lengthContrastIssue_other': "{count} contrast issues",
+  'checkIn.duplicateScan': "Duplicate",
+  'dashboard.howIsDoing': "Here’s how {name} is doing.",
+  'shell.checkIn': "Check-in",
+  'team.activeMembers_one': "{count} active",
+  'team.activeMembers_other': "{count} active",
 };

@@ -69,12 +69,15 @@ export function Studio() {
           <span className="eyebrow">{tr('common.printStudio')}</span>
           <h1 className="h3">{tr('studio.designTicketsPeopleKeep')}</h1>
           <p className="muted">
-            {tr('studio.startProfessionallyDesignedPreset')}</p>
+            {tr('studio.startProfessionallyDesignedPreset')}
+          </p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <Link to="/studio/new" className={buttonClass('primary')}>
-              <Icon name="plus" size={18} /> {tr('studio.newTemplate')}</Link>
+              <Icon name="plus" size={18} /> {tr('studio.newTemplate')}
+            </Link>
             <Link to="/events" className={buttonClass('secondary')}>
-              <Icon name="ticket" size={18} /> {tr('studio.printTicketsEvent')}</Link>
+              <Icon name="ticket" size={18} /> {tr('studio.printTicketsEvent')}
+            </Link>
           </div>
         </div>
         <div className="studio-hero__art" aria-hidden="true">
@@ -93,7 +96,8 @@ export function Studio() {
         <div className="presets__head">
           <div>
             <h2 id="presets-h" className="h3">
-              {tr('studio.startPreset')}</h2>
+              {tr('studio.startPreset')}
+            </h2>
             <p className="text-sm muted">{tr('studio.modernDesignsGradientsPatterns')}</p>
           </div>
         </div>
@@ -104,7 +108,8 @@ export function Studio() {
                 <TicketPreview template={p.template} ticket={sample} maxHeight={112} />
               </span>
               <span className="preset__new" aria-hidden="true">
-                {tr('studio.new')}</span>
+                {tr('studio.new')}
+              </span>
               <span className="preset__name">{tr(`preset.${p.key}`)}</span>
               <span className="text-xs muted">{p.blurb}</span>
             </button>
@@ -150,7 +155,8 @@ export function Studio() {
             body={tr('studio.tryAnotherSearchClear')}
             action={
               <Button variant="secondary" onClick={clearFilters}>
-                {tr('studio.clearFilters')}</Button>
+                {tr('studio.clearFilters')}
+              </Button>
             }
           />
         ) : (
@@ -160,7 +166,8 @@ export function Studio() {
             body={tr('studio.startPresetAboveDuplicate')}
             action={
               <Link to="/studio/new" className={buttonClass('primary')}>
-                <Icon name="plus" size={18} /> {' '}{tr('studio.newTemplate')}</Link>
+                <Icon name="plus" size={18} /> {' '}{tr('studio.newTemplate')}
+              </Link>
             }
           />
         )
@@ -184,13 +191,16 @@ export function Studio() {
                 </div>
                 <div className="tcard__actions">
                   <Button size="sm" onClick={() => setApply(t)}>
-                    {tr('studio.use')}</Button>
+                    {tr('studio.use')}
+                  </Button>
                   <Button size="sm" variant="secondary" icon="copy" onClick={() => nav(`/studio/new?from=${encodeURIComponent(t.id)}`)}>
-                    {tr('common.duplicate')}</Button>
+                    {tr('common.duplicate')}
+                  </Button>
                   {!t.builtin && (
                     <>
                       <Button size="sm" variant="ghost" icon="edit" onClick={() => nav(`/studio/${t.id}`)}>
-                        {tr('common.edit')}</Button>
+                        {tr('common.edit')}
+                      </Button>
                       <Button size="sm" variant="ghost" icon="trash" aria-label={tr('studio.deleteName', { name: t.name })} onClick={() => setDel(t)} />
                     </>
                   )}
@@ -210,14 +220,17 @@ export function Studio() {
         footer={
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setDel(null)}>
-              {tr('common.cancel')}</Button>
+              {tr('common.cancel')}
+            </Button>
             <Button variant="danger" loading={busy} onClick={remove}>
-              {tr('studio.deleteTemplate2')}</Button>
+              {tr('studio.deleteTemplate2')}
+            </Button>
           </div>
         }
       >
         <p>
-          <strong>{del?.name}</strong> {tr('studio.removedTemplatesUsedEvent')}</p>
+          <strong>{del?.name}</strong> {tr('studio.removedTemplatesUsedEvent')}
+        </p>
       </Modal>
     </div>
   );
@@ -291,7 +304,8 @@ function ApplyModal({ template, onClose }: { template: TicketTemplate; onClose: 
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            {tr('common.cancel')}</Button>
+            {tr('common.cancel')}
+          </Button>
           <Button disabled={!picked.size} loading={busy} onClick={save}>
             {picked.size ? tr('studio.applyToEvents', { count: picked.size }) : tr('studio.applyToEventsNone')}
           </Button>

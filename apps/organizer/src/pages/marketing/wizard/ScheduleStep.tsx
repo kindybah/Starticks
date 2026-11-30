@@ -38,11 +38,13 @@ export function ScheduleStep({ draft, update, issues, ctx }: StepProps) {
             <span className="text-xs muted">{t('scheduleStep.quickPick')}</span>
             {presets.map((n) => (
               <button key={n} type="button" className="chip chip--sm" aria-pressed={days === n} onClick={() => setLength(n)}>
-                {t('scheduleStep.nDays', { n })}</button>
+                {t('scheduleStep.nDays', { n })}
+              </button>
             ))}
             {untilEvent >= lim.min && untilEvent <= lim.max && (
               <button type="button" className="chip chip--sm" aria-pressed={days === untilEvent} onClick={() => setLength('event')}>
-                {t('scheduleStep.untilEvent')}</button>
+                {t('scheduleStep.untilEvent')}
+              </button>
             )}
           </div>
         )}
@@ -51,7 +53,8 @@ export function ScheduleStep({ draft, update, issues, ctx }: StepProps) {
       <Panel title={t('scheduleStep.whoShouldSee')} sub={t('scheduleStep.startPeopleNearEvent')} id="wz-who">
         <div className="field">
           <span className="field__label" id="wz-where">
-            {t('scheduleStep.location')}</span>
+            {t('scheduleStep.location')}
+          </span>
           <div className="segmented" role="radiogroup" aria-labelledby="wz-where">
             {(
               [
@@ -174,7 +177,8 @@ function RadiusFields({ draft, update, issues }: Pick<StepProps, 'draft' | 'upda
       <div className="stack" style={gap(8)}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <label htmlFor="wz-km" className="field__label">
-            {t('scheduleStep.radius')}</label>
+            {t('scheduleStep.radius')}
+          </label>
           <strong className="tnum">{t('scheduleStep.kmKm', { km: r.km })}</strong>
         </div>
         <input id="wz-km" type="range" className="range" min={5} max={200} step={5} value={r.km} aria-valuetext={t('scheduleStep.kmKilometers', { km: r.km })} onChange={(e) => set({ km: Number(e.target.value) })} />

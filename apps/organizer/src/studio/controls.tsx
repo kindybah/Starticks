@@ -39,7 +39,8 @@ export function Panel({
         </h3>
         {onReset && open && (
           <button type="button" className="ipanel__reset" onClick={onReset} disabled={resetDisabled} aria-label={t('controls.resetTitle', { title })}>
-            {t('controls.reset')}</button>
+            {t('controls.reset')}
+          </button>
         )}
       </div>
       {open && (

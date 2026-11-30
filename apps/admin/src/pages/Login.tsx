@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '@starticks/client';
-import { Alert, Button, Field, Icon, Input, Logo } from '@starticks/ui';
+import { Alert, Button, Field, Icon, Input, Logo, LanguageSwitch } from '@starticks/ui';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { ForgotPassword } from '../components/ForgotPassword';
+import { t } from '../i18n';
 
 export function Login() {
   const { setSession } = useAuth();
@@ -26,7 +27,7 @@ export function Login() {
       if (err instanceof ApiError) {
         setIssues(err.issues);
         setError(Object.keys(err.issues).length ? '' : err.message);
-      } else setError('Something went wrong');
+      } else setError(t('common.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -37,23 +38,26 @@ export function Login() {
       <div className="login__panel">
         <Logo product="Admin" size={30} onDark />
         <div className="login__pitch">
-          <h2>Run the Starticks platform.</h2>
-          <p>Users, events, orders and the content on the home page, all in one secure console.</p>
+          <h2>{t('login.runStarticksPlatform')}</h2>
+          <p>{t('login.usersEventsOrdersContent')}</p>
           <ul>
             <li>
-              <Icon name="chart" size={18} /> Live platform metrics
+              <Icon name="chart" size={18} /> {' '}{t('login.livePlatformMetrics')}
             </li>
             <li>
-              <Icon name="shield" size={18} /> Moderate users and events
+              <Icon name="shield" size={18} /> {' '}{t('login.moderateUsersEvents')}
             </li>
             <li>
-              <Icon name="edit" size={18} /> Edit the home page without a deploy
+              <Icon name="edit" size={18} /> {' '}{t('login.editHomePageWithout')}
             </li>
           </ul>
         </div>
-        <span className="login__fine">Restricted area. Activity is logged.</span>
+        <span className="login__fine">{t('login.restrictedAreaActivityLogged')}</span>
       </div>
       <div className="login__formside">
+        <div className="login__lang">
+          <LanguageSwitch className="lang-switch--sm" label="Language / Langue" />
+        </div>
         {forgot ? (
           <div className="login__form">
             <ForgotPassword initialEmail={email} onBack={() => setForgot(false)} onSignedIn={(r) => setSession(r.token, r.user)} />
@@ -61,27 +65,27 @@ export function Login() {
         ) : (
         <form className="login__form stack" onSubmit={submit} noValidate>
           <div className="stack" style={{ '--gap': '6px' } as React.CSSProperties}>
-            <span className="eyebrow">Admin console</span>
-            <h1 className="login__title">Sign in</h1>
-            <p className="muted">Use an account with admin access.</p>
+            <span className="eyebrow">{t('login.adminConsole')}</span>
+            <h1 className="login__title">{t('login.sign')}</h1>
+            <p className="muted">{t('login.useAccountAdminAccess')}</p>
           </div>
           {error && <Alert tone="error">{error}</Alert>}
-          <Field label="Email" error={issues.email}>
+          <Field label={t('common.email')} error={issues.email}>
             {(p) => <Input {...p} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
           </Field>
           <div className="login__pw">
-            <Field label="Password" error={issues.password}>
+            <Field label={t('login.password')} error={issues.password}>
               {(p) => <Input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
             </Field>
             <button type="button" className="linkbtn text-sm login__forgot" onClick={() => setForgot(true)}>
-              Forgot password?
+              {t('login.forgotPassword')}
             </button>
           </div>
           <Button type="submit" size="lg" block loading={busy}>
-            Sign in
+            {t('login.sign')}
           </Button>
           <a className="text-sm muted login__back" href={CUSTOMER_URL}>
-            <Icon name="arrowLeft" size={14} /> Back to starticks
+            <Icon name="arrowLeft" size={14} /> {' '}{t('login.backStarticks')}
           </a>
         </form>
         )}
@@ -99,16 +103,16 @@ export function NoAccess() {
         <div className="noaccess__icon">
           <Icon name="shield" size={28} />
         </div>
-        <h1>This account doesn’t have admin access</h1>
+        <h1>{t('login.accountDoesntHaveAdmin')}</h1>
         <p className="muted">
-          You’re signed in as <strong>{user?.email}</strong>. Ask an existing admin to grant you access from <em>Users</em>, then sign in again.
+          {t('login.youreSigned')}{' '}<strong>{user?.email}</strong>{t('login.askExistingAdminGrant')}{' '}<em>{t('common.users')}</em>{t('login.thenSignAgain')}
         </p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <Button variant="secondary" onClick={logout} icon="logout">
-            Sign out
+            {t('login.signOut')}
           </Button>
           <a className="btn btn--primary" href={CUSTOMER_URL}>
-            Go to starticks.com
+            {t('login.goStarticksCom')}
           </a>
         </div>
       </div>

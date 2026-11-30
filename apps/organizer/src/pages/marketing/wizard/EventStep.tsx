@@ -35,7 +35,8 @@ export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps
             </p>
             <p className="muted text-sm">{t('eventStep.createPublishEventThen')}</p>
             <Link to="/events/new" className={buttonClass('primary', 'sm')}>
-              <Icon name="plus" size={16} /> {t('common.createEvent')}</Link>
+              <Icon name="plus" size={16} /> {t('common.createEvent')}
+            </Link>
           </div>
         ) : (
           <fieldset className="wz-events">
@@ -54,7 +55,8 @@ export function EventStep({ draft, update, issues, ctx, onPickEvent }: StepProps
                     </span>
                     {s === 'draft' && (
                       <span className="text-xs wz-event__why">
-                        <Icon name="lock" size={12} /> {t('eventStep.publishEventBoost')}</span>
+                        <Icon name="lock" size={12} /> {t('eventStep.publishEventBoost')}
+                      </span>
                     )}
                     {s === 'sold_out' && <span className="text-xs wz-event__why">{t('eventStep.soldOutSoTheres')}</span>}
                   </span>

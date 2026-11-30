@@ -7,6 +7,7 @@ import { api, CUSTOMER_URL, errorMessage } from '../api';
 import { PageHead, SearchBox, StarIcon, StatusBadge, TableSkeleton, useConfirm } from '../components/bits';
 import { money } from '../lib';
 import { RowMenu, type MenuItem } from './Users';
+import { t } from '../i18n';
 
 type Tab = 'all' | EventStatus;
 
@@ -41,7 +42,7 @@ export function Events() {
   const toggleFeatured = async (e: AdminEventRow) => {
     setBusy(e.id);
     try {
-      await update(e, { featured: !e.featured }, e.featured ? `“${e.title}” removed from featured` : `“${e.title}” is now featured`);
+      await update(e, { featured: !e.featured }, e.featured ? t('events.titleRemovedFeatured', { title: e.title }) : t('events.titleNowFeatured', { title: e.title }));
     } catch (err) {
       toast(errorMessage(err), 'error');
     } finally {
@@ -53,63 +54,63 @@ export function Events() {
     const items: MenuItem[] = [];
     if (e.status === 'published')
       items.push({
-        label: 'View on site',
+        label: t('events.viewSite'),
         icon: 'external',
         run: () => window.open(CUSTOMER_URL + eventPath(e), '_blank', 'noopener'),
       });
     if (e.status !== 'published')
       items.push({
-        label: 'Publish',
+        label: t('events.publish'),
         icon: 'eye',
-        run: () => update(e, { status: 'published' }, `“${e.title}” is published`).catch((err) => toast(errorMessage(err), 'error')),
+        run: () => update(e, { status: 'published' }, t('events.titlePublished', { title: e.title })).catch((err) => toast(errorMessage(err), 'error')),
       });
     if (e.status === 'published')
       items.push({
-        label: 'Unpublish (back to draft)',
+        label: t('events.unpublishBackDraft'),
         icon: 'eye',
         run: () =>
           confirm.ask({
-            title: 'Unpublish this event?',
-            body: <p>“{e.title}” will disappear from search and the home page. Tickets already sold remain valid.</p>,
-            confirmLabel: 'Unpublish',
-            run: () => update(e, { status: 'draft' }, `“${e.title}” moved to drafts`),
+            title: t('events.unpublishEvent'),
+            body: <p>{t('events.titleDisappearSearchHome', { title: e.title })}</p>,
+            confirmLabel: t('events.unpublish'),
+            run: () => update(e, { status: 'draft' }, t('events.titleMovedDrafts', { title: e.title })),
           }),
       });
     if (e.status !== 'cancelled')
       items.push({
-        label: 'Cancel event',
+        label: t('events.cancelEvent'),
         icon: 'x',
         danger: true,
         run: () =>
           confirm.ask({
-            title: 'Cancel this event?',
+            title: t('events.cancelEvent2'),
             body: (
               <p>
-                “{e.title}” will be hidden and can’t sell tickets. {e.sold > 0 ? `${e.sold} ticket holders keep their records; refunds aren’t automatic yet.` : ''}
+                {t('events.titleHiddenCantSell', { title: e.title })}{' '}{e.sold > 0 ? t('events.soldTicketHoldersKeep', { sold: e.sold }) : ''}
               </p>
             ),
-            confirmLabel: 'Cancel event',
+            confirmLabel: t('events.cancelEvent'),
             danger: true,
-            run: () => update(e, { status: 'cancelled' }, `“${e.title}” was cancelled`),
+            run: () => update(e, { status: 'cancelled' }, t('events.titleWasCancelled', { title: e.title })),
           }),
       });
     items.push({
-      label: 'Delete',
+      label: t('events.delete'),
       icon: 'trash',
       danger: true,
       disabled: e.sold > 0,
-      hint: e.sold > 0 ? 'Has sales: cancel instead' : undefined,
+      hint: e.sold > 0 ? t('events.hasSalesCancelInstead') : undefined,
       run: () =>
         confirm.ask({
-          title: 'Delete this event permanently?',
-          body: <p>“{e.title}” will be removed for good. This can’t be undone.</p>,
-          confirmLabel: 'Delete event',
+          title: t('events.deleteEventPermanently'),
+          body: <p>{t('events.titleRemovedGoodCant', { title: e.title })}</p>,
+          confirmLabel: t('events.deleteEvent'),
           danger: true,
           typeToConfirm: 'DELETE',
           run: async () => {
             await api.admin.deleteEvent(e.id);
             setData((data ?? []).filter((x) => x.id !== e.id));
-            toast(`“${e.title}” deleted`);
+            toast(t('events.titleDeleted', { title: e.title }));
           },
         }),
     });
@@ -126,38 +127,38 @@ export function Events() {
 
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-      <PageHead title="Events" sub="Every event on the platform. Star an event to feature it on the home page." />
+      <PageHead title={t('common.events')} sub={t('events.everyEventPlatformStar')} />
       <div className="card">
         <div className="toolbar">
           <Tabs
-            label="Filter events by status"
+            label={t('events.filterEventsStatus')}
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'all', label: 'All', count: counts.all },
-              { value: 'published', label: 'Published', count: counts.published },
-              { value: 'draft', label: 'Draft', count: counts.draft },
-              { value: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+              { value: 'all', label: t('common.all'), count: counts.all },
+              { value: 'published', label: t('common.published'), count: counts.published },
+              { value: 'draft', label: t('common.draft'), count: counts.draft },
+              { value: 'cancelled', label: t('common.cancelled'), count: counts.cancelled },
             ]}
           />
-          <SearchBox label="Search events" placeholder="Search title, organizer or city" value={q} onChange={onSearch} />
+          <SearchBox label={t('events.searchEvents')} placeholder={t('events.searchTitleOrganizerCity')} value={q} onChange={onSearch} />
         </div>
         {loading && !data && <TableSkeleton />}
-        {error && <EmptyState icon="x" title="Couldn’t load events" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />}
-        {data && rows.length === 0 && <EmptyState icon="calendar" title="No events match" body="Try a different search or status." />}
+        {error && <EmptyState icon="x" title={t('events.couldntLoadEvents')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />}
+        {data && rows.length === 0 && <EmptyState icon="calendar" title={t('events.noEventsMatch')} body={t('events.tryDifferentSearchStatus')} />}
         {data && rows.length > 0 && (
           <div className="table-scroll">
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th aria-label="Featured" className="w-star" />
-                  <th>Event</th>
-                  <th>Organizer</th>
-                  <th>Date</th>
-                  <th>Status</th>
-                  <th>Sold</th>
-                  <th className="num">Gross</th>
-                  <th aria-label="Actions" />
+                  <th aria-label={t('events.featured')} className="w-star" />
+                  <th>{t('common.event')}</th>
+                  <th>{t('common.organizer')}</th>
+                  <th>{t('common.date')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>{t('events.sold')}</th>
+                  <th className="num">{t('common.gross')}</th>
+                  <th aria-label={t('common.actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -167,8 +168,8 @@ export function Events() {
                       <button
                         className={`star-btn ${e.featured ? 'is-on' : ''}`}
                         aria-pressed={e.featured}
-                        aria-label={e.featured ? `Unfeature ${e.title}` : `Feature ${e.title}`}
-                        title={e.status !== 'published' ? 'Only published events show on the home page' : e.featured ? 'Featured on the home page' : 'Feature on the home page'}
+                        aria-label={e.featured ? t('events.unfeatureTitle', { title: e.title }) : t('events.featureTitle', { title: e.title })}
+                        title={e.status !== 'published' ? t('events.onlyPublishedEventsShow') : e.featured ? t('events.featuredHomePage') : t('events.featureHomePage')}
                         disabled={busy === e.id}
                         onClick={() => toggleFeatured(e)}
                       >
@@ -181,7 +182,7 @@ export function Events() {
                         <div className="cell-event__text">
                           <div className="cell-event__title">{e.title}</div>
                           <div className="muted text-sm">
-                            {e.city ?? 'Online'} {e.isDemo && <Badge tone="warning">Demo</Badge>}
+                            {e.city ?? t('events.online')} {e.isDemo && <Badge tone="warning">{t('common.demo')}</Badge>}
                           </div>
                         </div>
                       </div>
@@ -203,7 +204,7 @@ export function Events() {
                       <strong>{money(e.gross, e.currency)}</strong>
                     </td>
                     <td className="actions-cell">
-                      <RowMenu items={menu(e)} label={`Actions for ${e.title}`} />
+                      <RowMenu items={menu(e)} label={t('events.actionsTitle', { title: e.title })} />
                     </td>
                   </tr>
                 ))}

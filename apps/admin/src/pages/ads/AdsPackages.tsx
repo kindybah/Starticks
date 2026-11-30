@@ -7,14 +7,15 @@ import { api } from '../../api';
 import { TableSkeleton } from '../../components/bits';
 import { dateTime, money } from '../../lib';
 import { Affix, AdsHead, CHANNEL_LABEL, ChannelMark, LoadError, PermButton, dollars, parseCents, usePerms } from './common';
+import { t as tr, locale } from '../../i18n';
 
 const FEATURE_LABEL: Record<PackageFeature, string> = {
-  marketplace: 'Starticks placements',
-  social: 'Facebook and Instagram',
-  experiments: 'Creative experiments',
-  suggestions: 'Optimisation suggestions',
-  managed_review: 'Managed review',
-  priority_support: 'Priority support',
+  get marketplace() { return tr('adsPackages.starticksPlacements'); },
+  get social() { return tr('adsPackages.facebookInstagram'); },
+  get experiments() { return tr('adsPackages.creativeExperiments'); },
+  get suggestions() { return tr('adsPackages.optimisationSuggestions'); },
+  get managed_review() { return tr('adsPackages.managedReview'); },
+  get priority_support() { return tr('adsPackages.prioritySupport'); },
 };
 
 const total = (p: Pick<AdPackageInput, 'starticksMediaCents' | 'metaMediaCents' | 'feeCents'>) => p.starticksMediaCents + p.metaMediaCents + p.feeCents;
@@ -22,7 +23,7 @@ const total = (p: Pick<AdPackageInput, 'starticksMediaCents' | 'metaMediaCents' 
 function PriceCell({ p }: { p: AdPackage }) {
   return (
     <>
-      {p.pricing === 'from' && <span className="muted text-xs">from </span>}
+      {p.pricing === 'from' && <span className="muted text-xs">{tr('adsPackages.from')}{' '}</span>}
       <strong>{money(p.priceCents)}</strong>
     </>
   );
@@ -42,11 +43,11 @@ export function AdsPackages() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <AdsHead
-        title="Packages"
+        title={tr('adsPackages.packages')}
         sub="What organizers can buy. Editing a package saves a new version; campaigns already purchased keep the snapshot they bought."
         actions={
           <PermButton perm="finance" icon="plus" onClick={() => nav('/ads/packages/new')}>
-            New package
+            {tr('adsPackages.newPackage')}
           </PermButton>
         }
       />
@@ -58,24 +59,24 @@ export function AdsPackages() {
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th>Package</th>
-                  <th>Version</th>
-                  <th className="num">Price</th>
-                  <th className="num">Starticks media</th>
-                  <th className="num">Meta media</th>
-                  <th className="num">Fee</th>
-                  <th>Channels</th>
-                  <th>Days</th>
-                  <th>Unused media</th>
-                  <th>Saved</th>
-                  <th aria-label="Actions" />
+                  <th>{tr('adsPackages.package')}</th>
+                  <th>{tr('adsPackages.version')}</th>
+                  <th className="num">{tr('adsPackages.price')}</th>
+                  <th className="num">{tr('adsPackages.starticksMedia')}</th>
+                  <th className="num">{tr('adsPackages.metaMedia')}</th>
+                  <th className="num">{tr('adsPackages.fee')}</th>
+                  <th>{tr('common.channels')}</th>
+                  <th>{tr('adsPackages.days')}</th>
+                  <th>{tr('common.unusedMedia')}</th>
+                  <th>{tr('adsPackages.saved')}</th>
+                  <th aria-label={tr('common.actions')} />
                 </tr>
               </thead>
               <tbody>
                 {data.latest.length === 0 && (
                   <tr>
                     <td colSpan={11}>
-                      <EmptyState icon="ticket" title="No packages yet" />
+                      <EmptyState icon="ticket" title={tr('adsPackages.noPackages')} />
                     </td>
                   </tr>
                 )}
@@ -86,11 +87,11 @@ export function AdsPackages() {
                         <strong>{p.name}</strong>
                       </Link>
                       <div className="muted text-xs">
-                        <code className="code">{p.key}</code> {!p.active && <Badge>Hidden</Badge>}
+                        <code className="code">{p.key}</code> {!p.active && <Badge>{tr('common.hidden')}</Badge>}
                       </div>
                     </td>
                     <td className="nowrap">
-                      v{p.version} <span className="muted text-xs">of {counts.get(p.key) ?? 1}</span>
+                      v{p.version} <span className="muted text-xs">{tr('adsPackages.of')}{' '}{counts.get(p.key) ?? 1}</span>
                     </td>
                     <td className="num nowrap">
                       <PriceCell p={p} />
@@ -111,14 +112,14 @@ export function AdsPackages() {
                     <td className="nowrap">
                       {p.minDays}–{p.maxDays}
                     </td>
-                    <td>{p.unusedMedia === 'refund' ? 'Refund' : 'Credit'}</td>
+                    <td>{p.unusedMedia === 'refund' ? tr('common.refund') : tr('common.credit')}</td>
                     <td className="nowrap text-sm">
                       {dateTime(p.createdAt)}
                       <div className="muted text-xs">{p.createdBy}</div>
                     </td>
                     <td className="actions-cell">
                       <Link to={`/ads/packages/${p.key}`} className="btn btn--secondary btn--sm">
-                        Open
+                        {tr('adsPackages.open')}
                       </Link>
                     </td>
                   </tr>
@@ -192,40 +193,40 @@ function fromForm(f: Form): { value: AdPackageInput | null; errors: Record<strin
   const minDays = int(f.minDays);
   const maxDays = int(f.maxDays);
   const position = int(f.position);
-  if (!/^[a-z0-9_]{3,40}$/.test(f.key)) errors.key = 'Use 3–40 lowercase letters, numbers and underscores.';
-  if (f.name.trim().length < 2 || f.name.trim().length > 60) errors.name = 'Enter a name of 2–60 characters.';
-  if (f.description.trim().length > 400) errors.description = 'Keep it under 400 characters.';
-  if (!(starticksMediaCents >= 0)) errors.starticksMediaCents = 'Enter an amount, e.g. 25.00';
-  if (!(metaMediaCents >= 0)) errors.metaMediaCents = 'Enter an amount, e.g. 60.00';
-  if (!(feeCents >= 0)) errors.feeCents = 'Enter an amount, e.g. 14.00';
+  if (!/^[a-z0-9_]{3,40}$/.test(f.key)) errors.key = tr('adsPackages.use340Lowercase');
+  if (f.name.trim().length < 2 || f.name.trim().length > 60) errors.name = tr('adsPackages.enterName260');
+  if (f.description.trim().length > 400) errors.description = tr('adsPackages.keepUnder400Characters');
+  if (!(starticksMediaCents >= 0)) errors.starticksMediaCents = tr('adsPackages.enterAmountEG');
+  if (!(metaMediaCents >= 0)) errors.metaMediaCents = tr('adsPackages.enterAmountEG2');
+  if (!(feeCents >= 0)) errors.feeCents = tr('adsPackages.enterAmountEG3');
   const sum = (starticksMediaCents || 0) + (metaMediaCents || 0) + (feeCents || 0);
-  if (!errors.starticksMediaCents && !errors.metaMediaCents && !errors.feeCents && sum <= 0) errors.feeCents = 'The package price can’t be $0.';
+  if (!errors.starticksMediaCents && !errors.metaMediaCents && !errors.feeCents && sum <= 0) errors.feeCents = tr('adsPackages.packagePriceCant0');
   let scaling: AdPackageInput['scaling'];
   let maxPriceCents: number | undefined;
   if (f.pricing === 'from') {
     const s = { starticksBps: pctToBps(f.sBps), metaBps: pctToBps(f.mBps), feeBps: pctToBps(f.fBps) };
-    if ([s.starticksBps, s.metaBps, s.feeBps].some((x) => !(x >= 0 && x <= 10_000))) errors.scaling = 'Enter percentages from 0 to 100.';
-    else if (s.starticksBps + s.metaBps + s.feeBps !== 10_000) errors.scaling = `The split must total 100% (now ${((s.starticksBps + s.metaBps + s.feeBps) / 100).toLocaleString('en-US')}%).`;
+    if ([s.starticksBps, s.metaBps, s.feeBps].some((x) => !(x >= 0 && x <= 10_000))) errors.scaling = tr('adsPackages.enterPercentages0100');
+    else if (s.starticksBps + s.metaBps + s.feeBps !== 10_000) errors.scaling = tr('adsPackages.splitTotal', { now: ((s.starticksBps + s.metaBps + s.feeBps) / 100).toLocaleString(locale()) });
     scaling = s;
     if (f.maxPrice.trim()) {
       maxPriceCents = parseCents(f.maxPrice);
-      if (!(maxPriceCents >= 0)) errors.maxPriceCents = 'Enter an amount, or leave empty for no maximum.';
-      else if (maxPriceCents < sum) errors.maxPriceCents = `The maximum is below the base price (${money(sum)}).`;
+      if (!(maxPriceCents >= 0)) errors.maxPriceCents = tr('adsPackages.enterAmountLeaveEmpty');
+      else if (maxPriceCents < sum) errors.maxPriceCents = tr('adsPackages.maximumBelowBasePrice', { sum: money(sum) });
     }
   }
-  if (!f.channels.length) errors.channels = 'Pick at least one channel.';
-  if (!(minDays >= 1 && minDays <= 90)) errors.minDays = 'From 1 to 90 days.';
-  if (!(maxDays >= 1 && maxDays <= 120)) errors.maxDays = 'From 1 to 120 days.';
-  else if (minDays >= 1 && maxDays < minDays) errors.maxDays = 'Must be at least the minimum.';
-  if (f.termsText.trim().length < 20) errors.termsText = 'Terms need at least 20 characters.';
-  if (f.termsText.trim().length > 5000) errors.termsText = 'Keep terms under 5,000 characters.';
-  if (!(position >= 0 && position <= 100)) errors.position = 'From 0 to 100.';
+  if (!f.channels.length) errors.channels = tr('adsPackages.pickLeastOneChannel');
+  if (!(minDays >= 1 && minDays <= 90)) errors.minDays = tr('adsPackages.190Days');
+  if (!(maxDays >= 1 && maxDays <= 120)) errors.maxDays = tr('adsPackages.1120Days');
+  else if (minDays >= 1 && maxDays < minDays) errors.maxDays = tr('adsPackages.mustLeastMinimum');
+  if (f.termsText.trim().length < 20) errors.termsText = tr('adsPackages.termsNeedLeast20');
+  if (f.termsText.trim().length > 5000) errors.termsText = tr('adsPackages.keepTermsUnder5');
+  if (!(position >= 0 && position <= 100)) errors.position = tr('adsPackages.0100');
 
   const meta = f.channels.some((c) => c !== 'starticks');
-  if (metaMediaCents > 0 && !meta) warnings.push('Meta media is set but neither Facebook nor Instagram is a channel. That money could never be spent.');
-  if (meta && !(metaMediaCents > 0) && !(f.pricing === 'from' && (scaling?.metaBps ?? 0) > 0)) warnings.push('Facebook or Instagram is a channel but there’s no Meta media budget.');
-  if (starticksMediaCents > 0 && !f.channels.includes('starticks')) warnings.push('Starticks media is set but Starticks isn’t a channel.');
-  if (meta && !f.features.includes('social')) warnings.push('Social channels are on, but the “Facebook and Instagram” feature isn’t listed.');
+  if (metaMediaCents > 0 && !meta) warnings.push(tr('adsPackages.metaMediaSetBut'));
+  if (meta && !(metaMediaCents > 0) && !(f.pricing === 'from' && (scaling?.metaBps ?? 0) > 0)) warnings.push(tr('adsPackages.facebookInstagramChannelBut'));
+  if (starticksMediaCents > 0 && !f.channels.includes('starticks')) warnings.push(tr('adsPackages.starticksMediaSetBut'));
+  if (meta && !f.features.includes('social')) warnings.push(tr('adsPackages.socialChannelsButFacebook'));
 
   if (Object.keys(errors).length) return { value: null, errors, warnings };
   return {
@@ -256,23 +257,23 @@ function fromForm(f: Form): { value: AdPackageInput | null; errors: Record<strin
 
 /** Human-readable field changes between two package versions. */
 const DIFF_FIELDS: { k: keyof AdPackage; label: string; fmt?: (v: unknown) => string }[] = [
-  { k: 'name', label: 'Name' },
-  { k: 'description', label: 'Description' },
-  { k: 'pricing', label: 'Pricing', fmt: (v) => (v === 'from' ? 'From (scales)' : 'Fixed') },
-  { k: 'priceCents', label: 'Price', fmt: (v) => money(Number(v ?? 0)) },
-  { k: 'starticksMediaCents', label: 'Starticks media', fmt: (v) => money(Number(v ?? 0)) },
-  { k: 'metaMediaCents', label: 'Meta media', fmt: (v) => money(Number(v ?? 0)) },
-  { k: 'feeCents', label: 'Fee', fmt: (v) => money(Number(v ?? 0)) },
-  { k: 'scaling', label: 'Scaling', fmt: (v) => (v ? `${(v as { starticksBps: number }).starticksBps / 100}% / ${(v as { metaBps: number }).metaBps / 100}% / ${(v as { feeBps: number }).feeBps / 100}%` : '—') },
-  { k: 'maxPriceCents', label: 'Maximum price', fmt: (v) => (v ? money(Number(v)) : 'None') },
-  { k: 'channels', label: 'Channels', fmt: (v) => ((v as AdChannel[]) ?? []).map((c) => CHANNEL_LABEL[c]).join(', ') },
-  { k: 'features', label: 'Features', fmt: (v) => ((v as PackageFeature[]) ?? []).map((c) => FEATURE_LABEL[c]).join(', ') || 'None' },
-  { k: 'minDays', label: 'Minimum days' },
-  { k: 'maxDays', label: 'Maximum days' },
-  { k: 'unusedMedia', label: 'Unused media', fmt: (v) => (v === 'credit' ? 'Kept as credit' : 'Refunded') },
-  { k: 'termsText', label: 'Terms', fmt: (v) => `${String(v ?? '').length} characters` },
-  { k: 'active', label: 'Offered to organizers', fmt: (v) => (v ? 'Yes' : 'No') },
-  { k: 'position', label: 'Sort position' },
+  { k: 'name', get label() { return tr('adsPackages.name'); } },
+  { k: 'description', get label() { return tr('adsPackages.description'); } },
+  { k: 'pricing', get label() { return tr('adsPackages.pricing'); }, fmt: (v) => (v === 'from' ? tr('adsPackages.scales') : tr('adsPackages.fixed')) },
+  { k: 'priceCents', get label() { return tr('adsPackages.price'); }, fmt: (v) => money(Number(v ?? 0)) },
+  { k: 'starticksMediaCents', get label() { return tr('adsPackages.starticksMedia'); }, fmt: (v) => money(Number(v ?? 0)) },
+  { k: 'metaMediaCents', get label() { return tr('adsPackages.metaMedia'); }, fmt: (v) => money(Number(v ?? 0)) },
+  { k: 'feeCents', get label() { return tr('adsPackages.fee'); }, fmt: (v) => money(Number(v ?? 0)) },
+  { k: 'scaling', get label() { return tr('adsPackages.scaling'); }, fmt: (v) => (v ? `${(v as { starticksBps: number }).starticksBps / 100}% / ${(v as { metaBps: number }).metaBps / 100}% / ${(v as { feeBps: number }).feeBps / 100}%` : '—') },
+  { k: 'maxPriceCents', get label() { return tr('adsPackages.maximumPrice'); }, fmt: (v) => (v ? money(Number(v)) : tr('adsPackages.none')) },
+  { k: 'channels', get label() { return tr('common.channels'); }, fmt: (v) => ((v as AdChannel[]) ?? []).map((c) => CHANNEL_LABEL[c]).join(', ') },
+  { k: 'features', get label() { return tr('adsPackages.features'); }, fmt: (v) => ((v as PackageFeature[]) ?? []).map((c) => FEATURE_LABEL[c]).join(', ') || tr('adsPackages.none') },
+  { k: 'minDays', get label() { return tr('adsPackages.minimumDays'); } },
+  { k: 'maxDays', get label() { return tr('adsPackages.maximumDays'); } },
+  { k: 'unusedMedia', get label() { return tr('common.unusedMedia'); }, fmt: (v) => (v === 'credit' ? tr('adsPackages.keptCredit') : tr('adsPackages.refunded')) },
+  { k: 'termsText', get label() { return tr('adsPackages.terms'); }, fmt: (v) => `${String(v ?? '').length} characters` },
+  { k: 'active', get label() { return tr('adsPackages.offeredOrganizers'); }, fmt: (v) => (v ? tr('adsPackages.yes') : tr('adsPackages.no')) },
+  { k: 'position', get label() { return tr('adsPackages.sortPosition'); } },
 ];
 function diff(prev: Partial<AdPackage> | undefined, next: Partial<AdPackage>) {
   if (!prev) return [];
@@ -284,7 +285,7 @@ function diff(prev: Partial<AdPackage> | undefined, next: Partial<AdPackage>) {
 }
 
 function DiffList({ rows }: { rows: { label: string; before: string; after: string }[] }) {
-  if (!rows.length) return <p className="muted text-sm">No changes.</p>;
+  if (!rows.length) return <p className="muted text-sm">{tr('adsPackages.noChanges')}</p>;
   return (
     <ul className="difflist">
       {rows.map((r) => (
@@ -313,9 +314,9 @@ function AllocationBar({ s, m, f }: { s: number; m: number; f: number }) {
       <div className="alloclegend">
         {(
           [
-            ['s', 'Starticks media', s],
-            ['m', 'Meta media', m],
-            ['f', 'Service fee', f],
+            ['s', tr('adsPackages.starticksMedia'), s],
+            ['m', tr('adsPackages.metaMedia'), m],
+            ['f', tr('common.serviceFee'), f],
           ] as const
         ).map(([k, label, v]) => (
           <div key={k} className="alloclegend__row">
@@ -359,16 +360,16 @@ export function AdsPackageEditor() {
   if (error)
     return (
       <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-        <AdsHead title="Package" />
-        <LoadError what="the package" error={error} reload={reload} />
+        <AdsHead title={tr('adsPackages.package')} />
+        <LoadError what={tr('adsPackages.package2')} error={error} reload={reload} />
       </div>
     );
   if (data && !isNew && !latest)
     return (
       <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-        <AdsHead title="Package" />
+        <AdsHead title={tr('adsPackages.package')} />
         <div className="card">
-          <EmptyState icon="ticket" title="Package not found" action={<Link to="/ads/packages">Back to packages</Link>} />
+          <EmptyState icon="ticket" title={tr('adsPackages.packageNotFound')} action={<Link to="/ads/packages">{tr('adsPackages.backPackages')}</Link>} />
         </div>
       </div>
     );
@@ -387,14 +388,14 @@ export function AdsPackageEditor() {
     setSaveError('');
     try {
       const p = await api.admin.ads.savePackage({ ...parsed.value, reason: form!.reason.trim() || undefined });
-      toast(`${p.name} saved as version ${p.version}`);
+      toast(tr('adsPackages.nameSavedVersionVersion', { name: p.name, version: p.version }));
       if (isNew) nav(`/ads/packages/${p.key}`, { replace: true });
       reload();
     } catch (ex) {
       if (ex instanceof ApiError) {
         setIssues(ex.issues);
-        setSaveError(Object.keys(ex.issues).length ? 'Fix the highlighted fields.' : ex.message);
-      } else setSaveError('Something went wrong');
+        setSaveError(Object.keys(ex.issues).length ? tr('adsPackages.fixHighlightedFields') : ex.message);
+      } else setSaveError(tr('common.somethingWentWrong'));
     } finally {
       setSaving(false);
     }
@@ -413,26 +414,25 @@ export function AdsPackageEditor() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <AdsHead
-        title={isNew ? 'New package' : (latest?.name ?? 'Package')}
+        title={isNew ? tr('adsPackages.newPackage') : (latest?.name ?? tr('adsPackages.package'))}
         sub={
           isNew ? (
-            'Creates version 1 of a new package.'
+            tr('adsPackages.createsVersion1New')
           ) : latest ? (
             <>
-              Version {latest.version}, saved by <strong>{latest.createdBy}</strong> · {dateTime(latest.createdAt)}. Saving creates version {nextVersion}.
-            </>
+              {tr('adsPackages.versionVersionSaved', { version: latest.version })}{' '}<strong>{latest.createdBy}</strong> {' '}{tr('adsPackages.datetimeSavingCreatesVersion', { dateTime: dateTime(latest.createdAt), nextVersion })}</>
           ) : undefined
         }
         actions={
           <>
             <Link to="/ads/packages" className="btn btn--ghost">
-              <Icon name="arrowLeft" size={18} /> All packages
+              <Icon name="arrowLeft" size={18} /> {' '}{tr('adsPackages.allPackages')}
             </Link>
             <Button variant="secondary" disabled={!dirty || saving} onClick={() => (setForm(toForm(isNew ? undefined : latest)), setIssues({}), setSaveError(''))}>
-              Discard
+              {tr('common.discard')}
             </Button>
             <PermButton perm="finance" onClick={() => save()} loading={saving} disabled={!dirty || !v}>
-              {isNew ? 'Create package' : `Save as version ${nextVersion}`}
+              {isNew ? tr('adsPackages.createPackage') : tr('adsPackages.saveVersionNextversion', { nextVersion })}
             </PermButton>
           </>
         }
@@ -441,13 +441,13 @@ export function AdsPackageEditor() {
       <Alert tone="info">
         <Icon name="shield" size={18} />
         <span>
-          Existing campaigns keep the package snapshot they purchased: price, allocation, features and terms. Changes here only apply to new purchases.
+          {tr('adsPackages.existingCampaignsKeepPackage')}
         </span>
       </Alert>
       {!canEdit && (
         <Alert tone="warning">
           <Icon name="lock" size={18} />
-          <span>You can view packages, but changing pricing needs the finance permission.</span>
+          <span>{tr('adsPackages.viewPackagesButChanging')}</span>
         </Alert>
       )}
 
@@ -458,39 +458,39 @@ export function AdsPackageEditor() {
         </div>
       ) : (
         <div className="fees">
-          <form className="card card--pad stack fees__form" style={{ '--gap': '28px' } as React.CSSProperties} onSubmit={save} noValidate aria-label="Package details">
+          <form className="card card--pad stack fees__form" style={{ '--gap': '28px' } as React.CSSProperties} onSubmit={save} noValidate aria-label={tr('adsPackages.packageDetails')}>
             {saveError && <Alert tone="error">{saveError}</Alert>}
             <fieldset className="fees__group" disabled={!canEdit}>
               <legend>
-                <h3>Basics</h3>
+                <h3>{tr('adsPackages.basics')}</h3>
               </legend>
               <div className="fees__row">
-                <Field label="Name" error={err('name')}>
+                <Field label={tr('adsPackages.name')} error={err('name')}>
                   {(p) => <Input {...p} maxLength={60} value={form.name} onChange={(e) => set('name', e.target.value)} />}
                 </Field>
-                <Field label="Key" error={err('key')} hint={isNew ? 'Can’t be changed later' : 'Fixed for this package'}>
+                <Field label={tr('adsPackages.key')} error={err('key')} hint={isNew ? tr('adsPackages.cantChangedLater') : tr('adsPackages.fixedPackage')}>
                   {(p) => <Input {...p} value={form.key} readOnly={!isNew} onChange={(e) => set('key', e.target.value.toLowerCase())} className="mono" />}
                 </Field>
               </div>
-              <Field label="Description" error={err('description')} hint="Shown to organizers when choosing a package">
+              <Field label={tr('adsPackages.description')} error={err('description')} hint={tr('adsPackages.shownOrganizersWhenChoosing')}>
                 {(p) => <Textarea {...p} rows={2} maxLength={400} value={form.description} onChange={(e) => set('description', e.target.value)} />}
               </Field>
             </fieldset>
 
             <fieldset className="fees__group" disabled={!canEdit}>
               <legend>
-                <h3>Price split</h3>
-                <p className="muted text-sm">The price is the sum of the three parts. Media is spent only on delivery; the fee is earned by Starticks.</p>
+                <h3>{tr('adsPackages.priceSplit')}</h3>
+                <p className="muted text-sm">{tr('adsPackages.priceSumThreeParts')}</p>
               </legend>
               <div className="field">
                 <span className="field__label" id="pricing-label">
-                  Pricing
+                  {tr('adsPackages.pricing')}
                 </span>
                 <div className="seg" role="radiogroup" aria-labelledby="pricing-label">
                   {(
                     [
-                      ['fixed', 'Fixed', 'One price'],
-                      ['from', 'From', 'Organizer picks a budget above the base'],
+                      ['fixed', tr('adsPackages.fixed'), tr('adsPackages.onePrice')],
+                      ['from', tr('adsPackages.from'), tr('adsPackages.organizerPicksBudgetAbove')],
                     ] as const
                   ).map(([val, label, hint]) => (
                     <label key={val} className={`seg__opt ${form.pricing === val ? 'is-on' : ''}`}>
@@ -502,21 +502,21 @@ export function AdsPackageEditor() {
                 </div>
               </div>
               <div className="fees__row fees__row--3">
-                <Field label="Starticks media" error={err('starticksMediaCents')}>
+                <Field label={tr('adsPackages.starticksMedia')} error={err('starticksMediaCents')}>
                   {(p) => (
                     <Affix prefix="$">
                       <Input {...p} inputMode="decimal" value={form.starticks} onChange={(e) => set('starticks', e.target.value)} />
                     </Affix>
                   )}
                 </Field>
-                <Field label="Meta media" error={err('metaMediaCents')}>
+                <Field label={tr('adsPackages.metaMedia')} error={err('metaMediaCents')}>
                   {(p) => (
                     <Affix prefix="$">
                       <Input {...p} inputMode="decimal" value={form.meta} onChange={(e) => set('meta', e.target.value)} />
                     </Affix>
                   )}
                 </Field>
-                <Field label="Service fee" error={err('feeCents')}>
+                <Field label={tr('common.serviceFee')} error={err('feeCents')}>
                   {(p) => (
                     <Affix prefix="$">
                       <Input {...p} inputMode="decimal" value={form.fee} onChange={(e) => set('fee', e.target.value)} />
@@ -528,9 +528,9 @@ export function AdsPackageEditor() {
                 <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
                   <div className="field">
                     <span className="field__label" id="scaling-label">
-                      Scaling above the base price
+                      {tr('adsPackages.scalingAboveBasePrice')}
                     </span>
-                    <span className="field__hint">How each extra dollar splits. Must total 100%. Rounding goes to the fee.</span>
+                    <span className="field__hint">{tr('adsPackages.howEachExtraDollar')}</span>
                   </div>
                   <div className="fees__row fees__row--3" role="group" aria-labelledby="scaling-label">
                     <Field label="Starticks">
@@ -547,7 +547,7 @@ export function AdsPackageEditor() {
                         </Affix>
                       )}
                     </Field>
-                    <Field label="Fee">
+                    <Field label={tr('adsPackages.fee')}>
                       {(p) => (
                         <Affix suffix="%">
                           <Input {...p} inputMode="decimal" value={form.fBps} onChange={(e) => set('fBps', e.target.value)} aria-invalid={!!err('scaling') || undefined} />
@@ -560,7 +560,7 @@ export function AdsPackageEditor() {
                       {err('scaling')}
                     </span>
                   )}
-                  <Field label="Maximum price" optional error={err('maxPriceCents')} hint="Leave empty for no maximum">
+                  <Field label={tr('adsPackages.maximumPrice')} optional error={err('maxPriceCents')} hint={tr('adsPackages.leaveEmptyNoMaximum')}>
                     {(p) => (
                       <Affix prefix="$">
                         <Input {...p} inputMode="decimal" value={form.maxPrice} onChange={(e) => set('maxPrice', e.target.value)} />
@@ -573,11 +573,11 @@ export function AdsPackageEditor() {
 
             <fieldset className="fees__group" disabled={!canEdit}>
               <legend>
-                <h3>What’s included</h3>
+                <h3>{tr('adsPackages.whatsIncluded')}</h3>
               </legend>
               <div className="field">
                 <span className="field__label" id="ch-label">
-                  Channels
+                  {tr('common.channels')}
                 </span>
                 <div className="checkgrid" role="group" aria-labelledby="ch-label">
                   {AD_CHANNELS.map((c) => (
@@ -595,7 +595,7 @@ export function AdsPackageEditor() {
               </div>
               <div className="field">
                 <span className="field__label" id="feat-label">
-                  Features
+                  {tr('adsPackages.features')}
                 </span>
                 <div className="checkgrid" role="group" aria-labelledby="feat-label">
                   {PACKAGE_FEATURES.map((x) => (
@@ -607,45 +607,45 @@ export function AdsPackageEditor() {
                 </div>
               </div>
               <div className="fees__row fees__row--3">
-                <Field label="Minimum days" error={err('minDays')}>
+                <Field label={tr('adsPackages.minimumDays')} error={err('minDays')}>
                   {(p) => (
                     <Affix suffix="days">
                       <Input {...p} inputMode="numeric" value={form.minDays} onChange={(e) => set('minDays', e.target.value)} />
                     </Affix>
                   )}
                 </Field>
-                <Field label="Maximum days" error={err('maxDays')}>
+                <Field label={tr('adsPackages.maximumDays')} error={err('maxDays')}>
                   {(p) => (
                     <Affix suffix="days">
                       <Input {...p} inputMode="numeric" value={form.maxDays} onChange={(e) => set('maxDays', e.target.value)} />
                     </Affix>
                   )}
                 </Field>
-                <Field label="Sort position" error={err('position')} hint="Lower shows first">
+                <Field label={tr('adsPackages.sortPosition')} error={err('position')} hint={tr('adsPackages.lowerShowsFirst')}>
                   {(p) => <Input {...p} inputMode="numeric" value={form.position} onChange={(e) => set('position', e.target.value)} />}
                 </Field>
               </div>
               <label className="switch">
                 <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} />
                 <span className="switch__track" aria-hidden="true" />
-                <span>Offer this package to organizers</span>
+                <span>{tr('adsPackages.offerPackageOrganizers')}</span>
               </label>
             </fieldset>
 
             <fieldset className="fees__group" disabled={!canEdit}>
               <legend>
-                <h3>Terms</h3>
-                <p className="muted text-sm">Organizers accept these at checkout. They’re copied into each campaign’s snapshot.</p>
+                <h3>{tr('adsPackages.terms')}</h3>
+                <p className="muted text-sm">{tr('adsPackages.organizersAcceptTheseCheckout')}</p>
               </legend>
               <div className="field">
                 <span className="field__label" id="unused-label">
-                  Unused media after settlement
+                  {tr('adsPackages.unusedMediaAfterSettlement')}
                 </span>
                 <div className="seg" role="radiogroup" aria-labelledby="unused-label">
                   {(
                     [
-                      ['refund', 'Refund', 'Back to the original card'],
-                      ['credit', 'Credit', 'Kept as Starticks Ads credit'],
+                      ['refund', tr('adsPackages.refund'), tr('adsPackages.backOriginalCard')],
+                      ['credit', tr('adsPackages.credit'), tr('adsPackages.keptStarticksAdsCredit')],
                     ] as const
                   ).map(([val, label, hint]) => (
                     <label key={val} className={`seg__opt ${form.unusedMedia === val ? 'is-on' : ''}`}>
@@ -656,36 +656,36 @@ export function AdsPackageEditor() {
                   ))}
                 </div>
               </div>
-              <Field label="Terms text" error={err('termsText')} hint={`${form.termsText.trim().length}/5000`}>
+              <Field label={tr('adsPackages.termsText')} error={err('termsText')} hint={`${form.termsText.trim().length}/5000`}>
                 {(p) => <Textarea {...p} rows={8} maxLength={5000} value={form.termsText} onChange={(e) => set('termsText', e.target.value)} />}
               </Field>
-              <Field label="Reason for this change" optional hint="Saved to the audit history">
-                {(p) => <Input {...p} maxLength={200} value={form.reason} onChange={(e) => set('reason', e.target.value)} placeholder="e.g. Raise Meta media for Q1" />}
+              <Field label={tr('adsPackages.reasonChange')} optional hint={tr('adsPackages.savedAuditHistory')}>
+                {(p) => <Input {...p} maxLength={200} value={form.reason} onChange={(e) => set('reason', e.target.value)} placeholder={tr('adsPackages.eGRaiseMeta')} />}
               </Field>
             </fieldset>
             <button type="submit" hidden />
           </form>
 
-          <aside className="card card--pad fees__preview" aria-label="Price preview" aria-live="polite">
+          <aside className="card card--pad fees__preview" aria-label={tr('adsPackages.pricePreview')} aria-live="polite">
             <div className="row" style={{ alignItems: 'baseline' }}>
-              <h3>Preview</h3>
+              <h3>{tr('common.preview')}</h3>
               <span className="spacer" />
-              {dirty && <Badge tone="warning">Unsaved</Badge>}
+              {dirty && <Badge tone="warning">{tr('adsPackages.unsaved')}</Badge>}
             </div>
             <div className="pkgtotal">
-              <span className="receipt__title">{form.pricing === 'from' ? 'Base price (from)' : 'Organizer pays'}</span>
+              <span className="receipt__title">{form.pricing === 'from' ? tr('adsPackages.basePrice') : tr('adsPackages.organizerPays')}</span>
               <strong className="pkgtotal__big">{money(base)}</strong>
               <span className="muted text-xs">
                 {money(s)} + {money(m)} + {money(f)}
               </span>
             </div>
             <div>
-              <div className="cms__label">Allocation at base price</div>
+              <div className="cms__label">{tr('adsPackages.allocationBasePrice')}</div>
               <AllocationBar s={s} m={m} f={f} />
             </div>
             {form.pricing === 'from' && (
               <div className="stack" style={{ '--gap': '10px' } as React.CSSProperties}>
-                <Field label="Try a purchase price">
+                <Field label={tr('adsPackages.tryPurchasePrice')}>
                   {(p) => (
                     <Affix prefix="$">
                       <Input {...p} inputMode="decimal" value={samplePrice} onChange={(e) => setSamplePrice(e.target.value)} />
@@ -694,14 +694,14 @@ export function AdsPackageEditor() {
                 </Field>
                 {scaled ? (
                   sample <= base ? (
-                    <p className="muted text-xs">At or below the base price, the base allocation applies.</p>
+                    <p className="muted text-xs">{tr('adsPackages.belowBasePriceBase')}</p>
                   ) : (
                     <AllocationBar s={scaled.starticks} m={scaled.meta} f={scaled.fee} />
                   )
                 ) : (
-                  <p className="muted text-xs">{v ? 'Enter a price to see how it splits.' : 'Fix the form to see the scaled split.'}</p>
+                  <p className="muted text-xs">{v ? tr('adsPackages.enterPriceSeeHow') : tr('adsPackages.fixFormSeeScaled')}</p>
                 )}
-                {v?.maxPriceCents && sample > v.maxPriceCents && <p className="text-danger text-xs">Above the maximum of {money(v.maxPriceCents)}; organizers can’t pick this.</p>}
+                {v?.maxPriceCents && sample > v.maxPriceCents && <p className="text-danger text-xs">{tr('adsPackages.aboveMaximumMaxpricecentsOrganizers', { maxPriceCents: money(v.maxPriceCents) })}</p>}
               </div>
             )}
             {parsed?.warnings.map((w) => (
@@ -711,8 +711,8 @@ export function AdsPackageEditor() {
             ))}
             {!isNew && latest && dirty && (
               <div>
-                <div className="cms__label">Changes in version {nextVersion}</div>
-                {v ? <DiffList rows={pending} /> : <p className="muted text-sm">Fix the form to see the changes.</p>}
+                <div className="cms__label">{tr('adsPackages.changesVersionNextversion', { nextVersion })}</div>
+                {v ? <DiffList rows={pending} /> : <p className="muted text-sm">{tr('adsPackages.fixFormSeeChanges')}</p>}
               </div>
             )}
           </aside>
@@ -723,8 +723,8 @@ export function AdsPackageEditor() {
         <section className="card panel" aria-labelledby="hist-title">
           <div className="panel__head panel__head--pad">
             <div>
-              <h3 id="hist-title">Version history</h3>
-              <p className="muted text-sm">Every saved version. Campaigns show the version they bought.</p>
+              <h3 id="hist-title">{tr('adsPackages.versionHistory')}</h3>
+              <p className="muted text-sm">{tr('adsPackages.everySavedVersionCampaigns')}</p>
             </div>
           </div>
           <ol className="versions">
@@ -744,12 +744,12 @@ export function AdsPackageEditor() {
                           {dateTime(ver.createdAt)} · {ver.createdBy}
                         </span>
                       </span>
-                      {i === 0 && <Badge tone="success">Current</Badge>}
+                      {i === 0 && <Badge tone="success">{tr('adsPackages.current')}</Badge>}
                       <span className="spacer" />
-                      <span className="muted text-xs">{prev ? `${rows.length} change${rows.length === 1 ? '' : 's'}` : 'First version'}</span>
+                      <span className="muted text-xs">{prev ? tr('adsPackages.lengthChangeValue', { count: rows.length }) : tr('adsPackages.firstVersion')}</span>
                     </summary>
                     <div className="versions__body">
-                      {prev ? <DiffList rows={rows} /> : <p className="muted text-sm">Created with {money(ver.starticksMediaCents)} Starticks, {money(ver.metaMediaCents)} Meta and a {money(ver.feeCents)} fee.</p>}
+                      {prev ? <DiffList rows={rows} /> : <p className="muted text-sm">{tr('adsPackages.createdStarticksmediacentsStarticksM', { starticksMediaCents: money(ver.starticksMediaCents), metaMediaCents: money(ver.metaMediaCents), feeCents: money(ver.feeCents) })}</p>}
                     </div>
                   </details>
                 </li>

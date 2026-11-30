@@ -176,7 +176,8 @@ export default function CampaignWorkspace() {
           action={
             error.status === 404 ? (
               <Link className={buttonClass('primary')} to="/marketing/campaigns">
-                {t('campaignWorkspace.backCampaigns')}</Link>
+                {t('campaignWorkspace.backCampaigns')}
+              </Link>
             ) : (
               <Button onClick={() => void load()}>{t('common.tryAgain')}</Button>
             )
@@ -283,7 +284,8 @@ function PaymentBanner({ state, onClose, awaiting, campaignId }: { state: NonNul
       </div>
       {state.kind === 'cancelled' && awaiting && (
         <Button size="sm" loading={busy} onClick={retry}>
-          {t('campaignWorkspace.completePayment')}</Button>
+          {t('campaignWorkspace.completePayment')}
+        </Button>
       )}
       {state.kind !== 'confirming' && <Button size="sm" variant="ghost" icon="x" aria-label={t('common.dismiss')} onClick={onClose} />}
     </div>

@@ -109,13 +109,17 @@ export function PerfChart({ daily }: { daily: Day[] }) {
               <tr>
                 <th scope="col">{t('common.date')}</th>
                 <th scope="col" className="num">
-                  {t('common.impressions')}</th>
+                  {t('common.impressions')}
+                </th>
                 <th scope="col" className="num">
-                  {t('common.clicks')}</th>
+                  {t('common.clicks')}
+                </th>
                 <th scope="col" className="num">
-                  {t('common.spend')}</th>
+                  {t('common.spend')}
+                </th>
                 <th scope="col" className="num">
-                  {t('common.attributedOrders')}</th>
+                  {t('common.attributedOrders')}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -189,7 +193,8 @@ export function PerfChart({ daily }: { daily: Day[] }) {
             >
               <strong>{dateShort(h.date)}</strong>
               <span>
-                {t('perfChart.numImpressionsNum2Clicks', { num: num(h.impressions), num2: num(h.clicks) })}</span>
+                {t('perfChart.numImpressionsNum2Clicks', { num: num(h.impressions), num2: num(h.clicks) })}
+              </span>
               <span>{t('perfChart.spendcentsSpend', { spendCents: money(h.spendCents) })}</span>
               <span>
                 {t('perfChart.attributedordersAttributedOrder', { count: h.attributedOrders })}

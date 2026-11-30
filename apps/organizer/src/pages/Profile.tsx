@@ -145,7 +145,8 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
               <p className="muted">{t('profile.whatAttendeesSeeWhen')}</p>
             </div>
             <a href={url} target="_blank" rel="noreferrer" className="btn btn--secondary btn--sm">
-              <Icon name="external" size={16} /> {t('common.viewPublicPage')}</a>
+              <Icon name="external" size={16} /> {t('common.viewPublicPage')}
+            </a>
           </header>
           {orgError && <Alert tone="error">{orgError}</Alert>}
           <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
@@ -184,9 +185,11 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
             <span className="text-xs muted">{orgDirty ? t('common.unsavedChanges') : t('common.allChangesSaved')}</span>
             <span className="spacer" />
             <Button variant="ghost" disabled={!orgDirty || orgBusy} onClick={() => { setOrg(JSON.parse(orgSaved) as OrgForm); setOrgIssues({}); }}>
-              {t('profile.discard')}</Button>
+              {t('profile.discard')}
+            </Button>
             <Button type="submit" loading={orgBusy} disabled={!orgDirty}>
-              {t('profile.savePublicPage')}</Button>
+              {t('profile.savePublicPage')}
+            </Button>
           </footer>
         </form>
 
@@ -210,7 +213,8 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
           <footer className="formfoot">
             <span className="spacer" />
             <Button type="submit" loading={acctBusy} disabled={!acctDirty}>
-              {t('profile.saveAccount')}</Button>
+              {t('profile.saveAccount')}
+            </Button>
           </footer>
         </form>
 
@@ -332,7 +336,8 @@ function PreviewCard({ form, id, verified, followers, rating }: { form: OrgForm;
         </p>
         <div className="opreview__cta" aria-hidden="true">
           <span className="btn btn--primary btn--sm">
-            <Icon name="plus" size={16} /> {t('profile.follow')}</span>
+            <Icon name="plus" size={16} /> {t('profile.follow')}
+          </span>
         </div>
         <p className={cx('opreview__bio text-sm', !form.bio && 'muted')}>{form.bio || t('profile.bioAppearsHereTell')}</p>
         {links.length > 0 && (

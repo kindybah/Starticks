@@ -16,7 +16,7 @@ const NAV: NavItem[] = [
   { to: '/events', get label() { return t('common.events'); }, icon: 'calendar', perm: ['events.read', 'events.write'] },
   { to: '/orders', get label() { return t('common.orders'); }, icon: 'list', perm: ['orders'] },
   { to: '/payouts', get label() { return t('shell.payouts'); }, icon: 'dollar', perm: ['finance'] },
-  { to: '/check-in', get label() { return t('common.check'); }, icon: 'qr', perm: ['checkin'] },
+  { to: '/check-in', get label() { return t('shell.checkIn'); }, icon: 'qr', perm: ['checkin'] },
   { to: '/studio', get label() { return t('common.printStudio'); }, icon: 'ticket', perm: ['print'] },
 ];
 const NAV_MARKETING: NavItem[] = [{ to: '/marketing/campaigns', get label() { return t('common.campaigns'); }, icon: 'spark', perm: ['marketing'] }];
@@ -119,7 +119,8 @@ function FullShell() {
             ))}
             {marketing.length > 0 && (
               <span className="sidebar__group" aria-hidden="true">
-                {t('shell.marketing')}</span>
+                {t('shell.marketing')}
+              </span>
             )}
             {marketing.map((n) => (
               <NavLink key={n.to} to={n.to} className="navlink">
@@ -128,7 +129,8 @@ function FullShell() {
               </NavLink>
             ))}
             <span className="sidebar__group" aria-hidden="true">
-              {t('shell.account')}</span>
+              {t('shell.account')}
+            </span>
             {NAV_ACCOUNT.filter(allowed).map((n) => {
               const help = n.to === '/help';
               // Verification status belongs to the account owner's own login.
@@ -158,7 +160,8 @@ function FullShell() {
           <div className="sidebar__foot">
             <a className="navlink" href={CUSTOMER_URL} target="_blank" rel="noreferrer">
               <Icon name="external" size={20} />
-              {t('shell.viewCustomerSite')}</a>
+              {t('shell.viewCustomerSite')}
+            </a>
             <OrgSwitcher />
           </div>
         </aside>

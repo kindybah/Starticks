@@ -47,7 +47,8 @@ export function ExperimentsTab({ view, onChange }: { view: CampaignView; onChang
             <div>
               <strong>{t('experiments.testTwoVersionsAd')}</strong>
               <p className="muted text-sm">
-                {t('experiments.creativeTestingIncludedPro')}</p>
+                {t('experiments.creativeTestingIncludedPro')}
+              </p>
               <p className="text-sm">{t('experiments.useDuplicateCampaignChoose')}</p>
             </div>
           </div>
@@ -93,7 +94,8 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
       action={
         x.status !== 'ended' ? (
           <Button size="sm" variant="secondary" onClick={() => setConfirm(true)}>
-            {t('experiments.endTest')}</Button>
+            {t('experiments.endTest')}
+          </Button>
         ) : undefined
       }
     >
@@ -111,14 +113,17 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
         </div>
         <div className="ws-method">
           <span className="ws-method__pill ws-method__pill--ok">
-            <Icon name="check" size={14} /> {t('experiments.starticksPlacementsRandomizedTest')}</span>
+            <Icon name="check" size={14} /> {t('experiments.starticksPlacementsRandomizedTest')}
+          </span>
           {x.method.meta === 'observational' && (
             <span className="ws-method__pill ws-method__pill--warn">
-              <Icon name="help" size={14} /> {t('experiments.observationalMetaNotRandomized')}</span>
+              <Icon name="help" size={14} /> {t('experiments.observationalMetaNotRandomized')}
+            </span>
           )}
           {x.method.meta === 'meta_split_test' && (
             <span className="ws-method__pill ws-method__pill--ok">
-              <Icon name="check" size={14} /> {t('experiments.metaSplitTest')}</span>
+              <Icon name="check" size={14} /> {t('experiments.metaSplitTest')}
+            </span>
           )}
         </div>
         {result ? (
@@ -129,13 +134,17 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
                 <tr>
                   <th scope="col">{t('experiments.version')}</th>
                   <th scope="col" className="num">
-                    {t('common.impressions')}</th>
+                    {t('common.impressions')}
+                  </th>
                   <th scope="col" className="num">
-                    {t('common.clicks')}</th>
+                    {t('common.clicks')}
+                  </th>
                   <th scope="col" className="num">
-                    {t('common.attributedOrders')}</th>
+                    {t('common.attributedOrders')}
+                  </th>
                   <th scope="col" className="num">
-                    {t('common.spend')}</th>
+                    {t('common.spend')}
+                  </th>
                   <th scope="col" className="num">
                     {metric.label}
                   </th>
@@ -333,12 +342,14 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
         </div>
         {c.channels.some((x) => x.enabled && x.channel !== 'starticks') && (
           <p className="text-xs muted">
-            {t('experiments.starticksPlacementsViewersSplit')}</p>
+            {t('experiments.starticksPlacementsViewersSplit')}
+          </p>
         )}
         {error && <Alert tone="error">{error}</Alert>}
         <div>
           <Button disabled={!ok} loading={busy} onClick={submit}>
-            {t('experiments.startTest2')}</Button>
+            {t('experiments.startTest2')}
+          </Button>
         </div>
       </div>
     </SectionCard>

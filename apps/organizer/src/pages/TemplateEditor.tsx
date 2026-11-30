@@ -275,7 +275,8 @@ export function TemplateEditor() {
       <div className="sted__bar card">
         <div className="sted__name">
           <label htmlFor="tpl-name" className="sr-only">
-            {tr('templateEditor.templateName')}</label>
+            {tr('templateEditor.templateName')}
+          </label>
           <Input
             id="tpl-name"
             value={draft.name}
@@ -297,13 +298,16 @@ export function TemplateEditor() {
         </div>
         <div className="sted__actions">
           <Button variant="ghost" size="sm" icon="eye" onClick={printPreview} loading={printer.preparing}>
-            {tr('templateEditor.printPreview')}</Button>
+            {tr('templateEditor.printPreview')}
+          </Button>
           {id && (
             <>
               <Button variant="ghost" size="sm" icon="copy" onClick={() => nav(`/studio/new?from=${encodeURIComponent(id)}`)}>
-                {tr('common.duplicate')}</Button>
+                {tr('common.duplicate')}
+              </Button>
               <Button variant="secondary" size="sm" loading={busy === 'copy'} disabled={!!busy} onClick={() => save(true)}>
-                {tr('templateEditor.saveNew')}</Button>
+                {tr('templateEditor.saveNew')}
+              </Button>
             </>
           )}
           <Button size="sm" loading={busy === 'save'} disabled={(!dirty && !!id) || !!busy} onClick={() => save()}>
@@ -331,7 +335,8 @@ export function TemplateEditor() {
               </button>
               <span className="ctool__sep" />
               <button type="button" className={cx('st-chip', compare && 'st-chip--on')} aria-pressed={compare} onClick={() => setCompare((v) => !v)}>
-                {tr('templateEditor.beforeAfter')}</button>
+                {tr('templateEditor.beforeAfter')}
+              </button>
             </div>
             <div className="ctool__group">
               <Segmented size="sm" label={tr('templateEditor.zoom')} options={['fit', '100', '200'] as const} value={zoom} onChange={setZoom} labels={{ fit: tr('templateEditor.zoomFit'), '100': '100%', '200': '200%' }} />
@@ -349,7 +354,8 @@ export function TemplateEditor() {
               <Toggle label={tr('templateEditor.sampleData')} checked={useSample} onChange={setUseSample} />
               {useSample && (
                 <button type="button" className="st-chip" onClick={() => setSampleIdx((i) => i + 1)}>
-                  <Icon name="users" size={14} /> {tr('templateEditor.anotherAttendee')}</button>
+                  <Icon name="users" size={14} /> {tr('templateEditor.anotherAttendee')}
+                </button>
               )}
             </div>
             <div className="ctool__group">
@@ -577,7 +583,8 @@ export function TemplateEditor() {
               ))}
               {D.customLines.length < 3 && (
                 <Button size="sm" variant="secondary" icon="plus" onClick={() => setD({ customLines: [...D.customLines, { label: '', value: '' }] })}>
-                  {tr('templateEditor.addLine')}</Button>
+                  {tr('templateEditor.addLine')}
+                </Button>
               )}
               {allIssues['design.customLines'] && <span className="field__error">{allIssues['design.customLines']}</span>}
             </div>
@@ -697,7 +704,8 @@ function LogoPalette({ logoUrl, onApply }: { logoUrl: string; onApply: (s: Palet
     <div className="logopal">
       <div className="logopal__head">
         <Button size="sm" variant="secondary" icon="spark" loading={busy} disabled={!logoUrl} onClick={run}>
-          {tr('templateEditor.suggestPaletteLogo')}</Button>
+          {tr('templateEditor.suggestPaletteLogo')}
+        </Button>
         {!logoUrl && <span className="text-xs muted">{tr('templateEditor.addLogoElementsFirst')}</span>}
         {from.length > 0 && list && (
           <span className="logopal__src" aria-label={tr('templateEditor.logoColoursJoin', { join: from.join(', ') })}>
@@ -772,10 +780,12 @@ function ImageField({ label, hint, value, error, onChange }: { label: string; hi
           <Input id={fieldId} type="url" placeholder={tr('templateEditor.pasteImageUrlUpload')} value={value} aria-invalid={!!msg || undefined} aria-describedby={`${fieldId}-msg`} onChange={(e) => onChange(e.target.value.trim())} />
           <div className="row" style={{ '--gap': '8px' } as React.CSSProperties}>
             <Button size="sm" variant="secondary" icon="upload" loading={busy} onClick={() => input.current?.click()}>
-              {tr('common.upload')}</Button>
+              {tr('common.upload')}
+            </Button>
             {value && (
               <Button size="sm" variant="ghost" icon="x" onClick={() => onChange('')}>
-                {tr('common.remove')}</Button>
+                {tr('common.remove')}
+              </Button>
             )}
           </div>
         </div>

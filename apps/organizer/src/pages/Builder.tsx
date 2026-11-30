@@ -197,7 +197,8 @@ export function Builder() {
           <div className="steps__meta">
             <StatusBadge event={event} />
             <Link to={`/events/${event.id}/attendees`} className="text-sm" style={{ fontWeight: 700 }}>
-              {tr('builder.manageAttendees')}</Link>
+              {tr('builder.manageAttendees')}
+            </Link>
             <div className="steps__boost">
               <BoostButton event={event} block />
               {event.status === 'published' && <span className="text-xs muted">{tr('builder.promoteStarticksFacebookInstagram')}</span>}
@@ -337,7 +338,8 @@ export function Builder() {
             </div>
             {draft.tiers.length < 10 && (
               <Button variant="secondary" icon="plus" onClick={() => update({ tiers: [...draft.tiers, newTier({ name: '', price: '', capacity: '50' })] })}>
-                {tr('builder.addTicketType')}</Button>
+                {tr('builder.addTicketType')}
+              </Button>
             )}
             <p className="text-xs muted">{tr('builder.pricesCurrencyAttendeesPay', { currency: draft.currency })}</p>
           </Panel>
@@ -510,7 +512,8 @@ function CoverUpload({ url, error, onChange, seed }: { url: string; error?: stri
         <div className="row coverlink">
           <Input aria-label={tr('builder.pasteImageUrl')} type="url" placeholder={tr('builder.pasteImageUrl2')} value={link} onChange={(e) => setLink(e.target.value)} />
           <Button variant="secondary" disabled={!/^https?:\/\/\S+/.test(link)} onClick={() => { onChange(link.trim()); setLink(''); }}>
-            {tr('builder.useUrl')}</Button>
+            {tr('builder.useUrl')}
+          </Button>
         </div>
       )}
     </div>
@@ -526,7 +529,8 @@ function TierCard({ tier, index, canRemove, err, onChange, onRemove }: { tier: T
         {tier.sold > 0 && <Badge tone="brand">{tr('builder.soldSold', { sold: tier.sold })}</Badge>}
         <span className="spacer" />
         <label className="check">
-          <input type="checkbox" checked={tier.free} onChange={(e) => onChange({ free: e.target.checked })} /> {tr('builder.free')}</label>
+          <input type="checkbox" checked={tier.free} onChange={(e) => onChange({ free: e.target.checked })} /> {tr('builder.free')}
+        </label>
         <Button variant="ghost" size="sm" icon="trash" aria-label={tr('builder.removeTicketType')} title={tier.sold > 0 ? tr('builder.ticketTypesSalesCant') : undefined} disabled={!canRemove} onClick={onRemove} />
       </div>
       <div className="tier__grid">
@@ -603,12 +607,14 @@ function PublishStep({ draft, issues, event, published, onGo, verification }: { 
               navigator.clipboard?.writeText(url).then(() => toast(tr('builder.linkCopied')), () => toast(tr('builder.couldntCopy'), 'error'));
             }}
           >
-            {tr('builder.copyLink')}</Button>
+            {tr('builder.copyLink')}
+          </Button>
         </div>
         <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
           <BoostButton event={event} size="md" label={tr('builder.boostEvent')} />
           <a className={buttonClass('secondary')} href={url} target="_blank" rel="noreferrer">
-            <Icon name="external" size={18} /> {tr('builder.viewEventPage')}</a>
+            <Icon name="external" size={18} /> {tr('builder.viewEventPage')}
+          </a>
           <Link className={buttonClass('ghost')} to="/events">{tr('builder.backEvents')}</Link>
         </div>
       </section>

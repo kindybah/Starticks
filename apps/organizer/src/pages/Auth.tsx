@@ -21,7 +21,8 @@ function BrandPanel() {
     <div className="auth__brand">
       <div className="auth__brandinner">
         <span className="eyebrow" style={{ color: 'var(--c-star)' }}>
-          {t('pagesAuth.starticksOrganizers')}</span>
+          {t('pagesAuth.starticksOrganizers')}
+        </span>
         <h2 className="auth__headline">{t('pagesAuth.everythingNeedFillRoom')}</h2>
         <ul className="auth__props">
           {PROPS.map((p) => (
@@ -130,7 +131,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             </Field>
             {!signup && (
               <button type="button" className="linkbtn text-sm auth__forgot" onClick={() => setForgot(true)}>
-                {t('pagesAuth.forgotPassword')}</button>
+                {t('pagesAuth.forgotPassword')}
+              </button>
             )}
           </div>
           <Button type="submit" size="lg" block loading={busy}>
@@ -185,7 +187,8 @@ export function OrganizerSetup() {
           <span className="spacer" />
           <AuthLanguageSwitch />
           <Button variant="ghost" size="sm" onClick={logout}>
-            {t('pagesAuth.logOut')}</Button>
+            {t('pagesAuth.logOut')}
+          </Button>
         </div>
         <form className="auth__form stack" onSubmit={submit} noValidate>
           <span className="badge badge--brand" style={{ alignSelf: 'flex-start' }}>{t('pagesAuth.step11')}</span>
@@ -197,7 +200,8 @@ export function OrganizerSetup() {
             {(p) => <Input {...p} autoFocus value={name} placeholder={t('pagesAuth.eGPulseCollective')} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Button type="submit" size="lg" block loading={busy}>
-            {t('pagesAuth.continueDashboard')}</Button>
+            {t('pagesAuth.continueDashboard')}
+          </Button>
         </form>
         <span />
       </div>
@@ -229,7 +233,8 @@ export function VerifyEmailPage({ onLater }: { onLater: () => void }) {
           <span className="spacer" />
           <AuthLanguageSwitch />
           <Button variant="ghost" size="sm" onClick={logout}>
-            {t('pagesAuth.logOut')}</Button>
+            {t('pagesAuth.logOut')}
+          </Button>
         </div>
         <div className="auth__form">
           <VerifyEmailCard

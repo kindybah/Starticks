@@ -78,7 +78,8 @@ export function ReviewStep({
           </ReviewRow>
           <ReviewRow title={t('reviewStep.scheduleAudience')} onEdit={() => onGo('schedule')}>
             <strong>
-              {fromLocalInput(draft.start) && fromLocalInput(draft.end) ? dateRange(fromLocalInput(draft.start), fromLocalInput(draft.end)) : t('reviewStep.notSet')} {t('reviewStep.daysofDays', { daysOf: daysOf(draft) })}</strong>
+              {fromLocalInput(draft.start) && fromLocalInput(draft.end) ? dateRange(fromLocalInput(draft.start), fromLocalInput(draft.end)) : t('reviewStep.notSet')} {t('reviewStep.daysofDays', { daysOf: daysOf(draft) })}
+            </strong>
             <span className="text-sm">{where}</span>
             {(draft.categories.length > 0 || ev) && <span className="muted text-sm">{t('reviewStep.interestsJoin', { join: (draft.categories.length ? draft.categories : ev ? [ev.category] : []).map(categoryLabel).join(', ') })}</span>}
           </ReviewRow>
@@ -114,7 +115,8 @@ export function ReviewStep({
           </div>
           {localCount === 0 && check.status !== 'checking' && (
             <Button variant="ghost" size="sm" onClick={onRecheck}>
-              {t('reviewStep.checkAgain')}</Button>
+              {t('reviewStep.checkAgain')}
+            </Button>
           )}
         </div>
         <ul className="checks" aria-live="polite">
@@ -157,7 +159,8 @@ export function ReviewStep({
                   <span className="spacer">{m}</span>
                   {days && (
                     <Button variant="secondary" size="sm" onClick={() => onSetDays(days)}>
-                      {t('reviewStep.useDaysDays', { days })}</Button>
+                      {t('reviewStep.useDaysDays', { days })}
+                    </Button>
                   )}
                 </li>
               );
@@ -213,7 +216,8 @@ export function ReviewStep({
           <label className="check paybox__consent">
             <input type="checkbox" checked={consent} onChange={(e) => onConsent(e.target.checked)} />
             <span>
-              {t('reviewStep.deductUp')}{' '}<strong>{usd(draft.capCents)}</strong> {t('reviewStep.myTicketSalesCampaign')}</span>
+              {t('reviewStep.deductUp')}{' '}<strong>{usd(draft.capCents)}</strong> {t('reviewStep.myTicketSalesCampaign')}
+            </span>
           </label>
         )}
         {payError && (
@@ -260,7 +264,8 @@ function ReviewRow({ title, onEdit, children }: { title: string; onEdit: () => v
       <dt>
         {title}
         <button type="button" className="linkbtn text-sm" onClick={onEdit} aria-label={t('reviewStep.editTolowercase', { toLowerCase: title.toLowerCase() })}>
-          {t('common.edit')}</button>
+          {t('common.edit')}
+        </button>
       </dt>
       <dd className="stack" style={gap(4)}>
         {children}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
-import { HELP_AUDIENCES, SUPPORT_CATEGORIES, fillReply, type HelpArticle, type HelpArticleInput, type HelpAudience, type SavedReply, type SavedReplyInput, type SupportCategory } from '@starticks/shared';
+import { HELP_AUDIENCES, fillReply, type HelpArticle, type HelpArticleInput, type HelpAudience, type SavedReply, type SavedReplyInput, type SupportCategory } from '@starticks/shared';
+import { SUPPORT_CATEGORIES } from '../i18n/shared';
 import { ApiError } from '@starticks/client';
 import { Alert, Button, EmptyState, Field, Icon, Input, Modal, Select, Skeleton, Tabs, Textarea, useAsync, useToast } from '@starticks/ui';
 import { api, CUSTOMER_URL, errorMessage } from '../api';
@@ -9,18 +10,19 @@ import { Markdown } from '../components/Markdown';
 import { PageHead, SearchBox, TableSkeleton, useConfirm } from '../components/bits';
 import { ago, dateTime } from '../lib';
 import { RowMenu } from './Users';
+import { t } from '../i18n';
 
-const categoryLabel = (id?: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? 'Any category';
-const AUDIENCE_LABEL: Record<HelpAudience, string> = { everyone: 'Everyone', attendees: 'Attendees', organizers: 'Organizers' };
+const categoryLabel = (id?: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? t('helpCenter.anyCategory');
+const AUDIENCE_LABEL: Record<HelpAudience, string> = { get everyone() { return t('helpCenter.everyone'); }, get attendees() { return t('helpCenter.attendees'); }, get organizers() { return t('common.organizers'); } };
 
 function HelpNav() {
   return (
-    <nav className="subnav" aria-label="Help centre sections">
+    <nav className="subnav" aria-label={t('helpCenter.helpCentreSections')}>
       <NavLink to="/help-center" end className={({ isActive }) => `subnav__link ${isActive ? 'active' : ''}`}>
-        <Icon name="file" size={16} /> Articles
+        <Icon name="file" size={16} /> {' '}{t('helpCenter.articles')}
       </NavLink>
       <NavLink to="/help-center/replies" className="subnav__link">
-        <Icon name="message" size={16} /> Saved replies
+        <Icon name="message" size={16} /> {' '}{t('common.savedReplies')}
       </NavLink>
     </nav>
   );
@@ -63,15 +65,15 @@ export function HelpArticles() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <PageHead
-        title="Help centre"
-        sub="Articles customers and organizers see in the help centre, and the saved replies your team uses in support."
+        title={t('helpCenter.helpCentre')}
+        sub={t('helpCenter.articlesCustomersOrganizersSee')}
         actions={
           <>
             <a className="btn btn--secondary btn--sm" href={`${CUSTOMER_URL}/help`} target="_blank" rel="noreferrer">
-              <Icon name="external" size={16} /> View help centre
+              <Icon name="external" size={16} /> {' '}{t('helpCenter.viewHelpCentre')}
             </a>
             <Link to="/help-center/new" className="btn btn--primary btn--sm">
-              <Icon name="plus" size={16} /> New article
+              <Icon name="plus" size={16} /> {' '}{t('helpCenter.newArticle')}
             </Link>
           </>
         }
@@ -80,25 +82,25 @@ export function HelpArticles() {
       <div className="card">
         <div className="toolbar">
           <Tabs
-            label="Filter articles"
+            label={t('helpCenter.filterArticles')}
             value={filter}
             onChange={setFilter}
             items={[
-              { value: 'all', label: 'All', count: counts.all },
-              { value: 'published', label: 'Published', count: counts.published },
-              { value: 'draft', label: 'Drafts', count: counts.draft },
+              { value: 'all', label: t('common.all'), count: counts.all },
+              { value: 'published', label: t('common.published'), count: counts.published },
+              { value: 'draft', label: t('helpCenter.drafts'), count: counts.draft },
             ]}
           />
-          <SearchBox label="Search articles" placeholder="Search title or category" value={q} onChange={setQ} />
+          <SearchBox label={t('helpCenter.searchArticles')} placeholder={t('helpCenter.searchTitleCategory')} value={q} onChange={setQ} />
         </div>
         {loading && !data && <TableSkeleton />}
-        {error && <EmptyState icon="x" title="Couldn’t load articles" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />}
+        {error && <EmptyState icon="x" title={t('helpCenter.couldntLoadArticles')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />}
         {data && rows.length === 0 && (
           <EmptyState
             icon="help"
-            title={q || filter !== 'all' ? 'No articles match' : 'No articles yet'}
-            body={q || filter !== 'all' ? 'Try a different search or filter.' : 'Write the first answer to a common question.'}
-            action={!q && filter === 'all' ? <Link to="/help-center/new" className="btn btn--primary">New article</Link> : undefined}
+            title={q || filter !== 'all' ? t('helpCenter.noArticlesMatch') : t('helpCenter.noArticles')}
+            body={q || filter !== 'all' ? t('helpCenter.tryDifferentSearchFilter') : t('helpCenter.writeFirstAnswerCommon')}
+            action={!q && filter === 'all' ? <Link to="/help-center/new" className="btn btn--primary">{t('helpCenter.newArticle')}</Link> : undefined}
           />
         )}
         {data && rows.length > 0 && (
@@ -106,35 +108,35 @@ export function HelpArticles() {
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th className="w-pos">Order</th>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Audience</th>
-                  <th>Published</th>
-                  <th className="num">Helpful</th>
-                  <th>Updated</th>
-                  <th aria-label="Actions" />
+                  <th className="w-pos">{t('common.order')}</th>
+                  <th>{t('helpCenter.title')}</th>
+                  <th>{t('helpCenter.category')}</th>
+                  <th>{t('helpCenter.audience')}</th>
+                  <th>{t('common.published')}</th>
+                  <th className="num">{t('helpCenter.helpful')}</th>
+                  <th>{t('helpCenter.updated')}</th>
+                  <th aria-label={t('common.actions')} />
                 </tr>
               </thead>
               <tbody>
                 {rows.map((a) => (
                   <tr key={a.id} className={a.published ? '' : 'is-muted'}>
                     <td className="w-pos">
-                      <PositionInput value={a.position} label={`Order of ${a.title}`} onSave={(position) => save(a, { position }, 'Order updated')} />
+                      <PositionInput value={a.position} label={t('helpCenter.orderTitle', { title: a.title })} onSave={(position) => save(a, { position }, t('helpCenter.orderUpdated'))} />
                     </td>
                     <td>
                       <Link to={`/help-center/${a.id}`} className="cell-user__name rowlink">
                         {a.title}
                       </Link>
-                      <div className="muted text-xs mono">/help/{a.slug}</div>
+                      <div className="muted text-xs mono">{t('helpCenter.helpSlug', { slug: a.slug })}</div>
                     </td>
                     <td className="nowrap">{categoryLabel(a.category)}</td>
                     <td>{AUDIENCE_LABEL[a.audience]}</td>
                     <td>
                       <label className="switch switch--sm">
-                        <input type="checkbox" checked={a.published} onChange={(e) => void save(a, { published: e.target.checked }, e.target.checked ? 'Article published' : 'Article unpublished')} aria-label={`Published: ${a.title}`} />
+                        <input type="checkbox" checked={a.published} onChange={(e) => void save(a, { published: e.target.checked }, e.target.checked ? t('helpCenter.articlePublished') : t('helpCenter.articleUnpublished'))} aria-label={t('helpCenter.publishedTitle', { title: a.title })} />
                         <span className="switch__track" aria-hidden="true" />
-                        <span className="sr-only">{a.published ? 'Published' : 'Draft'}</span>
+                        <span className="sr-only">{a.published ? t('common.published') : t('common.draft')}</span>
                       </label>
                     </td>
                     <td className="num nowrap">
@@ -145,28 +147,28 @@ export function HelpArticles() {
                     </td>
                     <td className="actions-cell">
                       <RowMenu
-                        label={`Actions for ${a.title}`}
+                        label={t('helpCenter.actionsTitle', { title: a.title })}
                         items={[
-                          { label: 'Edit', icon: 'edit', run: () => navigate(`/help-center/${a.id}`) },
-                          ...(a.published ? [{ label: 'View on site', icon: 'external' as const, run: () => window.open(`${CUSTOMER_URL}/help/${a.slug}`, '_blank', 'noopener') }] : []),
+                          { label: t('helpCenter.edit'), icon: 'edit', run: () => navigate(`/help-center/${a.id}`) },
+                          ...(a.published ? [{ label: t('helpCenter.viewSite'), icon: 'external' as const, run: () => window.open(`${CUSTOMER_URL}/help/${a.slug}`, '_blank', 'noopener') }] : []),
                           {
-                            label: 'Delete',
+                            label: t('helpCenter.delete'),
                             icon: 'trash',
                             danger: true,
                             run: () =>
                               confirm.ask({
-                                title: 'Delete this article?',
+                                title: t('helpCenter.deleteArticle'),
                                 body: (
                                   <p>
-                                    <strong>{a.title}</strong> will be removed from the help centre. Links to it will stop working. This can’t be undone.
+                                    <strong>{a.title}</strong> {' '}{t('helpCenter.removedHelpCentreLinks')}
                                   </p>
                                 ),
-                                confirmLabel: 'Delete article',
+                                confirmLabel: t('helpCenter.deleteArticle2'),
                                 danger: true,
                                 run: async () => {
                                   await api.admin.deleteHelpArticle(a.id);
                                   setData((data ?? []).filter((x) => x.id !== a.id));
-                                  toast('Article deleted');
+                                  toast(t('helpCenter.articleDeleted'));
                                 },
                               }),
                           },
@@ -189,7 +191,7 @@ function Helpful({ yes, no }: { yes: number; no: number }) {
   const total = yes + no;
   if (!total) return <span className="muted">—</span>;
   return (
-    <span className="helpful" title={`${yes} found it helpful, ${no} didn’t`}>
+    <span className="helpful" title={t('helpCenter.yesFoundHelpfulNo', { yes, no })}>
       <span>👍 {yes}</span>
       <span>👎 {no}</span>
       <span className="helpful__pct">{Math.round((yes / total) * 100)}%</span>
@@ -253,8 +255,8 @@ export function HelpArticleEditor() {
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     const local: Record<string, string> = {};
-    if (form.title.trim().length < 4) local.title = 'Add a title (4+ characters)';
-    if (form.body.trim().length < 20) local.body = 'Write the article (20+ characters)';
+    if (form.title.trim().length < 4) local.title = t('helpCenter.addTitle4Characters');
+    if (form.body.trim().length < 20) local.body = t('helpCenter.writeArticle20Characters');
     setIssues(local);
     if (Object.keys(local).length) return;
     setBusy(true);
@@ -262,7 +264,7 @@ export function HelpArticleEditor() {
       const saved = isNew ? await api.admin.createHelpArticle(form) : await api.admin.updateHelpArticle(id!, form);
       setBase(JSON.stringify(toInput(saved)));
       setForm(toInput(saved));
-      toast(isNew ? 'Article created' : 'Article saved');
+      toast(isNew ? t('helpCenter.articleCreated') : t('helpCenter.articleSaved'));
       if (isNew) navigate(`/help-center/${saved.id}`, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.issues).length) setIssues(err.issues);
@@ -286,8 +288,8 @@ export function HelpArticleEditor() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  if (error) return <EmptyState icon="x" title="Couldn’t load this article" body={errorMessage(error)} />;
-  if (id && data === null) return <EmptyState icon="help" title="Article not found" body="It may have been deleted." action={<Link to="/help-center" className="btn btn--primary">Back to articles</Link>} />;
+  if (error) return <EmptyState icon="x" title={t('helpCenter.couldntLoadArticle')} body={errorMessage(error)} />;
+  if (id && data === null) return <EmptyState icon="help" title={t('helpCenter.articleNotFound')} body={t('helpCenter.mayHaveBeenDeleted')} action={<Link to="/help-center" className="btn btn--primary">{t('helpCenter.backArticles')}</Link>} />;
   if (id && !data)
     return (
       <div className="stack">
@@ -300,12 +302,12 @@ export function HelpArticleEditor() {
     <form className="stack content-page" style={{ '--gap': '20px' } as React.CSSProperties} onSubmit={submit} noValidate>
       <div>
         <Link to="/help-center" className="backlink">
-          <Icon name="arrowLeft" size={16} /> Articles
+          <Icon name="arrowLeft" size={16} /> {' '}{t('helpCenter.articles')}
         </Link>
       </div>
       <PageHead
-        title={isNew ? 'New article' : form.title || 'Untitled article'}
-        sub={data ? `Last saved ${ago(data.updatedAt)} · /help/${data.slug}` : 'Write a clear answer to one question. You can save it as a draft first.'}
+        title={isNew ? t('helpCenter.newArticle') : form.title || t('helpCenter.untitledArticle')}
+        sub={data ? t('helpCenter.lastSavedAgoHelp', { ago: ago(data.updatedAt), slug: data.slug }) : t('helpCenter.writeClearAnswerOne')}
         actions={
           !isNew && (
             <Button
@@ -314,31 +316,31 @@ export function HelpArticleEditor() {
               icon="trash"
               onClick={() =>
                 confirm.ask({
-                  title: 'Delete this article?',
-                  body: <p>It will be removed from the help centre. This can’t be undone.</p>,
-                  confirmLabel: 'Delete article',
+                  title: t('helpCenter.deleteArticle'),
+                  body: <p>{t('helpCenter.removedHelpCentreCant')}</p>,
+                  confirmLabel: t('helpCenter.deleteArticle2'),
                   danger: true,
                   run: async () => {
                     await api.admin.deleteHelpArticle(id!);
-                    toast('Article deleted');
+                    toast(t('helpCenter.articleDeleted'));
                     navigate('/help-center');
                   },
                 })
               }
             >
-              Delete
+              {t('helpCenter.delete')}
             </Button>
           )
         }
       />
 
       <div className="editor">
-        <section className="card card--pad stack editor__form" style={{ '--gap': '16px' } as React.CSSProperties} aria-label="Article">
-          <Field label="Title" error={issues.title} hint={`${form.title.length}/140`}>
-            {(p) => <Input {...p} maxLength={140} value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="How do I get a refund?" autoFocus={isNew} />}
+        <section className="card card--pad stack editor__form" style={{ '--gap': '16px' } as React.CSSProperties} aria-label={t('helpCenter.article')}>
+          <Field label={t('helpCenter.title')} error={issues.title} hint={`${form.title.length}/140`}>
+            {(p) => <Input {...p} maxLength={140} value={form.title} onChange={(e) => set('title', e.target.value)} placeholder={t('helpCenter.howDoIGet')} autoFocus={isNew} />}
           </Field>
           <div className="editor__meta">
-            <Field label="Category" error={issues.category}>
+            <Field label={t('helpCenter.category')} error={issues.category}>
               {(p) => (
                 <Select {...p} value={form.category} onChange={(e) => set('category', e.target.value as SupportCategory)}>
                   {SUPPORT_CATEGORIES.map((c) => (
@@ -349,7 +351,7 @@ export function HelpArticleEditor() {
                 </Select>
               )}
             </Field>
-            <Field label="Audience" error={issues.audience}>
+            <Field label={t('helpCenter.audience')} error={issues.audience}>
               {(p) => (
                 <Select {...p} value={form.audience} onChange={(e) => set('audience', e.target.value as HelpAudience)}>
                   {HELP_AUDIENCES.map((a) => (
@@ -360,22 +362,22 @@ export function HelpArticleEditor() {
                 </Select>
               )}
             </Field>
-            <Field label="Order" hint="Lower shows first" error={issues.position}>
+            <Field label={t('common.order')} hint={t('helpCenter.lowerShowsFirst')} error={issues.position}>
               {(p) => <Input {...p} type="number" min={0} max={1000} value={form.position} onChange={(e) => set('position', Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))))} />}
             </Field>
           </div>
 
           <div className="editor__tabs">
             <span className="field__label" id="body-label">
-              Body
+              {t('helpCenter.body')}
             </span>
             <span className="spacer" />
-            <div className="segtabs segtabs--inline editor__viewtoggle" role="tablist" aria-label="Editor view">
+            <div className="segtabs segtabs--inline editor__viewtoggle" role="tablist" aria-label={t('helpCenter.editorView')}>
               <button type="button" role="tab" aria-selected={view === 'write'} className="segtabs__tab" onClick={() => setView('write')}>
-                Write
+                {t('helpCenter.write')}
               </button>
               <button type="button" role="tab" aria-selected={view === 'preview'} className="segtabs__tab" onClick={() => setView('preview')}>
-                Preview
+                {t('common.preview')}
               </button>
             </div>
           </div>
@@ -390,7 +392,7 @@ export function HelpArticleEditor() {
                 maxLength={20000}
                 value={form.body}
                 onChange={(e) => set('body', e.target.value)}
-                placeholder={'Start with a one-line answer.\n\n1. First step\n2. Second step\n\n- A tip\n- **Important** detail\n\nStill stuck? [Contact support](https://starticks.com/support).'}
+                placeholder={t('helpCenter.startOneLineAnswer')}
               />
               {issues.body ? (
                 <span className="field__error" role="alert">
@@ -398,42 +400,42 @@ export function HelpArticleEditor() {
                 </span>
               ) : (
                 <span className="field__hint" id="body-hint">
-                  Blank line = new paragraph · <code className="code">- </code> bullets · <code className="code">1. </code> steps · <code className="code">**bold**</code> ·{' '}
+                  {t('helpCenter.blankLineNewParagraph')}{' '}<code className="code">- </code> {' '}{t('helpCenter.bullets')}{' '}<code className="code">1. </code> {' '}{t('helpCenter.steps')}{' '}<code className="code">**bold**</code> ·{' '}
                   <code className="code">[text](https://…)</code>
                 </span>
               )}
             </div>
-            <div className="editor__preview" aria-label="Preview" aria-live="polite">
+            <div className="editor__preview" aria-label={t('common.preview')} aria-live="polite">
               <div className="editor__previewhead">
                 <span className="cms__label" style={{ margin: 0 }}>
-                  Preview
+                  {t('common.preview')}
                 </span>
                 <span className="muted text-xs">
                   {categoryLabel(form.category)} · {AUDIENCE_LABEL[form.audience]}
                 </span>
               </div>
               <article className="helpdoc">
-                <h1>{form.title || <span className="muted">Untitled article</span>}</h1>
-                {form.body.trim() ? <Markdown source={form.body} /> : <p className="muted">Your article appears here as you type.</p>}
+                <h1>{form.title || <span className="muted">{t('helpCenter.untitledArticle')}</span>}</h1>
+                {form.body.trim() ? <Markdown source={form.body} /> : <p className="muted">{t('helpCenter.articleAppearsHereType')}</p>}
               </article>
             </div>
           </div>
         </section>
       </div>
 
-      <div className="savebar" role="region" aria-label="Save">
+      <div className="savebar" role="region" aria-label={t('helpCenter.save')}>
         <label className="switch">
           <input type="checkbox" checked={form.published} onChange={(e) => set('published', e.target.checked)} />
           <span className="switch__track" aria-hidden="true" />
-          <span>{form.published ? 'Published' : 'Draft'}</span>
+          <span>{form.published ? t('common.published') : t('common.draft')}</span>
         </label>
-        <span className="muted text-sm savebar__status">{dirty ? 'Unsaved changes' : isNew ? '' : 'All changes saved'}</span>
+        <span className="muted text-sm savebar__status">{dirty ? t('helpCenter.unsavedChanges') : isNew ? '' : t('helpCenter.allChangesSaved')}</span>
         <span className="spacer" />
         <Link to="/help-center" className="btn btn--ghost">
-          {dirty ? 'Discard' : 'Close'}
+          {dirty ? t('common.discard') : t('helpCenter.close')}
         </Link>
         <Button type="submit" variant="accent" loading={busy} disabled={!dirty && !isNew}>
-          {isNew ? (form.published ? 'Publish article' : 'Save draft') : 'Save changes'}
+          {isNew ? (form.published ? t('helpCenter.publishArticle') : t('helpCenter.saveDraft')) : t('helpCenter.saveChanges')}
         </Button>
       </div>
       {confirm.node}
@@ -456,29 +458,29 @@ export function SavedReplies() {
     const term = q.trim().toLowerCase();
     return (data ?? []).filter((r) => !term || `${r.title} ${r.body} ${categoryLabel(r.category)}`.toLowerCase().includes(term)).sort((a, b) => a.title.localeCompare(b.title));
   }, [data, q]);
-  const sample = { name: 'Alex Morgan', ref: 'ST-4K2Q9A', agent: user!.name };
+  const sample = { name: t('helpCenter.alexMorgan'), ref: 'ST-4K2Q9A', agent: user!.name };
 
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <PageHead
-        title="Help centre"
-        sub="Saved replies are templates agents can insert in the support console."
+        title={t('helpCenter.helpCentre')}
+        sub={t('helpCenter.savedRepliesTemplatesAgents')}
         actions={
           <Button size="sm" icon="plus" onClick={() => setEditing('new')}>
-            New saved reply
+            {t('helpCenter.newSavedReply')}
           </Button>
         }
       />
       <HelpNav />
       <div className="card">
         <div className="toolbar">
-          <div className="toolbar__summary">{data ? `${data.length} saved repl${data.length === 1 ? 'y' : 'ies'}` : ' '}</div>
-          <SearchBox label="Search saved replies" placeholder="Search title or text" value={q} onChange={setQ} />
+          <div className="toolbar__summary">{data ? t('helpCenter.savedReplies', { count: data.length }) : ' '}</div>
+          <SearchBox label={t('helpCenter.searchSavedReplies')} placeholder={t('helpCenter.searchTitleText')} value={q} onChange={setQ} />
         </div>
         {loading && !data && <TableSkeleton rows={4} />}
-        {error && <EmptyState icon="x" title="Couldn’t load saved replies" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />}
+        {error && <EmptyState icon="x" title={t('helpCenter.couldntLoadSavedReplies')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />}
         {data && rows.length === 0 && (
-          <EmptyState icon="message" title={q ? 'No saved replies match' : 'No saved replies yet'} body={q ? 'Try a different search.' : 'Save answers you send often.'} action={!q ? <Button onClick={() => setEditing('new')}>New saved reply</Button> : undefined} />
+          <EmptyState icon="message" title={q ? t('helpCenter.noSavedRepliesMatch') : t('helpCenter.noSavedReplies')} body={q ? t('helpCenter.tryDifferentSearch') : t('helpCenter.saveAnswersSendOften')} action={!q ? <Button onClick={() => setEditing('new')}>{t('helpCenter.newSavedReply')}</Button> : undefined} />
         )}
         {data && rows.length > 0 && (
           <ul className="replies">
@@ -492,30 +494,30 @@ export function SavedReplies() {
                     {r.category && <span className="tagchip">{categoryLabel(r.category)}</span>}
                   </div>
                   <p className="reply__body">{fillReply(r.body, sample)}</p>
-                  <span className="muted text-xs">Updated {ago(r.updatedAt)}</span>
+                  <span className="muted text-xs">{t('helpCenter.updatedAgo', { ago: ago(r.updatedAt) })}</span>
                 </div>
                 <RowMenu
-                  label={`Actions for ${r.title}`}
+                  label={t('helpCenter.actionsTitle', { title: r.title })}
                   items={[
-                    { label: 'Edit', icon: 'edit', run: () => setEditing(r) },
+                    { label: t('helpCenter.edit'), icon: 'edit', run: () => setEditing(r) },
                     {
-                      label: 'Delete',
+                      label: t('helpCenter.delete'),
                       icon: 'trash',
                       danger: true,
                       run: () =>
                         confirm.ask({
-                          title: 'Delete this saved reply?',
+                          title: t('helpCenter.deleteSavedReply'),
                           body: (
                             <p>
-                              <strong>{r.title}</strong> will no longer be available in the support console.
+                              <strong>{r.title}</strong> {' '}{t('helpCenter.noLongerAvailableSupport')}
                             </p>
                           ),
-                          confirmLabel: 'Delete',
+                          confirmLabel: t('helpCenter.delete'),
                           danger: true,
                           run: async () => {
                             await api.admin.deleteSavedReply(r.id);
                             setData((data ?? []).filter((x) => x.id !== r.id));
-                            toast('Saved reply deleted');
+                            toast(t('helpCenter.savedReplyDeleted'));
                           },
                         }),
                     },
@@ -533,7 +535,7 @@ export function SavedReplies() {
           onClose={() => setEditing(null)}
           onSaved={(r) => {
             setData(editing === 'new' ? [...(data ?? []), r] : (data ?? []).map((x) => (x.id === r.id ? r : x)));
-            toast(editing === 'new' ? 'Saved reply created' : 'Saved reply updated');
+            toast(editing === 'new' ? t('helpCenter.savedReplyCreated') : t('helpCenter.savedReplyUpdated'));
             setEditing(null);
           }}
         />
@@ -565,8 +567,8 @@ function ReplyEditor({ reply, sample, onClose, onSaved }: { reply: SavedReply | 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const local: Record<string, string> = {};
-    if (form.title.trim().length < 2) local.title = 'Add a title';
-    if (form.body.trim().length < 2) local.body = 'Write the reply';
+    if (form.title.trim().length < 2) local.title = t('helpCenter.addTitle');
+    if (form.body.trim().length < 2) local.body = t('helpCenter.writeReply');
     setIssues(local);
     if (Object.keys(local).length) return;
     setBusy(true);
@@ -586,15 +588,15 @@ function ReplyEditor({ reply, sample, onClose, onSaved }: { reply: SavedReply | 
     <Modal
       open
       onClose={onClose}
-      title={reply ? 'Edit saved reply' : 'New saved reply'}
+      title={reply ? t('helpCenter.editSavedReply') : t('helpCenter.newSavedReply')}
       width={640}
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="reply-form" loading={busy}>
-            {reply ? 'Save changes' : 'Create saved reply'}
+            {reply ? t('helpCenter.saveChanges') : t('helpCenter.createSavedReply')}
           </Button>
         </div>
       }
@@ -602,13 +604,13 @@ function ReplyEditor({ reply, sample, onClose, onSaved }: { reply: SavedReply | 
       <form id="reply-form" className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={submit} noValidate>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="editor__meta editor__meta--2">
-          <Field label="Title" error={issues.title}>
-            {(p) => <Input {...p} maxLength={80} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="Refund timing" />}
+          <Field label={t('helpCenter.title')} error={issues.title}>
+            {(p) => <Input {...p} maxLength={80} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder={t('helpCenter.refundTiming')} />}
           </Field>
-          <Field label="Category" optional error={issues.category}>
+          <Field label={t('helpCenter.category')} optional error={issues.category}>
             {(p) => (
               <Select {...p} value={form.category ?? ''} onChange={(e) => setForm((f) => ({ ...f, category: (e.target.value || undefined) as SupportCategory | undefined }))}>
-                <option value="">Any category</option>
+                <option value="">{t('helpCenter.anyCategory')}</option>
                 {SUPPORT_CATEGORIES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
@@ -620,7 +622,7 @@ function ReplyEditor({ reply, sample, onClose, onSaved }: { reply: SavedReply | 
         </div>
         <div className="field">
           <label className="field__label" htmlFor="reply-body">
-            Reply
+            {t('helpCenter.reply')}
           </label>
           <textarea
             id="reply-body"
@@ -640,7 +642,7 @@ function ReplyEditor({ reply, sample, onClose, onSaved }: { reply: SavedReply | 
             </span>
           )}
           <div className="phrow" id="reply-ph">
-            <span className="muted text-xs">Insert:</span>
+            <span className="muted text-xs">{t('helpCenter.insert')}</span>
             {PLACEHOLDERS.map((ph) => (
               <button key={ph} type="button" className="pick pick--mono" onClick={() => insert(ph)}>
                 {ph}
@@ -648,13 +650,13 @@ function ReplyEditor({ reply, sample, onClose, onSaved }: { reply: SavedReply | 
             ))}
           </div>
           <span className="field__hint">
-            <code className="code">{'{{firstName}}'}</code> and <code className="code">{'{{name}}'}</code> are the customer’s name, <code className="code">{'{{ref}}'}</code> the request reference,{' '}
-            <code className="code">{'{{agent}}'}</code> your name.
+            <code className="code">{'{{firstName}}'}</code> {' '}{t('helpCenter.and')}{' '}<code className="code">{'{{name}}'}</code> {' '}{t('helpCenter.customersName')}{' '}<code className="code">{'{{ref}}'}</code> {' '}{t('helpCenter.requestReference')}{' '}
+            <code className="code">{'{{agent}}'}</code> {' '}{t('helpCenter.name')}
           </span>
         </div>
         <div>
-          <div className="cms__label">Preview</div>
-          <div className="reply-preview">{form.body.trim() ? fillReply(form.body, sample) : <span className="muted">The filled-in reply appears here.</span>}</div>
+          <div className="cms__label">{t('common.preview')}</div>
+          <div className="reply-preview">{form.body.trim() ? fillReply(form.body, sample) : <span className="muted">{t('helpCenter.filledReplyAppearsHere')}</span>}</div>
         </div>
       </form>
     </Modal>

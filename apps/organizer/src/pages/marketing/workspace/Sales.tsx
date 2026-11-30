@@ -18,7 +18,8 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
     <div className="stack ws-tab" style={{ '--gap': '20px' } as React.CSSProperties}>
       <RangeBar value={range} onChange={setRange} campaign={c} />
       <p className="ws-attrib text-sm">
-        <Icon name="help" size={16} /> {tr('sales.orderCountsWhenBuyer')}</p>
+        <Icon name="help" size={16} /> {tr('sales.orderCountsWhenBuyer')}
+      </p>
 
       <div>
         <h2 className="ws-group-title">{tr('sales.starticksAttributedResults')}</h2>
@@ -62,9 +63,11 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
         <section className="card ws-total" aria-labelledby="sales-total">
           <div>
             <h2 id="sales-total" className="ws-total__title">
-              {tr('sales.totalEventSales')}</h2>
+              {tr('sales.totalEventSales')}
+            </h2>
             <p className="muted text-sm">
-              {tr('sales.everyPaidOrderEventtitle', { eventTitle: c.eventTitle })}</p>
+              {tr('sales.everyPaidOrderEventtitle', { eventTitle: c.eventTitle })}
+            </p>
           </div>
           <dl className="ws-total__nums">
             <div>
@@ -128,15 +131,20 @@ export function SalesTab({ view, perf, range, setRange }: { view: CampaignView; 
                   <tr>
                     <th scope="col">{tr('common.channel')}</th>
                     <th scope="col" className="num">
-                      {tr('common.spend')}</th>
+                      {tr('common.spend')}
+                    </th>
                     <th scope="col" className="num">
-                      {tr('common.clicks')}</th>
+                      {tr('common.clicks')}
+                    </th>
                     <th scope="col" className="num">
-                      {tr('sales.reachPerPlatform')}</th>
+                      {tr('sales.reachPerPlatform')}
+                    </th>
                     <th scope="col" className="num">
-                      {tr('sales.starticksAttributedOrders')}</th>
+                      {tr('sales.starticksAttributedOrders')}
+                    </th>
                     <th scope="col" className="num">
-                      {tr('sales.netTicketRevenue')}</th>
+                      {tr('sales.netTicketRevenue')}
+                    </th>
                     {hasMeta && (
                       <th scope="col" className="num ws-th-meta">
                         {tr('sales.metaReportedConversions')}{' '}<span className="ws-th-note">{tr('sales.notStarticksOrders')}</span>

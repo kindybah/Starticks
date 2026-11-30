@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FinanceSummary } from '@starticks/shared';
 import { money } from '../lib';
+import { t, locale } from '../i18n';
 
 type Point = FinanceSummary['series'][number];
 
@@ -8,7 +9,7 @@ const niceMax = (v: number) => {
   const p = 10 ** Math.floor(Math.log10(v));
   return Math.ceil(v / p) * p;
 };
-const day = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
+const day = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso + 'T00:00:00Z').toLocaleDateString(locale(), { ...opts, timeZone: 'UTC' });
 
 /** 30-day money flow: gross sales as bars, platform fees and refunds as lines (all on one money axis). */
 export function FinanceChart({ series, currency }: { series: Point[]; currency: string }) {
@@ -31,20 +32,20 @@ export function FinanceChart({ series, currency }: { series: Point[]; currency: 
     <div className="chart">
       <div className="chart__legend">
         <span>
-          <i className="chart__swatch chart__swatch--bar" /> Gross {money(total('gross'), currency)}
+          <i className="chart__swatch chart__swatch--bar" /> {' '}{t('common.gross')}{' '}{money(total('gross'), currency)}
         </span>
         <span>
-          <i className="chart__swatch chart__swatch--orders" /> Fees {money(total('fees'), currency)}
+          <i className="chart__swatch chart__swatch--orders" /> {' '}{t('financeChart.fees')}{' '}{money(total('fees'), currency)}
         </span>
         <span>
-          <i className="chart__swatch chart__swatch--refunds" /> Refunds {money(total('refunds'), currency)}
+          <i className="chart__swatch chart__swatch--refunds" /> {' '}{t('financeChart.refunds')}{' '}{money(total('refunds'), currency)}
         </span>
       </div>
       <div className="chart__wrap">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`Last 30 days: gross sales ${money(total('gross'), currency)}, platform fees ${money(total('fees'), currency)}, refunds ${money(total('refunds'), currency)}`}
+          aria-label={t('financeChart.aria', { gross: money(total('gross'), currency), fees: money(total('fees'), currency), refunds: money(total('refunds'), currency) })}
           onMouseLeave={() => setHover(null)}
         >
           {[0, 0.25, 0.5, 0.75, 1].map((t) => (
@@ -83,10 +84,10 @@ export function FinanceChart({ series, currency }: { series: Point[]; currency: 
         {h && hover !== null && (
           <div className="chart__tip" style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}>
             <strong>{day(h.date, { weekday: 'short', month: 'short', day: 'numeric' })}</strong>
-            <span>Gross {money(h.gross, currency)}</span>
-            <span>Fees {money(h.fees, currency)}</span>
-            <span>Tax {money(h.tax, currency)}</span>
-            <span>Refunds {money(h.refunds, currency)}</span>
+            <span>{t('financeChart.grossGross', { gross: money(h.gross, currency) })}</span>
+            <span>{t('financeChart.feesFees', { fees: money(h.fees, currency) })}</span>
+            <span>{t('financeChart.taxTax', { tax: money(h.tax, currency) })}</span>
+            <span>{t('financeChart.refundsRefunds', { refunds: money(h.refunds, currency) })}</span>
           </div>
         )}
       </div>

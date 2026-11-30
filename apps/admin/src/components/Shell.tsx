@@ -1,85 +1,86 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Avatar, Badge, Icon, Logo, type IconName } from '@starticks/ui';
+import { Avatar, Badge, Icon, Logo, type IconName, LanguageSwitch } from '@starticks/ui';
 import { CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { AdminBell } from './AdminBell';
 import { useLive } from '../live';
+import { t } from '../i18n';
 
 type NavItem = { to: string; label: string; icon: IconName; badge?: 'verifications' | 'support' | 'ads'; match?: (path: string) => boolean };
 const NAV: { label?: string; items: NavItem[] }[] = [
   {
     items: [
-      { to: '/', label: 'Overview', icon: 'home' },
-      { to: '/users', label: 'Users', icon: 'users' },
-      { to: '/events', label: 'Events', icon: 'calendar' },
-      { to: '/orders', label: 'Orders', icon: 'ticket' },
-      { to: '/finance', label: 'Finance', icon: 'dollar' },
+      { to: '/', get label() { return t('common.overview'); }, icon: 'home' },
+      { to: '/users', get label() { return t('common.users'); }, icon: 'users' },
+      { to: '/events', get label() { return t('common.events'); }, icon: 'calendar' },
+      { to: '/orders', get label() { return t('common.orders'); }, icon: 'ticket' },
+      { to: '/finance', get label() { return t('common.finance'); }, icon: 'dollar' },
     ],
   },
   {
-    label: 'Trust & support',
+    get label() { return t('shell.trustSupport'); },
     items: [
-      { to: '/verifications', label: 'Verifications', icon: 'verified', badge: 'verifications' },
-      { to: '/support', label: 'Support', icon: 'message', badge: 'support' },
-      { to: '/reviews', label: 'Reviews', icon: 'star' },
+      { to: '/verifications', get label() { return t('shell.verifications'); }, icon: 'verified', badge: 'verifications' },
+      { to: '/support', get label() { return t('shell.support'); }, icon: 'message', badge: 'support' },
+      { to: '/reviews', get label() { return t('shell.reviews'); }, icon: 'star' },
     ],
   },
   {
-    label: 'Ads',
+    get label() { return t('shell.ads'); },
     items: [
-      { to: '/ads', label: 'Ads overview', icon: 'chart', match: (p) => p.startsWith('/ads') && !p.startsWith('/ads/campaigns') && !p.startsWith('/ads/moderation') },
-      { to: '/ads/campaigns', label: 'Ad campaigns', icon: 'list' },
-      { to: '/ads/moderation', label: 'Creative review', icon: 'image', badge: 'ads' },
+      { to: '/ads', get label() { return t('shell.adsOverview'); }, icon: 'chart', match: (p) => p.startsWith('/ads') && !p.startsWith('/ads/campaigns') && !p.startsWith('/ads/moderation') },
+      { to: '/ads/campaigns', get label() { return t('shell.adCampaigns'); }, icon: 'list' },
+      { to: '/ads/moderation', get label() { return t('common.creativeReview'); }, icon: 'image', badge: 'ads' },
     ],
   },
   {
-    label: 'Site',
+    get label() { return t('shell.site'); },
     items: [
-      { to: '/content', label: 'Content', icon: 'edit' },
-      { to: '/help-center', label: 'Help centre', icon: 'help' },
-      { to: '/demo', label: 'Demo data', icon: 'spark' },
+      { to: '/content', get label() { return t('shell.content'); }, icon: 'edit' },
+      { to: '/help-center', get label() { return t('shell.helpCentre'); }, icon: 'help' },
+      { to: '/demo', get label() { return t('shell.demoData'); }, icon: 'spark' },
     ],
   },
 ];
 
 const TITLES: Record<string, string> = {
-  '/': 'Overview',
-  '/users': 'Users',
-  '/events': 'Events',
-  '/orders': 'Orders',
-  '/finance': 'Finance',
-  '/finance/fees': 'Fees & tax',
-  '/finance/payouts': 'Payouts',
-  '/content': 'Site content',
-  '/demo': 'Demo data',
-  '/verifications': 'Verifications',
-  '/support': 'Support',
-  '/reviews': 'Reviews',
-  '/help-center': 'Help centre',
-  '/help-center/replies': 'Saved replies',
-  '/help-center/new': 'New article',
-  '/ads': 'Ads',
-  '/ads/campaigns': 'Ad campaigns',
-  '/ads/moderation': 'Creative review',
-  '/ads/packages': 'Ad packages',
-  '/ads/packages/new': 'New package',
-  '/ads/placements': 'Ad placements',
-  '/ads/spend': 'Spend reconciliation',
-  '/ads/settlements': 'Settlements',
-  '/ads/jobs': 'Ad jobs',
-  '/ads/audit': 'Ads audit history',
-  '/ads/access': 'Admin access',
+  get '/'() { return t('common.overview'); },
+  get '/users'() { return t('common.users'); },
+  get '/events'() { return t('common.events'); },
+  get '/orders'() { return t('common.orders'); },
+  get '/finance'() { return t('common.finance'); },
+  get '/finance/fees'() { return t('shell.feesTax'); },
+  get '/finance/payouts'() { return t('shell.payouts'); },
+  get '/content'() { return t('shell.siteContent'); },
+  get '/demo'() { return t('shell.demoData'); },
+  get '/verifications'() { return t('shell.verifications'); },
+  get '/support'() { return t('shell.support'); },
+  get '/reviews'() { return t('shell.reviews'); },
+  get '/help-center'() { return t('shell.helpCentre'); },
+  get '/help-center/replies'() { return t('common.savedReplies'); },
+  get '/help-center/new'() { return t('shell.newArticle'); },
+  get '/ads'() { return t('shell.ads'); },
+  get '/ads/campaigns'() { return t('shell.adCampaigns'); },
+  get '/ads/moderation'() { return t('common.creativeReview'); },
+  get '/ads/packages'() { return t('shell.adPackages'); },
+  get '/ads/packages/new'() { return t('shell.newPackage'); },
+  get '/ads/placements'() { return t('shell.adPlacements'); },
+  get '/ads/spend'() { return t('shell.spendReconciliation'); },
+  get '/ads/settlements'() { return t('common.settlements'); },
+  get '/ads/jobs'() { return t('shell.adJobs'); },
+  get '/ads/audit'() { return t('shell.adsAuditHistory'); },
+  get '/ads/access'() { return t('common.adminAccess'); },
 };
 
 function titleFor(path: string) {
   if (TITLES[path]) return TITLES[path];
-  if (path.startsWith('/verifications/')) return 'Review verification';
-  if (path.startsWith('/support/')) return 'Support';
-  if (path.startsWith('/help-center/')) return 'Edit article';
-  if (path.startsWith('/ads/campaigns/')) return 'Ad campaign';
-  if (path.startsWith('/ads/packages/')) return 'Edit package';
-  return 'Admin';
+  if (path.startsWith('/verifications/')) return t('shell.reviewVerification');
+  if (path.startsWith('/support/')) return t('shell.support');
+  if (path.startsWith('/help-center/')) return t('shell.editArticle');
+  if (path.startsWith('/ads/campaigns/')) return t('shell.adCampaign');
+  if (path.startsWith('/ads/packages/')) return t('shell.editPackage');
+  return t('shell.admin');
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -96,7 +97,7 @@ export function Shell({ children }: { children: ReactNode }) {
     support: (live.tickets ?? []).filter((t) => t.unreadByAgent > 0).length,
     ads: live.adsAttention?.review ?? 0,
   };
-  const badgeLabel = { verifications: 'pending', support: 'unread', ads: 'awaiting review' };
+  const badgeLabel = { verifications: t('shell.badgePending'), support: t('shell.badgeUnread'), ads: t('shell.badgeAwaitingReview') };
   const flush = loc.pathname === '/support' || loc.pathname.startsWith('/support/');
 
   useEffect(() => setDrawer(false), [loc.pathname]);
@@ -117,7 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`shell ${drawer ? 'shell--open' : ''}`}>
-      <aside className="side" aria-label="Admin navigation">
+      <aside className="side" aria-label={t('shell.adminNavigation')}>
         <div className="side__brand">
           <Logo product="Admin" size={28} onDark />
         </div>
@@ -150,30 +151,30 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="side__foot">
           <a className="side__link" href={CUSTOMER_URL} target="_blank" rel="noreferrer">
-            <Icon name="external" size={18} /> View customer site
+            <Icon name="external" size={18} /> {' '}{t('shell.viewCustomerSite')}
           </a>
           <div className="side__env">
-            <span className="side__dot" /> Production console
+            <span className="side__dot" /> {' '}{t('shell.productionConsole')}
           </div>
         </div>
       </aside>
-      <button className="shell__scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />
+      <button className="shell__scrim" aria-label={t('shell.closeMenu')} onClick={() => setDrawer(false)} />
 
       <div className="main">
         <header className="topbar">
-          <button className="btn btn--ghost btn--icon topbar__menu" aria-label="Open menu" onClick={() => setDrawer(true)}>
+          <button className="btn btn--ghost btn--icon topbar__menu" aria-label={t('shell.openMenu')} onClick={() => setDrawer(true)}>
             <Icon name="menu" />
           </button>
           <h1 className="topbar__title">{titleFor(loc.pathname)}</h1>
           <form className="topbar__search" onSubmit={search} role="search">
             <Icon name="search" size={18} />
             <label className="sr-only" htmlFor="global-search">
-              Search events or users
+              {t('shell.searchEventsUsers')}
             </label>
-            <input id="global-search" placeholder="Search events, or a user’s email" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input id="global-search" placeholder={t('shell.searchEventsUsersEmail')} value={q} onChange={(e) => setQ(e.target.value)} />
           </form>
           <a className="btn btn--secondary btn--sm topbar__site" href={CUSTOMER_URL} target="_blank" rel="noreferrer">
-            <Icon name="external" size={16} /> View site
+            <Icon name="external" size={16} /> {' '}{t('shell.viewSite')}
           </a>
           <AdminBell />
           <div className="acct" ref={menuRef}>
@@ -188,12 +189,16 @@ export function Shell({ children }: { children: ReactNode }) {
                   <strong>{user!.name}</strong>
                   <span className="muted text-sm">{user!.email}</span>
                   <span className="row" style={{ gap: 6, marginTop: 6 }}>
-                    <Badge tone="brand">Admin</Badge>
-                    {user!.isDemo && <Badge tone="warning">Demo account</Badge>}
+                    <Badge tone="brand">{t('common.admin')}</Badge>
+                    {user!.isDemo && <Badge tone="warning">{t('shell.demoAccount')}</Badge>}
                   </span>
                 </div>
+                <div className="acct__lang">
+                  <span className="text-xs muted">Language / Langue</span>
+                  <LanguageSwitch className="lang-switch--sm" label="Language / Langue" />
+                </div>
                 <button role="menuitem" className="acct__item" onClick={logout}>
-                  <Icon name="logout" size={18} /> Sign out
+                  <Icon name="logout" size={18} /> {' '}{t('shell.signOut')}
                 </button>
               </div>
             )}

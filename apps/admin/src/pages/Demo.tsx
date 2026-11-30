@@ -4,11 +4,12 @@ import { Alert, Badge, Button, Icon, Skeleton, useAsync, useToast } from '@start
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { PageHead, useConfirm } from '../components/bits';
+import { t } from '../i18n';
 
 const ACCOUNTS = [
-  { role: 'Admin', email: 'demo-admin@starticks.com', note: 'This console' },
-  { role: 'Organizer', email: 'demo-organizer@starticks.com', note: 'Organizer app' },
-  { role: 'Attendee', email: 'demo@starticks.com', note: 'Customer site & mobile app' },
+  { role: 'Admin', email: 'demo-admin@starticks.com', get note() { return t('demo.console'); } },
+  { role: 'Organizer', email: 'demo-organizer@starticks.com', get note() { return t('demo.organizerApp'); } },
+  { role: 'Attendee', email: 'demo@starticks.com', get note() { return t('demo.customerSiteMobileApp'); } },
 ];
 
 export function Demo() {
@@ -23,7 +24,7 @@ export function Demo() {
   const present = (stats.data?.demo.events ?? 0) > 0;
 
   const describe = (r: DemoSeedResult) =>
-    r.seeded ? `Created ${r.events} events, ${r.orders} orders and ${r.users} demo accounts.` : `Demo data already exists (${r.events} events, ${r.orders} orders). Nothing changed. Use Reset to rebuild it.`;
+    r.seeded ? t('demo.createdEventsEventsOrders', { events: r.events, orders: r.orders, users: r.users }) : t('demo.demoDataAlreadyExists', { events: r.events, orders: r.orders });
 
   async function seed(force: boolean) {
     setBusy(force ? 'reset' : 'seed');
@@ -31,7 +32,7 @@ export function Demo() {
     try {
       const r = await api.admin.seedDemo(force);
       setResult({ kind: 'seed', text: describe(r) });
-      toast(r.seeded ? 'Demo data loaded' : 'Demo data already loaded');
+      toast(r.seeded ? t('demo.demoDataLoaded') : t('demo.demoDataAlreadyLoaded'));
       stats.reload();
     } catch (e) {
       setError(errorMessage(e));
@@ -42,28 +43,27 @@ export function Demo() {
 
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-      <PageHead title="Demo data" sub="Sample accounts, events and orders for testing the customer site, organizer app and mobile app." />
+      <PageHead title={t('demo.demoData')} sub={t('demo.sampleAccountsEventsOrders')} />
 
       <div className="grid-2">
         <section className="card card--pad panel panel--wide stack" style={{ '--gap': '16px' } as React.CSSProperties}>
           <div className="row">
-            <h3>Status</h3>
+            <h3>{t('common.status')}</h3>
             <span className="spacer" />
-            {stats.data ? present ? <Badge tone="warning" dot>Demo data is live</Badge> : <Badge tone="success" dot>No demo data</Badge> : <Skeleton h={24} w={120} r={12} />}
+            {stats.data ? present ? <Badge tone="warning" dot>{t('demo.demoDataLive')}</Badge> : <Badge tone="success" dot>{t('demo.noDemoData')}</Badge> : <Skeleton h={24} w={120} r={12} />}
           </div>
           <div className="demo-stats">
             <div>
-              <span className="kpi__label">Demo events</span>
+              <span className="kpi__label">{t('demo.demoEvents')}</span>
               <span className="kpi__value">{stats.data ? stats.data.demo.events : '—'}</span>
             </div>
             <div>
-              <span className="kpi__label">Demo accounts</span>
+              <span className="kpi__label">{t('demo.demoAccounts')}</span>
               <span className="kpi__value">{stats.data ? stats.data.demo.users : '—'}</span>
             </div>
           </div>
           <p className="muted">
-            Everything created here is flagged as demo: events say so in their description, and each item shows a <Badge tone="warning">Demo</Badge> badge in this console.
-            Demo events appear on the public site, so remove them before you launch.
+            {t('demo.everythingCreatedHereFlagged')}{' '}<Badge tone="warning">{t('common.demo')}</Badge> {' '}{t('demo.badgeConsoleDemoEvents')}
           </p>
           {error && <Alert tone="error">{error}</Alert>}
           {result && (
@@ -73,7 +73,7 @@ export function Demo() {
           )}
           <div className="row demo-actions">
             <Button icon="plus" onClick={() => seed(false)} loading={busy === 'seed'} disabled={!!busy}>
-              Load demo data
+              {t('demo.loadDemoData')}
             </Button>
             <Button
               variant="secondary"
@@ -82,14 +82,14 @@ export function Demo() {
               loading={busy === 'reset'}
               onClick={() =>
                 confirm.ask({
-                  title: 'Reset demo data?',
-                  body: <p>All demo events, orders and accounts are deleted and created again with fresh dates. Real data isn’t touched.</p>,
-                  confirmLabel: 'Reset demo data',
+                  title: t('demo.resetDemoData'),
+                  body: <p>{t('demo.allDemoEventsOrders')}</p>,
+                  confirmLabel: t('demo.resetDemoData2'),
                   run: () => seed(true),
                 })
               }
             >
-              Reset demo data
+              {t('demo.resetDemoData2')}
             </Button>
             <span className="spacer" />
             <Button
@@ -98,36 +98,36 @@ export function Demo() {
               disabled={!!busy || (stats.data ? !present && stats.data.demo.users === 0 : false)}
               onClick={() =>
                 confirm.ask({
-                  title: 'Remove all demo data?',
+                  title: t('demo.removeAllDemoData'),
                   body: (
                     <div className="stack" style={{ '--gap': '10px' } as React.CSSProperties}>
-                      <p>This permanently deletes every demo event (with its orders and tickets), demo ticket templates and the three demo accounts.</p>
+                      <p>{t('demo.permanentlyDeletesEveryDemo')}</p>
                       {user?.isDemo && (
                         <div className="alert alert--warning">
-                          You’re signed in as the demo admin, which would be deleted too, so the server will refuse. Make a real account an admin under <strong>Users</strong>, sign in with it, then remove demo data.
+                          {t('demo.youreSignedDemoAdmin')}{' '}<strong>{t('common.users')}</strong>{t('demo.signThenRemoveDemo')}
                         </div>
                       )}
                     </div>
                   ),
-                  confirmLabel: 'Remove demo data',
+                  confirmLabel: t('demo.removeDemoData'),
                   danger: true,
                   typeToConfirm: 'REMOVE',
                   run: async () => {
                     const r = await api.admin.removeDemo();
-                    setResult({ kind: 'remove', text: `Removed ${r.events} events, ${r.orders} orders and ${r.users} demo accounts.` });
-                    toast('Demo data removed');
+                    setResult({ kind: 'remove', text: t('demo.removedEventsEventsOrders', { events: r.events, orders: r.orders, users: r.users }) });
+                    toast(t('demo.demoDataRemoved'));
                     stats.reload();
                   },
                 })
               }
             >
-              Remove all demo data
+              {t('demo.removeAllDemoData2')}
             </Button>
           </div>
         </section>
 
         <section className="card card--pad panel stack" style={{ '--gap': '14px' } as React.CSSProperties}>
-          <h3>Demo accounts</h3>
+          <h3>{t('demo.demoAccounts')}</h3>
           <ul className="accounts">
             {ACCOUNTS.map((a) => (
               <li key={a.email}>
@@ -142,7 +142,7 @@ export function Demo() {
           <Alert tone="info">
             <Icon name="shield" size={18} />
             <span>
-              The shared demo password is generated by AWS and stored in <strong>AWS Secrets Manager</strong> (the stack’s demo-credentials secret), never in code or this console.
+              {t('demo.sharedDemoPasswordGenerated')}{' '}<strong>{t('demo.awsSecretsManager')}</strong> {' '}{t('demo.stacksDemoCredentialsSecret')}
             </span>
           </Alert>
         </section>

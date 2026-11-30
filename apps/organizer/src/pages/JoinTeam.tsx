@@ -72,7 +72,8 @@ export function JoinTeam() {
               <h1 className="join__title">{t('joinTeam.inviteCantUsed')}</h1>
               <p className="muted">{preview.error?.message ?? t('joinTeam.inviteIsntValidAny')} {t('joinTeam.invitesOnlyUsedOnce')}</p>
               <a className="btn btn--secondary" href="/">
-                {t('joinTeam.goStarticksOrganizer')}</a>
+                {t('joinTeam.goStarticksOrganizer')}
+              </a>
             </div>
           ) : (
             <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
@@ -109,16 +110,19 @@ export function JoinTeam() {
                     {t('joinTeam.acceptJoinOrgname', { orgName: p.orgName })}
                   </Button>
                   <p className="text-xs muted" style={{ textAlign: 'center' }}>
-                    {t('joinTeam.leaveTeamAnyTime')}</p>
+                    {t('joinTeam.leaveTeamAnyTime')}
+                  </p>
                 </div>
               ) : (
                 <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
                   <Alert tone="warning"><span>
                     {t('joinTeam.youreSigned')}{' '}<strong>{user.email}</strong>{t('joinTeam.butInvite')}{' '}<strong>{p.email}</strong>{t('joinTeam.invitesPersonalSoOnly')}</span></Alert>
                   <Button size="lg" block variant="secondary" icon="logout" onClick={logout}>
-                    {t('joinTeam.signOutSwitchAccount')}</Button>
+                    {t('joinTeam.signOutSwitchAccount')}
+                  </Button>
                   <button className="linkbtn text-sm" style={{ alignSelf: 'center' }} onClick={() => nav('/', { replace: true })}>
-                    {t('joinTeam.notNowGoMy')}</button>
+                    {t('joinTeam.notNowGoMy')}
+                  </button>
                 </div>
               )}
             </div>
@@ -172,9 +176,11 @@ function SignInForEmail({ email }: { email: string }) {
     <form className="stack join__auth" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={submit} noValidate>
       <div className="seg seg--block" role="tablist" aria-label={t('joinTeam.account')}>
         <button type="button" role="tab" aria-selected={mode === 'signup'} className={cx('seg__opt', mode === 'signup' && 'is-on')} onClick={() => setMode('signup')}>
-          {t('joinTeam.imNewStarticks')}</button>
+          {t('joinTeam.imNewStarticks')}
+        </button>
         <button type="button" role="tab" aria-selected={mode === 'login'} className={cx('seg__opt', mode === 'login' && 'is-on')} onClick={() => setMode('login')}>
-          {t('joinTeam.iHaveAccount')}</button>
+          {t('joinTeam.iHaveAccount')}
+        </button>
       </div>
       {error && <Alert tone={mode === 'login' && !issues.password ? 'info' : 'error'}><span>{error}</span></Alert>}
       <Field label={t('common.email')} hint={t('joinTeam.invitesPersonalSoFixed')}>
@@ -192,7 +198,8 @@ function SignInForEmail({ email }: { email: string }) {
         {mode === 'signup' ? t('joinTeam.createAccountContinue') : t('joinTeam.signContinue')}
       </Button>
       <p className="text-xs muted" style={{ textAlign: 'center' }}>
-        {t('joinTeam.nextYoullConfirmJoining')}</p>
+        {t('joinTeam.nextYoullConfirmJoining')}
+      </p>
     </form>
   );
 }

@@ -96,7 +96,8 @@ export function PackageStep({ draft, update, issues, ctx }: StepProps) {
                   <ChannelMark key={c} channel={c} size={20} />
                 ))}
                 <span className="text-xs muted">
-                  {t('packageStep.mindaysMaxdaysDays', { minDays: p.minDays, maxDays: p.maxDays })}</span>
+                  {t('packageStep.mindaysMaxdaysDays', { minDays: p.minDays, maxDays: p.maxDays })}
+                </span>
               </span>
               <SplitBar starticks={a.starticks} meta={a.meta} fee={a.fee} compact />
               <ul className="pkg__features">
@@ -129,9 +130,11 @@ export function PackageStep({ draft, update, issues, ctx }: StepProps) {
           </span>
           <ul className="pkg__features">
             <li>
-              <Icon name="check" size={14} /> {t('packageStep.payOnlyWhatsDelivered')}</li>
+              <Icon name="check" size={14} /> {t('packageStep.payOnlyWhatsDelivered')}
+            </li>
             <li>
-              <Icon name="check" size={14} /> {t('packageStep.deductedTicketSalesPayouts')}</li>
+              <Icon name="check" size={14} /> {t('packageStep.deductedTicketSalesPayouts')}
+            </li>
           </ul>
         </label>
       </fieldset>
@@ -169,7 +172,8 @@ function ManagedSlider({ pkg, priceCents, onChange }: { pkg: AdPackage; priceCen
     <div className="wz-sub stack" style={gap(12)}>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <label htmlFor={id} className="field__label">
-          {t('packageStep.budget')}</label>
+          {t('packageStep.budget')}
+        </label>
         <strong className="wz-big tnum">{usd(priceCents)}</strong>
       </div>
       <input
@@ -189,7 +193,8 @@ function ManagedSlider({ pkg, priceCents, onChange }: { pkg: AdPackage; priceCen
       </div>
       <SplitBar starticks={a.starticks} meta={a.meta} fee={a.fee} />
       <p className="text-xs muted">
-        {t('packageStep.aboveUsdExtraBudget', { usd: usd(min), starticksBps: sc.starticksBps / 100, metaBps: sc.metaBps / 100, feeBps: sc.feeBps / 100 })}</p>
+        {t('packageStep.aboveUsdExtraBudget', { usd: usd(min), starticksBps: sc.starticksBps / 100, metaBps: sc.metaBps / 100, feeBps: sc.feeBps / 100 })}
+      </p>
     </div>
   );
 }

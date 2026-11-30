@@ -24,7 +24,8 @@ function ConnectCard({ status, disabled, onConnect, busy, error }: { status: Org
         </span>
         <div className="connect__text">
           <Badge tone="success" dot>
-            {t('payouts.payoutsEnabled')}</Badge>
+            {t('payouts.payoutsEnabled')}
+          </Badge>
           <h2 id="connect-title">{t('payouts.bankAccountConnected')}</h2>
           <p className="muted text-sm">{t('payouts.payoutsGoBankAccount')}</p>
         </div>
@@ -39,11 +40,13 @@ function ConnectCard({ status, disabled, onConnect, busy, error }: { status: Org
       <div className="connect__text">
         {status === 'onboarding' && (
           <Badge tone="warning" dot>
-            {t('payouts.setupIncomplete')}</Badge>
+            {t('payouts.setupIncomplete')}
+          </Badge>
         )}
         {status === 'restricted' && (
           <Badge tone="danger" dot>
-            {t('payouts.actionNeeded')}</Badge>
+            {t('payouts.actionNeeded')}
+          </Badge>
         )}
         <h2 id="connect-title">{pending ? t('payouts.finishSettingUpPayouts') : t('payouts.getPaidTicketSales')}</h2>
         <p className="muted text-sm">
@@ -60,7 +63,8 @@ function ConnectCard({ status, disabled, onConnect, busy, error }: { status: Org
             {!busy && <Icon name="arrowRight" size={18} />}
           </Button>
           <span className="connect__secure text-xs muted">
-            <Icon name="shield" size={14} /> {t('payouts.securedStripe')}</span>
+            <Icon name="shield" size={14} /> {t('payouts.securedStripe')}
+          </span>
         </div>
       </div>
     </section>
@@ -77,10 +81,12 @@ function PayoutRow({ p }: { p: Payout }) {
       <td>
         {p.status === 'paid' ? (
           <Badge tone="success" dot>
-            {t('payouts.sent')}</Badge>
+            {t('payouts.sent')}
+          </Badge>
         ) : (
           <Badge tone="danger" dot>
-            {t('payouts.notSent')}</Badge>
+            {t('payouts.notSent')}
+          </Badge>
         )}
       </td>
       <td className="hide-sm">
@@ -172,7 +178,8 @@ export function PayoutsPage() {
 
         <section className="card section howpaid" aria-labelledby="howpaid-title">
           <h2 id="howpaid-title" className="h3">
-            {t('payouts.howGetPaid')}</h2>
+            {t('payouts.howGetPaid')}
+          </h2>
           {s && pricing ? (
             <ul className="howpaid__list">
               <li>
@@ -191,7 +198,8 @@ export function PayoutsPage() {
                   {pricing.feeMaxPerTicket > 0 && <> {t('payouts.cappedFeemaxperticketPerTicket', { feeMaxPerTicket: formatMoney(pricing.feeMaxPerTicket, cur) })}</>}
                   <span className="howpaid__eg">
                     {t('payouts.eG25Ticket', { sampleFee: money(sampleFee, cur) })}{' '}{pricing.feePaidBy === 'buyer' ? t('payouts.buyerPaysValueEarn', { value: money(2500 + sampleFee, cur) }) : t('payouts.earnValue', { value: money(2500 - sampleFee, cur) })}
-                    {pricing.taxRateBps > 0 ? t('payouts.plusPctTaxlabelPaid', { pct: pct(pricing.taxRateBps), taxLabel: pricing.taxLabel }) : ''}{t('payouts.freeTicketsAlwaysFree')}</span>
+                    {pricing.taxRateBps > 0 ? t('payouts.plusPctTaxlabelPaid', { pct: pct(pricing.taxRateBps), taxLabel: pricing.taxLabel }) : ''}{t('payouts.freeTicketsAlwaysFree')}
+                  </span>
                 </span>
               </li>
               <li>
@@ -200,7 +208,8 @@ export function PayoutsPage() {
                 </span>
                 <span>
                   <strong>{t('payouts.timing')}</strong>
-                  {t('payouts.earningsEventBecomeAvailable')}{' '}{s.payoutDelayDays === 0 ? t('payouts.soonEnds') : t('payouts.payoutdelaydaysDayValueAfter', { count: s.payoutDelayDays })}{t('payouts.coverRefundsDisputes')}</span>
+                  {t('payouts.earningsEventBecomeAvailable')}{' '}{s.payoutDelayDays === 0 ? t('payouts.soonEnds') : t('payouts.payoutdelaydaysDayValueAfter', { count: s.payoutDelayDays })}{t('payouts.coverRefundsDisputes')}
+                </span>
               </li>
               <li>
                 <span className="howpaid__icon" aria-hidden="true">
@@ -208,7 +217,8 @@ export function PayoutsPage() {
                 </span>
                 <span>
                   <strong>{t('payouts.payouts')}</strong>
-                  {t('payouts.starticksSendsAvailableBalance', { minPayout: money(s.minPayout, cur) })}</span>
+                  {t('payouts.starticksSendsAvailableBalance', { minPayout: money(s.minPayout, cur) })}
+                </span>
               </li>
             </ul>
           ) : (

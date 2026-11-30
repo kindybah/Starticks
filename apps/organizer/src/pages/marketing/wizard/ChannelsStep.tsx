@@ -209,7 +209,8 @@ export function BudgetBreakdown({ draft, ctx }: Pick<StepProps, 'draft' | 'ctx'>
         {b.alloc.fee > 0 && (
           <tr>
             <th scope="row" className="muted">
-              {t('common.serviceFee')}</th>
+              {t('common.serviceFee')}
+            </th>
             <td className="tnum muted">{usd(b.alloc.fee)}</td>
           </tr>
         )}

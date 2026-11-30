@@ -90,9 +90,11 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
           {(p) => <Input {...p} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
         </Field>
         <Button type="submit" size="lg" block loading={busy} disabled={!email.trim()}>
-          {t('forgotPassword.sendCode')}</Button>
+          {t('forgotPassword.sendCode')}
+        </Button>
         <button type="button" className="linkbtn forgot__back" onClick={onBack}>
-          <Icon name="arrowLeft" size={14} /> {t('forgotPassword.backSign')}</button>
+          <Icon name="arrowLeft" size={14} /> {t('forgotPassword.backSign')}
+        </button>
       </form>
     );
 
@@ -104,13 +106,15 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
         </span>
         <h1 className="forgot__title">{t('forgotPassword.checkEmail')}</h1>
         <p className="muted">
-          {t('forgotPassword.ifAccountExists')}{' '}<strong className="forgot__email">{email.trim()}</strong>{t('forgotPassword.sent6DigitCode')}</p>
+          {t('forgotPassword.ifAccountExists')}{' '}<strong className="forgot__email">{email.trim()}</strong>{t('forgotPassword.sent6DigitCode')}
+        </p>
       </div>
       {resent && !error && <Alert>{t('forgotPassword.newCodeWayUse')}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
       <div className="field">
         <span className="field__label" id="reset-code-label">
-          {t('forgotPassword.code')}</span>
+          {t('forgotPassword.code')}
+        </span>
         <OtpInput value={code} onChange={(v) => (setCode(v), setIssues(({ code: _, ...rest }) => rest))} invalid={!!issues.code} autoFocus disabled={busy} label={t('forgotPassword.resetCodeLabel')} />
         {issues.code && (
           <span className="field__error" role="alert">
@@ -129,17 +133,20 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
         )}
       </Field>
       <Button type="submit" size="lg" block loading={busy}>
-        {t('forgotPassword.resetPasswordSign')}</Button>
+        {t('forgotPassword.resetPasswordSign')}
+      </Button>
       <div className="row forgot__links">
         <button type="button" className="linkbtn" onClick={() => sendCode()} disabled={busy || cooldown > 0}>
           {cooldown > 0 ? t('forgotPassword.resendCodeCooldownS', { cooldown }) : t('forgotPassword.resendCode')}
         </button>
         <span className="spacer" />
         <button type="button" className="linkbtn" onClick={() => (setStep('email'), setError(''), setIssues({}))}>
-          {t('forgotPassword.useDifferentEmail')}</button>
+          {t('forgotPassword.useDifferentEmail')}
+        </button>
       </div>
       <button type="button" className="linkbtn forgot__back" onClick={onBack}>
-        <Icon name="arrowLeft" size={14} /> {t('forgotPassword.backSign')}</button>
+        <Icon name="arrowLeft" size={14} /> {t('forgotPassword.backSign')}
+      </button>
     </form>
   );
 }

@@ -92,11 +92,13 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
         )}
         {editable && (
           <Link className={buttonClass('secondary')} to={`/marketing/campaigns/${c.id}/edit`}>
-            <Icon name="edit" size={18} /> {t('common.edit')}</Link>
+            <Icon name="edit" size={18} /> {t('common.edit')}
+          </Link>
         )}
         {canPause && (
           <Button variant="secondary" icon="clock" loading={busy === 'pause'} onClick={() => setDialog('pause')}>
-            {t('header.pause')}</Button>
+            {t('header.pause')}
+          </Button>
         )}
         {c.status === 'paused' && (
           <Button
@@ -104,7 +106,8 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
             loading={busy === 'resume'}
             onClick={() => run('resume', () => api.organizer.ads.resume(c.id), meta ? t('header.resumedFacebookInstagramRestart') : t('header.campaignResumed'))}
           >
-            <Icon name="arrowRight" size={18} /> {t('header.resume')}</Button>
+            <Icon name="arrowRight" size={18} /> {t('header.resume')}
+          </Button>
         )}
         <Button
           variant="ghost"
@@ -118,7 +121,8 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
             })
           }
         >
-          {t('common.duplicate')}</Button>
+          {t('common.duplicate')}
+        </Button>
         {canEnd && (
           <Button variant="ghost" className="ws-danger-ghost" icon="x" onClick={() => setDialog('end')}>
             {editable ? t('header.cancelCampaign') : t('header.endCampaign')}
@@ -153,7 +157,8 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
             <p>{t('header.deliveryStopsCantRestarted')}{' '}{meta ? 'Starticks placements stop at once; Facebook and Instagram stop once Meta confirms.' : t('header.starticksPlacementsStopOnce')}</p>
             {c.funding.model === 'prepaid' ? (
               <p>
-                {t('header.unusedMediaBudget')}{' '}{c.funding.package.unusedMedia === 'credit' ? t('header.keptStarticksAdsCredit') : t('header.refundedCard')} {t('header.afterProviderCostsSettle')}</p>
+                {t('header.unusedMediaBudget')}{' '}{c.funding.package.unusedMedia === 'credit' ? t('header.keptStarticksAdsCredit') : t('header.refundedCard')} {t('header.afterProviderCostsSettle')}
+              </p>
             ) : (
               <p>{t('header.spendSoFarDeducted')}</p>
             )}

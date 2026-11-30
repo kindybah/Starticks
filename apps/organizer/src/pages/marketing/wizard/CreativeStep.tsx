@@ -83,7 +83,8 @@ export function CreativeStep({ draft, update, issues, ctx, previewInline }: Step
       <Panel title={t('creativeStep.createAd')} sub={t('creativeStep.keepShortSpecificWhat')} id="wz-creative">
         <div className="wz-import">
           <Button variant="secondary" size="sm" icon="download" loading={importing} disabled={!draft.eventId} onClick={importListing}>
-            {t('creativeStep.importEventListing')}</Button>
+            {t('creativeStep.importEventListing')}
+          </Button>
           {importNote && (
             <span className="text-xs muted" role="status">
               {importNote}
@@ -119,13 +120,15 @@ export function CreativeStep({ draft, update, issues, ctx, previewInline }: Step
           <div className="alert alert--warning wz-vwarn">
             <Icon name="image" size={18} />
             <span className="spacer">
-              <strong>{t('creativeStep.storiesReelsNeedVertical')}</strong> {t('creativeStep.uploadOneBelowTurn')}</span>
+              <strong>{t('creativeStep.storiesReelsNeedVertical')}</strong> {t('creativeStep.uploadOneBelowTurn')}
+            </span>
             <button
               type="button"
               className="linkbtn nowrap"
               onClick={() => update({ facebook: { ...draft.facebook, positions: ['feed'] }, instagram: { ...draft.instagram, positions: ['feed'] } })}
             >
-              {t('creativeStep.turnOffStoriesReels')}</button>
+              {t('creativeStep.turnOffStoriesReels')}
+            </button>
           </div>
         )}
         <div className="imgslots">
@@ -229,7 +232,8 @@ function ImageSlot({ id, label, use, ratio, img, need, error, onChange }: { id: 
               <span className="text-xs">
                 {img.width}×{img.height}
                 <br />
-                {t('creativeStep.previewUnavailable')}</span>
+                {t('creativeStep.previewUnavailable')}
+              </span>
             </span>
           ) : (
             <img src={displayUrl(img.url)} alt={t('creativeStep.labelAdImage', { label })} onError={() => setBroken(true)} />
@@ -245,9 +249,11 @@ function ImageSlot({ id, label, use, ratio, img, need, error, onChange }: { id: 
       {img && !busy && (
         <div className="imgslot__actions">
           <button type="button" className="linkbtn text-xs" onClick={() => input.current?.click()} aria-label={t('creativeStep.replaceLabelImage', { label })}>
-            {t('common.replace')}</button>
+            {t('common.replace')}
+          </button>
           <button type="button" className="linkbtn text-xs imgslot__remove" onClick={() => onChange(undefined)} aria-label={t('creativeStep.removeLabelImage', { label })}>
-            {t('common.remove')}</button>
+            {t('common.remove')}
+          </button>
         </div>
       )}
       {shown && (

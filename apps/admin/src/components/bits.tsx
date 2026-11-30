@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Badge, Button, Icon, Modal, type IconName } from '@starticks/ui';
 import type { EventStatus } from '@starticks/shared';
+import { t } from '../i18n';
 
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
@@ -31,16 +32,16 @@ export function StatusBadge({ status }: { status: EventStatus }) {
   if (status === 'published')
     return (
       <Badge tone="success" dot>
-        Published
+        {t('common.published')}
       </Badge>
     );
   if (status === 'cancelled')
     return (
       <Badge tone="danger" dot>
-        Cancelled
+        {t('common.cancelled')}
       </Badge>
     );
-  return <Badge dot>Draft</Badge>;
+  return <Badge dot>{t('common.draft')}</Badge>;
 }
 
 export function SearchBox({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
@@ -49,7 +50,7 @@ export function SearchBox({ value, onChange, placeholder, label }: { value: stri
       <Icon name="search" size={16} />
       <input aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
       {value && (
-        <button aria-label="Clear search" onClick={() => onChange('')}>
+        <button aria-label={t('bits.clearSearch')} onClick={() => onChange('')}>
           <Icon name="x" size={14} />
         </button>
       )}
@@ -93,7 +94,7 @@ export function useConfirm() {
       setSpec(null);
       setTyped('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
+      setError(e instanceof Error ? e.message : t('common.somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -108,7 +109,7 @@ export function useConfirm() {
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="secondary" onClick={close} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant={spec?.danger ? 'danger' : 'primary'} onClick={go} loading={busy} disabled={blocked}>
             {spec?.confirmLabel}
@@ -121,7 +122,7 @@ export function useConfirm() {
         {spec?.typeToConfirm && (
           <label className="field">
             <span className="field__label">
-              Type <code className="code">{spec.typeToConfirm}</code> to confirm
+              {t('bits.type')}{' '}<code className="code">{spec.typeToConfirm}</code> {' '}{t('bits.confirm')}
             </span>
             <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </label>
@@ -167,10 +168,10 @@ export function StarIcon({ filled, size = 18 }: { filled?: boolean; size?: numbe
 }
 
 const VERIFICATION_BADGE: Record<string, { tone?: 'brand' | 'success' | 'warning' | 'danger'; label: string }> = {
-  approved: { tone: 'success', label: 'Verified' },
-  pending: { tone: 'warning', label: 'Pending review' },
-  rejected: { tone: 'danger', label: 'Rejected' },
-  unverified: { label: 'Not verified' },
+  approved: { tone: 'success', get label() { return t('bits.verified'); } },
+  pending: { tone: 'warning', get label() { return t('bits.pendingReview'); } },
+  rejected: { tone: 'danger', get label() { return t('bits.rejected'); } },
+  unverified: { get label() { return t('bits.notVerified'); } },
 };
 
 /** Organizer verification status (approved / pending / rejected / unverified). */

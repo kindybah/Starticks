@@ -87,13 +87,15 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
                 <p className="muted text-sm">{s.detail}</p>
                 {s.change && (
                   <p className="text-sm">
-                    {t('suggestions.movesAmountcentsApprovedBudget', { amountCents: money(s.change.amountCents), CHANNEL_LABEL: CHANNEL_LABEL[s.change.from], CHANNEL_LABEL2: CHANNEL_LABEL[s.change.to] })}</p>
+                    {t('suggestions.movesAmountcentsApprovedBudget', { amountCents: money(s.change.amountCents), CHANNEL_LABEL: CHANNEL_LABEL[s.change.from], CHANNEL_LABEL2: CHANNEL_LABEL[s.change.to] })}
+                  </p>
                 )}
                 {s.change && s.requiresApproval && (
                   <label className="check ws-consent">
                     <input type="checkbox" checked={!!consent[s.id]} onChange={(e) => setConsent({ ...consent, [s.id]: e.target.checked })} />
                     <span>
-                      {t('suggestions.iApproveMovingAmountcents', { amountCents: money(s.change.amountCents), CHANNEL_LABEL: CHANNEL_LABEL[s.change.from], CHANNEL_LABEL2: CHANNEL_LABEL[s.change.to] })}</span>
+                      {t('suggestions.iApproveMovingAmountcents', { amountCents: money(s.change.amountCents), CHANNEL_LABEL: CHANNEL_LABEL[s.change.from], CHANNEL_LABEL2: CHANNEL_LABEL[s.change.to] })}
+                    </span>
                   </label>
                 )}
                 {s.change && !s.requiresApproval && <p className="text-xs muted">{t('suggestions.coveredAutomaticReallocationRule')}</p>}
@@ -102,7 +104,8 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
                     {s.change ? t('suggestions.apply') : t('suggestions.markDone')}
                   </Button>
                   <Button size="sm" variant="ghost" disabled={busy === s.id} onClick={() => dismiss(s)}>
-                    {t('common.dismiss')}</Button>
+                    {t('common.dismiss')}
+                  </Button>
                 </div>
               </div>
             </li>
@@ -119,7 +122,8 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
           </label>
           <div className="row ws-autorule__row" style={{ '--gap': '10px' } as React.CSSProperties}>
             <label htmlFor="autorule-pct" className="text-sm">
-              {t('suggestions.up')}</label>
+              {t('suggestions.up')}
+            </label>
             <input
               id="autorule-pct"
               className="input ws-autorule__pct"
@@ -132,7 +136,8 @@ export function Suggestions({ view, onChange }: { view: CampaignView; onChange: 
             />
             <span className="text-sm">{t('suggestions.platformsApprovedBudget')}</span>
             <Button size="sm" variant="secondary" loading={busy === 'rule'} onClick={saveRule}>
-              {t('common.save')}</Button>
+              {t('common.save')}
+            </Button>
           </div>
           <p className="text-xs muted">{t('suggestions.neverMovesMoneyStarticks')}</p>
         </div>

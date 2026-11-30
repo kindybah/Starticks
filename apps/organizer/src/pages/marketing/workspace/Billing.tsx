@@ -58,7 +58,8 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
           action={
             canTopUp ? (
               <Button size="sm" icon="plus" onClick={() => setTopUp(true)}>
-                {t('billing.addBudget')}</Button>
+                {t('billing.addBudget')}
+              </Button>
             ) : undefined
           }
         >
@@ -225,15 +226,18 @@ function Payments({ data, view, onChange }: { data: CampaignBilling; view: Campa
                 <div className="ws-payment__act">
                   {p.status === 'paid' && (
                     <Button size="sm" variant="secondary" icon="download" loading={busy === p.id} onClick={() => receipt(p)} aria-label={t('billing.downloadReceiptTotalcentsPayment', { totalCents: money(p.totalCents) })}>
-                      {t('billing.receipt')}</Button>
+                      {t('billing.receipt')}
+                    </Button>
                   )}
                   {p.status === 'pending' && p.checkoutUrl && (
                     <a className="btn btn--sm btn--primary" href={p.checkoutUrl}>
-                      {t('billing.continuePayment')}</a>
+                      {t('billing.continuePayment')}
+                    </a>
                   )}
                   {(p.status === 'failed' || p.status === 'expired') && p.kind === 'package' && c.status === 'awaiting_payment' && (
                     <Button size="sm" loading={busy === p.id} onClick={() => retry(p)}>
-                      {t('billing.retryPayment')}</Button>
+                      {t('billing.retryPayment')}
+                    </Button>
                   )}
                   {(p.status === 'failed' || p.status === 'expired') && p.kind === 'topup' && <span className="text-xs muted">{t('billing.notChargedAddBudget')}</span>}
                 </div>
@@ -259,10 +263,12 @@ function Ledger({ data }: { data: CampaignBilling }) {
             <thead>
               <tr>
                 <th scope="col" className="hide-sm">
-                  {t('billing.when')}</th>
+                  {t('billing.when')}
+                </th>
                 <th scope="col">{t('billing.whatHappened')}</th>
                 <th scope="col" className="num">
-                  {t('common.amount')}</th>
+                  {t('common.amount')}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -336,9 +342,11 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
       footer={
         <div className="ws-modal-actions">
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            {t('common.cancel')}</Button>
+            {t('common.cancel')}
+          </Button>
           <Button disabled={!total || !ok || tooBig} loading={busy} onClick={go}>
-            <Icon name="lock" size={16} /> {t('billing.payTotalSecurely', { total: money(total) })}</Button>
+            <Icon name="lock" size={16} /> {t('billing.payTotalSecurely', { total: money(total) })}
+          </Button>
         </div>
       }
     >
@@ -365,11 +373,14 @@ function TopUpDialog({ view, onClose, currentApproved }: { view: CampaignView; o
               <tr>
                 <th scope="col">{t('common.channel')}</th>
                 <th scope="col" className="num">
-                  {t('billing.now')}</th>
+                  {t('billing.now')}
+                </th>
                 <th scope="col" className="num">
-                  {t('billing.adding')}</th>
+                  {t('billing.adding')}
+                </th>
                 <th scope="col" className="num">
-                  {t('billing.after')}</th>
+                  {t('billing.after')}
+                </th>
               </tr>
             </thead>
             <tbody>

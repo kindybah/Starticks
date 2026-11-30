@@ -108,7 +108,8 @@ export function AdPreviews({ creative, eventTitle, organizer, seed, showMeta, co
                     <LogoMark size={16} />
                   </span>
                   <span>
-                    <strong>Starticks</strong> {t('adPreviews.sponsored')}</span>
+                    <strong>Starticks</strong> {t('adPreviews.sponsored')}
+                  </span>
                 </div>
                 <div className="ws-mock__storybottom">
                   <strong>{creative.headline}</strong>

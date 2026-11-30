@@ -275,10 +275,12 @@ export function PhysicalTickets({
                 <div className="seats__legend">
                   <span>
                     <i style={{ background: 'rgb(255 255 255 / 0.55)' }} />
-                    {tr('physicalTickets.soldPrinted')}</span>
+                    {tr('physicalTickets.soldPrinted')}
+                  </span>
                   <span>
                     <i style={{ background: 'var(--c-yellow)' }} />
-                    {tr('physicalTickets.batchTakesTakingOnline', { taking })}</span>
+                    {tr('physicalTickets.batchTakesTakingOnline', { taking })}
+                  </span>
                 </div>
               </div>
             )}
@@ -304,7 +306,8 @@ export function PhysicalTickets({
           </div>
           {!template.design?.numbering && (
             <p className="text-xs muted">
-              {tr('physicalTickets.tipTurn')}{' '}<strong>{tr('physicalTickets.numbering')}</strong> {tr('physicalTickets.templatesElementsPanelPrint')}</p>
+              {tr('physicalTickets.tipTurn')}{' '}<strong>{tr('physicalTickets.numbering')}</strong> {tr('physicalTickets.templatesElementsPanelPrint')}
+            </p>
           )}
         </section>
       </div>
@@ -390,7 +393,8 @@ export function PhysicalTickets({
         footer={
           <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
-              {tr('common.cancel')}</Button>
+              {tr('common.cancel')}
+            </Button>
             <Button icon="ticket" loading={busy} onClick={create}>
               {tr('physicalTickets.issuePrintQty', { qty })}
             </Button>
@@ -403,14 +407,16 @@ export function PhysicalTickets({
             <span>
               {tr('physicalTickets.takesTickets', { count: qty, name: tier?.name })} {tr('physicalTickets.outWhatsAvailableOnline')}{' '}
               <strong>
-                {tr('physicalTickets.leftCapacityLeftMax', { left, capacity: tier?.capacity, max: Math.max(0, after) })}</strong>{' '}{tr('physicalTickets.afterPrinting')}</span>
+                {tr('physicalTickets.leftCapacityLeftMax', { left, capacity: tier?.capacity, max: Math.max(0, after) })}</strong>{' '}{tr('physicalTickets.afterPrinting')}
+              </span>
           </Alert>
           <dl className="confirm-sum">
             <dt>{tr('common.ticketType')}</dt>
             <dd>{tier?.name}</dd>
             <dt>{tr('physicalTickets.quantity')}</dt>
             <dd>
-              {tr('physicalTickets.qtySerial0001Padstart', { qty, padStart: String(qty).padStart(4, '0') })}</dd>
+              {tr('physicalTickets.qtySerial0001Padstart', { qty, padStart: String(qty).padStart(4, '0') })}
+            </dd>
             <dt>{tr('physicalTickets.label')}</dt>
             <dd>{label.trim()}</dd>
             <dt>{tr('physicalTickets.design')}</dt>
@@ -425,7 +431,8 @@ export function PhysicalTickets({
             <dd>{tr('physicalTickets.nonePrintedTickets0')}</dd>
           </dl>
           <p className="text-sm muted">
-            {tr('physicalTickets.printDialogOpensNext')}{specFor(template).perPage > 1 ? tr('physicalTickets.perpagePerPage', { perPage: specFor(template).perPage }) : tr('physicalTickets.onePerPage')}{tr('physicalTickets.reprintVoidUnscannedTickets')}</p>
+            {tr('physicalTickets.printDialogOpensNext')}{specFor(template).perPage > 1 ? tr('physicalTickets.perpagePerPage', { perPage: specFor(template).perPage }) : tr('physicalTickets.onePerPage')}{tr('physicalTickets.reprintVoidUnscannedTickets')}
+          </p>
         </div>
       </Modal>
 
@@ -436,7 +443,8 @@ export function PhysicalTickets({
         footer={
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={() => setVoiding(null)} disabled={voidBusy}>
-              {tr('common.cancel')}</Button>
+              {tr('common.cancel')}
+            </Button>
             <Button variant="danger" loading={voidBusy} onClick={voidBatch}>
               {tr('physicalTickets.voidN', { count: voiding ? voiding.quantity - voiding.scanned : 0 })}
             </Button>
@@ -446,7 +454,8 @@ export function PhysicalTickets({
         {voiding && (
           <div className="stack" style={{ '--gap': '10px' } as React.CSSProperties}>
             <p>
-              {tr('physicalTickets.unscannedTickets', { count: voiding.quantity - voiding.scanned, tierName: voiding.tierName })} {tr('physicalTickets.labelled')}{' '}<strong>{voiding.label}</strong> {tr('physicalTickets.stopWorkingDoorSeats')}</p>
+              {tr('physicalTickets.unscannedTickets', { count: voiding.quantity - voiding.scanned, tierName: voiding.tierName })} {tr('physicalTickets.labelled')}{' '}<strong>{voiding.label}</strong> {tr('physicalTickets.stopWorkingDoorSeats')}
+            </p>
             {voiding.scanned > 0 && <p className="muted text-sm">{tr('physicalTickets.alreadyScannedStay', { count: voiding.scanned })}</p>}
             <p className="muted text-sm">{tr('physicalTickets.cantUndoneDestroyPaper')}</p>
           </div>
@@ -461,11 +470,14 @@ function BatchActions({ b, onPrint, onPdf, onVoid }: { b: PrintBatch; onPrint: (
   return (
     <div className="batchtable__actions">
       <Button size="sm" variant="secondary" icon="ticket" onClick={onPrint} aria-label={tr('physicalTickets.reprintLabelBatch', { label: b.label })} disabled={!b.quantity}>
-        {tr('physicalTickets.reprint')}</Button>
+        {tr('physicalTickets.reprint')}
+      </Button>
       <Button size="sm" variant="ghost" icon="download" onClick={onPdf} aria-label={tr('physicalTickets.downloadLabelBatchPdf', { label: b.label })} disabled={!b.quantity}>
-        {tr('physicalTickets.pdf')}</Button>
+        {tr('physicalTickets.pdf')}
+      </Button>
       <Button size="sm" variant="ghost" icon="trash" onClick={onVoid} disabled={unscanned <= 0} aria-label={tr('physicalTickets.voidUnscannedTicketsLabel', { label: b.label })}>
-        {tr('physicalTickets.void')}</Button>
+        {tr('physicalTickets.void')}
+      </Button>
     </div>
   );
 }

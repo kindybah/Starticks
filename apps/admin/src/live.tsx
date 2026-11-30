@@ -3,6 +3,7 @@ import { connectRealtime, type RealtimeConnection, type VerificationQueueRow } f
 import type { RealtimeEvent, SupportTicket } from '@starticks/shared';
 import { api } from './api';
 import { awaitingReview } from './pages/ads/common';
+import { t } from './i18n';
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 type Listener = (e: RealtimeEvent) => void;
@@ -179,9 +180,9 @@ export function LivePill({ className = '' }: { className?: string }) {
   const { status } = useLive();
   const live = status === 'live';
   return (
-    <span className={`livepill ${live ? 'livepill--on' : 'livepill--off'} ${className}`} role="status" title={live ? 'Updates arrive instantly' : 'Checking for updates every 15 seconds'}>
+    <span className={`livepill ${live ? 'livepill--on' : 'livepill--off'} ${className}`} role="status" title={live ? t('live.updatesArriveInstantly') : t('live.checkingUpdatesEvery15')}>
       <span className="livepill__dot" aria-hidden="true" />
-      {live ? 'Live' : 'Reconnecting…'}
+      {live ? t('live.live') : t('live.reconnecting')}
     </span>
   );
 }

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ENTITY_TYPES, VERIFICATION_DOC_TYPES, maskEin, type AdminVerificationDetail, type VerificationDocType, type VerificationStatus } from '@starticks/shared';
+import { ENTITY_TYPES, maskEin, type AdminVerificationDetail, type VerificationDocType, type VerificationStatus } from '@starticks/shared';
+import { VERIFICATION_DOC_TYPES } from '../i18n/shared';
 import type { VerificationQueueRow } from '@starticks/client';
 import { Alert, Avatar, Button, EmptyState, Field, Icon, Skeleton, Tabs, Textarea, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
 import { PageHead, SearchBox, TableSkeleton, VerificationBadge, useConfirm } from '../components/bits';
 import { useLive } from '../live';
 import { age, ago, bytes, dateTime, shortDate } from '../lib';
+import { t } from '../i18n';
 
 const entityLabel = (id?: string) => ENTITY_TYPES.find((e) => e.id === id)?.label ?? id ?? '—';
 const entityShort = (id?: string) => (id === 'corporation' ? 'Corporation' : entityLabel(id));
@@ -59,36 +61,36 @@ export function VerificationQueue() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <PageHead
-        title="Organizer verification"
-        sub="Check each organizer’s business details and documents before they can publish events. Oldest requests are first."
+        title={t('verifications.organizerVerification')}
+        sub={t('verifications.checkEachOrganizersBusiness')}
         actions={
           <Button variant="secondary" size="sm" onClick={reload} loading={loading && !!data}>
-            Refresh
+            {t('common.refresh')}
           </Button>
         }
       />
       <div className="card">
         <div className="toolbar">
           <Tabs
-            label="Filter verifications"
+            label={t('verifications.filterVerifications')}
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'pending', label: 'Pending', count: counts.pending },
-              { value: 'approved', label: 'Approved', count: counts.approved },
-              { value: 'rejected', label: 'Rejected', count: counts.rejected },
-              { value: 'all', label: 'All', count: counts.all },
+              { value: 'pending', label: t('common.pending'), count: counts.pending },
+              { value: 'approved', label: t('verifications.approved'), count: counts.approved },
+              { value: 'rejected', label: t('verifications.rejected'), count: counts.rejected },
+              { value: 'all', label: t('common.all'), count: counts.all },
             ]}
           />
-          <SearchBox label="Search verifications" placeholder="Search organizer, legal name or contact" value={q} onChange={setQ} />
+          <SearchBox label={t('verifications.searchVerifications')} placeholder={t('verifications.searchOrganizerLegalName')} value={q} onChange={setQ} />
         </div>
         {loading && !data && <TableSkeleton />}
-        {error && <EmptyState icon="x" title="Couldn’t load verifications" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />}
+        {error && <EmptyState icon="x" title={t('verifications.couldntLoadVerifications')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />}
         {data && rows.length === 0 && (
           <EmptyState
             icon="verified"
-            title={q ? 'No verifications match' : tab === 'pending' ? 'All caught up' : 'Nothing here yet'}
-            body={q ? 'Try a different search.' : tab === 'pending' ? 'New submissions show up here, and in your notifications.' : 'Verifications appear here once organizers submit them.'}
+            title={q ? t('verifications.noVerificationsMatch') : tab === 'pending' ? t('verifications.allCaughtUp') : t('verifications.nothingHere')}
+            body={q ? t('verifications.tryDifferentSearch') : tab === 'pending' ? t('verifications.newSubmissionsShowUp') : t('verifications.verificationsAppearHereOnce')}
           />
         )}
         {data && rows.length > 0 && (
@@ -96,14 +98,14 @@ export function VerificationQueue() {
             <table className="table table--flush table--rows">
               <thead>
                 <tr>
-                  <th>Organizer</th>
-                  <th>Legal name</th>
-                  <th>Entity</th>
-                  <th>State</th>
-                  <th>Contact</th>
-                  <th className="num">Docs</th>
-                  <th>Submitted</th>
-                  <th>Status</th>
+                  <th>{t('common.organizer')}</th>
+                  <th>{t('verifications.legalName')}</th>
+                  <th>{t('verifications.entity')}</th>
+                  <th>{t('verifications.state')}</th>
+                  <th>{t('verifications.contact')}</th>
+                  <th className="num">{t('verifications.docs')}</th>
+                  <th>{t('verifications.submitted')}</th>
+                  <th>{t('common.status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,8 +131,8 @@ export function VerificationQueue() {
                     <td className="nowrap" title={v.submittedAt ? dateTime(v.submittedAt) : undefined}>
                       {ago(v.submittedAt)}
                       {stale(v) && (
-                        <span className="age-flag" title={`Waiting more than ${STALE_HOURS} hours`}>
-                          {age(v.submittedAt)} waiting
+                        <span className="age-flag" title={t('verifications.waitingMoreThanStale', { STALE_HOURS })}>
+                          {t('verifications.ageWaiting', { age: age(v.submittedAt) })}
                         </span>
                       )}
                     </td>
@@ -151,14 +153,14 @@ export function VerificationQueue() {
 /* =================================================================== Review */
 
 const REJECT_TEMPLATES = [
-  { id: 'blurry', label: 'Blurry ID', text: 'The photo of your government ID is blurry or cut off. Please upload a clear photo where all four corners and the text are readable.' },
-  { id: 'mismatch', label: 'Name mismatch', text: 'The name on your ID doesn’t match the contact person on the form. The contact person must be the person whose ID you upload.' },
-  { id: 'wrongdoc', label: 'Wrong document type', text: 'The business document you uploaded isn’t a formation document. Please upload your Articles of Organization or Incorporation (or your state’s equivalent).' },
-  { id: 'expired', label: 'Expired ID', text: 'Your government ID has expired. Please upload a current, valid ID.' },
+  { id: 'blurry', get label() { return t('verifications.blurryId'); }, get text() { return t('verifications.photoGovernmentIdBlurry'); } },
+  { id: 'mismatch', get label() { return t('verifications.nameMismatch'); }, get text() { return t('verifications.nameIdDoesntMatch'); } },
+  { id: 'wrongdoc', get label() { return t('verifications.wrongDocumentType'); }, get text() { return t('verifications.businessDocumentUploadedIsnt'); } },
+  { id: 'expired', get label() { return t('verifications.expiredId'); }, get text() { return t('verifications.governmentIdHasExpired'); } },
 ];
 
 const LINK_TTL_MS = 5 * 60_000;
-const DOC_SHORT: Record<string, string> = { governmentIdFront: 'ID (front)', governmentIdBack: 'ID (back)', formationDocument: 'Formation doc', einLetter: 'EIN letter' };
+const DOC_SHORT: Record<string, string> = { get governmentIdFront() { return t('verifications.idFront'); }, get governmentIdBack() { return t('verifications.idBack'); }, get formationDocument() { return t('verifications.formationDoc'); }, get einLetter() { return t('verifications.einLetter'); } };
 
 /**
  * Local dev only: the in-memory API serves documents from its own origin with a same-origin resource policy, so load
@@ -200,7 +202,7 @@ export function VerificationReview() {
   if (error)
     return (
       <div className="card">
-        <EmptyState icon="x" title="Couldn’t load this verification" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />
+        <EmptyState icon="x" title={t('verifications.couldntLoadVerification')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />
       </div>
     );
   if (!v)
@@ -218,9 +220,9 @@ export function VerificationReview() {
   const c = v.contact;
   const addressComplete = !!(b?.address?.line1 && b.address.city && b.address.state && b.address.postalCode);
   const checklist = [
-    { id: 'name', label: 'Name on the ID matches the contact person', hint: c ? c.fullName : undefined },
-    { id: 'formation', label: 'Formation document matches the legal name', hint: b ? b.legalName : undefined },
-    { id: 'address', label: 'Business address is complete', hint: b ? (addressComplete ? 'All fields filled in' : 'Some fields are missing') : undefined },
+    { id: 'name', label: t('verifications.nameIdMatchesContact'), hint: c ? c.fullName : undefined },
+    { id: 'formation', label: t('verifications.formationDocumentMatchesLegal'), hint: b ? b.legalName : undefined },
+    { id: 'address', label: t('verifications.businessAddressComplete'), hint: b ? (addressComplete ? t('verifications.allFieldsFilled') : t('verifications.someFieldsMissing')) : undefined },
   ];
   const checked = checklist.filter((x) => checks[x.id]).length;
 
@@ -234,11 +236,11 @@ export function VerificationReview() {
     <div className="stack vreview" style={{ '--gap': '20px' } as React.CSSProperties}>
       <div className="vreview__top">
         <Link to="/verifications" className="backlink">
-          <Icon name="arrowLeft" size={16} /> Verifications
+          <Icon name="arrowLeft" size={16} /> {' '}{t('verifications.verifications')}
         </Link>
         {nextPending && (
           <Link to={`/verifications/${nextPending.organizerId}`} className="btn btn--secondary btn--sm">
-            Next pending: {nextPending.organizerName} <Icon name="arrowRight" size={16} />
+            {t('verifications.nextPendingOrganizername', { organizerName: nextPending.organizerName })}{' '}<Icon name="arrowRight" size={16} />
           </Link>
         )}
       </div>
@@ -250,8 +252,8 @@ export function VerificationReview() {
             <VerificationBadge status={v.status} />
           </div>
           <p className="muted text-sm">
-            {b ? `${b.legalName} · ${entityLabel(b.entityType)}` : 'No business details yet'}
-            {v.submittedAt && <> · Submitted {ago(v.submittedAt)}</>}
+            {b ? `${b.legalName} · ${entityLabel(b.entityType)}` : t('verifications.noBusinessDetails')}
+            {v.submittedAt && <> {' '}{t('verifications.submittedAgo', { ago: ago(v.submittedAt) })}</>}
           </p>
         </div>
       </header>
@@ -262,20 +264,20 @@ export function VerificationReview() {
 
           <section className="card card--pad panel vr-biz">
             <div className="panel__head">
-              <h3>Business information</h3>
+              <h3>{t('verifications.businessInformation')}</h3>
               <Icon name="building" size={18} className="muted" />
             </div>
             {b ? (
               <dl className="facts">
-                <Fact label="Legal name">{b.legalName}</Fact>
-                <Fact label="Doing business as">{b.dba}</Fact>
-                <Fact label="Entity type">{entityLabel(b.entityType)}</Fact>
+                <Fact label={t('verifications.legalName')}>{b.legalName}</Fact>
+                <Fact label={t('verifications.doingBusiness')}>{b.dba}</Fact>
+                <Fact label={t('verifications.entityType')}>{entityLabel(b.entityType)}</Fact>
                 <Fact label="EIN">{b.ein ? <SecretValue value={b.ein} masked={maskEin(b.ein)!} label="EIN" /> : undefined}</Fact>
-                <Fact label="Formed in">
+                <Fact label={t('verifications.formed')}>
                   {b.formationState}
                   {b.formationDate && <span className="muted"> · {shortDate(b.formationDate)}</span>}
                 </Fact>
-                <Fact label="Address" wide>
+                <Fact label={t('verifications.address')} wide>
                   {b.address.line1}
                   {b.address.line2 && <>, {b.address.line2}</>}
                   <br />
@@ -283,60 +285,60 @@ export function VerificationReview() {
                   <br />
                   {b.address.country}
                 </Fact>
-                <Fact label="Business phone">
+                <Fact label={t('verifications.businessPhone')}>
                   <a href={`tel:${b.phone}`}>{b.phone}</a>
                 </Fact>
-                <Fact label="Business email">
+                <Fact label={t('verifications.businessEmail')}>
                   <a href={`mailto:${b.email}`}>{b.email}</a>
                 </Fact>
-                <Fact label="Website">
+                <Fact label={t('verifications.website')}>
                   {b.website && (
                     <a href={b.website} target="_blank" rel="noreferrer noopener">
                       {b.website.replace(/^https?:\/\//, '')}
                     </a>
                   )}
                 </Fact>
-                <Fact label="What events they run" wide>
+                <Fact label={t('verifications.whatEventsTheyRun')} wide>
                   <span className="prewrap">{b.description}</span>
                 </Fact>
               </dl>
             ) : (
-              <p className="muted text-sm">This organizer hasn’t filled in their business details.</p>
+              <p className="muted text-sm">{t('verifications.organizerHasntFilledTheir')}</p>
             )}
           </section>
 
           <section className="card card--pad panel vr-contact">
             <div className="panel__head">
-              <h3>Contact person</h3>
+              <h3>{t('verifications.contactPerson')}</h3>
               <Icon name="user" size={18} className="muted" />
             </div>
             {c ? (
               <dl className="facts">
-                <Fact label="Full legal name">{c.fullName}</Fact>
-                <Fact label="Role">{c.title}</Fact>
-                <Fact label="Email">
+                <Fact label={t('verifications.fullLegalName')}>{c.fullName}</Fact>
+                <Fact label={t('verifications.role')}>{c.title}</Fact>
+                <Fact label={t('common.email')}>
                   <a href={`mailto:${c.email}`}>{c.email}</a>
                 </Fact>
-                <Fact label="Phone">
+                <Fact label={t('verifications.phone')}>
                   <a href={`tel:${c.phone}`}>{c.phone}</a>
                 </Fact>
-                <Fact label="Date of birth">
-                  {shortDate(c.dateOfBirth)} <span className="muted">· {yearsSince(c.dateOfBirth)} years old</span>
+                <Fact label={t('verifications.dateBirth')}>
+                  {shortDate(c.dateOfBirth)} <span className="muted">{t('verifications.yearssinceYearsOld', { yearsSince: yearsSince(c.dateOfBirth) })}</span>
                 </Fact>
               </dl>
             ) : (
-              <p className="muted text-sm">No contact person yet.</p>
+              <p className="muted text-sm">{t('verifications.noContactPerson')}</p>
             )}
           </section>
         </div>
 
-        <aside className="stack vreview__side" style={{ '--gap': '20px' } as React.CSSProperties} aria-label="Review">
+        <aside className="stack vreview__side" style={{ '--gap': '20px' } as React.CSSProperties} aria-label={t('verifications.review')}>
           {v.status === 'pending' && (
             <section className="card card--pad panel vr-check">
               <div className="panel__head">
-                <h3>Checklist</h3>
+                <h3>{t('verifications.checklist')}</h3>
                 <span className={`checkcount ${checked === checklist.length ? 'is-done' : ''}`}>
-                  {checked} of {checklist.length}
+                  {t('verifications.checkedLength', { checked, length: checklist.length })}
                 </span>
               </div>
               <ul className="checklist">
@@ -353,7 +355,7 @@ export function VerificationReview() {
                 ))}
               </ul>
               <p className="muted text-xs" style={{ marginTop: 12 }}>
-                For your own review only. Nothing here is saved.
+                {t('verifications.ownReviewOnlyNothing')}
               </p>
             </section>
           )}
@@ -362,26 +364,26 @@ export function VerificationReview() {
 
           <section className="card card--pad panel vr-acct">
             <div className="panel__head">
-              <h3>Organizer account</h3>
+              <h3>{t('verifications.organizerAccount')}</h3>
               <Link to={`/users?q=${encodeURIComponent(v.organizer.email)}`} className="text-sm">
-                View in users
+                {t('verifications.viewUsers')}
               </Link>
             </div>
             <dl className="facts facts--one">
-              <Fact label="Email">
+              <Fact label={t('common.email')}>
                 <a href={`mailto:${v.organizer.email}`}>{v.organizer.email}</a>
               </Fact>
-              <Fact label="Joined">{shortDate(v.organizer.createdAt)}</Fact>
-              <Fact label="Events">{String(v.organizer.eventsCount)}</Fact>
+              <Fact label={t('verifications.joined')}>{shortDate(v.organizer.createdAt)}</Fact>
+              <Fact label={t('common.events')}>{String(v.organizer.eventsCount)}</Fact>
             </dl>
           </section>
 
           <section className="card card--pad panel vr-hist">
             <div className="panel__head">
-              <h3>History</h3>
+              <h3>{t('verifications.history')}</h3>
             </div>
             {v.history.length === 0 ? (
-              <p className="muted text-sm">No activity yet.</p>
+              <p className="muted text-sm">{t('verifications.noActivity')}</p>
             ) : (
               <ol className="timeline">
                 {[...v.history].reverse().map((h, i) => (
@@ -408,10 +410,10 @@ export function VerificationReview() {
 }
 
 const HISTORY_LABEL: Record<VerificationStatus, string> = {
-  pending: 'Submitted for review',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  unverified: 'Reset to not verified',
+  get pending() { return t('verifications.submittedReview'); },
+  get approved() { return t('verifications.approved'); },
+  get rejected() { return t('verifications.rejected'); },
+  get unverified() { return t('verifications.resetNotVerified'); },
 };
 
 function yearsSince(d: string) {
@@ -436,7 +438,7 @@ function SecretValue({ value, masked, label }: { value: string; masked: string; 
     <span className="row" style={{ gap: 8 }}>
       <span className="mono">{show ? value : masked}</span>
       <button type="button" className="linkbtn text-xs" aria-pressed={show} onClick={() => setShow((s) => !s)}>
-        {show ? `Hide ${label}` : `Show ${label}`}
+        {show ? t('verifications.hideLabel', { label }) : t('verifications.showLabel', { label })}
       </button>
     </span>
   );
@@ -467,26 +469,26 @@ function DocViewer({ v, loadedAt, refreshing, onRefresh }: { v: AdminVerificatio
   const isPdf = link?.contentType === 'application/pdf';
 
   return (
-    <section className="card panel docviewer" aria-label="Documents">
+    <section className="card panel docviewer" aria-label={t('verifications.documents')}>
       <div className="panel__head panel__head--pad">
         <div>
-          <h3>Documents</h3>
+          <h3>{t('verifications.documents')}</h3>
           <p className="muted text-xs">
-            {present.length} of {docs.length} uploaded · private links expire 5 minutes after they’re created
+            {t('verifications.lengthLength2UploadedPrivate', { length: present.length, length2: docs.length })}
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={onRefresh} loading={refreshing}>
-          Refresh links
+          {t('verifications.refreshLinks')}
         </Button>
       </div>
 
       {present.length === 0 ? (
         <div style={{ padding: '0 24px 24px' }}>
-          <div className="cms__empty">No documents on file for this organizer.</div>
+          <div className="cms__empty">{t('verifications.noDocumentsFileOrganizer')}</div>
         </div>
       ) : (
         <>
-          <div className="doctabs" role="tablist" aria-label="Documents">
+          <div className="doctabs" role="tablist" aria-label={t('verifications.documents')}>
             {docs.map((d) => (
               <button
                 key={d.id}
@@ -501,7 +503,7 @@ function DocViewer({ v, loadedAt, refreshing, onRefresh }: { v: AdminVerificatio
                   <span className="doctab__label" title={d.label}>
                     {DOC_SHORT[d.id] ?? d.label}
                   </span>
-                  <span className="doctab__meta">{d.link ? bytes(d.link.size) : d.required ? 'Missing (required)' : 'Not provided'}</span>
+                  <span className="doctab__meta">{d.link ? bytes(d.link.size) : d.required ? t('verifications.missingRequired') : t('verifications.notProvided')}</span>
                 </span>
               </button>
             ))}
@@ -511,10 +513,10 @@ function DocViewer({ v, loadedAt, refreshing, onRefresh }: { v: AdminVerificatio
             <div style={{ padding: '0 20px' }}>
               <Alert tone="warning">
                 <Icon name="clock" size={18} />
-                <span>These links have expired. Refresh them to keep viewing the documents.</span>
+                <span>{t('verifications.theseLinksHaveExpired')}</span>
                 <span className="spacer" />
                 <Button size="sm" variant="secondary" onClick={onRefresh} loading={refreshing}>
-                  Refresh links
+                  {t('verifications.refreshLinks')}
                 </Button>
               </Alert>
             </div>
@@ -532,34 +534,34 @@ function DocViewer({ v, loadedAt, refreshing, onRefresh }: { v: AdminVerificatio
                 </span>
                 <span className="spacer" />
                 <span className="muted text-xs nowrap docpreview__ttl">
-                  <Icon name="lock" size={12} /> {expired ? 'Link expired' : `Link valid ~${Math.ceil(left / 60_000)} min`}
+                  <Icon name="lock" size={12} /> {expired ? t('verifications.linkExpired') : t('verifications.linkValidCeilMin', { ceil: Math.ceil(left / 60_000) })}
                 </span>
                 <a className="btn btn--ghost btn--sm" href={link.url} target="_blank" rel="noreferrer noopener">
-                  <Icon name="external" size={16} /> Open in new tab
+                  <Icon name="external" size={16} /> {' '}{t('verifications.openNewTab')}
                 </a>
               </div>
               <div className={`docpreview__stage ${isPdf ? 'is-pdf' : ''}`}>
                 {failed[sel] ? (
                   <div className="docpreview__fail">
                     <Icon name="file" size={28} />
-                    <p>This document couldn’t load. The link may have expired.</p>
+                    <p>{t('verifications.documentCouldntLoadLink')}</p>
                     <Button size="sm" onClick={onRefresh} loading={refreshing}>
-                      Refresh links
+                      {t('verifications.refreshLinks')}
                     </Button>
                   </div>
                 ) : isPdf ? (
                   <object key={link.url} data={link.url} type="application/pdf" aria-label={`${cur!.label}: ${link.name}`}>
                     <div className="docpreview__fail">
                       <Icon name="file" size={28} />
-                      <p>This browser can’t show PDFs inline.</p>
+                      <p>{t('verifications.browserCantShowPdfs')}</p>
                       <a className="btn btn--primary btn--sm" href={link.url} target="_blank" rel="noreferrer noopener">
-                        Open PDF in new tab
+                        {t('verifications.openPdfNewTab')}
                       </a>
                     </div>
                   </object>
                 ) : (
-                  <a href={link.url} target="_blank" rel="noreferrer noopener" className="docpreview__imglink" aria-label={`Open ${cur!.label} full size in a new tab`}>
-                    <img key={link.url} src={link.url} alt={`${cur!.label} uploaded by the organizer`} onError={() => setFailed((f) => ({ ...f, [sel]: true }))} />
+                  <a href={link.url} target="_blank" rel="noreferrer noopener" className="docpreview__imglink" aria-label={t('verifications.openLabelFullSize', { label: cur!.label })}>
+                    <img key={link.url} src={link.url} alt={t('verifications.labelUploadedOrganizer', { label: cur!.label })} onError={() => setFailed((f) => ({ ...f, [sel]: true }))} />
                   </a>
                 )}
               </div>
@@ -600,7 +602,7 @@ function DecisionPanel({
   }, [v.organizerId, v.status]);
 
   const hasDocs = Object.keys(v.documentLinks).length > 0;
-  const reasonError = reason.trim().length < 10 ? 'Tell the organizer what to fix (10+ characters)' : '';
+  const reasonError = reason.trim().length < 10 ? t('verifications.tellOrganizerWhatFix') : '';
   const name = v.organizer.name;
 
   const pick = (text: string) => {
@@ -613,39 +615,39 @@ function DecisionPanel({
       setTouched(true);
       if (reasonError) return;
       confirm({
-        title: `Reject ${name}?`,
+        title: t('verifications.rejectName', { name }),
         body: (
           <>
-            <p>They’ll get an email and an in-app notice with this reason, and can fix their details and submit again.</p>
+            <p>{t('verifications.theyllGetEmailApp')}</p>
             <blockquote className="quote">{reason.trim()}</blockquote>
           </>
         ),
-        confirmLabel: 'Reject and notify',
+        confirmLabel: t('verifications.rejectNotify'),
         danger: true,
         run: async () => {
           await api.admin.decideVerification(v.organizerId, { decision: 'reject', reason: reason.trim(), internalNote: note.trim() || undefined });
-          await onDone(`${name} was asked to make changes`);
+          await onDone(t('verifications.askedChanges', { name }));
         },
       });
     } else {
       confirm({
-        title: `Approve ${name}?`,
+        title: t('verifications.approveName', { name }),
         body: (
           <>
             <p>
-              <strong>{name}</strong> gets a verified badge and can publish events right away. They’ll get an email.
+              <strong>{name}</strong> {' '}{t('verifications.getsVerifiedBadgePublish')}
             </p>
             {checked < total && (
               <Alert tone="warning">
                 <Icon name="help" size={18} />
                 <span>
-                  {checked} of {total} checklist items are ticked.
+                  {t('verifications.checkedTotalChecklistItems', { checked, total })}
                 </span>
               </Alert>
             )}
           </>
         ),
-        confirmLabel: 'Approve organizer',
+        confirmLabel: t('verifications.approveOrganizer'),
         run: async () => {
           await api.admin.decideVerification(v.organizerId, { decision: 'approve', internalNote: note.trim() || undefined });
           await onDone(`${name} is verified`);
@@ -659,18 +661,18 @@ function DecisionPanel({
   return (
     <section className="card card--pad panel decision" aria-labelledby="decision-title">
       <div className="panel__head">
-        <h3 id="decision-title">Decision</h3>
+        <h3 id="decision-title">{t('verifications.decision')}</h3>
       </div>
 
       {!editing && (
         <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
           {v.status === 'unverified' ? (
-            <p className="muted text-sm">This organizer hasn’t submitted their details for review yet.</p>
+            <p className="muted text-sm">{t('verifications.organizerHasntSubmittedTheir')}</p>
           ) : (
             <div className={`outcome outcome--${v.status}`}>
               <Icon name={v.status === 'approved' ? 'verified' : 'x'} size={20} />
               <div>
-                <strong>{v.status === 'approved' ? 'Approved' : 'Rejected'}</strong>
+                <strong>{v.status === 'approved' ? t('verifications.approved') : t('verifications.rejected')}</strong>
                 <div className="text-xs muted">
                   {v.reviewedAt ? dateTime(v.reviewedAt) : last ? dateTime(last.at) : ''}
                   {v.reviewedBy && <> · {v.reviewedBy}</>}
@@ -680,21 +682,21 @@ function DecisionPanel({
           )}
           {v.rejectionReason && (
             <div>
-              <div className="cms__label">Reason sent to organizer</div>
+              <div className="cms__label">{t('verifications.reasonSentOrganizer')}</div>
               <p className="text-sm prewrap">{v.rejectionReason}</p>
             </div>
           )}
           {v.internalNote && (
             <div className="internal-note">
               <div className="internal-note__label">
-                <Icon name="lock" size={12} /> Internal note
+                <Icon name="lock" size={12} /> {' '}{t('verifications.internalNote')}
               </div>
               <p className="text-sm prewrap">{v.internalNote}</p>
             </div>
           )}
           {v.status !== 'unverified' && (
             <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-              Change decision
+              {t('verifications.changeDecision')}
             </Button>
           )}
         </div>
@@ -702,23 +704,23 @@ function DecisionPanel({
 
       {editing && (
         <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
-          <div className="dseg" role="radiogroup" aria-label="Decision">
+          <div className="dseg" role="radiogroup" aria-label={t('verifications.decision')}>
             {(['approve', 'reject'] as const).map((m) => (
               <label key={m} className={`dseg__opt dseg__opt--${m} ${mode === m ? 'is-on' : ''}`}>
                 <input type="radio" name="decision" value={m} checked={mode === m} onChange={() => setMode(m)} />
                 <Icon name={m === 'approve' ? 'check' : 'x'} size={16} />
-                {m === 'approve' ? 'Approve' : 'Reject'}
+                {m === 'approve' ? t('verifications.approve') : t('verifications.reject')}
               </label>
             ))}
           </div>
 
-          {mode === 'approve' && !hasDocs && <Alert tone="warning">There are no documents on file, so approving may be refused.</Alert>}
+          {mode === 'approve' && !hasDocs && <Alert tone="warning">{t('verifications.thereNoDocumentsFile')}</Alert>}
 
           {mode === 'reject' && (
             <>
               <div>
                 <div className="cms__label" id="templates-label">
-                  Quick reasons
+                  {t('verifications.quickReasons')}
                 </div>
                 <div className="pickrow" role="group" aria-labelledby="templates-label">
                   {REJECT_TEMPLATES.map((t) => (
@@ -729,7 +731,7 @@ function DecisionPanel({
                   ))}
                 </div>
               </div>
-              <Field label="Reason for the organizer" hint={`Sent by email and shown in their app · ${reason.trim().length}/1000`} error={touched ? reasonError : undefined}>
+              <Field label={t('verifications.reasonOrganizer')} hint={t('verifications.sentEmailShownTheir', { length: reason.trim().length })} error={touched ? reasonError : undefined}>
                 {(p) => (
                   <Textarea
                     {...p}
@@ -738,24 +740,24 @@ function DecisionPanel({
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     onBlur={() => reason && setTouched(true)}
-                    placeholder="Explain what’s wrong and what to upload instead"
+                    placeholder={t('verifications.explainWhatsWrongWhat')}
                   />
                 )}
               </Field>
             </>
           )}
 
-          <Field label="Internal note" optional hint="Only admins see this.">
-            {(p) => <Textarea {...p} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Checked the state business registry" />}
+          <Field label={t('verifications.internalNote')} optional hint={t('verifications.onlyAdminsSee')}>
+            {(p) => <Textarea {...p} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('verifications.eGCheckedState')} />}
           </Field>
 
           <div className="row" style={{ gap: 8 }}>
             <Button variant={mode === 'reject' ? 'danger' : 'primary'} block onClick={submit} icon={mode === 'reject' ? 'x' : 'verified'}>
-              {mode === 'reject' ? 'Reject and request changes' : 'Approve organizer'}
+              {mode === 'reject' ? t('verifications.rejectRequestChanges') : t('verifications.approveOrganizer')}
             </Button>
             {v.status !== 'pending' && (
               <Button variant="ghost" onClick={() => setEditing(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
             )}
           </div>

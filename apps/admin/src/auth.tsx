@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
-import { applyTheme } from '@starticks/ui';
+import { applyLanguage, applyTheme, hasChosenLanguage, useLanguage } from '@starticks/ui';
 import { api } from './api';
 
 interface AuthState {
@@ -30,6 +30,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (savedTheme) applyTheme(savedTheme);
   }, [savedTheme]);
+
+  // The account's language follows the admin too; a choice made only on this device is saved to the account.
+  const savedLanguage = user?.language;
+  useEffect(() => {
+    if (savedLanguage) applyLanguage(savedLanguage);
+  }, [savedLanguage]);
+  const lang = useLanguage();
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId && !savedLanguage && hasChosenLanguage()) api.setPreferences({ language: lang }).catch(() => undefined);
+  }, [userId, savedLanguage, lang]);
 
   const setSession = useCallback((token: string, u: User) => {
     api.setToken(token);

@@ -5,14 +5,15 @@ import { Alert, Badge, Button, Field, Icon, Modal, Textarea, useAsync, type Icon
 import { api, errorMessage } from '../../api';
 import { useAuth } from '../../auth';
 import { PageHead } from '../../components/bits';
+import { t, locale } from '../../i18n';
 
 /* ------------------------------------------------------------------ permissions */
 
-export const PERMISSION_LABEL: Record<AdminPermission, string> = { finance: 'Finance', moderation: 'Moderation', ops: 'Ops' };
+export const PERMISSION_LABEL: Record<AdminPermission, string> = { get finance() { return t('common.finance'); }, get moderation() { return t('common.moderation'); }, get ops() { return t('common.ops'); } };
 export const PERMISSION_HINT: Record<AdminPermission, string> = {
-  finance: 'Package pricing, spend adjustments, refunds and settlement',
-  moderation: 'Creative review',
-  ops: 'Kill switches, placements, campaign overrides, provider checks and jobs',
+  get finance() { return t('common.packagePricingSpendAdjustments'); },
+  get moderation() { return t('common.creativeReview'); },
+  get ops() { return t('common.killSwitchesPlacementsCampaign'); },
 };
 
 /** The signed-in admin's Ads permissions. Admins without an explicit list hold all three. */
@@ -22,7 +23,7 @@ export function usePerms() {
   return useMemo(() => ({ list, has: (p: AdminPermission) => list.includes(p), full: ADMIN_PERMISSIONS.every((p) => list.includes(p)) }), [list]);
 }
 
-export const needsText = (p: AdminPermission) => `Needs the ${p} permission`;
+export const needsText = (p: AdminPermission) => t('common.needsPPermission', { p });
 
 /**
  * A button that requires a permission. Without it, the button stays focusable (so keyboard users can find out why)
@@ -77,7 +78,7 @@ export function NeedsPermission({ perm, what }: { perm: AdminPermission; what: s
         </div>
         <div className="empty__title">{needsText(perm)}</div>
         <p className="empty__body">
-          {what} Ask an admin with every permission to add <strong>{PERMISSION_LABEL[perm].toLowerCase()}</strong> on the Admin access tab.
+          {t('common.whatAskAdminEvery', { what })}{' '}<strong>{PERMISSION_LABEL[perm].toLowerCase()}</strong> {' '}{t('common.adminAccessTab')}
         </p>
       </div>
     </div>
@@ -87,21 +88,21 @@ export function NeedsPermission({ perm, what }: { perm: AdminPermission; what: s
 /* ------------------------------------------------------------------ navigation */
 
 const SECTIONS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: '/ads', label: 'Overview', icon: 'chart', end: true },
-  { to: '/ads/campaigns', label: 'Campaigns', icon: 'list' },
-  { to: '/ads/moderation', label: 'Creative review', icon: 'image' },
-  { to: '/ads/packages', label: 'Packages', icon: 'ticket' },
-  { to: '/ads/placements', label: 'Placements', icon: 'filter' },
-  { to: '/ads/spend', label: 'Spend', icon: 'dollar' },
-  { to: '/ads/settlements', label: 'Settlements', icon: 'check' },
-  { to: '/ads/jobs', label: 'Jobs', icon: 'clock' },
-  { to: '/ads/audit', label: 'Audit', icon: 'file' },
-  { to: '/ads/access', label: 'Admin access', icon: 'shield' },
+  { to: '/ads', get label() { return t('common.overview'); }, icon: 'chart', end: true },
+  { to: '/ads/campaigns', get label() { return t('common.campaigns'); }, icon: 'list' },
+  { to: '/ads/moderation', get label() { return t('common.creativeReview'); }, icon: 'image' },
+  { to: '/ads/packages', get label() { return t('common.packages'); }, icon: 'ticket' },
+  { to: '/ads/placements', get label() { return t('common.placements'); }, icon: 'filter' },
+  { to: '/ads/spend', get label() { return t('common.spend'); }, icon: 'dollar' },
+  { to: '/ads/settlements', get label() { return t('common.settlements'); }, icon: 'check' },
+  { to: '/ads/jobs', get label() { return t('common.jobs'); }, icon: 'clock' },
+  { to: '/ads/audit', get label() { return t('common.audit'); }, icon: 'file' },
+  { to: '/ads/access', get label() { return t('common.adminAccess'); }, icon: 'shield' },
 ];
 
 export function AdsNav() {
   return (
-    <nav className="subnav ads-subnav" aria-label="Ads sections">
+    <nav className="subnav ads-subnav" aria-label={t('common.adsSections')}>
       {SECTIONS.map((s) => (
         <NavLink key={s.to} to={s.to} end={s.end} className="subnav__link">
           <Icon name={s.icon} size={16} /> {s.label}
@@ -127,9 +128,9 @@ export function LoadError({ what, error, reload }: { what: string; error: unknow
         <div className="empty__icon">
           <Icon name="x" size={28} />
         </div>
-        <div className="empty__title">Couldn’t load {what}</div>
+        <div className="empty__title">{t('common.couldntLoadWhat', { what })}</div>
         <p className="empty__body">{errorMessage(error)}</p>
-        <Button onClick={reload}>Try again</Button>
+        <Button onClick={reload}>{t('common.tryAgain')}</Button>
       </div>
     </div>
   );
@@ -198,7 +199,7 @@ export function ChannelChips({ c }: { c: AdCampaign }) {
   const on = c.channels.filter((x) => x.enabled);
   if (!on.length) return <span className="muted">—</span>;
   return (
-    <ul className="chchips" aria-label="Channels">
+    <ul className="chchips" aria-label={t('common.channels')}>
       {on.map((x) => (
         <li key={x.channel} className={`chchip chchip--${CHANNEL_TONE[x.status] ?? 'none'}`} title={x.reason ?? statusLabel(x.status)}>
           <ChannelMark channel={x.channel} size={18} />
@@ -257,7 +258,7 @@ export interface ReasonModalProps {
 }
 
 /** Every money or delivery action needs a written reason; it goes into the audit history. */
-export function ReasonModal({ open, title, children, fields, reasonLabel = 'Reason', reasonHint, placeholder, minReason = 10, confirmLabel, danger, blocker, onClose, onConfirm }: ReasonModalProps) {
+export function ReasonModal({ open, title, children, fields, reasonLabel = t('common.reasonLabel'), reasonHint, placeholder, minReason = 10, confirmLabel, danger, blocker, onClose, onConfirm }: ReasonModalProps) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -270,7 +271,7 @@ export function ReasonModal({ open, title, children, fields, reasonLabel = 'Reas
     }
   }, [open]);
   const short = reason.trim().length < minReason;
-  const reasonError = short ? `Write at least ${minReason} characters so the audit history explains this.` : undefined;
+  const reasonError = short ? t('common.writeLeastMinreasonCharacters', { minReason }) : undefined;
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -296,7 +297,7 @@ export function ReasonModal({ open, title, children, fields, reasonLabel = 'Reas
       footer={
         <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form={formId} variant={danger ? 'danger' : 'primary'} loading={busy} disabled={short || !!blocker}>
             {confirmLabel}
@@ -307,7 +308,7 @@ export function ReasonModal({ open, title, children, fields, reasonLabel = 'Reas
       <form id={formId} className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={submit} noValidate>
         {children && <div className="confirm__body">{children}</div>}
         {fields}
-        <Field label={reasonLabel} hint={reasonHint ?? `Saved to the audit history · ${reason.trim().length}/300`} error={touched && reason ? reasonError : undefined}>
+        <Field label={reasonLabel} hint={reasonHint ?? t('common.savedAuditHistoryLength', { length: reason.trim().length })} error={touched && reason ? reasonError : undefined}>
           {(p) => (
             <Textarea
               {...p}
@@ -351,9 +352,9 @@ export function JsonBlock({ value, label }: { value: unknown; label: string }) {
   return (
     <div className="jsonblock">
       <div className="cms__label">{label}</div>
-      {value === undefined ? <p className="muted text-sm">Nothing recorded</p> : <pre className="jsonblock__pre">{JSON.stringify(value, null, 2)}</pre>}
+      {value === undefined ? <p className="muted text-sm">{t('common.nothingRecorded')}</p> : <pre className="jsonblock__pre">{JSON.stringify(value, null, 2)}</pre>}
     </div>
   );
 }
 
-export const pctLabel = (bps: number) => `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
+export const pctLabel = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;

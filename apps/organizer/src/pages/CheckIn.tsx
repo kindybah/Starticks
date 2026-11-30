@@ -250,7 +250,8 @@ export function CheckIn() {
           <div className="chk-counter__side">
             <span className="chk-counter__pct">{pct}%</span>
             <span className="chk-tag chk-tag--physical">
-              <Icon name="ticket" size={13} /> {totals ? totals.physicalAdmitted : 0} {tr('checkIn.physical')}</span>
+              <Icon name="ticket" size={13} /> {totals ? totals.physicalAdmitted : 0} {tr('checkIn.physical')}
+            </span>
           </div>
           <div className="chk-meter" role="progressbar" aria-label={tr('checkIn.admitted')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
             <span style={{ width: `${pct}%` }} />
@@ -260,7 +261,8 @@ export function CheckIn() {
 
       <div className="chk-tabs" role="tablist" aria-label={tr('checkIn.checkViews')}>
         <button type="button" role="tab" aria-selected={tab === 'scan'} className="chk-tabs__btn" onClick={() => setTab('scan')}>
-          <Icon name="qr" size={16} /> {tr('checkIn.scan')}</button>
+          <Icon name="qr" size={16} /> {tr('checkIn.scan')}
+        </button>
         <button type="button" role="tab" aria-selected={tab === 'history'} className="chk-tabs__btn" onClick={() => setTab('history')}>
           <Icon name="list" size={16} /> {tr('checkIn.history')}{history && <span className="chk-tabs__count">{history.scans.length}</span>}
         </button>
@@ -281,7 +283,8 @@ export function CheckIn() {
 
           <form onSubmit={onManual} className="chk-manual">
             <label className="chk-eyebrow" htmlFor="code">
-              {tr('checkIn.typeTicketId')}</label>
+              {tr('checkIn.typeTicketId')}
+            </label>
             <div className="chk-manual__row">
               <input
                 id="code"
@@ -298,10 +301,12 @@ export function CheckIn() {
                 aria-describedby="code-hint"
               />
               <Button type="submit" size="lg" loading={busy && result === null} disabled={!code.trim() || paused}>
-                {tr('checkIn.check')}</Button>
+                {tr('checkIn.check')}
+              </Button>
             </div>
             <span className="chk-hint" id="code-hint">
-              {tr('checkIn.idPrintedUnderQr')}</span>
+              {tr('checkIn.idPrintedUnderQr')}
+            </span>
           </form>
 
           {result && <ResultPanel key={result.id} result={result} onNext={next} you={user?.email} isOwner={current?.role === 'owner'} />}
@@ -442,7 +447,8 @@ function KindTag({ physical, serial }: { physical?: boolean; serial?: number }) 
     </span>
   ) : (
     <span className="chk-tag chk-tag--online">
-      <Icon name="phone" size={13} /> {tr('checkIn.onlineTicket')}</span>
+      <Icon name="phone" size={13} /> {tr('checkIn.onlineTicket')}
+    </span>
   );
 }
 
@@ -450,7 +456,7 @@ function KindTag({ physical, serial }: { physical?: boolean; serial?: number }) 
 
 const RESULT_CHIP: Record<ScanRecord['result'], { label: string; verdict: Verdict }> = {
   valid: { get label() { return tr('checkIn.valid'); }, verdict: 'valid' },
-  duplicate: { get label() { return tr('common.duplicate'); }, verdict: 'duplicate' },
+  duplicate: { get label() { return tr('checkIn.duplicateScan'); }, verdict: 'duplicate' },
   invalid: { get label() { return tr('checkIn.invalid'); }, verdict: 'invalid' },
   wrong_event: { get label() { return tr('checkIn.wrongEvent'); }, verdict: 'invalid' },
 };
@@ -517,7 +523,7 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
   const filters: { v: Filter; label: string }[] = [
     { v: 'all', label: tr('common.all') },
     { v: 'valid', label: tr('checkIn.valid') },
-    { v: 'duplicate', label: tr('common.duplicate') },
+    { v: 'duplicate', label: tr('checkIn.duplicateScan') },
     { v: 'invalid', label: tr('checkIn.invalid') },
   ];
 
@@ -526,7 +532,8 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
       <div className="chk-history__head">
         <div>
           <h2 className="chk-history__title" id="hist-title">
-            {tr('checkIn.scanHistory')}</h2>
+            {tr('checkIn.scanHistory')}
+          </h2>
           <span className="chk-live">
             <i aria-hidden="true" className={cx(error && 'is-off')} />
             {error ? tr('checkIn.offlineRetrying') : history ? tr('checkIn.liveUpdatedAgo', { ago: ago(new Date(history.at).toISOString()) }) : tr('checkIn.loading')}
@@ -538,7 +545,8 @@ function HistoryPanel({ history, error, eventId, eventTitle, you, onRefresh }: {
           <span className="sr-only">{tr('checkIn.refresh')}</span>
         </button>
         <Button variant="secondary" size="sm" icon="download" onClick={exportCsv} loading={exporting} disabled={!scans.length}>
-          <span className="chk-hide-sm">{tr('checkIn.export')}{' '}</span>{tr('checkIn.csv')}</Button>
+          <span className="chk-hide-sm">{tr('checkIn.export')}{' '}</span>{tr('checkIn.csv')}
+        </Button>
       </div>
 
       <div className="chk-seg" role="group" aria-label={tr('checkIn.filterScans')}>
@@ -873,20 +881,24 @@ function CameraIdle({ state, onStart }: { state: CamState; onStart: () => void }
                 {tr('checkIn.open')}{' '}<strong>{tr('checkIn.settings')}</strong> {tr('checkIn.appThen')}{' '}<strong>{tr('checkIn.safari')}</strong> {tr('checkIn.browser')}{' '}<strong>{tr('checkIn.camera')}</strong>.
               </li>
               <li>
-                {tr('checkIn.choose')}{' '}<strong>{tr('checkIn.allow')}</strong> {tr('checkIn.askThenComeBack')}</li>
+                {tr('checkIn.choose')}{' '}<strong>{tr('checkIn.allow')}</strong> {tr('checkIn.askThenComeBack')}
+              </li>
             </>
           ) : (
             <>
               <li>
-                {tr('checkIn.tap')}{' '}<strong>{tr('checkIn.lock')}</strong> {tr('checkIn.or')}{' '}<strong>{tr('checkIn.camera2')}</strong> {tr('checkIn.iconAddressBar')}</li>
+                {tr('checkIn.tap')}{' '}<strong>{tr('checkIn.lock')}</strong> {tr('checkIn.or')}{' '}<strong>{tr('checkIn.camera2')}</strong> {tr('checkIn.iconAddressBar')}
+              </li>
               <li>
-                {tr('checkIn.setCamera')}{' '}<strong>{tr('checkIn.allow')}</strong>{tr('checkIn.thenTryAgain')}</li>
+                {tr('checkIn.setCamera')}{' '}<strong>{tr('checkIn.allow')}</strong>{tr('checkIn.thenTryAgain')}
+              </li>
             </>
           )}
           <li>{tr('checkIn.typeTicketIdBelow')}</li>
         </ol>
         <Button variant="accent" icon="camera" onClick={onStart}>
-          {tr('common.tryAgain')}</Button>
+          {tr('common.tryAgain')}
+        </Button>
       </div>
     );
   const msg: Partial<Record<CamState, [string, string]>> = {

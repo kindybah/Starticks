@@ -72,7 +72,8 @@ export function Orders() {
             ])
           }
         >
-          {t('common.exportCsv')}</button>
+          {t('common.exportCsv')}
+        </button>
       </div>
       {rows.length === 0 ? (
         <div className="card"><EmptyState icon="search" title={t('orders.noMatchingOrders')} /></div>

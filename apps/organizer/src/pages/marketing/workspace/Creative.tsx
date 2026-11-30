@@ -45,7 +45,8 @@ export function CreativeTab({ view, onChange }: { view: CampaignView; onChange: 
         action={
           !closed && !composing ? (
             <Button size="sm" icon="plus" onClick={() => setComposing(true)}>
-              {t('creative.newVersion')}</Button>
+              {t('creative.newVersion')}
+            </Button>
           ) : undefined
         }
       >
@@ -297,9 +298,11 @@ function NewVersion({
           {formErr && <Alert tone="error">{formErr}</Alert>}
           <div className="row" style={{ '--gap': '8px', flexWrap: 'wrap' } as React.CSSProperties}>
             <Button type="submit" loading={busy}>
-              {t('creative.sendReview')}</Button>
+              {t('creative.sendReview')}
+            </Button>
             <Button variant="ghost" onClick={onCancel} disabled={busy}>
-              {t('common.cancel')}</Button>
+              {t('common.cancel')}
+            </Button>
           </div>
         </div>
         <div className="ws-newcr__preview">

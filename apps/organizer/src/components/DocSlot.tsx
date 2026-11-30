@@ -139,7 +139,8 @@ export function DocSlot({
               {ext} · {formatBytes(value.size)}
             </span>
             <span className="docfile__ok">
-              <Icon name="check" size={14} /> {t('docSlot.uploaded')}</span>
+              <Icon name="check" size={14} /> {t('docSlot.uploaded')}
+            </span>
           </span>
           <span className="docfile__actions">
             <Button size="sm" variant="secondary" icon="upload" onClick={() => input.current?.click()} aria-label={t('docSlot.replaceLabel', { label })}>

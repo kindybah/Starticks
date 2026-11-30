@@ -67,7 +67,8 @@ export function VerificationPage() {
       <Alert tone="error">
         {error}{' '}
         <button className="linkbtn" onClick={() => void load()}>
-          {tr('common.tryAgain')}</button>
+          {tr('common.tryAgain')}
+        </button>
       </Alert>
     );
   if (!view) return <PageSpinner />;
@@ -124,13 +125,15 @@ function Intro({ onStart }: { onStart: () => void }) {
           <span className="eyebrow vhero__eyebrow">{tr('pagesVerification.organizerVerification')}</span>
           <h2>{tr('pagesVerification.getVerifiedStartSelling')}</h2>
           <p>
-            {tr('pagesVerification.starticksChecksEveryOrganizer')}</p>
+            {tr('pagesVerification.starticksChecksEveryOrganizer')}
+          </p>
           <div className="vhero__actions">
             <Button variant="accent" size="lg" onClick={onStart}>
               {tr('pagesVerification.startVerification')}{' '}<Icon name="arrowRight" size={18} />
             </Button>
             <span className="text-sm vhero__time">
-              <Icon name="clock" size={16} /> {tr('pagesVerification.takesAbout5Minutes')}</span>
+              <Icon name="clock" size={16} /> {tr('pagesVerification.takesAbout5Minutes')}
+            </span>
           </div>
         </div>
       </section>
@@ -152,7 +155,8 @@ function Intro({ onStart }: { onStart: () => void }) {
           ))}
         </ul>
         <p className="securenote">
-          <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedOnlySeen')}</p>
+          <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedOnlySeen')}
+        </p>
       </section>
     </div>
   );
@@ -468,7 +472,8 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
               </div>
               {text('contact.dateOfBirth', tr('pagesVerification.dateBirth'), { type: 'date', autoComplete: 'bday', max: adultMax, hint: tr('pagesVerification.theyMust18Older') })}
               <p className="securenote">
-                <Icon name="lock" size={16} /> {tr('pagesVerification.onlyUseTheseDetails')}</p>
+                <Icon name="lock" size={16} /> {tr('pagesVerification.onlyUseTheseDetails')}
+              </p>
             </VPanel>
           )}
 
@@ -491,7 +496,8 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
               <p className="securenote securenote--box">
                 <Icon name="lock" size={18} />
                 <span>
-                  <strong>{tr('pagesVerification.documentsEncryptedOnlySeen2')}</strong> {tr('pagesVerification.theyreStoredPrivatelyNever')}</span>
+                  <strong>{tr('pagesVerification.documentsEncryptedOnlySeen2')}</strong> {tr('pagesVerification.theyreStoredPrivatelyNever')}
+                </span>
               </p>
             </VPanel>
           )}
@@ -532,7 +538,8 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
               </Button>
             ) : (
               <Button variant="primary" loading={submitting} onClick={() => void submit()}>
-                {tr('common.submitReview')}</Button>
+                {tr('common.submitReview')}
+              </Button>
             )}
           </div>
         </div>
@@ -546,16 +553,21 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
             <p className="muted text-sm">{tr('pagesVerification.keepsAttendeesSafeFake')}</p>
             <ul className="vside__list">
               <li>
-                <Icon name="clock" size={16} /> {tr('pagesVerification.takesAbout5Minutes')}</li>
+                <Icon name="clock" size={16} /> {tr('pagesVerification.takesAbout5Minutes')}
+              </li>
               <li>
-                <Icon name="check" size={16} /> {tr('pagesVerification.progressSavesAutomatically')}</li>
+                <Icon name="check" size={16} /> {tr('pagesVerification.progressSavesAutomatically')}
+              </li>
               <li>
-                <Icon name="calendar" size={16} /> {tr('pagesVerification.reviewed12Business')}</li>
+                <Icon name="calendar" size={16} /> {tr('pagesVerification.reviewed12Business')}
+              </li>
             </ul>
             <p className="securenote">
-              <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedPrivate')}</p>
+              <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedPrivate')}
+            </p>
             <Link to="/support/new?category=verification" className="text-sm vside__help">
-              <Icon name="help" size={16} /> {tr('pagesVerification.questionsContactSupport')}</Link>
+              <Icon name="help" size={16} /> {tr('pagesVerification.questionsContactSupport')}
+            </Link>
           </div>
         </aside>
       </div>
@@ -648,7 +660,8 @@ function SummaryBlock({ title, icon, rows, onEdit, error, children }: { title: s
         <span className="spacer" />
         {onEdit && (
           <button className="linkbtn vsum__edit" onClick={onEdit} aria-label={tr('pagesVerification.editTolowercase', { toLowerCase: title.toLowerCase() })}>
-            <Icon name="edit" size={14} /> {tr('common.edit')}</button>
+            <Icon name="edit" size={14} /> {tr('common.edit')}
+          </button>
         )}
       </header>
       {rows && (
@@ -816,7 +829,8 @@ function StatusLayout({ hero, view, upcoming }: { hero: ReactElement; view: Orga
           </div>
           <Timeline view={view} upcoming={upcoming} />
           <p className="securenote" style={{ marginTop: 20 }}>
-            <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedOnlySeen2')}</p>
+            <Icon name="lock" size={16} /> {tr('pagesVerification.documentsEncryptedOnlySeen2')}
+          </p>
         </section>
       </div>
     </div>
@@ -835,15 +849,19 @@ function PendingScreen({ view, fresh }: { view: OrganizerVerificationView; fresh
           </span>
           <div className="vstatus__text">
             <Badge tone="warning" dot>
-              {tr('pagesVerification.underReview')}</Badge>
+              {tr('pagesVerification.underReview')}
+            </Badge>
             <h2 id="vs-title">{fresh ? tr('pagesVerification.thanksDetails') : tr('pagesVerification.wereReviewingDetails')}</h2>
             <p className="muted">
-              {tr('pagesVerification.reviewsUsuallyTake')}{' '}<strong>{tr('pagesVerification.12BusinessDays')}</strong>{tr('pagesVerification.wellEmailLetKnow')}</p>
+              {tr('pagesVerification.reviewsUsuallyTake')}{' '}<strong>{tr('pagesVerification.12BusinessDays')}</strong>{tr('pagesVerification.wellEmailLetKnow')}
+            </p>
             <div className="vstatus__actions">
               <Link to="/events" className={buttonClass('primary')}>
-                {tr('pagesVerification.goMyEvents')}</Link>
+                {tr('pagesVerification.goMyEvents')}
+              </Link>
               <Link to="/support/new?category=verification" className={buttonClass('secondary')}>
-                <Icon name="help" size={18} /> {tr('pagesVerification.contactSupport')}</Link>
+                <Icon name="help" size={18} /> {tr('pagesVerification.contactSupport')}
+              </Link>
             </div>
           </div>
         </section>
@@ -870,7 +888,8 @@ function ApprovedScreen({ view }: { view: OrganizerVerificationView }) {
           </span>
           <div className="vstatus__text vstatus__text--center">
             <Badge tone="success" dot>
-              {tr('pagesVerification.verifiedOrganizer')}</Badge>
+              {tr('pagesVerification.verifiedOrganizer')}
+            </Badge>
             <h2 id="vs-title">
               {tr('pagesVerification.youreVerifiedOrganizername', { organizerName: user!.organizerName })}{' '}<VerifiedSeal size={22} />
             </h2>
@@ -882,7 +901,8 @@ function ApprovedScreen({ view }: { view: OrganizerVerificationView }) {
                 {tr('pagesVerification.publishEvents')}{' '}<Icon name="arrowRight" size={18} />
               </Link>
               <a href={publicOrganizerUrl(user!.id)} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'lg')}>
-                <Icon name="external" size={18} /> {tr('common.viewPublicPage')}</a>
+                <Icon name="external" size={18} /> {tr('common.viewPublicPage')}
+              </a>
             </div>
           </div>
         </section>
@@ -902,12 +922,14 @@ function RejectedScreen({ view, onFix }: { view: OrganizerVerificationView; onFi
           </span>
           <div className="vstatus__text">
             <Badge tone="danger" dot>
-              {tr('common.needsChanges')}</Badge>
+              {tr('common.needsChanges')}
+            </Badge>
             <h2 id="vs-title">{tr('common.verificationNeedsFewChanges')}</h2>
             <p className="muted">{tr('pagesVerification.couldntApproveOrganizerAccount')}</p>
             <div className="vreason" role="note" aria-label={tr('pagesVerification.whatFix2')}>
               <span className="vreason__label">
-                <Icon name="message" size={16} /> {tr('pagesVerification.whatFix2')}</span>
+                <Icon name="message" size={16} /> {tr('pagesVerification.whatFix2')}
+              </span>
               <p>{view.rejectionReason || tr('pagesVerification.teamAskedChangesContact')}</p>
               {view.reviewedAt && <span className="text-xs muted">{tr('pagesVerification.reviewedShortdatetime', { shortDateTime: shortDateTime(view.reviewedAt) })}</span>}
             </div>
@@ -916,7 +938,8 @@ function RejectedScreen({ view, onFix }: { view: OrganizerVerificationView; onFi
                 {tr('common.fixResubmit')}{' '}<Icon name="arrowRight" size={18} />
               </Button>
               <Link to="/support/new?category=verification" className={buttonClass('secondary', 'lg')}>
-                <Icon name="help" size={18} /> {tr('pagesVerification.askQuestion')}</Link>
+                <Icon name="help" size={18} /> {tr('pagesVerification.askQuestion')}
+              </Link>
             </div>
           </div>
         </section>

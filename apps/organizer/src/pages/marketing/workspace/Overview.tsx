@@ -98,12 +98,14 @@ export function OverviewTab({
               ))}
               {failedJobs.map((j, i) => (
                 <li key={`j${i}`}>
-                  <Icon name="help" size={16} /> {j.channel ? `${CHANNEL_LABEL[j.channel]}: ` : ''}{tr('overview.couldntFinishSyncMeta')}{j.lastError ? ` (${j.lastError})` : ''}{tr('overview.wellRetryAutomatically')}</li>
+                  <Icon name="help" size={16} /> {j.channel ? `${CHANNEL_LABEL[j.channel]}: ` : ''}{tr('overview.couldntFinishSyncMeta')}{j.lastError ? ` (${j.lastError})` : ''}{tr('overview.wellRetryAutomatically')}
+                </li>
               ))}
             </ul>
           ) : (
             <p className="muted text-sm ws-allgood">
-              <Icon name="check" size={16} /> {tr('overview.nothingNeedsAttentionRight')}</p>
+              <Icon name="check" size={16} /> {tr('overview.nothingNeedsAttentionRight')}
+            </p>
           )}
         </SectionCard>
       </div>
@@ -129,11 +131,14 @@ function Pacing({ view }: { view: CampaignView }) {
           ))}
           <div className="ws-legend text-xs" aria-hidden="true">
             <span>
-              <i className="ws-key ws-key--spent" /> {tr('overview.spentPosted')}</span>
+              <i className="ws-key ws-key--spent" /> {tr('overview.spentPosted')}
+            </span>
             <span>
-              <i className="ws-key ws-key--est" /> {tr('overview.estimatedNotReportedMeta')}</span>
+              <i className="ws-key ws-key--est" /> {tr('overview.estimatedNotReportedMeta')}
+            </span>
             <span>
-              <i className="ws-key ws-key--pace" /> {tr('overview.expectedPace')}</span>
+              <i className="ws-key ws-key--pace" /> {tr('overview.expectedPace')}
+            </span>
           </div>
         </div>
       )}

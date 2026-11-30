@@ -43,7 +43,8 @@ export function ConfirmDialog({
       footer={
         <div className="ws-modal-actions">
           <Button variant="ghost" onClick={close} disabled={busy}>
-            {t('common.cancel')}</Button>
+            {t('common.cancel')}
+          </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
             loading={busy}

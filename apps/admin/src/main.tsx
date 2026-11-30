@@ -1,22 +1,36 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { ToastProvider } from '@starticks/ui';
+import { I18nProvider, ToastProvider, useLanguage } from '@starticks/ui';
+import type { LanguageId } from '@starticks/shared';
 import '@starticks/ui/styles.css';
 import '@starticks/ui/theme-init';
 import './app.css';
 import './ads.css';
 import { App } from './App';
 import { AuthProvider } from './auth';
+import { api } from './api';
+import { dicts, syncI18n } from './i18n';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </ToastProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+/** Saves the language to the account when signed in (the choice always applies on this device). */
+const saveLanguage = (language: LanguageId) => (api.token ? api.setPreferences({ language }) : Promise.resolve());
+
+/** Re-renders the whole tree (state kept) when the language changes, with `t()` already switched. */
+function Root() {
+  syncI18n(useLanguage());
+  return (
+    <StrictMode>
+      <I18nProvider dicts={dicts} save={saveLanguage}>
+        <BrowserRouter>
+          <ToastProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ToastProvider>
+        </BrowserRouter>
+      </I18nProvider>
+    </StrictMode>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<Root />);

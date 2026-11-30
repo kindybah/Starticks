@@ -6,6 +6,7 @@ import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { PageHead, SearchBox, TableSkeleton, VerificationBadge, useConfirm } from '../components/bits';
 import { shortDate } from '../lib';
+import { t } from '../i18n';
 
 type Filter = 'all' | 'organizers' | 'admins' | 'suspended' | 'demo';
 
@@ -55,38 +56,38 @@ export function Users() {
 
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-      <PageHead title="Users" sub="Everyone with a Starticks account: attendees, organizers and admins." />
+      <PageHead title={t('common.users')} sub={t('users.everyoneStarticksAccountAttendees')} />
       <div className="card">
         <div className="toolbar">
           <Tabs
-            label="Filter users"
+            label={t('users.filterUsers')}
             value={filter}
             onChange={setFilter}
             items={[
-              { value: 'all', label: 'All', count: counts.all },
-              { value: 'organizers', label: 'Organizers', count: counts.organizers },
-              { value: 'admins', label: 'Admins', count: counts.admins },
-              { value: 'suspended', label: 'Suspended', count: counts.suspended },
-              { value: 'demo', label: 'Demo', count: counts.demo },
+              { value: 'all', label: t('common.all'), count: counts.all },
+              { value: 'organizers', label: t('common.organizers'), count: counts.organizers },
+              { value: 'admins', label: t('users.admins'), count: counts.admins },
+              { value: 'suspended', label: t('users.suspended'), count: counts.suspended },
+              { value: 'demo', label: t('common.demo'), count: counts.demo },
             ]}
           />
-          <SearchBox label="Search users" placeholder="Search name, email or organizer" value={q} onChange={onSearch} />
+          <SearchBox label={t('users.searchUsers')} placeholder={t('users.searchNameEmailOrganizer')} value={q} onChange={onSearch} />
         </div>
         {loading && !data && <TableSkeleton />}
-        {error && <EmptyState icon="x" title="Couldn’t load users" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />}
-        {data && rows.length === 0 && <EmptyState icon="users" title="No users match" body="Try a different search or filter." />}
+        {error && <EmptyState icon="x" title={t('users.couldntLoadUsers')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />}
+        {data && rows.length === 0 && <EmptyState icon="users" title={t('users.noUsersMatch')} body={t('users.tryDifferentSearchFilter')} />}
         {data && rows.length > 0 && (
           <div className="table-scroll">
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th>User</th>
-                  <th>Role</th>
-                  <th>Organizer profile</th>
-                  <th className="num">Events</th>
-                  <th>Joined</th>
-                  <th>Status</th>
-                  <th aria-label="Actions" />
+                  <th>{t('users.user')}</th>
+                  <th>{t('users.role')}</th>
+                  <th>{t('users.organizerProfile')}</th>
+                  <th className="num">{t('common.events')}</th>
+                  <th>{t('users.joined')}</th>
+                  <th>{t('common.status')}</th>
+                  <th aria-label={t('common.actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -97,7 +98,7 @@ export function Users() {
                         <Avatar name={u.name} size={36} />
                         <div>
                           <div className="cell-user__name">
-                            {u.name} {u.id === me!.id && <span className="muted text-xs">(you)</span>}
+                            {u.name} {u.id === me!.id && <span className="muted text-xs">{t('common.you')}</span>}
                           </div>
                           <div className="muted text-sm">{u.email}</div>
                         </div>
@@ -105,8 +106,8 @@ export function Users() {
                     </td>
                     <td>
                       <span className="row" style={{ gap: 6 }}>
-                        {u.role === 'admin' ? <Badge tone="brand">Admin</Badge> : <Badge>User</Badge>}
-                        {u.isDemo && <Badge tone="warning">Demo</Badge>}
+                        {u.role === 'admin' ? <Badge tone="brand">{t('common.admin')}</Badge> : <Badge>{t('users.user')}</Badge>}
+                        {u.isDemo && <Badge tone="warning">{t('common.demo')}</Badge>}
                       </span>
                     </td>
                     <td>
@@ -114,7 +115,7 @@ export function Users() {
                         <div className="cell-org">
                           <span>{u.organizerName}</span>
                           {u.organizerVerification && u.organizerVerification !== 'unverified' ? (
-                            <Link to={`/verifications/${u.id}`} className="badgelink" aria-label={`Verification for ${u.organizerName}`}>
+                            <Link to={`/verifications/${u.id}`} className="badgelink" aria-label={t('users.verificationOrganizername', { organizerName: u.organizerName })}>
                               <VerificationBadge status={u.organizerVerification} />
                             </Link>
                           ) : (
@@ -130,11 +131,11 @@ export function Users() {
                     <td>
                       {u.suspended ? (
                         <Badge tone="danger" dot>
-                          Suspended
+                          {t('users.suspended')}
                         </Badge>
                       ) : (
                         <Badge tone="success" dot>
-                          Active
+                          {t('common.active')}
                         </Badge>
                       )}
                     </td>
@@ -143,51 +144,51 @@ export function Users() {
                         items={[
                           u.role === 'admin'
                             ? {
-                                label: 'Remove admin access',
+                                label: t('users.removeAdminAccess'),
                                 icon: 'shield' as const,
                                 run: () =>
                                   confirm.ask({
-                                    title: 'Remove admin access?',
+                                    title: t('users.removeAdminAccess2'),
                                     body: (
                                       <p>
-                                        <strong>{u.name}</strong> will no longer be able to sign in to this console.
+                                        <strong>{u.name}</strong> {' '}{t('users.noLongerAbleSign')}
                                       </p>
                                     ),
-                                    confirmLabel: 'Remove access',
+                                    confirmLabel: t('users.removeAccess'),
                                     danger: true,
                                     run: () => patch(u, { role: 'user' }, `${u.name} is no longer an admin`),
                                   }),
                               }
                             : {
-                                label: 'Make admin',
+                                label: t('users.makeAdmin'),
                                 icon: 'shield' as const,
                                 run: () =>
                                   confirm.ask({
-                                    title: 'Grant admin access?',
+                                    title: t('users.grantAdminAccess'),
                                     body: (
                                       <p>
-                                        <strong>{u.name}</strong> ({u.email}) will be able to manage every user, event and the site content.
+                                        <strong>{u.name}</strong> {' '}{t('users.emailAbleManageEvery', { email: u.email })}
                                       </p>
                                     ),
-                                    confirmLabel: 'Make admin',
+                                    confirmLabel: t('users.makeAdmin'),
                                     run: () => patch(u, { role: 'admin' }, `${u.name} is now an admin`),
                                   }),
                               },
                           u.suspended
-                            ? { label: 'Unsuspend', icon: 'check' as const, run: () => patch(u, { suspended: false }, `${u.name} can sign in again`).catch((e) => toast(errorMessage(e), 'error')) }
+                            ? { label: t('users.unsuspend'), icon: 'check' as const, run: () => patch(u, { suspended: false }, t('users.canSignInAgain', { name: u.name })).catch((e) => toast(errorMessage(e), 'error')) }
                             : {
-                                label: 'Suspend',
+                                label: t('users.suspend'),
                                 icon: 'x' as const,
                                 danger: true,
                                 run: () =>
                                   confirm.ask({
-                                    title: `Suspend ${u.name}?`,
+                                    title: t('users.suspendName', { name: u.name }),
                                     body: (
                                       <p>
-                                        They’ll be signed out everywhere and can’t sign in until unsuspended. Their events and tickets stay as they are.
+                                        {t('users.theyllSignedOutEverywhere')}
                                       </p>
                                     ),
-                                    confirmLabel: 'Suspend account',
+                                    confirmLabel: t('users.suspendAccount'),
                                     danger: true,
                                     run: () => patch(u, { suspended: true }, `${u.name} is suspended`),
                                   }),
@@ -195,20 +196,20 @@ export function Users() {
                           ...(u.organizerName
                             ? [
                                 {
-                                  label: 'Remove organizer profile',
+                                  label: t('users.removeOrganizerProfile'),
                                   icon: 'trash' as const,
                                   danger: true,
                                   run: () =>
                                     confirm.ask({
-                                      title: 'Remove organizer profile?',
+                                      title: t('users.removeOrganizerProfile2'),
                                       body: (
                                         <p>
-                                          <strong>{u.organizerName}</strong> will lose access to the organizer app. Existing events are kept.
+                                          <strong>{u.organizerName}</strong> {' '}{t('users.loseAccessOrganizerApp')}
                                         </p>
                                       ),
-                                      confirmLabel: 'Remove profile',
+                                      confirmLabel: t('users.removeProfile'),
                                       danger: true,
-                                      run: () => patch(u, { organizerName: null }, 'Organizer profile removed'),
+                                      run: () => patch(u, { organizerName: null }, t('users.organizerProfileRemoved')),
                                     }),
                                 },
                               ]
@@ -237,7 +238,7 @@ export interface MenuItem {
   run: () => void;
 }
 
-export function RowMenu({ items, label = 'Actions' }: { items: MenuItem[]; label?: string }) {
+export function RowMenu({ items, label = t('users.actions') }: { items: MenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

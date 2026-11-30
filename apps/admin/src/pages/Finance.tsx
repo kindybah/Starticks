@@ -7,6 +7,7 @@ import { api, errorMessage } from '../api';
 import { FinanceChart } from '../components/FinanceChart';
 import { Kpi, PageHead, SearchBox, TableSkeleton } from '../components/bits';
 import { dateTime, downloadCsv, money } from '../lib';
+import { t, locale } from '../i18n';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -16,19 +17,19 @@ const parseCents = (s: string) => (AMOUNT.test(s.trim()) ? Math.round(Number(s.t
 /** "3.5" (%) → 350 basis points. */
 const parseBps = parseCents;
 const dollars = (cents: number) => (cents / 100).toFixed(2);
-const pct = (bps: number) => `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
+const pct = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
 
 function FinanceNav() {
   return (
-    <nav className="subnav" aria-label="Finance sections">
+    <nav className="subnav" aria-label={t('finance.financeSections')}>
       <NavLink to="/finance" end className="subnav__link">
-        <Icon name="chart" size={16} /> Overview
+        <Icon name="chart" size={16} /> {' '}{t('common.overview')}
       </NavLink>
       <NavLink to="/finance/fees" className="subnav__link">
-        <Icon name="settings" size={16} /> Fees & tax
+        <Icon name="settings" size={16} /> {' '}{t('finance.feesTax')}
       </NavLink>
       <NavLink to="/finance/payouts" className="subnav__link">
-        <Icon name="dollar" size={16} /> Payouts
+        <Icon name="dollar" size={16} /> {' '}{t('finance.payouts')}
       </NavLink>
     </nav>
   );
@@ -37,7 +38,7 @@ function FinanceNav() {
 function FinanceHead({ sub, actions }: { sub: ReactNode; actions?: ReactNode }) {
   return (
     <>
-      <PageHead title="Finance" sub={sub} actions={actions} />
+      <PageHead title={t('common.finance')} sub={sub} actions={actions} />
       <FinanceNav />
     </>
   );
@@ -48,13 +49,11 @@ export function StripePill({ mode }: { mode: 'test' | 'live' | 'off' | undefined
   if (mode === 'off')
     return (
       <span className="stripe-pill stripe-pill--off" role="status">
-        <span className="stripe-pill__dot" /> Stripe not configured — paid tickets disabled
-      </span>
+        <span className="stripe-pill__dot" /> {' '}{t('finance.stripeNotConfiguredPaid')}</span>
     );
   return (
     <span className={`stripe-pill stripe-pill--${mode}`} role="status">
-      <span className="stripe-pill__dot" /> {mode === 'live' ? 'Stripe live mode' : 'Stripe test mode'}
-    </span>
+      <span className="stripe-pill__dot" /> {mode === 'live' ? t('finance.stripeLiveMode') : t('finance.stripeTestMode')}</span>
   );
 }
 
@@ -62,32 +61,32 @@ export function ConnectBadge({ status }: { status: OrganizerBalance['connect']['
   if (status === 'active')
     return (
       <Badge tone="success" dot>
-        Active
+        {t('common.active')}
       </Badge>
     );
   if (status === 'onboarding')
     return (
       <Badge tone="warning" dot>
-        Onboarding
+        {t('finance.onboarding')}
       </Badge>
     );
   if (status === 'restricted')
     return (
       <Badge tone="danger" dot>
-        Restricted
+        {t('finance.restricted')}
       </Badge>
     );
-  return <Badge>Not connected</Badge>;
+  return <Badge>{t('finance.notConnected')}</Badge>;
 }
 
 export function PayoutStatus({ p }: { p: Payout }) {
   return p.status === 'paid' ? (
     <Badge tone="success" dot>
-      Paid
+      {t('common.paid')}
     </Badge>
   ) : (
     <Badge tone="danger" dot>
-      Failed
+      {t('finance.failed')}
     </Badge>
   );
 }
@@ -99,25 +98,25 @@ export function FinanceOverview() {
   const cur = s?.currency ?? 'USD';
   const statusRows = s
     ? [
-        { label: 'Paid', value: s.orders.paid, cls: 'teal' },
-        { label: 'Pending checkout', value: s.orders.pending, cls: 'yellow' },
-        { label: 'Refunded', value: s.orders.refunded, cls: 'red' },
-        { label: 'Expired', value: s.orders.expired, cls: 'grey' },
+        { label: t('common.paid'), value: s.orders.paid, cls: 'teal' },
+        { label: t('finance.pendingCheckout'), value: s.orders.pending, cls: 'yellow' },
+        { label: t('common.refunded'), value: s.orders.refunded, cls: 'red' },
+        { label: t('finance.expired'), value: s.orders.expired, cls: 'grey' },
       ]
     : [];
   const orderTotal = statusRows.reduce((n, r) => n + r.value, 0);
 
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-      <FinanceHead sub="Money in, fees earned and what’s owed to organizers. All amounts are lifetime unless noted." actions={<StripePill mode={s?.stripe.configured ? s.stripe.mode : s ? 'off' : undefined} />} />
+      <FinanceHead sub={t('finance.moneyFeesEarnedWhats')} actions={<StripePill mode={s?.stripe.configured ? s.stripe.mode : s ? 'off' : undefined} />} />
       {error && (
         <div className="card">
-          <EmptyState icon="x" title="Couldn’t load finance data" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />
+          <EmptyState icon="x" title={t('finance.couldntLoadFinanceData')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />
         </div>
       )}
       {s && !s.stripe.configured && (
         <Alert tone="warning">
-          Add a Stripe secret key to enable card payments. Until then, only free tickets can be sold and payouts are disabled. See <code className="code">docs/DEPLOY.md</code>.
+          {t('finance.addStripeSecretKey')}{' '}<code className="code">docs/DEPLOY.md</code>.
         </Alert>
       )}
 
@@ -132,13 +131,13 @@ export function FinanceOverview() {
           ))
         ) : (
           <>
-            <Kpi icon="dollar" tone="yellow" label="Gross sales" value={money(s.grossSales, cur)} hint="Ticket subtotals, paid orders" />
-            <Kpi icon="spark" tone="teal" label="Platform fees" value={money(s.platformFees, cur)} hint="Before refunds" />
-            <Kpi icon="chart" tone="teal" label="Net revenue" value={money(s.netPlatformRevenue, cur)} hint="Fees minus refunded fees" />
-            <Kpi icon="list" label="Tax collected" value={money(s.taxCollected, cur)} hint="To be remitted" />
-            <Kpi icon="arrowLeft" label="Refunded" value={money(s.refunded, cur)} hint={`${s.orders.refunded} orders`} />
-            <Kpi icon="check" label="Paid out" value={money(s.paidOut, cur)} hint="Transfers to organizers" />
-            <Kpi icon="users" tone="yellow" label="Owed to organizers" value={money(s.organizerLiability, cur)} hint={<Link to="/finance/payouts">Available + pending →</Link>} />
+            <Kpi icon="dollar" tone="yellow" label={t('finance.grossSales')} value={money(s.grossSales, cur)} hint={t('finance.ticketSubtotalsPaidOrders')} />
+            <Kpi icon="spark" tone="teal" label={t('finance.platformFees')} value={money(s.platformFees, cur)} hint={t('finance.beforeRefunds')} />
+            <Kpi icon="chart" tone="teal" label={t('finance.netRevenue')} value={money(s.netPlatformRevenue, cur)} hint={t('finance.feesMinusRefundedFees')} />
+            <Kpi icon="list" label={t('finance.taxCollected')} value={money(s.taxCollected, cur)} hint={t('finance.remitted')} />
+            <Kpi icon="arrowLeft" label={t('common.refunded')} value={money(s.refunded, cur)} hint={t('finance.refundedOrders', { refunded: s.orders.refunded })} />
+            <Kpi icon="check" label={t('finance.paidOut')} value={money(s.paidOut, cur)} hint={t('finance.transfersOrganizers')} />
+            <Kpi icon="users" tone="yellow" label={t('finance.owedOrganizers')} value={money(s.organizerLiability, cur)} hint={<Link to="/finance/payouts">{t('finance.availablePending')}</Link>} />
           </>
         )}
       </div>
@@ -147,8 +146,8 @@ export function FinanceOverview() {
         <section className="card card--pad panel">
           <div className="panel__head">
             <div>
-              <h3>Money flow</h3>
-              <p className="muted text-sm">Last 30 days, by order date</p>
+              <h3>{t('finance.moneyFlow')}</h3>
+              <p className="muted text-sm">{t('finance.last30DaysOrder')}</p>
             </div>
           </div>
           {s ? <FinanceChart series={s.series} currency={cur} /> : <Skeleton h={260} />}
@@ -156,9 +155,9 @@ export function FinanceOverview() {
 
         <section className="card card--pad panel">
           <div className="panel__head">
-            <h3>Orders by status</h3>
+            <h3>{t('finance.ordersStatus')}</h3>
             <Link to="/orders" className="text-sm">
-              View orders
+              {t('finance.viewOrders')}
             </Link>
           </div>
           {s ? (
@@ -178,7 +177,7 @@ export function FinanceOverview() {
                 </div>
               ))}
               <div className="statusrow statusrow--total">
-                <span>All orders</span>
+                <span>{t('finance.allOrders')}</span>
                 <span className="spacer" />
                 <strong>{orderTotal.toLocaleString()}</strong>
               </div>
@@ -227,14 +226,14 @@ function fromForm(f: FeeForm): { value: FinanceSettingsInput | null; errors: Rec
   const taxRateBps = f.taxRate.trim() === '' ? 0 : parseBps(f.taxRate);
   const payoutDelayDays = /^\d+$/.test(f.payoutDelayDays.trim()) ? Number(f.payoutDelayDays) : NaN;
   const minPayout = parseCents(f.minPayout);
-  if (!(feePercentBps >= 0 && feePercentBps <= 5000)) errors.feePercentBps = 'Enter a percentage from 0 to 50, up to 2 decimals.';
-  if (!(feeFixed >= 0 && feeFixed <= 10_000)) errors.feeFixed = 'Enter an amount from $0 to $100.';
-  if (!(feeMaxPerTicket >= 0 && feeMaxPerTicket <= 100_000)) errors.feeMaxPerTicket = 'Enter an amount up to $1,000, or 0 for no cap.';
-  else if (feeMaxPerTicket > 0 && feeMaxPerTicket < feeFixed) errors.feeMaxPerTicket = 'The cap is lower than the fixed fee, so every ticket pays the cap.';
-  if (!(taxRateBps >= 0 && taxRateBps <= 3000)) errors.taxRateBps = 'Enter a rate from 0 to 30%, up to 2 decimals.';
-  if (!f.taxLabel.trim() || f.taxLabel.trim().length > 40) errors.taxLabel = 'Enter a label of up to 40 characters.';
-  if (!(payoutDelayDays >= 0 && payoutDelayDays <= 60)) errors.payoutDelayDays = 'Enter a whole number of days from 0 to 60.';
-  if (!(minPayout >= 0 && minPayout <= 1_000_000)) errors.minPayout = 'Enter an amount from $0 to $10,000.';
+  if (!(feePercentBps >= 0 && feePercentBps <= 5000)) errors.feePercentBps = t('finance.enterPercentage050');
+  if (!(feeFixed >= 0 && feeFixed <= 10_000)) errors.feeFixed = t('finance.enterAmount0100');
+  if (!(feeMaxPerTicket >= 0 && feeMaxPerTicket <= 100_000)) errors.feeMaxPerTicket = t('finance.enterAmountUp1');
+  else if (feeMaxPerTicket > 0 && feeMaxPerTicket < feeFixed) errors.feeMaxPerTicket = t('finance.capLowerThanFixed');
+  if (!(taxRateBps >= 0 && taxRateBps <= 3000)) errors.taxRateBps = t('finance.enterRate030');
+  if (!f.taxLabel.trim() || f.taxLabel.trim().length > 40) errors.taxLabel = t('finance.enterLabelUp40');
+  if (!(payoutDelayDays >= 0 && payoutDelayDays <= 60)) errors.payoutDelayDays = t('finance.enterWholeNumberDays');
+  if (!(minPayout >= 0 && minPayout <= 1_000_000)) errors.minPayout = t('finance.enterAmount010');
   // The cap warning is advice, not a blocker.
   const blocking = Object.keys(errors).filter((k) => !(k === 'feeMaxPerTicket' && feeMaxPerTicket >= 0 && feeMaxPerTicket <= 100_000));
   if (blocking.length) return { value: null, errors };
@@ -281,9 +280,9 @@ export function FinanceFees() {
   if (error)
     return (
       <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
-        <FinanceHead sub="Platform fee, sales tax and payout rules." />
+        <FinanceHead sub={t('finance.platformFeeSalesTax')} />
         <div className="card">
-          <EmptyState icon="x" title="Couldn’t load fee settings" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />
+          <EmptyState icon="x" title={t('finance.couldntLoadFeeSettings')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />
         </div>
       </div>
     );
@@ -307,12 +306,12 @@ export function FinanceFees() {
     try {
       const s = await api.admin.saveFinanceSettings(parsed.value);
       setData(s);
-      toast('Fees & tax saved. New checkouts use these rates.');
+      toast(t('finance.feesTaxSavedNew'));
     } catch (ex) {
       if (ex instanceof ApiError) {
         setIssues(ex.issues);
-        setSaveError(Object.keys(ex.issues).length ? 'Fix the highlighted fields.' : ex.message);
-      } else setSaveError('Something went wrong');
+        setSaveError(Object.keys(ex.issues).length ? t('finance.fixHighlightedFields') : ex.message);
+      } else setSaveError(t('common.somethingWentWrong'));
     } finally {
       setSaving(false);
     }
@@ -329,20 +328,20 @@ export function FinanceFees() {
       <FinanceHead
         sub={
           isDefault ? (
-            'Platform fee, sales tax and payout rules. Showing the default settings.'
+            t('finance.platformFeeSalesTax2')
           ) : (
             <>
-              Platform fee, sales tax and payout rules. Last updated by <strong>{data!.updatedBy ?? 'an admin'}</strong> · {dateTime(data!.updatedAt)}
+              {t('finance.platformFeeSalesTax3')}{' '}<strong>{data!.updatedBy ?? t('finance.admin')}</strong> · {dateTime(data!.updatedAt)}
             </>
           )
         }
         actions={
           <>
             <Button variant="secondary" disabled={!dirty || saving} onClick={() => data && (setForm(toForm(data)), setIssues({}), setSaveError(''))}>
-              Discard
+              {t('common.discard')}
             </Button>
             <Button onClick={() => save()} loading={saving} disabled={!dirty || !parsed?.value}>
-              Save changes
+              {t('finance.saveChanges')}
             </Button>
           </>
         }
@@ -359,25 +358,25 @@ export function FinanceFees() {
             {saveError && <Alert tone="error">{saveError}</Alert>}
             <fieldset className="fees__group">
               <legend>
-                <h3>Platform fee</h3>
-                <p className="muted text-sm">Charged on every paid ticket. Free tickets never carry a fee.</p>
+                <h3>{t('finance.platformFee')}</h3>
+                <p className="muted text-sm">{t('finance.chargedEveryPaidTicket')}</p>
               </legend>
               <div className="fees__row">
-                <Field label="Percentage" error={err('feePercentBps')} hint="Of the ticket price">
+                <Field label={t('finance.percentage')} error={err('feePercentBps')} hint={t('finance.ticketPrice')}>
                   {(p) => (
                     <Prefixed suffix="%">
                       <Input {...p} inputMode="decimal" value={form.feePercent} onChange={(e) => set('feePercent', e.target.value)} />
                     </Prefixed>
                   )}
                 </Field>
-                <Field label="Fixed fee" error={err('feeFixed')} hint="Per ticket">
+                <Field label={t('finance.fixedFee')} error={err('feeFixed')} hint={t('finance.perTicket')}>
                   {(p) => (
                     <Prefixed prefix="$">
                       <Input {...p} inputMode="decimal" value={form.feeFixed} onChange={(e) => set('feeFixed', e.target.value)} />
                     </Prefixed>
                   )}
                 </Field>
-                <Field label="Cap per ticket" error={err('feeMaxPerTicket')} hint="0 = no cap">
+                <Field label={t('finance.capPerTicket')} error={err('feeMaxPerTicket')} hint="0 = no cap">
                   {(p) => (
                     <Prefixed prefix="$">
                       <Input {...p} inputMode="decimal" value={form.feeMax} onChange={(e) => set('feeMax', e.target.value)} />
@@ -387,13 +386,13 @@ export function FinanceFees() {
               </div>
               <div className="field">
                 <span className="field__label" id="paidby-label">
-                  Who pays the fee
+                  {t('finance.whoPaysFee')}
                 </span>
                 <div className="seg" role="radiogroup" aria-labelledby="paidby-label">
                   {(
                     [
-                      ['buyer', 'Buyer', 'Added on top at checkout'],
-                      ['organizer', 'Organizer', 'Deducted from the payout'],
+                      ['buyer', t('finance.buyer'), t('finance.addedTopCheckout')],
+                      ['organizer', t('finance.organizer'), t('finance.deductedPayout')],
                     ] as const
                   ).map(([v, label, hint]) => (
                     <label key={v} className={`seg__opt ${form.feePaidBy === v ? 'is-on' : ''}`}>
@@ -408,42 +407,42 @@ export function FinanceFees() {
 
             <fieldset className="fees__group">
               <legend>
-                <h3>Sales tax</h3>
-                <p className="muted text-sm">Collected at checkout and shown as its own line. Set 0 to turn tax off.</p>
+                <h3>{t('finance.salesTax')}</h3>
+                <p className="muted text-sm">{t('finance.collectedCheckoutShownOwn')}</p>
               </legend>
               <div className="fees__row">
-                <Field label="Rate" error={err('taxRateBps')}>
+                <Field label={t('finance.rate')} error={err('taxRateBps')}>
                   {(p) => (
                     <Prefixed suffix="%">
                       <Input {...p} inputMode="decimal" value={form.taxRate} onChange={(e) => set('taxRate', e.target.value)} />
                     </Prefixed>
                   )}
                 </Field>
-                <Field label="Label at checkout" error={err('taxLabel')}>
+                <Field label={t('finance.labelCheckout')} error={err('taxLabel')}>
                   {(p) => <Input {...p} maxLength={40} value={form.taxLabel} onChange={(e) => set('taxLabel', e.target.value)} />}
                 </Field>
               </div>
               <label className="switch">
                 <input type="checkbox" checked={form.taxOnFees} onChange={(e) => set('taxOnFees', e.target.checked)} />
                 <span className="switch__track" aria-hidden="true" />
-                <span>Also tax the platform fee</span>
+                <span>{t('finance.alsoTaxPlatformFee')}</span>
               </label>
             </fieldset>
 
             <fieldset className="fees__group">
               <legend>
-                <h3>Payouts</h3>
-                <p className="muted text-sm">When organizer earnings become available, and the smallest transfer you’ll send.</p>
+                <h3>{t('finance.payouts')}</h3>
+                <p className="muted text-sm">{t('finance.whenOrganizerEarningsBecome')}</p>
               </legend>
               <div className="fees__row">
-                <Field label="Hold after the event ends" error={err('payoutDelayDays')} hint="Buffer for refunds and disputes">
+                <Field label={t('finance.holdAfterEventEnds')} error={err('payoutDelayDays')} hint={t('finance.bufferRefundsDisputes')}>
                   {(p) => (
                     <Prefixed suffix="days">
                       <Input {...p} inputMode="numeric" value={form.payoutDelayDays} onChange={(e) => set('payoutDelayDays', e.target.value)} />
                     </Prefixed>
                   )}
                 </Field>
-                <Field label="Minimum payout" error={err('minPayout')}>
+                <Field label={t('finance.minimumPayout')} error={err('minPayout')}>
                   {(p) => (
                     <Prefixed prefix="$">
                       <Input {...p} inputMode="decimal" value={form.minPayout} onChange={(e) => set('minPayout', e.target.value)} />
@@ -455,14 +454,14 @@ export function FinanceFees() {
             <button type="submit" hidden />
           </form>
 
-          <aside className="card card--pad fees__preview" aria-label="Checkout preview" aria-live="polite">
+          <aside className="card card--pad fees__preview" aria-label={t('finance.checkoutPreview')} aria-live="polite">
             <div className="row" style={{ alignItems: 'baseline' }}>
-              <h3>Checkout preview</h3>
+              <h3>{t('finance.checkoutPreview')}</h3>
               <span className="spacer" />
-              {dirty && <Badge tone="warning">Unsaved</Badge>}
+              {dirty && <Badge tone="warning">{t('finance.unsaved')}</Badge>}
             </div>
             <div className="fees__sample">
-              <Field label="Ticket price">
+              <Field label={t('finance.ticketPrice2')}>
                 {(p) => (
                   <Prefixed prefix="$">
                     <Input {...p} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
@@ -470,14 +469,14 @@ export function FinanceFees() {
                 )}
               </Field>
               <div className="field">
-                <span className="field__label">Quantity</span>
+                <span className="field__label">{t('finance.quantity')}</span>
                 <QtyStepper value={qty} min={1} max={10} onChange={setQty} label="tickets" />
               </div>
             </div>
             {sample && effective ? (
               <>
                 <div className="receipt">
-                  <span className="receipt__title">Buyer pays</span>
+                  <span className="receipt__title">{t('finance.buyerPays')}</span>
                   <div className="receipt__row">
                     <span>
                       {qty} × {money(unit)}
@@ -486,8 +485,7 @@ export function FinanceFees() {
                   </div>
                   <div className="receipt__row">
                     <span>
-                      Service fee
-                      {effective.feePaidBy === 'organizer' && <span className="muted"> (paid by organizer)</span>}
+                      {t('common.serviceFee')}{effective.feePaidBy === 'organizer' && <span className="muted"> {' '}{t('finance.paidOrganizer')}</span>}
                     </span>
                     <span>{money(sample.fees)}</span>
                   </div>
@@ -500,26 +498,26 @@ export function FinanceFees() {
                     </div>
                   )}
                   <div className="receipt__row receipt__row--total">
-                    <span>Total</span>
+                    <span>{t('common.total')}</span>
                     <span>{money(sample.total)}</span>
                   </div>
                 </div>
                 <div className="receipt receipt--split">
                   <div>
-                    <span className="receipt__title">Organizer earns</span>
+                    <span className="receipt__title">{t('finance.organizerEarns')}</span>
                     <strong className="receipt__big">{money(sample.organizerShare)}</strong>
-                    {sample.absorbedFees > 0 && <span className="muted text-xs">after {money(sample.absorbedFees)} in fees</span>}
+                    {sample.absorbedFees > 0 && <span className="muted text-xs">{t('finance.afterAbsorbedfeesFees', { absorbedFees: money(sample.absorbedFees) })}</span>}
                   </div>
                   <div>
-                    <span className="receipt__title">Starticks keeps</span>
+                    <span className="receipt__title">{t('finance.starticksKeeps')}</span>
                     <strong className="receipt__big">{money(sample.platformRevenue)}</strong>
-                    <span className="muted text-xs">{money(perTicket)} per ticket</span>
+                    <span className="muted text-xs">{t('finance.perticketPerTicket', { perTicket: money(perTicket) })}</span>
                   </div>
                 </div>
-                {sample.tax > 0 && <p className="muted text-xs">Tax ({money(sample.tax)}) is collected for remittance and isn’t revenue.</p>}
+                {sample.tax > 0 && <p className="muted text-xs">{t('finance.taxTaxCollectedRemittance', { tax: money(sample.tax) })}</p>}
               </>
             ) : (
-              <p className="muted text-sm">Enter a valid ticket price to see the breakdown.</p>
+              <p className="muted text-sm">{t('finance.enterValidTicketPrice')}</p>
             )}
           </aside>
         </div>
@@ -549,11 +547,11 @@ function PayoutModal({
   const [error, setError] = useState('');
   const cents = parseCents(amount);
   const amountError = !(cents > 0)
-    ? 'Enter an amount, e.g. 120.00'
+    ? t('finance.enterAmountEG')
     : cents > balance.available
-      ? `Only ${money(balance.available)} is available.`
+      ? t('finance.onlyAvailableAvailable', { available: money(balance.available) })
       : cents < minPayout
-        ? `The minimum payout is ${money(minPayout)}.`
+        ? t('finance.minimumPayoutMinpayout', { minPayout: money(minPayout) })
         : undefined;
 
   async function submit(e: FormEvent) {
@@ -574,15 +572,15 @@ function PayoutModal({
     <Modal
       open
       onClose={() => !busy && onClose()}
-      title={`Pay out ${balance.organizerName}`}
+      title={t('finance.payOutOrganizername', { organizerName: balance.organizerName })}
       width={500}
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" form="payout-form" variant="accent" loading={busy} disabled={!!amountError || !stripeOn}>
-            {cents > 0 ? `Send ${money(cents)}` : 'Send payout'}
+            {cents > 0 ? t('finance.sendCents', { cents: money(cents) }) : t('finance.sendPayout')}
           </Button>
         </div>
       }
@@ -590,33 +588,33 @@ function PayoutModal({
       <form id="payout-form" className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={submit} noValidate>
         <div className="payout-sum">
           <div>
-            <span className="receipt__title">Available</span>
+            <span className="receipt__title">{t('finance.available')}</span>
             <strong>{money(balance.available)}</strong>
           </div>
           <div>
-            <span className="receipt__title">Pending</span>
+            <span className="receipt__title">{t('common.pending')}</span>
             <strong>{money(balance.pending)}</strong>
           </div>
           <div>
-            <span className="receipt__title">Bank</span>
+            <span className="receipt__title">{t('finance.bank')}</span>
             <ConnectBadge status={balance.connect.status} />
           </div>
         </div>
-        {!stripeOn && <Alert tone="warning">Stripe isn’t configured, so payouts can’t be sent.</Alert>}
+        {!stripeOn && <Alert tone="warning">{t('finance.stripeIsntConfiguredSo')}</Alert>}
         {stripeOn && balance.connect.status !== 'active' && (
           <Alert tone="warning">
-            {balance.organizerName} hasn’t finished connecting a bank account with Stripe. The transfer will be refused until they complete setup on their Payouts page.
+            {t('finance.organizernameHasntFinishedConnecting', { organizerName: balance.organizerName })}
           </Alert>
         )}
         {error && <Alert tone="error">{error}</Alert>}
-        <Field label="Amount" error={amount && amountError ? amountError : undefined} hint={`Minimum ${money(minPayout)}. Sent from the Starticks Stripe balance.`}>
+        <Field label={t('finance.amount')} error={amount && amountError ? amountError : undefined} hint={t('finance.minimumMinpayoutSentStarticks', { minPayout: money(minPayout) })}>
           {(p) => (
             <Prefixed prefix="$">
               <Input {...p} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-autofocus />
             </Prefixed>
           )}
         </Field>
-        <Field label="Note" optional hint="Shown in payout history, e.g. the events this covers.">
+        <Field label={t('finance.note')} optional hint={t('finance.shownPayoutHistoryE')}>
           {(p) => <Textarea {...p} rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
       </form>
@@ -644,64 +642,64 @@ export function FinancePayouts() {
 
   const exportCsv = () =>
     downloadCsv(`starticks-payouts-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ['Payout ID', 'Date', 'Organizer', 'Amount', 'Currency', 'Status', 'Stripe transfer', 'Failure reason', 'Note', 'Sent by'],
+      [t('finance.payoutId'), t('csv.date'), t('finance.organizer'), t('csv.amount'), t('csv.currency'), t('csv.status'), t('finance.stripeTransfer'), t('finance.failureReason'), t('csv.note'), t('finance.sent')],
       ...(payouts ?? []).map((p) => [p.id, p.createdAt, p.organizerName, dollars(p.amount), p.currency, p.status, p.stripeTransferId ?? '', p.failureReason ?? '', p.note ?? '', p.createdBy]),
     ]);
 
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <FinanceHead
-        sub={settings ? `Earnings become available ${settings.payoutDelayDays} day${settings.payoutDelayDays === 1 ? '' : 's'} after an event ends. Minimum payout ${money(settings.minPayout)}.` : 'Organizer balances and transfers.'}
+        sub={settings ? t('finance.earningsBecomeAvailablePayoutdelayda', { count: settings.payoutDelayDays, minPayout: money(settings.minPayout) }) : t('finance.organizerBalancesTransfers')}
         actions={
           <Button variant="secondary" icon="download" onClick={exportCsv} disabled={!payouts?.length}>
-            Export history
+            {t('finance.exportHistory')}
           </Button>
         }
       />
       {error && (
         <div className="card">
-          <EmptyState icon="x" title="Couldn’t load payouts" body={errorMessage(error)} action={<Button onClick={reload}>Try again</Button>} />
+          <EmptyState icon="x" title={t('finance.couldntLoadPayouts')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />
         </div>
       )}
-      {pricing && !stripeOn && <Alert tone="warning">Stripe isn’t configured. Balances are shown, but transfers are disabled until a Stripe key is added.</Alert>}
+      {pricing && !stripeOn && <Alert tone="warning">{t('finance.stripeIsntConfiguredBalances')}</Alert>}
 
       {balances && (
         <div className="kpis kpis--3">
-          <Kpi icon="dollar" tone="yellow" label="Available to pay out" value={money(sum('available'))} hint={((n) => `${n} organizer${n === 1 ? '' : 's'}`)(balances.filter((b) => b.available > 0).length)} />
-          <Kpi icon="clock" label="Pending" value={money(sum('pending'))} hint="Events not yet past the hold" />
-          <Kpi icon="check" tone="teal" label="Paid out" value={money(sum('paidOut'))} hint={((n) => `${n} transfer${n === 1 ? '' : 's'}`)((payouts ?? []).filter((p) => p.status === 'paid').length)} />
+          <Kpi icon="dollar" tone="yellow" label={t('finance.availablePayOut')} value={money(sum('available'))} hint={((n) => t('finance.nOrganizers', { count: n }))(balances.filter((b) => b.available > 0).length)} />
+          <Kpi icon="clock" label={t('common.pending')} value={money(sum('pending'))} hint={t('finance.eventsNotPastHold')} />
+          <Kpi icon="check" tone="teal" label={t('finance.paidOut')} value={money(sum('paidOut'))} hint={((n) => t('finance.nTransfers', { count: n }))((payouts ?? []).filter((p) => p.status === 'paid').length)} />
         </div>
       )}
 
       <section className="card">
         <div className="toolbar">
-          <div className="tabs" role="tablist" aria-label="Which organizers">
+          <div className="tabs" role="tablist" aria-label={t('finance.whichOrganizers')}>
             <button role="tab" className="tab" aria-selected={view === 'owed'} onClick={() => setView('owed')}>
-              With a balance
+              {t('finance.balance')}
             </button>
             <button role="tab" className="tab" aria-selected={view === 'all'} onClick={() => setView('all')}>
-              All organizers <span className="tab__count">{balances?.length ?? 0}</span>
+              {t('finance.allOrganizers')}{' '}<span className="tab__count">{balances?.length ?? 0}</span>
             </button>
           </div>
-          <SearchBox label="Search organizers" placeholder="Search organizer or email" value={q} onChange={setQ} />
+          <SearchBox label={t('finance.searchOrganizers')} placeholder={t('finance.searchOrganizerEmail')} value={q} onChange={setQ} />
         </div>
         {loading && !data && <TableSkeleton />}
         {data && rows.length === 0 && (
-          <EmptyState icon="dollar" title={q ? 'No organizers match' : view === 'owed' ? 'Nobody is owed anything right now' : 'No organizers yet'} body={view === 'owed' && !q ? 'Balances appear here once paid tickets are sold.' : undefined} />
+          <EmptyState icon="dollar" title={q ? t('finance.noOrganizersMatch') : view === 'owed' ? t('finance.nobodyOwedAnythingRight') : t('finance.noOrganizers')} body={view === 'owed' && !q ? t('finance.balancesAppearHereOnce') : undefined} />
         )}
         {data && rows.length > 0 && (
           <div className="table-scroll">
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th>Organizer</th>
-                  <th>Bank (Stripe)</th>
-                  <th className="num">Available</th>
-                  <th className="num">Pending</th>
-                  <th className="num">Paid out</th>
-                  <th className="num">Refunded</th>
+                  <th>{t('common.organizer')}</th>
+                  <th>{t('finance.bankStripe')}</th>
+                  <th className="num">{t('finance.available')}</th>
+                  <th className="num">{t('common.pending')}</th>
+                  <th className="num">{t('finance.paidOut')}</th>
+                  <th className="num">{t('common.refunded')}</th>
                   <th>
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('common.actions')}</span>
                   </th>
                 </tr>
               </thead>
@@ -722,8 +720,8 @@ export function FinancePayouts() {
                     <td className="num">{money(b.paidOut)}</td>
                     <td className="num">{b.refunded ? money(b.refunded) : <span className="muted">—</span>}</td>
                     <td className="num">
-                      <Button size="sm" variant={b.available > 0 ? 'primary' : 'secondary'} disabled={b.available <= 0} title={b.available <= 0 ? 'Nothing available yet' : undefined} onClick={() => setPaying(b)}>
-                        Pay out
+                      <Button size="sm" variant={b.available > 0 ? 'primary' : 'secondary'} disabled={b.available <= 0} title={b.available <= 0 ? t('finance.nothingAvailable') : undefined} onClick={() => setPaying(b)}>
+                        {t('finance.payOut')}
                       </Button>
                     </td>
                   </tr>
@@ -737,22 +735,22 @@ export function FinancePayouts() {
       <section className="card">
         <div className="panel__head panel__head--pad">
           <div>
-            <h3>Payout history</h3>
-            <p className="muted text-sm">Every transfer attempt, including ones Stripe declined.</p>
+            <h3>{t('finance.payoutHistory')}</h3>
+            <p className="muted text-sm">{t('finance.everyTransferAttemptIncluding')}</p>
           </div>
         </div>
-        {payouts && payouts.length === 0 && <EmptyState icon="list" title="No payouts yet" body="Payouts you send appear here with their Stripe transfer ID." />}
+        {payouts && payouts.length === 0 && <EmptyState icon="list" title={t('finance.noPayouts')} body={t('finance.payoutsSendAppearHere')} />}
         {payouts && payouts.length > 0 && (
           <div className="table-scroll">
             <table className="table table--flush">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Organizer</th>
-                  <th className="num">Amount</th>
-                  <th>Status</th>
-                  <th>Stripe transfer</th>
-                  <th>Details</th>
+                  <th>{t('common.date')}</th>
+                  <th>{t('common.organizer')}</th>
+                  <th className="num">{t('finance.amount')}</th>
+                  <th>{t('common.status')}</th>
+                  <th>{t('finance.stripeTransfer')}</th>
+                  <th>{t('common.details')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -770,7 +768,7 @@ export function FinancePayouts() {
                     <td className="cell-clip text-sm">
                       {p.failureReason && <div className="text-danger">{p.failureReason}</div>}
                       {p.note && <div>{p.note}</div>}
-                      <div className="muted text-xs">by {p.createdBy}</div>
+                      <div className="muted text-xs">{t('finance.createdby', { createdBy: p.createdBy })}</div>
                     </td>
                   </tr>
                 ))}
@@ -791,7 +789,7 @@ export function FinancePayouts() {
           }}
           onDone={(p) => {
             setPaying(null);
-            toast(`${money(p.amount, p.currency)} sent to ${p.organizerName}`);
+            toast(t('finance.amountSentOrganizername', { amount: money(p.amount, p.currency), organizerName: p.organizerName }));
             reload();
           }}
         />

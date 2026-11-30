@@ -101,7 +101,8 @@ export function EventsPage() {
           body={t('events.createFirstEventAdd')}
           action={
             <Link to="/events/new" className={buttonClass('primary')}>
-              <Icon name="plus" size={18} /> {' '}{t('common.createEvent')}</Link>
+              <Icon name="plus" size={18} /> {' '}{t('common.createEvent')}
+            </Link>
           }
         />
       </div>
@@ -218,7 +219,8 @@ export function EventsPage() {
         }
       >
         <p>
-          <strong>{confirm?.title}</strong> {t('events.permanentlyDeletedCantUndone')}</p>
+          <strong>{confirm?.title}</strong> {t('events.permanentlyDeletedCantUndone')}
+        </p>
       </Modal>
     </div>
   );

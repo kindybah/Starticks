@@ -18,6 +18,10 @@ function niceMax(v: number) {
 
 const label = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
+/** Short axis labels ("$1.2K", "1,2 k $US") so longer locales fit the left gutter. */
+const axisMoney = (cents: number, currency: string) =>
+  new Intl.NumberFormat(locale(), { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(cents / 100);
+
 /** 30-day sales bar chart in plain SVG with hover tooltip. */
 export function SalesChart({ data, currency }: { data: Point[]; currency: string }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -46,7 +50,7 @@ export function SalesChart({ data, currency }: { data: Point[]; currency: string
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="var(--c-line)" strokeDasharray={t === 0 ? undefined : '3 4'} />
                 <text x={pad.l - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--c-ink-3)">
-                  {formatAmount(Math.round(max * t), currency)}
+                  {axisMoney(Math.round(max * t), currency)}
                 </text>
               </g>
             );

@@ -74,11 +74,13 @@ export function TeamPage() {
         <div className="stack" style={{ '--gap': '4px' } as React.CSSProperties}>
           <h2 className="h3">{t('team.peopleOrgname', { orgName: current?.orgName })}</h2>
           <p className="muted text-sm">
-            {t('team.activeActive', { active: active + 1 })}{pending ? t('team.pendingPendingInviteValue', { count: pending }) : ''}{t('team.everyoneSignsTheirOwn')}</p>
+            {t('team.activeMembers', { count: active + 1 })}{pending ? t('team.pendingPendingInviteValue', { count: pending }) : ''}{t('team.everyoneSignsTheirOwn')}
+          </p>
         </div>
         <span className="spacer" />
         <Button icon="plus" onClick={() => setInviting(true)}>
-          {t('team.inviteTeammate')}</Button>
+          {t('team.inviteTeammate')}
+        </Button>
       </div>
 
       <section className="card team__owner" aria-label={t('team.accountOwner')}>
@@ -92,7 +94,8 @@ export function TeamPage() {
         </div>
         <div className="team__ownerrole">
           <span className="rolechip rolechip--owner">
-            <Icon name="star" size={14} filled /> {t('team.owner')}</span>
+            <Icon name="star" size={14} filled /> {t('team.owner')}
+          </span>
           <span className="text-xs muted hide-sm">{roleMeta('owner').description}</span>
         </div>
       </section>
@@ -105,7 +108,8 @@ export function TeamPage() {
             body={t('team.inviteDoorStaffScan')}
             action={
               <Button icon="plus" onClick={() => setInviting(true)}>
-                {t('team.inviteFirstTeammate')}</Button>
+                {t('team.inviteFirstTeammate')}
+              </Button>
             }
           />
         </div>
@@ -322,10 +326,12 @@ function EventScope({ events, value, onChange, loading }: { events: PublicEvent[
               onChange([]);
             }}
           />
-          {t('team.allEvents')}</label>
+          {t('team.allEvents')}
+        </label>
         <label className={cx('seg__opt', specific && 'is-on')}>
           <input type="radio" name="scope" checked={specific} onChange={() => setSpecific(true)} />
-          {t('team.specificEvents')}</label>
+          {t('team.specificEvents')}
+        </label>
       </div>
       {specific &&
         (loading ? (
@@ -409,9 +415,11 @@ function InviteDialog({ open, onClose, youRole, events, eventsLoading, onDone }:
         {error && <Alert tone="error"><span>{error}</span></Alert>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}</Button>
+            {t('common.cancel')}
+          </Button>
           <Button type="submit" icon="send" loading={busy} disabled={!email.trim()}>
-            {t('team.sendInvite')}</Button>
+            {t('team.sendInvite')}
+          </Button>
         </div>
       </form>
     </Modal>
@@ -458,9 +466,11 @@ function EditDialog({ member, onClose, youRole, events, onDone }: { member: Memb
           {error && <Alert tone="error"><span>{error}</span></Alert>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button variant="ghost" onClick={onClose}>
-              {t('common.cancel')}</Button>
+              {t('common.cancel')}
+            </Button>
             <Button type="submit" loading={busy}>
-              {t('team.saveChanges')}</Button>
+              {t('team.saveChanges')}
+            </Button>
           </div>
         </form>
       )}
@@ -483,7 +493,8 @@ function RemoveDialog({ member, onClose, onDone }: { member: Member | null; onCl
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            {t('team.keep')}</Button>
+            {t('team.keep')}
+          </Button>
           <Button
             variant="danger"
             loading={busy}

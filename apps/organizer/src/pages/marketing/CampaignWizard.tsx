@@ -188,7 +188,8 @@ export default function CampaignWizard() {
       <div className="card panel wz-locked">
         <h2>{t('campaignWizard.campaignCantEditedHere')}</h2>
         <p className="muted">
-          {t('campaignWizard.replaceOnlyDraftsFully', { replace: campaign.status.replace('_', ' ') })}</p>
+          {t('campaignWizard.replaceOnlyDraftsFully', { replace: campaign.status.replace('_', ' ') })}
+        </p>
         <Link to={`/marketing/campaigns/${campaign.id}`} className={buttonClass('primary')} style={{ alignSelf: 'flex-start' }}>
           {t('campaignWizard.openCampaign')}{' '}<Icon name="arrowRight" size={18} />
         </Link>
@@ -363,7 +364,8 @@ export default function CampaignWizard() {
             </span>
             {verification !== 'pending' && (
               <Link to="/verification" className="linkbtn nowrap">
-                {t('campaignWizard.verifyNow')}</Link>
+                {t('campaignWizard.verifyNow')}
+              </Link>
             )}
           </div>
         )}
@@ -375,7 +377,8 @@ export default function CampaignWizard() {
             </span>
             {boostState(notice) === 'draft' && (
               <Link to={`/events/${notice.id}/edit`} className="linkbtn nowrap">
-                {t('campaignWizard.openEvent')}</Link>
+                {t('campaignWizard.openEvent')}
+              </Link>
             )}
           </div>
         )}
@@ -418,7 +421,8 @@ export default function CampaignWizard() {
             {campaignId ? (dirty ? t('common.unsavedChanges') : t('common.allChangesSaved')) : ''}
           </span>
           <Button variant="secondary" loading={busy === 'save'} disabled={!!busy || !draft.eventId} onClick={saveDraft}>
-            {t('campaignWizard.saveDraft')}</Button>
+            {t('campaignWizard.saveDraft')}
+          </Button>
           {next && (
             <Button
               onClick={() => {

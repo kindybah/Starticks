@@ -3,6 +3,7 @@ import { ApiError, type AuthResult } from '@starticks/client';
 import { Alert, Button, Field, Icon, Input } from '@starticks/ui';
 import { OtpInput } from '@starticks/ui/notifications';
 import { api } from '../api';
+import { t } from '../i18n';
 
 /**
  * Two-step password reset: email → 6-digit code + new password. The API answers the first step the same way
@@ -31,7 +32,7 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
       setIssues(err.issues);
       // Field-level issues are shown inline; anything else (429, network) as a banner.
       setError(Object.keys(err.issues).length && err.status === 400 ? '' : err.message);
-    } else setError('Something went wrong. Try again.');
+    } else setError(t('forgotPassword.somethingWentWrongTry'));
   };
 
   async function sendCode(e?: FormEvent) {
@@ -55,8 +56,8 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
   async function reset(e?: FormEvent) {
     e?.preventDefault();
     const local: Record<string, string> = {};
-    if (!/^\d{6}$/.test(code)) local.code = 'Enter the 6-digit code from your email';
-    if (password.length < 8) local.password = 'Use at least 8 characters';
+    if (!/^\d{6}$/.test(code)) local.code = t('forgotPassword.enter6DigitCode');
+    if (password.length < 8) local.password = t('forgotPassword.useLeast8Characters');
     if (Object.keys(local).length) {
       setIssues(local);
       return;
@@ -81,18 +82,18 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
           <span className="forgot__icon" aria-hidden="true">
             <Icon name="shield" size={22} />
           </span>
-          <h1 className="forgot__title">Reset your password</h1>
-          <p className="muted">Enter the email you sign in with. We’ll send a 6-digit code to reset it.</p>
+          <h1 className="forgot__title">{t('forgotPassword.resetPassword')}</h1>
+          <p className="muted">{t('forgotPassword.enterEmailSignWell')}</p>
         </div>
         {error && <Alert tone="error">{error}</Alert>}
-        <Field label="Email" error={issues.email}>
+        <Field label={t('common.email')} error={issues.email}>
           {(p) => <Input {...p} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
         </Field>
         <Button type="submit" size="lg" block loading={busy} disabled={!email.trim()}>
-          Send code
+          {t('forgotPassword.sendCode')}
         </Button>
         <button type="button" className="linkbtn forgot__back" onClick={onBack}>
-          <Icon name="arrowLeft" size={14} /> Back to sign in
+          <Icon name="arrowLeft" size={14} /> {' '}{t('forgotPassword.backSign')}
         </button>
       </form>
     );
@@ -103,48 +104,48 @@ export function ForgotPassword({ initialEmail = '', onBack, onSignedIn }: { init
         <span className="forgot__icon" aria-hidden="true">
           <Icon name="check" size={22} />
         </span>
-        <h1 className="forgot__title">Check your email</h1>
+        <h1 className="forgot__title">{t('forgotPassword.checkEmail')}</h1>
         <p className="muted">
-          If an account exists for <strong className="forgot__email">{email.trim()}</strong>, we sent a 6-digit code. It expires in 15 minutes.
+          {t('forgotPassword.ifAccountExists')}{' '}<strong className="forgot__email">{email.trim()}</strong>{t('forgotPassword.sent6DigitCode')}
         </p>
       </div>
-      {resent && !error && <Alert>A new code is on its way. Use the most recent email.</Alert>}
+      {resent && !error && <Alert>{t('forgotPassword.newCodeWayUse')}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
       <div className="field">
         <span className="field__label" id="reset-code-label">
-          Code
+          {t('forgotPassword.code')}
         </span>
-        <OtpInput value={code} onChange={(v) => (setCode(v), setIssues(({ code: _, ...rest }) => rest))} invalid={!!issues.code} autoFocus disabled={busy} label="6-digit reset code" />
+        <OtpInput value={code} onChange={(v) => (setCode(v), setIssues(({ code: _, ...rest }) => rest))} invalid={!!issues.code} autoFocus disabled={busy} label={t('forgotPassword.resetCodeLabel')} />
         {issues.code && (
           <span className="field__error" role="alert">
-            {issues.code === 'Incorrect code' ? 'That code isn’t right. Check the latest email and try again.' : issues.code === 'Expired' ? 'That code has expired. Send a new one.' : issues.code}
+            {issues.code === 'Incorrect code' ? t('forgotPassword.codeIsntRightCheck') : issues.code === 'Expired' ? t('forgotPassword.codeHasExpiredSend') : issues.code}
           </span>
         )}
       </div>
-      <Field label="New password" hint="At least 8 characters. You’ll be signed out on other devices." error={issues.password}>
+      <Field label={t('forgotPassword.newPassword')} hint={t('forgotPassword.least8CharactersYoull')} error={issues.password}>
         {(p) => (
           <div className="pwfield">
             <Input {...p} type={show ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button type="button" className="pwfield__toggle" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? 'Hide password' : 'Show password'}>
+            <button type="button" className="pwfield__toggle" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? t('forgotPassword.hidePassword') : t('forgotPassword.showPassword')}>
               <Icon name="eye" size={18} />
             </button>
           </div>
         )}
       </Field>
       <Button type="submit" size="lg" block loading={busy}>
-        Reset password and sign in
+        {t('forgotPassword.resetPasswordSign')}
       </Button>
       <div className="row forgot__links">
         <button type="button" className="linkbtn" onClick={() => sendCode()} disabled={busy || cooldown > 0}>
-          {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+          {cooldown > 0 ? t('forgotPassword.resendCodeCooldownS', { cooldown }) : t('forgotPassword.resendCode')}
         </button>
         <span className="spacer" />
         <button type="button" className="linkbtn" onClick={() => (setStep('email'), setError(''), setIssues({}))}>
-          Use a different email
+          {t('forgotPassword.useDifferentEmail')}
         </button>
       </div>
       <button type="button" className="linkbtn forgot__back" onClick={onBack}>
-        <Icon name="arrowLeft" size={14} /> Back to sign in
+        <Icon name="arrowLeft" size={14} /> {' '}{t('forgotPassword.backSign')}
       </button>
     </form>
   );

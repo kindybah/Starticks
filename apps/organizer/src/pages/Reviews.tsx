@@ -34,7 +34,8 @@ export function RatingSummaryCard({ summary, followers }: { summary: RatingSumma
   return (
     <section className="card ratingsum" aria-labelledby="rs-title">
       <h2 id="rs-title" className="sr-only">
-        {t('reviews.ratingSummary')}</h2>
+        {t('reviews.ratingSummary')}
+      </h2>
       <div className="ratingsum__avg">
         <span className="ratingsum__num">{summary.count ? summary.average.toFixed(1) : '–'}</span>
         <Stars value={summary.average} size={20} />
@@ -225,7 +226,8 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
             )}
             <span className="spacer" />
             <Button variant="ghost" size="sm" onClick={() => { setEditing(false); setText(r.reply?.body ?? ''); setErr(''); }}>
-              {t('common.cancel')}</Button>
+              {t('common.cancel')}
+            </Button>
             <Button size="sm" loading={busy} onClick={() => void save()}>
               {r.reply ? t('reviews.saveReply') : t('reviews.postReply')}
             </Button>
@@ -238,7 +240,8 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
             <span className="text-xs muted">{t('reviews.repliedRelativetime', { relativeTime: relativeTime(r.reply.at) })}</span>
             <span className="spacer" />
             <button className="linkbtn text-sm" onClick={() => { setText(r.reply!.body); setEditing(true); }}>
-              <Icon name="edit" size={14} /> {t('common.edit')}</button>
+              <Icon name="edit" size={14} /> {t('common.edit')}
+            </button>
           </div>
           <p className="text-sm">{r.reply.body}</p>
         </div>
@@ -246,7 +249,8 @@ function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRati
         !r.hidden && (
           <div>
             <Button variant="secondary" size="sm" icon="message" onClick={() => setEditing(true)}>
-              {t('reviews.reply')}</Button>
+              {t('reviews.reply')}
+            </Button>
           </div>
         )
       )}

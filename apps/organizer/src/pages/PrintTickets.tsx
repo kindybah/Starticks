@@ -128,7 +128,8 @@ export function PrintTickets() {
         {mode === 'attendees' && (
           <div className="printhead__actions">
             <Button variant="secondary" icon="eye" loading={printer.preparing} onClick={() => print([sampleTicket(user?.organizerName), sampleTicket(user?.organizerName, 1), sampleTicket(user?.organizerName, 2)].slice(0, spec.perPage))}>
-              {t('printTickets.printSample')}</Button>
+              {t('printTickets.printSample')}
+            </Button>
             <Button icon="download" disabled={!tickets.length || printer.preparing} onClick={() => print(tickets)}>
               {t('printTickets.printLengthTicket', { count: tickets.length })}
             </Button>
@@ -181,18 +182,22 @@ export function PrintTickets() {
               <div className="row" style={{ flexWrap: 'wrap', '--gap': '8px' } as React.CSSProperties}>
                 {event.ticketTemplateId === template.id || (!event.ticketTemplateId && template.id === 'builtin:classic') ? (
                   <Badge tone="success" dot>
-                    {t('printTickets.eventsTicketDesign')}</Badge>
+                    {t('printTickets.eventsTicketDesign')}
+                  </Badge>
                 ) : (
                   <Button size="sm" variant="secondary" loading={savingDefault} onClick={makeDefault}>
-                    {t('printTickets.useEvent')}</Button>
+                    {t('printTickets.useEvent')}
+                  </Button>
                 )}
                 <Link to="/studio" className={buttonClass('ghost', 'sm')}>
-                  <Icon name="edit" size={16} /> {t('printTickets.openStudio')}</Link>
+                  <Icon name="edit" size={16} /> {t('printTickets.openStudio')}
+                </Link>
               </div>
               <Alert tone="info">
                 <Icon name="download" size={18} />
                 <span>
-                  {t('printTickets.tipChoose')}{' '}<strong>{t('printTickets.savePdf')}</strong> {t('printTickets.destinationPrintDialogGet')}</span>
+                  {t('printTickets.tipChoose')}{' '}<strong>{t('printTickets.savePdf')}</strong> {t('printTickets.destinationPrintDialogGet')}
+                </span>
               </Alert>
             </div>
           </section>
@@ -201,7 +206,8 @@ export function PrintTickets() {
             <header>
               <h2>{t('printTickets.ticketsPrint')}</h2>
               <p className="muted">
-                {t('printTickets.lengthLength2Selected', { length: selected.length, length2: attendees.length })}</p>
+                {t('printTickets.lengthLength2Selected', { length: selected.length, length2: attendees.length })}
+              </p>
             </header>
             {attendees.length === 0 ? (
               <EmptyState icon="ticket" title={t('printTickets.noTicketsSold')} body={t('printTickets.usePrintSampleTest')} />
@@ -261,7 +267,8 @@ export function PrintTickets() {
                       {filtered.length === 0 && (
                         <tr>
                           <td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 24 }}>
-                            {t('printTickets.noTicketsMatchThese')}</td>
+                            {t('printTickets.noTicketsMatchThese')}
+                          </td>
                         </tr>
                       )}
                     </tbody>

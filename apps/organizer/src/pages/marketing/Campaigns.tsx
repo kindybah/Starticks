@@ -173,7 +173,8 @@ export default function CampaignsPage() {
         </div>
         <span className="spacer" />
         <Link to="/marketing/campaigns/new" className={buttonClass('accent')}>
-          <Icon name="spark" size={18} /> {t('common.boostEvent')}</Link>
+          <Icon name="spark" size={18} /> {t('common.boostEvent')}
+        </Link>
       </div>
 
       <section className="card mk-filters" aria-label={t('campaigns.filters')}>
@@ -254,11 +255,13 @@ export default function CampaignsPage() {
           </span>
           {filtered && (
             <button className="linkbtn text-sm" onClick={() => set({ event: undefined, channel: undefined, status: undefined, objective: undefined })}>
-              {t('campaigns.clearFilters')}</button>
+              {t('campaigns.clearFilters')}
+            </button>
           )}
           <span className="spacer" />
           <Button variant="secondary" size="sm" icon="download" disabled={!list.length} onClick={exportCsv}>
-            {t('common.exportCsv')}</Button>
+            {t('common.exportCsv')}
+          </Button>
         </div>
       </section>
 
@@ -296,7 +299,8 @@ export default function CampaignsPage() {
           </div>
           <div className="empty__title">{t('campaigns.noCampaignsMatchThese')}</div>
           <button className="linkbtn" onClick={() => set({ event: undefined, channel: undefined, status: undefined, objective: undefined })}>
-            {t('campaigns.clearFilters')}</button>
+            {t('campaigns.clearFilters')}
+          </button>
         </div>
       ) : (
         <>
@@ -379,7 +383,8 @@ export default function CampaignsPage() {
             ))}
           </ul>
           <p className="text-xs muted">
-            {t('campaigns.ordersTicketOrdersPlaced')}</p>
+            {t('campaigns.ordersTicketOrdersPlaced')}
+          </p>
         </>
       )}
 
@@ -391,15 +396,18 @@ export default function CampaignsPage() {
         footer={
           <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
             <Button variant="secondary" onClick={() => setConfirmEnd(null)}>
-              {t('campaigns.keepRunning')}</Button>
+              {t('campaigns.keepRunning')}
+            </Button>
             <Button variant="danger" loading={busy === `${confirmEnd?.id}:end`} onClick={() => confirmEnd && act(confirmEnd, 'end')}>
-              {t('campaigns.endCampaign')}</Button>
+              {t('campaigns.endCampaign')}
+            </Button>
           </div>
         }
       >
         <div className="stack" style={gap(10)}>
           <p>
-            <strong>{confirmEnd?.name}</strong> {t('campaigns.stopsDeliveringEveryChannel')}</p>
+            <strong>{confirmEnd?.name}</strong> {t('campaigns.stopsDeliveringEveryChannel')}
+          </p>
           <p className="muted text-sm">
             {confirmEnd?.tier === 'Pay from sales'
               ? t('campaigns.youreOnlyChargedWhat')
@@ -458,7 +466,8 @@ function BoostIntro() {
         <span className="eyebrow">{t('campaigns.starticksAds')}</span>
         <h2 id="mk-intro-title">{t('campaigns.boostEventSellMore')}</h2>
         <p className="muted">
-          {t('campaigns.putEventFrontPeople')}</p>
+          {t('campaigns.putEventFrontPeople')}
+        </p>
         <ul className="mk-intro__list">
           <li>
             <ChannelMark channel="starticks" size={28} />
@@ -489,9 +498,11 @@ function BoostIntro() {
         </ul>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <Link to="/marketing/campaigns/new" className={buttonClass('accent', 'lg')}>
-            <Icon name="spark" size={18} /> {t('common.boostEvent')}</Link>
+            <Icon name="spark" size={18} /> {t('common.boostEvent')}
+          </Link>
           <Link to="/events" className={buttonClass('ghost')}>
-            {t('campaigns.goEvents')}</Link>
+            {t('campaigns.goEvents')}
+          </Link>
         </div>
       </div>
       <div className="mk-intro__art" aria-hidden="true">
@@ -504,7 +515,8 @@ function BoostIntro() {
           </div>
         </div>
         <div className="mk-intro__stat">
-          <Icon name="chart" size={16} /> {t('campaigns.24OrdersAds')}</div>
+          <Icon name="chart" size={16} /> {t('campaigns.24OrdersAds')}
+        </div>
       </div>
     </section>
   );

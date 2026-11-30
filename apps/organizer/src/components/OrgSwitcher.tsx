@@ -124,11 +124,13 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
           )}
           {can('settings') && (
             <Link role="menuitem" className="menu__item" to="/profile" onClick={() => setOpen(false)}>
-              <Icon name="user" size={18} /> {t('orgSwitcher.organizerProfile')}</Link>
+              <Icon name="user" size={18} /> {t('orgSwitcher.organizerProfile')}
+            </Link>
           )}
           {!isDoorStaff(current) && (
             <Link role="menuitem" className="menu__item" to="/support" onClick={() => setOpen(false)}>
-              <Icon name="message" size={18} /> {t('orgSwitcher.mySupportRequests')}</Link>
+              <Icon name="message" size={18} /> {t('orgSwitcher.mySupportRequests')}
+            </Link>
           )}
           {!owner && (
             <button
@@ -139,7 +141,8 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
                 setLeaving(current);
               }}
             >
-              <Icon name="x" size={18} /> {t('orgSwitcher.leaveTeam')}</button>
+              <Icon name="x" size={18} /> {t('orgSwitcher.leaveTeam')}
+            </button>
           )}
           <button
             role="menuitem"
@@ -149,7 +152,8 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
               setAppearance(true);
             }}
           >
-            <Icon name="eye" size={18} /> {t('orgSwitcher.appearance')}</button>
+            <Icon name="eye" size={18} /> {t('orgSwitcher.appearance')}
+          </button>
           <button
             role="menuitem"
             className="menu__item"
@@ -164,7 +168,8 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
             </span>
           </button>
           <button role="menuitem" className="menu__item" onClick={logout}>
-            <Icon name="logout" size={18} /> {t('orgSwitcher.logOut')}</button>
+            <Icon name="logout" size={18} /> {t('orgSwitcher.logOut')}
+          </button>
         </div>
       )}
       <LeaveDialog org={leaving} onClose={() => setLeaving(null)} />
@@ -189,7 +194,8 @@ function LeaveDialog({ org, onClose }: { org: OrgMembership | null; onClose: () 
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}</Button>
+            {t('common.cancel')}
+          </Button>
           <Button
             variant="danger"
             loading={busy}
@@ -207,14 +213,16 @@ function LeaveDialog({ org, onClose }: { org: OrgMembership | null; onClose: () 
               }
             }}
           >
-            {t('orgSwitcher.leaveTeam')}</Button>
+            {t('orgSwitcher.leaveTeam')}
+          </Button>
         </div>
       }
     >
       {org && (
         <div className="stack">
           <p>
-            {t('orgSwitcher.youllLose')}{' '}<strong>{roleMeta(org.role).label}</strong> {t('orgSwitcher.accessOrgnameStraightAway', { orgName: org.orgName })}</p>
+            {t('orgSwitcher.youllLose')}{' '}<strong>{roleMeta(org.role).label}</strong> {t('orgSwitcher.accessOrgnameStraightAway', { orgName: org.orgName })}
+          </p>
           {error && <Alert tone="error"><span>{error}</span></Alert>}
         </div>
       )}
@@ -236,7 +244,8 @@ export function OrgPicker() {
         <Logo product="Organizer" size={28} />
         <span className="spacer" />
         <Button variant="ghost" size="sm" onClick={logout}>
-          {t('orgSwitcher.logOut')}</Button>
+          {t('orgSwitcher.logOut')}
+        </Button>
       </header>
       <main className="orgpick__main">
         <div className="orgpick__card card">
@@ -253,7 +262,8 @@ export function OrgPicker() {
             <div className="orgpick__notice" role="status">
               <Alert tone="warning"><span>{notice}</span></Alert>
               <button className="linkbtn text-sm" onClick={dismissNotice}>
-                {t('common.dismiss')}</button>
+                {t('common.dismiss')}
+              </button>
             </div>
           )}
           {error && (
@@ -283,7 +293,8 @@ export function OrgPicker() {
           </ul>
           {!user?.organizerName && orgs?.length === 0 && (
             <Button variant="secondary" onClick={dismissNotice} style={{ alignSelf: 'flex-start' }}>
-              {t('orgSwitcher.setUpMyOwn')}</Button>
+              {t('orgSwitcher.setUpMyOwn')}
+            </Button>
           )}
         </div>
       </main>
