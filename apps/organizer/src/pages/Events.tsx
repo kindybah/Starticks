@@ -9,6 +9,7 @@ import { ActionMenu, SearchBox, StatusBadge, Thumb, type MenuItem } from '../com
 import { capacity, gross, isUnverified, sold } from '../lib';
 import { useAuth } from '../auth';
 import { useVerificationGate } from '../components/verification';
+import { BoostButton, boostState, boostUrl } from '../marketing-shared';
 
 type Tab = 'upcoming' | 'drafts' | 'past';
 
@@ -79,6 +80,7 @@ export function EventsPage() {
     { label: 'Edit', icon: 'edit', onClick: () => nav(`/events/${e.id}/edit`) },
     { label: 'Manage attendees', icon: 'users', onClick: () => nav(`/events/${e.id}/attendees`) },
     { label: 'Print tickets', icon: 'ticket', onClick: () => nav(`/events/${e.id}/print`) },
+    { label: boostState(e) === 'draft' ? 'Boost event (publish first)' : 'Boost event', icon: 'spark', disabled: boostState(e) !== 'ok', onClick: () => nav(boostUrl(e.id)) },
     { label: 'View on site', icon: 'external', href: CUSTOMER_URL + eventPath(e), disabled: e.status !== 'published' },
     e.status === 'published'
       ? { label: 'Unpublish', icon: 'eye', onClick: () => togglePublish(e) }
@@ -161,7 +163,12 @@ export function EventsPage() {
                       </div>
                     </td>
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>{money(gross(e), e.currency)}</td>
-                    <td style={{ textAlign: 'right' }}><ActionMenu label={`Actions for ${e.title}`} items={menu(e)} /></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div className="row evrow-actions">
+                        <BoostButton event={e} />
+                        <ActionMenu label={`Actions for ${e.title}`} items={menu(e)} />
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -185,6 +192,11 @@ export function EventsPage() {
                   <span className="spacer" />
                   <strong className="text-sm">{money(gross(e), e.currency)}</strong>
                   <div style={{ width: '100%' }}><Progress value={capacity(e) ? sold(e) / capacity(e) : 0} /></div>
+                  {boostState(e) !== 'started' && boostState(e) !== 'sold_out' && (
+                    <div className="evcard__boost">
+                      <BoostButton event={e} block />
+                    </div>
+                  )}
                 </div>
               </li>
             ))}

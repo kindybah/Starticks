@@ -1,12 +1,13 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useRef } from 'react';
-import { Animated, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
+import { Animated, FlatList, Linking, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { categoryLabel, formatDateRange, type PublicEvent } from '@starticks/shared';
 import { EventCard, priceText } from '../../src/components/EventCard';
 import { OrganizerRow } from '../../src/components/OrganizerRow';
 import { Badge, Button, Cover, Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconName } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
+import { feedKey, saveAttribution, useNestedAdViewability, useSponsored } from '../../src/lib/ads';
 import { useAsync } from '../../src/lib/hooks';
 import { useLikes } from '../../src/lib/likes';
 import { FadeIn, haptic, useReduceMotion, useResponsive } from '../../src/lib/motion';
@@ -48,7 +49,8 @@ function ticketCta(e: PublicEvent) {
 }
 
 export default function EventScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, sc } = useLocalSearchParams<{ id: string; sc?: string }>();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const likes = useLikes();
   const r = useResponsive();
@@ -58,6 +60,37 @@ export default function EventScreen() {
   // Hero height: 4:5 photo on phones, capped on tablets / landscape so the details stay in view.
   const H = Math.round(Math.min(r.width / 1.25, r.isTablet ? 460 : r.isLandscape ? r.height * 0.6 : 520));
   const barH = insets.top + 56;
+
+  // Sponsored click landing (in-app navigation or the starticks://event/{id}?sc=… deep link): keep the click id for
+  // this event for 7 days, then drop it from the route params.
+  useEffect(() => {
+    if (!id || !sc) return;
+    void saveAttribution(id, sc);
+    navigation.setParams({ sc: undefined } as never);
+  }, [id, sc, navigation]);
+
+  // Related events + the Related placement (1 sponsored unit at most).
+  const related = useSponsored(id ? { placement: 'related', eventId: id } : null, res.data?.related);
+  const adView = useNestedAdViewability();
+  // Vertical position of the related row inside the scroll content, to know when it's ≥50% on screen.
+  const layout = useRef({ sheetY: 0, sectionY: 0, listY: 0, listH: 0 });
+  const viewport = useRef({ top: 0, bottom: 0 });
+  const updateVertical = useCallback(
+    (y: number) => {
+      const l = layout.current;
+      if (!l.listH) return;
+      const top = l.sheetY + l.sectionY + l.listY;
+      const visible = Math.min(top + l.listH, y + viewport.current.bottom) - Math.max(top, y + viewport.current.top);
+      adView.setVerticallyVisible(visible >= l.listH * 0.5);
+    },
+    [adView],
+  );
+  useEffect(() => {
+    const sub = scrollY.addListener(({ value }) => updateVertical(value));
+    return () => scrollY.removeListener(sub);
+  }, [scrollY, updateVertical]);
+  // Visible band: below the top bar, above the sticky ticket bar.
+  viewport.current = { top: barH, bottom: r.height - (insets.bottom + 76) };
 
   if (res.loading)
     return (
@@ -80,7 +113,7 @@ export default function EventScreen() {
       </View>
     );
 
-  const { event: e, related } = res.data;
+  const { event: e } = res.data;
   const liked = likes.ids.has(e.id);
   const share = () => Share.share({ message: `${e.title} on Starticks: ${API_URL.replace(/\/api$/, '')}/e/${e.slug}-${e.id}` }).catch(() => {});
   const mapsQuery = encodeURIComponent([e.venue?.name, e.venue?.address, e.venue?.city].filter(Boolean).join(', '));
@@ -116,7 +149,12 @@ export default function EventScreen() {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
       >
         <View style={{ height: H }} />
-        <View style={{ backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, marginTop: -space(6) }}>
+        <View
+          style={{ backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, marginTop: -space(6) }}
+          onLayout={(ev) => {
+            layout.current.sheetY = ev.nativeEvent.layout.y;
+          }}
+        >
           <View style={[{ padding: pad, paddingTop: space(6), gap: space(3) }, readable]}>
             <FadeIn>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -180,18 +218,35 @@ export default function EventScreen() {
             ) : null}
           </View>
 
-          {related.length > 0 && (
-            <View style={{ marginTop: space(4) }}>
+          {related && related.length > 0 && (
+            <View
+              style={{ marginTop: space(4) }}
+              onLayout={(ev) => {
+                layout.current.sectionY = ev.nativeEvent.layout.y;
+              }}
+            >
               <Text variant="h2" style={[{ paddingHorizontal: pad, marginBottom: space(3) }, readable]}>
                 More like this
               </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(4), paddingHorizontal: pad + Math.max(0, (r.width - r.readable) / 2) }}>
-                {related.map((rel, i) => (
-                  <FadeIn key={rel.id} index={i} from={0}>
-                    <EventCard event={rel} width={r.isTablet ? 300 : 260} liked={likes.ids.has(rel.id)} onToggleLike={() => likes.toggle(rel.id)} />
+              <FlatList
+                horizontal
+                data={related}
+                keyExtractor={feedKey}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: space(4), paddingHorizontal: pad + Math.max(0, (r.width - r.readable) / 2) }}
+                viewabilityConfig={adView.viewabilityConfig}
+                onViewableItemsChanged={adView.onViewableItemsChanged}
+                onLayout={(ev) => {
+                  layout.current.listY = ev.nativeEvent.layout.y;
+                  layout.current.listH = ev.nativeEvent.layout.height;
+                  updateVertical(0);
+                }}
+                renderItem={({ item, index: i }) => (
+                  <FadeIn index={i} from={0}>
+                    <EventCard event={item.event} sponsored={item.unit} width={r.isTablet ? 300 : 260} liked={likes.ids.has(item.event.id)} onToggleLike={() => likes.toggle(item.event.id)} />
                   </FadeIn>
-                ))}
-              </ScrollView>
+                )}
+              />
             </View>
           )}
         </View>

@@ -9,6 +9,7 @@ import { AuthProvider } from './auth';
 import { Announcement } from './components/Announcement';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { MarketingConsent } from './components/MarketingConsent';
 import { VerifyBanner } from './components/VerifyBanner';
 import { NotificationsProvider } from './notifications';
 import { RealtimeProvider } from './realtime';
@@ -44,6 +45,7 @@ function Layout() {
         <Outlet />
       </main>
       <Footer />
+      <MarketingConsent />
     </div>
   );
 }

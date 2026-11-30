@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom';
 import { CATEGORIES } from '@starticks/shared';
 import { Logo } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
+import { openMarketingChoices, usePixelId } from './MarketingConsent';
 
 export function Footer() {
+  const pixelId = usePixelId();
   return (
     <footer className="footer">
       <div className="container footer__grid">
@@ -48,6 +50,11 @@ export function Footer() {
           <Link to="/account/delete">Delete account</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
+          {pixelId && (
+            <button type="button" className="footer__link-btn" onClick={openMarketingChoices}>
+              Marketing choices
+            </button>
+          )}
         </div>
       </div>
       <div className="container footer__base text-xs">

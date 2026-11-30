@@ -10,6 +10,7 @@ import { VerifyEmailPanel } from '../../src/components/VerifyEmail';
 import { TicketQR } from '../../src/components/TicketQR';
 import { Button, Divider, ErrorState, Field, Ionicons, Notice, QtyStepper, Skeleton, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
+import { attributionFor } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
 import { CANCEL_URL, payOrder, SUCCESS_URL } from '../../src/lib/checkout';
 import { useAsync } from '../../src/lib/hooks';
@@ -173,6 +174,8 @@ export default function Checkout() {
           .filter(([, n]) => n > 0)
           .map(([tierId, quantity]) => ({ tierId, quantity })),
         buyer: { name: name.trim(), email: email.trim() },
+        // Sponsored click for this event within the last 7 days (docs/ADS.md §5).
+        attributionClickId: await attributionFor(e!.id),
         successUrl: SUCCESS_URL,
         cancelUrl: CANCEL_URL,
       });

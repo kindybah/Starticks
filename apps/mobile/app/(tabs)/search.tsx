@@ -6,6 +6,7 @@ import { CATEGORIES } from '@starticks/shared';
 import { EventRow, EventRowSkeleton } from '../../src/components/EventCard';
 import { Chip, Divider, EmptyState, ErrorState, IconButton, Ionicons, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
+import { feedKey, filterAccept, useAdViewability, useSponsored } from '../../src/lib/ads';
 import { useAsync } from '../../src/lib/hooks';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
@@ -49,6 +50,10 @@ export default function Search() {
 
   const res = useAsync(() => api.events({ q, category, when, price, format, limit: 50 }), [q, category, when, price, format]);
   const active = [category, when, price, format].filter(Boolean).length;
+  // Search placement (q + category); browsing a category without a keyword is the Category placement.
+  const adQuery = !q && category ? { placement: 'category' as const, category } : { placement: 'search' as const, q: q || undefined, category: category || undefined };
+  const feed = useSponsored(adQuery, res.data?.events, filterAccept({ price, format })) ?? [];
+  const viewability = useAdViewability();
 
   const row = (items: readonly (readonly [string, string])[], value: string, set: (v: string) => void) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2), paddingHorizontal: space(5) }}>
@@ -97,8 +102,10 @@ export default function Search() {
       </View>
       <Divider />
       <FlatList
-        data={res.loading ? [] : res.data?.events ?? []}
-        keyExtractor={(e) => e.id}
+        data={res.loading ? [] : feed}
+        keyExtractor={feedKey}
+        viewabilityConfig={viewability.viewabilityConfig}
+        onViewableItemsChanged={viewability.onViewableItemsChanged}
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: space(5), paddingBottom: space(10) }}
         ListHeaderComponent={
@@ -110,7 +117,7 @@ export default function Search() {
           ) : undefined
         }
         ItemSeparatorComponent={Divider}
-        renderItem={({ item }) => <EventRow event={item} />}
+        renderItem={({ item }) => <EventRow event={item.event} sponsored={item.unit} />}
         ListEmptyComponent={
           res.loading ? (
             <View>

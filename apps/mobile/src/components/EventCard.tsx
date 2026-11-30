@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { PressableScale } from '../lib/motion';
-import { formatCardDate, priceLabel, type PublicEvent } from '@starticks/shared';
+import { formatCardDate, priceLabel, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
+import { openSponsored } from '../lib/ads';
 import { colors, fonts, radius, space } from '../lib/theme';
 import { Badge, Cover, IconButton, Skeleton, Text } from './ui';
 
@@ -19,17 +20,55 @@ function almostFull(e: PublicEvent) {
   return !e.soldOut && cap > 0 && sold / cap >= 0.8;
 }
 
-/** Vertical card for lists and grids. */
-export function EventCard({ event, liked, onToggleLike, width }: { event: PublicEvent; liked?: boolean; onToggleLike?: () => void; width?: number }) {
+/** Always-visible "Sponsored" label shown next to a sponsored card's title (docs/ADS.md §1.1). */
+export function SponsoredLabel() {
+  return (
+    <View
+      style={{ alignSelf: 'flex-start', marginTop: 1, paddingHorizontal: 8, height: 20, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.yellow, backgroundColor: colors.yellowSoft, justifyContent: 'center' }}
+    >
+      <Text style={{ fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, color: colors.ink }}>Sponsored</Text>
+    </View>
+  );
+}
+
+/**
+ * Title with the "Sponsored" label beside it (sponsored cards only). Creative headlines are ≤40 characters, so three
+ * lines always fit the whole headline next to the label in narrow rows.
+ */
+function Title({ title, sponsored, size }: { title: string; sponsored: boolean; size?: number }) {
+  const text = (
+    <Text variant="h3" numberOfLines={sponsored ? 3 : 2} style={[size ? { fontSize: size } : null, sponsored ? { flex: 1 } : null]}>
+      {title}
+    </Text>
+  );
+  if (!sponsored) return text;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+      {text}
+      <SponsoredLabel />
+    </View>
+  );
+}
+
+/** Screen-reader text: sponsored cards start with "Sponsored". */
+const a11y = (title: string, e: PublicEvent, sponsored?: SponsoredUnit) =>
+  `${sponsored ? 'Sponsored. ' : ''}${title}, ${formatCardDate(e.startsAt, e.timezone)}, ${e.soldOut ? 'Sold out' : priceText(e)}`;
+
+/**
+ * Vertical card for lists and grids. With `sponsored`, the tap goes through the signed click URL (recorded server-side)
+ * and the approved creative's headline/image are used.
+ */
+export function EventCard({ event, liked, onToggleLike, width, sponsored }: { event: PublicEvent; liked?: boolean; onToggleLike?: () => void; width?: number; sponsored?: SponsoredUnit }) {
+  const title = sponsored?.creative.headline || event.title;
   return (
     <PressableScale
-      onPress={() => router.push(`/event/${event.id}`)}
+      onPress={() => (sponsored ? void openSponsored(sponsored) : router.push(`/event/${event.id}`))}
       accessibilityRole="button"
-      accessibilityLabel={`${event.title}, ${formatCardDate(event.startsAt, event.timezone)}, ${priceText(event)}`}
+      accessibilityLabel={a11y(title, event, sponsored)}
       scaleTo={0.975}
       style={{ width }}
     >
-      <Cover uri={event.coverUrl} seed={event.id}>
+      <Cover uri={sponsored?.creative.imageUrl || event.coverUrl} seed={event.id}>
         <View style={{ position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6 }}>
           {event.soldOut ? <Badge label="Sold out" tone="dark" /> : almostFull(event) ? <Badge label="Almost full" tone="yellow" /> : null}
         </View>
@@ -40,9 +79,7 @@ export function EventCard({ event, liked, onToggleLike, width }: { event: Public
         ) : null}
       </Cover>
       <View style={{ paddingTop: space(3), gap: 3 }}>
-        <Text variant="h3" numberOfLines={2}>
-          {event.title}
-        </Text>
+        <Title title={title} sponsored={!!sponsored} />
         <Text variant="smallBold" color={colors.tealInk}>
           {formatCardDate(event.startsAt, event.timezone)}
         </Text>
@@ -58,23 +95,22 @@ export function EventCard({ event, liked, onToggleLike, width }: { event: Public
 }
 
 /** Compact horizontal row for search results and likes. */
-export function EventRow({ event }: { event: PublicEvent }) {
+export function EventRow({ event, sponsored }: { event: PublicEvent; sponsored?: SponsoredUnit }) {
+  const title = sponsored?.creative.headline || event.title;
   return (
     <PressableScale
-      onPress={() => router.push(`/event/${event.id}`)}
+      onPress={() => (sponsored ? void openSponsored(sponsored) : router.push(`/event/${event.id}`))}
       accessibilityRole="button"
-      accessibilityLabel={`${event.title}, ${formatCardDate(event.startsAt, event.timezone)}`}
+      accessibilityLabel={sponsored ? a11y(title, event, sponsored) : `${event.title}, ${formatCardDate(event.startsAt, event.timezone)}`}
       scaleTo={0.98}
       style={{ flexDirection: 'row', gap: space(3), paddingVertical: space(3) }}
     >
-      <Cover uri={event.coverUrl} seed={event.id} ratio={1} radius={radius.md} style={{ width: 92 }} />
+      <Cover uri={sponsored?.creative.imageUrl || event.coverUrl} seed={event.id} ratio={1} radius={radius.md} style={{ width: 92 }} />
       <View style={{ flex: 1, gap: 3, justifyContent: 'center' }}>
         <Text variant="smallBold" color={colors.tealInk}>
           {formatCardDate(event.startsAt, event.timezone)}
         </Text>
-        <Text variant="h3" numberOfLines={2} style={{ fontSize: 16 }}>
-          {event.title}
-        </Text>
+        <Title title={title} sponsored={!!sponsored} size={16} />
         <Text variant="small" color={colors.ink3} numberOfLines={1}>
           {whereText(event)}
         </Text>

@@ -20,6 +20,9 @@ import { ProfilePage } from './pages/Profile';
 import { ReviewsPage } from './pages/Reviews';
 import { HelpArticlePage, HelpPage } from './pages/Help';
 import { SupportListPage, SupportNewPage, SupportThreadPage } from './pages/Support';
+import CampaignsPage from './pages/marketing/Campaigns';
+import CampaignWizard from './pages/marketing/CampaignWizard';
+import CampaignWorkspace from './pages/marketing/CampaignWorkspace';
 import { RealtimeProvider } from './realtime';
 import { SupportProvider } from './support';
 
@@ -57,6 +60,11 @@ export function App() {
             <Route path="orders" element={<Orders />} />
             <Route path="payouts" element={<PayoutsPage />} />
             <Route path="check-in" element={<CheckIn />} />
+            <Route path="marketing" element={<Navigate to="/marketing/campaigns" replace />} />
+            <Route path="marketing/campaigns" element={<CampaignsPage />} />
+            <Route path="marketing/campaigns/new" element={<CampaignWizard key="new" />} />
+            <Route path="marketing/campaigns/:id/edit" element={<CampaignWizard key="edit" />} />
+            <Route path="marketing/campaigns/:id" element={<CampaignWorkspace />} />
             <Route path="verification" element={<VerificationPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="reviews" element={<ReviewsPage />} />

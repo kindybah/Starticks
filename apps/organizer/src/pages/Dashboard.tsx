@@ -8,6 +8,7 @@ import { Kpi, StatusBadge, Thumb } from '../components/bits';
 import { SalesChart } from '../components/SalesChart';
 import { useVerificationStatus } from '../components/verification';
 import { Stars } from './Reviews';
+import { DAY_MS, num, usd, ymd } from '../marketing-shared';
 
 const money = (c: number, cur: string) => (c === 0 ? formatMoney(0, cur).replace('Free', '$0') : formatMoney(c, cur));
 
@@ -68,6 +69,8 @@ export function Dashboard() {
       </div>
 
       <CommunityStrip />
+
+      <MarketingCard />
 
       <div className="dash-grid">
         <Section title="Sales">
@@ -249,6 +252,59 @@ function CommunityStrip() {
       </Link>
       <Link to="/reviews" className="community__link text-sm">
         See reviews <Icon name="arrowRight" size={16} />
+      </Link>
+    </section>
+  );
+}
+
+/** Starticks Ads at a glance: live campaigns, this week's spend and the orders they brought in. */
+function MarketingCard() {
+  const week = useAsync(() => api.organizer.ads.campaigns({ from: ymd(new Date(Date.now() - 6 * DAY_MS)), to: ymd(new Date()) }), []);
+  if (week.error) return null;
+  const rows = week.data ?? [];
+  const active = rows.filter((r) => r.status === 'active').length;
+  const spend = rows.reduce((n, r) => n + r.spendCents, 0);
+  const orders = rows.reduce((n, r) => n + r.attributedOrders, 0);
+  if (week.data && rows.length === 0)
+    return (
+      <section className="card mkdash mkdash--empty" aria-labelledby="mkdash-title">
+        <span className="mkdash__icon" aria-hidden="true">
+          <Icon name="spark" size={20} />
+        </span>
+        <div className="mkdash__text">
+          <h2 id="mkdash-title">Boost an event</h2>
+          <p className="muted text-sm">Sponsored spots on Starticks from $25.00, plus Facebook and Instagram ads.</p>
+        </div>
+        <Link to="/marketing/campaigns/new" className={buttonClass('accent', 'sm')}>
+          Get started <Icon name="arrowRight" size={16} />
+        </Link>
+      </section>
+    );
+  return (
+    <section className="card mkdash" aria-labelledby="mkdash-title">
+      <div className="mkdash__head">
+        <span className="mkdash__icon" aria-hidden="true">
+          <Icon name="spark" size={20} />
+        </span>
+        <h2 id="mkdash-title">Marketing</h2>
+        <span className="muted text-xs">Last 7 days</span>
+      </div>
+      <dl className="mkdash__stats">
+        <div>
+          <dt>Active campaigns</dt>
+          <dd>{week.data ? num(active) : <Skeleton h={22} w={40} />}</dd>
+        </div>
+        <div>
+          <dt>Spend this week</dt>
+          <dd>{week.data ? usd(spend) : <Skeleton h={22} w={70} />}</dd>
+        </div>
+        <div>
+          <dt>Attributed orders</dt>
+          <dd>{week.data ? num(orders) : <Skeleton h={22} w={40} />}</dd>
+        </div>
+      </dl>
+      <Link to="/marketing/campaigns" className="community__link text-sm">
+        View campaigns <Icon name="arrowRight" size={16} />
       </Link>
     </section>
   );

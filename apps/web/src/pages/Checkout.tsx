@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent } from '@starticks/shared';
 import { Button, Icon, Spinner, buttonClass } from '@starticks/ui';
+import { trackPurchase } from '../ads';
 import { api } from '../api';
 import { downloadIcs, shortLocation } from '../lib';
 import { RequireAuth } from './Misc';
@@ -64,6 +65,7 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
         const o = await api.order(orderId);
         if (!live) return;
         setOrder(o);
+        trackPurchase(o);
         if (o.status !== 'pending') return;
         if (Date.now() - started.current > POLL_LIMIT_MS) return setTimedOut(true);
         timer = setTimeout(tick, POLL_MS);

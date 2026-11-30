@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORIES, DEFAULT_SITE_SETTINGS } from '@starticks/shared';
 import { EmptyState, Icon, Select, buttonClass, useAsync } from '@starticks/ui';
+import { filterAccept, useSponsored } from '../ads';
 import { api, ORGANIZER_URL } from '../api';
 import { EventGrid } from '../components/EventCard';
 import { HeroCarousel } from '../components/HeroCarousel';
@@ -58,6 +59,13 @@ export function Home() {
       /* ignore */
     }
   }, [city]);
+
+  // Discovery placement (city when known); a category chip makes it the Category placement.
+  const category = filter.q.category;
+  const adQuery = category
+    ? { placement: 'category' as const, category, city: city || undefined }
+    : { placement: 'discovery' as const, city: online ? undefined : city || undefined };
+  const items = useSponsored(adQuery, events.data?.events, filterAccept(filter.q));
 
   const searchHref = `/search?${new URLSearchParams({ ...filter.q, ...(city && !online ? { city } : {}) })}`;
 
@@ -147,7 +155,7 @@ export function Home() {
             }
           />
         ) : (
-          <EventGrid events={events.data?.events} loading={events.loading} />
+          <EventGrid items={items} loading={events.loading} />
         )}
       </section>
 

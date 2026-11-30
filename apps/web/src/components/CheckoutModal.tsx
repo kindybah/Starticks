@@ -11,6 +11,7 @@ import {
   type PublicEvent,
 } from '@starticks/shared';
 import { Alert, Badge, Button, Cover, Field, Icon, Input, Modal, QtyStepper, buttonClass } from '@starticks/ui';
+import { attributionFor, marketingFields, trackPurchase } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { downloadIcs, remaining } from '../lib';
@@ -101,6 +102,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
           .filter(([, n]) => n > 0)
           .map(([tierId, quantity]) => ({ tierId, quantity })),
         buyer: { name, email },
+        // Sponsored click for this event within the last 7 days (docs/ADS.md §5).
+        attributionClickId: attributionFor(event.id),
+        // Only when the Meta Pixel is on and the buyer accepted marketing measurement.
+        ...marketingFields(),
         // The API fills {ORDER_ID}; Stripe sends the buyer back to these pages after paying or cancelling.
         successUrl: `${origin}/checkout/complete?order={ORDER_ID}`,
         cancelUrl: `${origin}/checkout/cancelled?order={ORDER_ID}`,
@@ -112,6 +117,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       }
       setOrder(o);
       setStep('done');
+      trackPurchase(o);
       onPurchased?.();
     } catch (err) {
       if (isUnverified(err)) {

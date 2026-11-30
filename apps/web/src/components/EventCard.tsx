@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORIES, eventPath, formatCardDate, type PublicEvent } from '@starticks/shared';
+import { CATEGORIES, eventPath, formatCardDate, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
 import { Cover, Icon, Skeleton } from '@starticks/ui';
+import { impressions, type FeedItem } from '../ads';
 import { useAuth } from '../auth';
 import { priceText, shortLocation } from '../lib';
 
@@ -23,15 +25,43 @@ export function LikeButton({ eventId, title, large }: { eventId: string; title: 
   );
 }
 
-export function EventCard({ event }: { event: PublicEvent }) {
+/**
+ * "Sponsored" label, rendered as real text at the start of the title: always visible (it sits on the first line, so the
+ * two-line clamp can never hide it) and read out as part of the heading.
+ */
+export function SponsoredLabel() {
+  return <span className="sponsored-label">Sponsored</span>;
+}
+
+/**
+ * Event card. With `sponsored`, it links through the signed click URL (a full navigation so the server records the
+ * click), uses the approved creative's headline and image, shows the "Sponsored" label, and reports a qualified
+ * impression once it has been ≥50% visible for 1 s.
+ */
+export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?: SponsoredUnit }) {
+  const ref = useRef<HTMLElement>(null);
+  const token = sponsored?.impressionToken;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !token) return;
+    impressions.observe(el, token);
+    return () => impressions.unobserve(el);
+  }, [token]);
+
   const emoji = CATEGORIES.find((c) => c.id === event.category)?.icon;
   const free = event.maxPrice === 0;
   const low = event.tiers.reduce((s, t) => s + Math.max(0, t.capacity - t.sold), 0);
+  const title = sponsored?.creative.headline || event.title;
+  const cover = sponsored?.creative.imageUrl || event.coverUrl;
   return (
-    <article className="ecard">
-      <Link to={eventPath(event)} className="ecard__link" aria-label={event.title} />
+    <article ref={ref} className={`ecard${sponsored ? ' ecard--sponsored' : ''}`} data-sponsored={sponsored ? sponsored.campaignId : undefined}>
+      {sponsored ? (
+        <a href={sponsored.clickUrl} className="ecard__link" aria-label={`Sponsored: ${title}`} rel="sponsored" />
+      ) : (
+        <Link to={eventPath(event)} className="ecard__link" aria-label={event.title} />
+      )}
       <div className="ecard__media">
-        <Cover src={event.coverUrl} alt="" seed={event.id} emoji={emoji} />
+        <Cover src={cover} alt="" seed={event.id} emoji={emoji} />
         <div className="ecard__badges">
           {event.soldOut ? (
             <span className="ecard__badge ecard__badge--dark">Sold out</span>
@@ -42,7 +72,13 @@ export function EventCard({ event }: { event: PublicEvent }) {
         <LikeButton eventId={event.id} title={event.title} />
       </div>
       <div className="ecard__body">
-        <h3 className="ecard__title">{event.title}</h3>
+        {sponsored ? (
+          <h3 className="ecard__title">
+            <SponsoredLabel /> {title}
+          </h3>
+        ) : (
+          <h3 className="ecard__title">{event.title}</h3>
+        )}
         <p className="ecard__date">{formatCardDate(event.startsAt, event.timezone)}</p>
         <p className="ecard__meta">{shortLocation(event)}</p>
         <p className={`ecard__price${free ? ' ecard__price--free' : ''}`}>{priceText(event.minPrice, event.maxPrice, event.currency)}</p>
@@ -68,12 +104,14 @@ export function EventCardSkeleton() {
   );
 }
 
-export function EventGrid({ events, loading, count = 8 }: { events?: PublicEvent[]; loading?: boolean; count?: number }) {
+/** Grid of event cards. Pass `items` (from useSponsored) to include sponsored units, or plain `events`. */
+export function EventGrid({ events, items, loading, count = 8 }: { events?: PublicEvent[]; items?: FeedItem[]; loading?: boolean; count?: number }) {
+  const list = items ?? events?.map((event) => ({ event }) as FeedItem);
   return (
     <div className="egrid">
-      {loading || !events
+      {loading || !list
         ? Array.from({ length: count }, (_, i) => <EventCardSkeleton key={i} />)
-        : events.map((e) => <EventCard key={e.id} event={e} />)}
+        : list.map((it) => <EventCard key={it.unit ? `ad-${it.unit.campaignId}-${it.event.id}` : it.event.id} event={it.event} sponsored={it.unit} />)}
     </div>
   );
 }

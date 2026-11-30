@@ -9,6 +9,7 @@ import { isUnverified } from '../lib';
 import { usePageHeader } from '../components/Shell';
 import { useVerificationGate, useVerificationStatus } from '../components/verification';
 import { emojiFor, StatusBadge } from '../components/bits';
+import { BoostButton } from '../marketing-shared';
 import { TemplatePicker } from '../studio/TemplatePicker';
 import { sampleTicket, useTemplates } from '../studio/lib';
 import type { PrintableTicket, VerificationStatus } from '@starticks/shared';
@@ -196,6 +197,10 @@ export function Builder() {
             <Link to={`/events/${event.id}/attendees`} className="text-sm" style={{ fontWeight: 700 }}>
               Manage attendees
             </Link>
+            <div className="steps__boost">
+              <BoostButton event={event} block />
+              {event.status === 'published' && <span className="text-xs muted">Promote it on Starticks, Facebook and Instagram.</span>}
+            </div>
           </div>
         )}
       </nav>
@@ -598,6 +603,7 @@ function PublishStep({ draft, issues, event, published, onGo, verification }: { 
           </Button>
         </div>
         <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
+          <BoostButton event={event} size="md" label="Boost this event" />
           <a className={buttonClass('secondary')} href={url} target="_blank" rel="noreferrer">
             <Icon name="external" size={18} /> View event page
           </a>

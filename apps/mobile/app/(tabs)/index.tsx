@@ -4,13 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CATEGORIES, type PublicEvent } from '@starticks/shared';
+import { CATEGORIES } from '@starticks/shared';
 import { EventCard, EventCardSkeleton } from '../../src/components/EventCard';
 import { HeroCarousel, heroSlidesFrom } from '../../src/components/HeroCarousel';
 import { Logo } from '../../src/components/Logo';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import { Chip, EmptyState, ErrorState, Ionicons, SectionHeader, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
+import { feedKey, filterAccept, useAdViewability, useSponsored, type FeedItem } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
 import { useAsync } from '../../src/lib/hooks';
 import { useLikes } from '../../src/lib/likes';
@@ -218,14 +219,20 @@ export default function Discover() {
     [site.data, heroVisible, featured, filter.key, likes.ids, cardW, cats.length, side],
   );
 
-  const events: PublicEvent[] = list.data?.events ?? [];
+  // Discovery placement; a category chip makes it the Category placement. Sponsored units are inserted at their
+  // positions with the organic duplicate removed.
+  const adQuery = filter.q.category ? { placement: 'category' as const, category: filter.q.category } : { placement: 'discovery' as const };
+  const feed: FeedItem[] = useSponsored(adQuery, list.data?.events, filterAccept(filter.q)) ?? [];
+  const viewability = useAdViewability();
   const itemW = cols > 1 ? (Math.min(r.width, r.maxContent) - r.gutter * 2 - colGap * (cols - 1)) / cols : undefined;
   return (
     <FlatList
       key={`cols-${cols}`}
       style={{ backgroundColor: colors.white }}
-      data={list.loading ? [] : events}
-      keyExtractor={(e) => e.id}
+      data={list.loading ? [] : feed}
+      keyExtractor={feedKey}
+      viewabilityConfig={viewability.viewabilityConfig}
+      onViewableItemsChanged={viewability.onViewableItemsChanged}
       numColumns={cols}
       columnWrapperStyle={cols > 1 ? { gap: colGap, paddingHorizontal: side } : undefined}
       ListHeaderComponent={header}
@@ -238,7 +245,7 @@ export default function Discover() {
       }}
       renderItem={({ item, index }) => (
         <FadeIn index={index % 6} style={cols > 1 ? { width: itemW } : { paddingHorizontal: side }}>
-          <EventCard event={item} liked={likes.ids.has(item.id)} onToggleLike={() => likes.toggle(item.id)} />
+          <EventCard event={item.event} sponsored={item.unit} liked={likes.ids.has(item.event.id)} onToggleLike={() => likes.toggle(item.event.id)} />
         </FadeIn>
       )}
       ListEmptyComponent={

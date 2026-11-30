@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CATEGORIES, categoryLabel } from '@starticks/shared';
 import { Button, EmptyState, Icon, Modal, buttonClass, useAsync } from '@starticks/ui';
+import { filterAccept, useSponsored } from '../ads';
 import { api } from '../api';
 import { EventGrid } from '../components/EventCard';
 
@@ -45,6 +46,13 @@ export function Search() {
   const closeSheet = useCallback(() => setSheet(false), []);
   const q = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? ''])) as Record<(typeof KEYS)[number], string>;
   const result = useAsync(() => api.events({ ...q, limit: 60 }), [params.toString()]);
+
+  // Search placement (q, city, category); a category browse without a keyword is the Category placement.
+  const adQuery =
+    !q.q && q.category
+      ? { placement: 'category' as const, category: q.category, city: q.city || undefined }
+      : { placement: 'search' as const, q: q.q || undefined, city: q.city || undefined, category: q.category || undefined };
+  const items = useSponsored(adQuery, result.data?.events, filterAccept(q));
 
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(params);
@@ -129,7 +137,7 @@ export function Search() {
             }
           />
         ) : (
-          <EventGrid events={result.data?.events} loading={result.loading} count={6} />
+          <EventGrid items={items} loading={result.loading} count={6} />
         )}
       </section>
 

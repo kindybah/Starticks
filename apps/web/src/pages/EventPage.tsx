@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   CATEGORIES,
   categoryLabel,
@@ -8,6 +8,7 @@ import {
   type PublicEvent,
 } from '@starticks/shared';
 import { Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useToast } from '@starticks/ui';
+import { appDeepLink, attributionFor, isMobileWeb, saveAttribution, useSponsored } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { CheckoutModal } from '../components/CheckoutModal';
@@ -74,6 +75,49 @@ function EventOrganizer({ organizerId, fallbackName }: { organizerId: string; fa
   );
 }
 
+const APP_BANNER_KEY = 'starticks.appBanner.dismissed';
+
+/** Mobile web only: hand the event (and any sponsored click id) to the native app. The web page is the fallback. */
+function AppBanner({ eventId }: { eventId: string }) {
+  const [show, setShow] = useState(() => {
+    try {
+      return isMobileWeb() && sessionStorage.getItem(APP_BANNER_KEY) !== '1';
+    } catch {
+      return isMobileWeb();
+    }
+  });
+  if (!show) return null;
+  const href = appDeepLink(eventId, attributionFor(eventId));
+  return (
+    <div className="app-banner" role="region" aria-label="Starticks app">
+      <span className="app-banner__mark" aria-hidden="true">
+        S
+      </span>
+      <p className="app-banner__text">
+        <strong>Open in the Starticks app</strong>
+        <span>Faster checkout and your tickets offline.</span>
+      </p>
+      <a className="app-banner__open" href={href}>
+        Open
+      </a>
+      <button
+        className="app-banner__close"
+        aria-label="Dismiss"
+        onClick={() => {
+          try {
+            sessionStorage.setItem(APP_BANNER_KEY, '1');
+          } catch {
+            /* ignore */
+          }
+          setShow(false);
+        }}
+      >
+        <Icon name="x" size={18} />
+      </button>
+    </div>
+  );
+}
+
 function dateChip(iso: string, tz: string) {
   const d = new Date(iso);
   return {
@@ -97,6 +141,21 @@ export function EventPage() {
   const res = useAsync(() => api.event(id), [id]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const [params, setParams] = useSearchParams();
+  const sc = params.get('sc');
+
+  // Landing from a sponsored click (/e/{slug}-{id}?sc=…): keep the signed click id for this event for 7 days, and
+  // drop it from the address bar (replaceState) so it isn't shared or bookmarked.
+  useEffect(() => {
+    if (!sc || !id) return;
+    saveAttribution(id, sc);
+    const next = new URLSearchParams(params);
+    next.delete('sc');
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sc, id]);
+
+  const related = useSponsored(id ? { placement: 'related', eventId: id } : null, res.data?.related);
 
   if (res.loading && !res.data) return <PageSpinner />;
   if (res.error || !res.data)
@@ -115,7 +174,7 @@ export function EventPage() {
       </div>
     );
 
-  const { event: e, related } = res.data;
+  const { event: e } = res.data;
   const chip = dateChip(e.startsAt, e.timezone);
   const free = e.maxPrice === 0;
   const ended = Date.parse(e.endsAt) < Date.now();
@@ -126,6 +185,7 @@ export function EventPage() {
 
   return (
     <>
+      <AppBanner eventId={e.id} />
       <section className="ev-hero">
         <div
           className="ev-hero__backdrop"
@@ -243,12 +303,12 @@ export function EventPage() {
         </aside>
       </div>
 
-      {related.length > 0 && (
+      {related && related.length > 0 && (
         <section className="container section">
           <div className="section__head">
             <h2>More events you might like</h2>
           </div>
-          <EventGrid events={related} />
+          <EventGrid items={related} />
         </section>
       )}
 

@@ -16,6 +16,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/check-in', label: 'Check-in', icon: 'qr' },
   { to: '/studio', label: 'Print studio', icon: 'ticket' },
 ];
+const NAV_MARKETING: { to: string; label: string; icon: IconName }[] = [{ to: '/marketing/campaigns', label: 'Campaigns', icon: 'spark' }];
 const NAV_ACCOUNT: { to: string; label: string; icon: IconName }[] = [
   { to: '/profile', label: 'Profile', icon: 'user' },
   { to: '/reviews', label: 'Reviews', icon: 'star' },
@@ -82,6 +83,15 @@ export function Shell() {
           <nav className="sidebar__nav">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className="navlink">
+                <Icon name={n.icon} size={20} />
+                {n.label}
+              </NavLink>
+            ))}
+            <span className="sidebar__group" aria-hidden="true">
+              Marketing
+            </span>
+            {NAV_MARKETING.map((n) => (
+              <NavLink key={n.to} to={n.to} className="navlink">
                 <Icon name={n.icon} size={20} />
                 {n.label}
               </NavLink>
