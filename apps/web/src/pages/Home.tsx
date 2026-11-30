@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CATEGORIES, DEFAULT_SITE_SETTINGS } from '@starticks/shared';
+import { CATEGORY_GLOW, CategoryIcon } from '../components/CategoryIcon';
 import { EmptyState, Icon, Select, buttonClass, useAsync } from '@starticks/ui';
 import { filterAccept, useSponsored } from '../ads';
 import { api, ORGANIZER_URL } from '../api';
@@ -93,9 +94,9 @@ export function Home() {
       <section className="container section">
         <div className="cats" role="list">
           {CATEGORIES.filter((c) => !settings.hiddenCategories.includes(c.id)).map((c) => (
-            <Link key={c.id} to={`/search?category=${c.id}`} className="cat" role="listitem">
+            <Link key={c.id} to={`/search?category=${c.id}`} className="cat" role="listitem" style={{ '--cicon-glow': CATEGORY_GLOW[c.id] } as React.CSSProperties}>
               <span className="cat__icon" aria-hidden="true">
-                {c.icon}
+                <CategoryIcon id={c.id} size={54} animated />
               </span>
               <span className="cat__label">{c.label}</span>
             </Link>

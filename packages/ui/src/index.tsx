@@ -246,7 +246,7 @@ function hash(s: string) {
 }
 
 /** Event cover. Falls back to a deterministic brand gradient if the image is missing or fails to load. */
-export function Cover({ src, alt, seed, ratio = '2 / 1', emoji, className, style }: { src?: string; alt: string; seed: string; ratio?: string; emoji?: string; className?: string; style?: CSSProperties }) {
+export function Cover({ src, alt, seed, ratio = '2 / 1', emoji, className, style }: { src?: string; alt: string; seed: string; ratio?: string; /** Fallback art when there's no image: an emoji or an element (e.g. a 3D category icon). */ emoji?: ReactNode; className?: string; style?: CSSProperties }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   const [a, b] = GRADIENTS[hash(seed) % GRADIENTS.length]!;

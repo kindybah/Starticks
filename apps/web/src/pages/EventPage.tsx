@@ -7,6 +7,7 @@ import {
   idFromEventParam,
   type PublicEvent,
 } from '@starticks/shared';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useToast } from '@starticks/ui';
 import { appDeepLink, attributionFor, isMobileWeb, saveAttribution, useSponsored } from '../ads';
 import { api } from '../api';
@@ -178,7 +179,6 @@ export function EventPage() {
   const chip = dateChip(e.startsAt, e.timezone);
   const free = e.maxPrice === 0;
   const ended = Date.parse(e.endsAt) < Date.now();
-  const emoji = CATEGORIES.find((c) => c.id === e.category)?.icon;
   const cta = ended ? 'Event ended' : e.soldOut ? 'Sold out' : free ? 'Reserve a spot' : 'Get tickets';
   const disabled = ended || e.soldOut;
   const draft = e.status !== 'published';
@@ -193,7 +193,7 @@ export function EventPage() {
           style={e.coverUrl ? { backgroundImage: `url("${e.coverUrl}")` } : undefined}
         />
         <div className="container ev-hero__inner">
-          <Cover src={e.coverUrl} alt={e.title} seed={e.id} emoji={emoji} className="ev-hero__cover" />
+          <Cover src={e.coverUrl} alt={e.title} seed={e.id} emoji={<CategoryIcon id={e.category} size={120} animated />} className="ev-hero__cover" />
         </div>
       </section>
 
