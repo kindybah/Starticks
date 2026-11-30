@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '@starticks/client';
 import { OrganizerProfileInput, ProfileInput, type User } from '@starticks/shared';
-import { Alert, Button, Cover, Field, Icon, Input, Textarea, cx, useAsync, useToast } from '@starticks/ui';
+import { Alert, Button, Cover, Field, Icon, Input, PageSpinner, Textarea, cx, useAsync, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useOrgAccount } from '../useOrgAccount';
 import { usePageHeader } from '../components/Shell';
 import { UserAvatar } from '../components/bits';
 import { VerifiedSeal, useVerificationStatus } from '../components/verification';
@@ -34,13 +35,21 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function ProfilePage() {
   usePageHeader({ title: 'Profile' });
+  const { account, isOwn, setAccount } = useOrgAccount();
+  // Team admins edit the organization's public page; wait for its account before showing the form.
+  if (!account) return <PageSpinner />;
+  return <ProfileForm key={account.id} orgUser={account} isOwn={isOwn} setOrgUser={setAccount} />;
+}
+
+function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boolean; setOrgUser: (u: User) => void }) {
   const { user, setUser } = useAuth();
+  void isOwn; // personal account fields below always belong to the signed-in person
   const toast = useToast();
   const status = useVerificationStatus();
-  const page = useAsync(() => api.organizerPage(user!.id), [user!.id]);
+  const page = useAsync(() => api.organizerPage(orgUser.id), [orgUser.id]);
 
-  const [org, setOrg] = useState<OrgForm>(() => fromUser(user!));
-  const [orgSaved, setOrgSaved] = useState(() => JSON.stringify(fromUser(user!)));
+  const [org, setOrg] = useState<OrgForm>(() => fromUser(orgUser));
+  const [orgSaved, setOrgSaved] = useState(() => JSON.stringify(fromUser(orgUser)));
   const [orgIssues, setOrgIssues] = useState<Record<string, string>>({});
   const [orgBusy, setOrgBusy] = useState(false);
   const [orgError, setOrgError] = useState('');
@@ -79,7 +88,7 @@ export function ProfilePage() {
     setOrgError('');
     try {
       const u = await api.organizer.updateProfile(body);
-      setUser(u);
+      setOrgUser(u);
       const f = fromUser(u);
       setOrg(f);
       setOrgSaved(JSON.stringify(f));
@@ -121,7 +130,7 @@ export function ProfilePage() {
     }
   }
 
-  const url = publicOrganizerUrl(user!.id);
+  const url = publicOrganizerUrl(orgUser.id);
 
   return (
     <div className="profile-grid">
@@ -144,7 +153,7 @@ export function ProfilePage() {
 
             <div className="imgpair">
               <ImagePicker kind="logo" label="Logo" hint="Square, at least 400×400." url={org.logoUrl} name={org.organizerName} error={orgIssues.logoUrl} onChange={(u) => setO('logoUrl', u)} />
-              <ImagePicker kind="cover" label="Cover image" hint="Wide, about 1600×600." url={org.coverUrl} name={org.organizerName} seed={user!.id} error={orgIssues.coverUrl} onChange={(u) => setO('coverUrl', u)} />
+              <ImagePicker kind="cover" label="Cover image" hint="Wide, about 1600×600." url={org.coverUrl} name={org.organizerName} seed={orgUser.id} error={orgIssues.coverUrl} onChange={(u) => setO('coverUrl', u)} />
             </div>
 
             <Field label="Bio" optional error={orgIssues.bio} hint={`${org.bio.length}/1000 · What kind of events you run and what makes them special.`}>
@@ -209,7 +218,7 @@ export function ProfilePage() {
 
       <aside className="profile-preview" aria-label="Public page preview">
         <span className="eyebrow">Live preview</span>
-        <PreviewCard form={org} id={user!.id} verified={status === 'approved'} followers={page.data?.organizer.followers} rating={page.data?.organizer.rating} />
+        <PreviewCard form={org} id={orgUser.id} verified={status === 'approved'} followers={page.data?.organizer.followers} rating={page.data?.organizer.rating} />
         <p className="text-xs muted">This is how the top of your public page looks to attendees.</p>
       </aside>
     </div>

@@ -261,6 +261,9 @@ function price(t: TicketFaceData) {
 }
 const place = (t: TicketFaceData) => (t.online ? 'Online event' : [t.venue, t.city].filter(Boolean).join(' · '));
 
+/** In stacked (portrait) mode the details area gives way first, so the QR is never pushed off the ticket. */
+const yields = (wide: boolean): CSSProperties => (wide ? {} : { flex: '1 1 0', minHeight: 0, overflow: 'hidden' });
+
 const clamp = (lines: number): CSSProperties => ({
   display: '-webkit-box',
   WebkitLineClamp: lines,
@@ -377,6 +380,8 @@ interface Ctx {
   w: number;
   h: number;
   wide: boolean;
+  /** Landscape but not ticket-long (e.g. a 4 × 3 in badge): designed templates still use the side-by-side layout. */
+  compact: boolean;
   rd: Resolved;
   uid: string;
 }
@@ -441,6 +446,8 @@ function Logo({ c, color, height = 7, brand = true, align = 'left' }: { c: Ctx; 
 /** Header row: logo on the left (default), right or centred, with the layout's `right` item opposite. */
 function HeaderRow({ c, logo, right, gap = '3mm' }: { c: Ctx; logo: ReactNode; right?: ReactNode; gap?: string }) {
   const pos = c.rd.logoPosition;
+  // Legacy: no logo means the right-hand item sits first, exactly as before.
+  if (!logo && c.rd.legacy) return <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap }}>{right}</div>;
   if (pos === 'center')
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', alignItems: 'center', gap }}>
@@ -790,7 +797,7 @@ function Surface({ c, style, strength, markSide, children }: { c: Ctx; style: CS
 function Classic(c: Ctx) {
   const { t, d, w, h, wide, rd } = c;
   const C = t.colors;
-  const stubW = wide ? Math.min(58, w * 0.3) : 0;
+  const stubW = wide ? Math.min(58, w * (c.compact ? 0.4 : 0.3)) : 0;
   const rows = metaRows(c).filter((r) => r.key !== 'order');
   const qrSize = qrFit(c, wide ? Math.min(stubW - 14, h - 26) : Math.min(w * 0.42, h * 0.32), wide ? Math.min(stubW - 9, h - 22) : Math.min(w * 0.5, h * 0.38));
   const flip = t.qrPosition === 'left';
@@ -826,7 +833,7 @@ function Classic(c: Ctx) {
     >
       {/* accent rail */}
       <div style={{ position: 'absolute', [flip ? 'right' : 'left']: 0, top: 0, bottom: 0, width: '2.2mm', background: C.accent }} />
-      <div style={{ flex: 1, minWidth: 0, padding: wide ? '6mm 7mm 6mm 9mm' : '7mm 7mm 5mm', display: 'flex', flexDirection: 'column', gap: many ? '2.2mm' : '3mm', boxSizing: 'border-box' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: wide ? (c.compact ? '5mm 4mm 5mm 6mm' : '6mm 7mm 6mm 9mm') : '7mm 7mm 5mm', display: 'flex', flexDirection: 'column', gap: many ? '2.2mm' : '3mm', boxSizing: 'border-box', ...yields(wide) }}>
         <HeaderRow
           c={c}
           gap="4mm"
@@ -841,8 +848,8 @@ function Classic(c: Ctx) {
           }
         />
         <BadgePill c={c} />
-        <div style={{ ...titleCss(c, wide ? 19 : 17, 800), lineHeight: 1.05, letterSpacing: '-0.02em', color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${wide ? 3 : 2}, minmax(0, 1fr))`, gap: many ? '1.8mm 5mm' : '2.6mm 5mm', marginTop: 'auto' }}>
+        <div style={{ ...titleCss(c, wide && !c.compact ? 19 : c.compact ? 14 : 17, 800), lineHeight: 1.05, letterSpacing: '-0.02em', color: C.text, flex: 'none', ...clamp(2) }}>{d.eventTitle}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${wide && !c.compact ? 3 : 2}, minmax(0, 1fr))`, gap: many ? '1.8mm 5mm' : '2.6mm 5mm', marginTop: 'auto' }}>
           {rows.slice(0, rd.legacy ? 6 : 9).map((r) => (
             <Meta key={r.key} label={r.label} value={r.value} labelColor={C.muted} valueColor={C.text} size={many ? 7.6 : 8.5} center={rd.center} />
           ))}
@@ -858,7 +865,7 @@ function Festival(c: Ctx) {
   const { t, d, w, h, wide, rd } = c;
   const C = t.colors;
   const flip = t.qrPosition === 'left';
-  const qrSize = qrFit(c, wide ? Math.min(h - 22, 44) : Math.min(w * 0.45, h * 0.3), wide ? Math.min(h - 18, 52) : Math.min(w * 0.5, h * 0.36));
+  const qrSize = qrFit(c, wide ? Math.min(h - 22, 44, c.compact ? w * 0.28 : 99) : Math.min(w * 0.45, h * 0.3), wide ? Math.min(h - 18, 52, c.compact ? w * 0.3 : 99) : Math.min(w * 0.5, h * 0.36));
   const rows = metaRows(c).filter((r) => r.key !== 'order' && r.key !== 'price');
   return (
     <Surface c={c} strength={0.78} markSide={flip ? 'left' : 'right'} style={{ position: 'relative', display: 'flex', flexDirection: wide ? (flip ? 'row-reverse' : 'row') : 'column', width: '100%', height: '100%', overflow: 'hidden' }}>
@@ -890,7 +897,7 @@ function Festival(c: Ctx) {
           {(rd.legacy ? d.tierName || 'FESTIVAL PASS' : d.tierName || rd.admitText || 'FESTIVAL PASS').toUpperCase()}
         </div>
       </div>
-      <div style={{ flex: 1, minWidth: 0, padding: flip ? '6mm 24mm 6mm 6mm' : '6mm 6mm 6mm 24mm', display: 'flex', flexDirection: 'column', gap: '2.4mm', boxSizing: 'border-box' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: flip ? '6mm 24mm 6mm 6mm' : '6mm 6mm 6mm 24mm', display: 'flex', flexDirection: 'column', gap: '2.4mm', boxSizing: 'border-box', ...yields(wide) }}>
         <HeaderRow
           c={c}
           logo={<Logo c={c} color={C.text} height={5} />}
@@ -901,7 +908,7 @@ function Festival(c: Ctx) {
           }
         />
         <BadgePill c={c} />
-        <div style={{ ...titleCss(c, wide ? 25 : 21, 700), textTransform: 'uppercase', lineHeight: 0.95, letterSpacing: '0.005em', color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
+        <div style={{ ...titleCss(c, wide && !c.compact ? 25 : c.compact ? 15 : 21, 700), flex: 'none', textTransform: 'uppercase', lineHeight: 0.95, letterSpacing: '0.005em', color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
         {t.fields.date && (
           <div style={{ fontSize: '10pt', fontWeight: 700, color: C.text, textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: rd.center ? 'center' : undefined }}>
             {weekday(d)} · {dayLong(d)} · <span style={{ background: C.accent, color: rd.legacy ? '#000' : inkOn(C.accent), padding: '0 1.4mm' }}>{timeRange(d)}</span>
@@ -916,7 +923,7 @@ function Festival(c: Ctx) {
         </div>
         <Terms c={c} color={C.muted} />
       </div>
-      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1.5mm', padding: wide ? '0 7mm' : '0 0 6mm 24mm' }}>
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1.5mm', padding: wide ? (c.compact ? '0 4mm' : '0 7mm') : flip ? '0 24mm 6mm 0' : '0 0 6mm 24mm' }}>
         <QrBlock c={c} size={qrSize} color={C.text} maxW={wide ? qrSize + 14 : w - 30} />
         {t.fields.orderId && <div style={{ fontFamily: MONO, fontSize: '6pt', color: C.muted }}>#{d.orderId.toUpperCase()}</div>}
       </div>
@@ -928,24 +935,24 @@ function Minimal(c: Ctx) {
   const { t, d, w, h, wide, rd } = c;
   const C = t.colors;
   const flip = t.qrPosition === 'left';
-  const qrSize = qrFit(c, wide ? Math.min(h - 26, 42) : Math.min(w * 0.42, h * 0.3), wide ? Math.min(h - 20, 50) : Math.min(w * 0.5, h * 0.36));
+  const qrSize = qrFit(c, wide ? Math.min(h - 26, 42, c.compact ? w * 0.3 : 99) : Math.min(w * 0.42, h * 0.3), wide ? Math.min(h - 20, 50, c.compact ? w * 0.32 : 99) : Math.min(w * 0.5, h * 0.36));
   const rows = metaRows(c);
   const hairline = rd.legacy || rd.border === 'none' ? `0.25mm solid ${rgba(C.muted, 0.35)}` : undefined;
   return (
     <Surface c={c} strength={0.9} style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', boxSizing: 'border-box', border: hairline }}>
       <div style={{ height: '1.6mm', background: C.accent, flex: 'none' }} />
-      <div style={{ flex: 1, display: 'flex', flexDirection: wide ? (flip ? 'row-reverse' : 'row') : 'column', gap: '7mm', padding: '6mm 8mm', minHeight: 0 }}>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2.4mm' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: wide ? (flip ? 'row-reverse' : 'row') : 'column', gap: c.compact ? '4mm' : '7mm', padding: c.compact ? '5mm 5mm' : '6mm 8mm', minHeight: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2.4mm', ...yields(wide) }}>
           <HeaderRow
             c={c}
-            logo={<Logo c={c} color={C.text} height={4.5} brand={t.fields.organizer} />}
+            logo={t.logoUrl || t.fields.organizer ? <Logo c={c} color={C.text} height={4.5} brand={t.fields.organizer} /> : null}
             right={<span style={{ fontSize: '6.5pt', letterSpacing: '0.3em', fontWeight: 700, color: C.muted, whiteSpace: 'nowrap' }}>{rd.legacy ? 'TICKET' : (rd.admitText || 'Ticket').toUpperCase()}</span>}
           />
           <BadgePill c={c} />
-          <div style={{ ...titleCss(c, 16, 700), lineHeight: 1.1, letterSpacing: '-0.015em', color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
+          <div style={{ ...titleCss(c, c.compact ? 13 : 16, 700), flex: 'none', lineHeight: 1.1, letterSpacing: '-0.015em', color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
           <div style={{ marginTop: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', columnGap: '6mm' }}>
             {rows.map((r) => (
-              <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '3mm', padding: rows.length > 8 ? '0.8mm 0' : '1.2mm 0', borderTop: `0.2mm solid ${rgba(C.muted, 0.3)}`, minWidth: 0 }}>
+              <div key={r.key} style={{ gridColumn: c.compact ? '1 / -1' : undefined, display: 'flex', justifyContent: 'space-between', gap: '3mm', padding: rows.length > 8 ? '0.8mm 0' : '1.2mm 0', borderTop: `0.2mm solid ${rgba(C.muted, 0.3)}`, minWidth: 0 }}>
                 <span style={{ fontSize: '6.5pt', color: C.muted, textTransform: 'uppercase', letterSpacing: '0.1em', flex: 'none' }}>{r.label}</span>
                 <span style={{ fontSize: '7.5pt', fontWeight: 600, color: C.text, fontFamily: r.mono ? MONO : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.value}</span>
               </div>
@@ -965,7 +972,7 @@ function Stub(c: Ctx) {
   const { t, d, w, h, wide, rd } = c;
   const C = t.colors;
   const flip = t.qrPosition === 'left';
-  const stubW = wide ? Math.min(54, w * 0.29) : 0;
+  const stubW = wide ? Math.min(54, w * (c.compact ? 0.42 : 0.29)) : 0;
   const qrSize = qrFit(c, wide ? Math.min(stubW - 16, h - 36) : Math.min(w * 0.4, h * 0.26), wide ? Math.min(stubW - 10, h - 30) : Math.min(w * 0.46, h * 0.3));
   const rows = metaRows(c).filter((r) => r.key !== 'order');
   const serifTitle = { fontFamily: FONT_STACKS[t.font] };
@@ -978,8 +985,8 @@ function Stub(c: Ctx) {
       style={{ display: 'flex', flexDirection: wide ? (flip ? 'row-reverse' : 'row') : 'column', width: '100%', height: '100%', ...(wide && rd.perforation ? notchMask(flip ? `${stubW}mm` : `calc(100% - ${stubW}mm)`, 3.4) : {}) }}
     >
       {/* main ticket with an engraved double rule */}
-      <div style={{ flex: 1, minWidth: 0, padding: '4mm', boxSizing: 'border-box', display: 'flex' }}>
-        <div style={{ flex: 1, minWidth: 0, border: `0.5mm solid ${C.accent}`, outline: `0.25mm solid ${C.accent}`, outlineOffset: '-1.6mm', padding: '5mm 6mm', display: 'flex', flexDirection: 'column', gap: '2mm', boxSizing: 'border-box' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: c.compact ? '3mm' : '4mm', boxSizing: 'border-box', display: 'flex', ...yields(wide) }}>
+        <div style={{ flex: 1, minWidth: 0, border: `0.5mm solid ${C.accent}`, outline: `0.25mm solid ${C.accent}`, outlineOffset: '-1.6mm', padding: c.compact ? '4mm 4mm' : '5mm 6mm', display: 'flex', flexDirection: 'column', gap: '2mm', boxSizing: 'border-box', minHeight: 0, overflow: 'hidden' }}>
           <HeaderRow
             c={c}
             logo={<Logo c={c} color={C.text} height={4.5} />}
@@ -987,7 +994,7 @@ function Stub(c: Ctx) {
           />
           {admit && <div style={{ textAlign: 'center', fontSize: '6.5pt', letterSpacing: '0.45em', color: C.muted, fontWeight: 700 }}>★ {admit} ★</div>}
           <BadgePill c={c} center />
-          <div style={{ ...serifTitle, textAlign: 'center', ...titleCss(c, wide ? 19 : 17, 700), lineHeight: 1.08, color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
+          <div style={{ ...serifTitle, textAlign: 'center', ...titleCss(c, wide && !c.compact ? 19 : c.compact ? 13 : 17, 700), flex: 'none', lineHeight: 1.08, color: C.text, ...clamp(2) }}>{d.eventTitle}</div>
           <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '1.5mm 6mm', marginTop: 'auto' }}>
             {rows.map((r) => (
               <Meta key={r.key} label={r.label} value={r.value} labelColor={C.muted} valueColor={C.text} size={rows.length > 6 ? 7.4 : 8} center={rd.center} />
@@ -1030,44 +1037,66 @@ function Stub(c: Ctx) {
 function Thermal(c: Ctx) {
   const { t, d, w, h, rd } = c;
   const C = t.colors;
-  const dash = <div style={{ borderTop: `0.35mm dashed ${C.text}`, margin: '1.6mm 0' }} />;
-  const qrSize = qrFit(c, Math.min(w - 22, h * 0.36), Math.min(w - 14, h * 0.42));
+  // A receipt on a landscape face (ticket stock, sheets, badge): details on the left, the code on the right.
+  const side = w / h > 1.1;
+  const dash = <div style={{ borderTop: `0.35mm dashed ${C.text}`, margin: '1.6mm 0', flex: 'none' }} />;
+  const qrSize = side ? qrFit(c, Math.min(h - 26, w * 0.3, 46), Math.min(h - 20, w * 0.34, 52)) : qrFit(c, Math.min(w - 22, h * 0.36), Math.min(w - 14, h * 0.42));
   const admit = rd.admitText.toUpperCase();
   const line = (k: string, v: string) => (
-    <div key={k} style={{ display: 'flex', alignItems: 'baseline', gap: '1mm', fontSize: '7pt', lineHeight: 1.45 }}>
+    <div key={k} style={{ display: 'flex', alignItems: 'baseline', gap: '1mm', fontSize: '7pt', lineHeight: 1.45, flex: 'none' }}>
       <span style={{ textTransform: 'uppercase', flex: 'none' }}>{k}</span>
       <span style={{ flex: 1, borderBottom: `0.3mm dotted ${C.muted}`, transform: 'translateY(-0.8mm)' }} />
       <span style={{ fontWeight: 700, textAlign: 'right', maxWidth: '64%', ...clamp(2) }}>{v}</span>
     </div>
   );
   const rows = metaRows(c);
+  const header = (
+    <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 'none' }}>
+      {t.logoUrl ? (
+        <img src={t.logoUrl} alt="" style={{ height: `${8 * rd.logoScale}mm`, maxWidth: '60%', objectFit: 'contain', margin: '0 auto 1mm', display: 'block', filter: 'grayscale(1) contrast(1.4)' }} />
+      ) : (
+        <div style={{ fontWeight: 800, fontSize: `${10 * rd.logoScale}pt` }}>{t.fields.organizer ? d.organizerName.toUpperCase() : 'STARTICKS'}</div>
+      )}
+      {admit && <div style={{ fontSize: '6.5pt', color: C.muted }}>*** {admit} ***</div>}
+      {rd.badgeText && (
+        <div style={{ marginTop: '1mm' }}>
+          <BadgePill c={c} center />
+        </div>
+      )}
+    </div>
+  );
+  const title = <div style={{ ...titleCss(c, 10, 800), textAlign: 'center', lineHeight: 1.15, flex: 'none', ...clamp(side ? 2 : 3) }}>{d.eventTitle}</div>;
+  const qr = <QrBlock c={c} size={qrSize} color={C.text} radius={0} maxW={side ? qrSize + 10 : w - 14} />;
+  const footer = (
+    <div style={{ marginTop: 'auto', textAlign: 'center', flex: 'none' }}>
+      <Terms c={c} color={C.muted} size={5.8} />
+      <div style={{ fontSize: '5.8pt', color: C.muted, marginTop: '1mm' }}>Ticketing by starticks.com</div>
+    </div>
+  );
+  if (side)
+    return (
+      <Surface c={c} strength={0.94} style={{ width: '100%', height: '100%', color: C.text, padding: '4mm 6mm', boxSizing: 'border-box', display: 'flex', flexDirection: t.qrPosition === 'left' ? 'row-reverse' : 'row', gap: '6mm', fontFamily: FONT_STACKS[t.font] }}>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          {header}
+          {dash}
+          {title}
+          {dash}
+          {rows.map((r) => line(r.label, r.value))}
+          {footer}
+        </div>
+        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{qr}</div>
+      </Surface>
+    );
   return (
     <Surface c={c} strength={0.94} style={{ width: '100%', height: '100%', color: C.text, padding: '4mm 4.5mm', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', fontFamily: FONT_STACKS[t.font] }}>
-      <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {t.logoUrl ? (
-          <img src={t.logoUrl} alt="" style={{ height: `${8 * rd.logoScale}mm`, maxWidth: '60%', objectFit: 'contain', margin: '0 auto 1mm', display: 'block', filter: 'grayscale(1) contrast(1.4)' }} />
-        ) : (
-          <div style={{ fontWeight: 800, fontSize: `${10 * rd.logoScale}pt` }}>{t.fields.organizer ? d.organizerName.toUpperCase() : 'STARTICKS'}</div>
-        )}
-        {admit && <div style={{ fontSize: '6.5pt', color: C.muted }}>*** {admit} ***</div>}
-        {rd.badgeText && (
-          <div style={{ marginTop: '1mm' }}>
-            <BadgePill c={c} center />
-          </div>
-        )}
-      </div>
+      {header}
       {dash}
-      <div style={{ ...titleCss(c, 10, 800), textAlign: 'center', lineHeight: 1.15, ...clamp(3) }}>{d.eventTitle}</div>
+      {title}
       {dash}
-      {rows.map((r) => line(r.label, r.value))}
+      <div style={{ flex: '0 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>{rows.map((r) => line(r.label, r.value))}</div>
       {dash}
-      <div style={{ display: 'flex', justifyContent: 'center', margin: '1mm 0' }}>
-        <QrBlock c={c} size={qrSize} color={C.text} radius={0} maxW={w - 14} />
-      </div>
-      <div style={{ marginTop: 'auto', textAlign: 'center' }}>
-        <Terms c={c} color={C.muted} size={5.8} />
-        <div style={{ fontSize: '5.8pt', color: C.muted, marginTop: '1mm' }}>Ticketing by starticks.com</div>
-      </div>
+      <div style={{ display: 'flex', justifyContent: 'center', margin: '1mm 0', flex: 'none' }}>{qr}</div>
+      {footer}
     </Surface>
   );
 }
@@ -1078,7 +1107,8 @@ function Badge(c: Ctx) {
   const landscape = w / h > 1.15;
   const qrSize = qrFit(c, landscape ? Math.min(h * 0.42, w * 0.28) : Math.min(w * 0.36, h * 0.24), landscape ? Math.min(h * 0.5, w * 0.34) : Math.min(w * 0.42, h * 0.28));
   const holder = t.fields.holder ? d.holderName : d.tierName;
-  const [first, ...rest] = holder.split(' ');
+  // Physical tickets carry a batch label ("Box office"), not a person's name: keep it on one line.
+  const [first, ...rest] = d.physical ? [holder] : holder.split(' ');
   const hairline = rd.legacy || rd.border === 'none' ? `0.25mm solid ${rgba(C.muted, 0.35)}` : undefined;
   const headInk = rd.legacy ? '#000' : inkOn(C.accent);
   return (
@@ -1163,7 +1193,9 @@ export function TicketFace({
   if (typeof document !== 'undefined') void ensureTicketFonts();
   const rd = resolveDesign(template.design);
   const renderQr = (colors: { fg: string; bg: string }) => (typeof qr === 'function' ? (qr as (c: { fg: string; bg: string }) => ReactNode)(colors) : qr);
-  const ctx: Ctx = { t: template, d: ticket, qr: renderQr, w: widthMm, h: heightMm, wide: widthMm / heightMm >= 1.75, rd, uid };
+  const ratio = widthMm / heightMm;
+  const wide = ratio >= 1.75 || (!rd.legacy && ratio >= 1.2);
+  const ctx: Ctx = { t: template, d: ticket, qr: renderQr, w: widthMm, h: heightMm, wide, compact: wide && ratio < 1.75, rd, uid };
   const Layout = LAYOUTS[template.layout] ?? Classic;
   const face = (
     <div

@@ -496,6 +496,8 @@ export function createClient(opts: {
         dismissSuggestion: (id: string, sid: string) => request<{ ok: boolean }>('POST', `/organizer/ads/campaigns/${id}/suggestions/${encodeURIComponent(sid)}/dismiss`),
         setAutoRule: (id: string, rule: { allowMetaReallocationBps: number } | null) => request<AdCampaign>('PUT', `/organizer/ads/campaigns/${id}/auto-rule`, rule),
       },
+      /** The organizer account being acted for (the org, not the signed-in team member). */
+      account: () => request<User>('GET', '/organizer/account'),
       updateProfile: (b: OrganizerProfileInput) => request<User>('PUT', '/organizer/profile', b),
       verification: () => request<OrganizerVerificationView>('GET', '/organizer/verification'),
       saveVerificationDraft: (b: { business?: Record<string, unknown>; contact?: Record<string, unknown>; documents?: Record<string, unknown> }) =>

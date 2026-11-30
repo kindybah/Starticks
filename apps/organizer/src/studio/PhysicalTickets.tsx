@@ -297,7 +297,7 @@ export function PhysicalTickets({
             <h2 id="phys-prev-h">Preview</h2>
             <p className="muted">
               {template.name} · {LAYOUT_META[template.layout].label} · {SIZE_SHORT[template.size]}
-              {qtyValid && qty > 1 ? ` · numbered No. 0001 – No. ${String(qty).padStart(4, '0')}` : ''}
+              {qtyValid && qty > 1 ? (template.design?.numbering ? ` · numbered No. 0001 – No. ${String(qty).padStart(4, '0')}` : ` · serials 0001 – ${String(qty).padStart(4, '0')} in the printed mark`) : ''}
             </p>
           </header>
           <div className="phys__sheet">
@@ -351,7 +351,7 @@ export function PhysicalTickets({
                       <td className="num">{b.quantity}</td>
                       <td className="num">{b.scanned}</td>
                       <td className="num">{b.voided ? <Badge tone="warning">{b.voided}</Badge> : 0}</td>
-                      <td className="text-sm">{b.createdBy || '—'}</td>
+                      <td className="text-sm batchtable__who">{b.createdBy || '—'}</td>
                       <td className="text-sm">{when(b.createdAt)}</td>
                       <td>
                         <BatchActions b={b} onPrint={() => reprint(b)} onPdf={() => reprint(b, true)} onVoid={() => setVoiding(b)} />
@@ -416,7 +416,7 @@ export function PhysicalTickets({
             <dd>{tier?.name}</dd>
             <dt>Quantity</dt>
             <dd>
-              {qty} (No. 0001 – No. {String(qty).padStart(4, '0')})
+              {qty} (serial 0001 – {String(qty).padStart(4, '0')})
             </dd>
             <dt>Label</dt>
             <dd>{label.trim()}</dd>

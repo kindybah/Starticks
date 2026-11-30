@@ -194,10 +194,11 @@
 /* ---------------------------------------------------------------- canvas */
 .sted__canvas {
   position: sticky;
-  top: 12px;
+  /* Below the app's sticky page header. */
+  top: calc(var(--header-h, 72px) + 12px);
   display: flex;
   flex-direction: column;
-  height: clamp(420px, calc(100vh - 180px), 820px);
+  height: clamp(420px, calc(100vh - var(--header-h, 72px) - 36px), 820px);
   border-radius: var(--r-lg);
   overflow: hidden;
   border: 1px solid var(--c-line);
@@ -282,6 +283,14 @@
   grid-template-rows: none;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1px;
+}
+.sted__stage--stacked {
+  grid-template-columns: none;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+.sted__stage--stacked .canvas + .canvas {
+  border-left: 0;
+  border-top: 1px dashed rgb(127 127 127 / 0.35);
 }
 .sted__caption {
   margin: 0;
@@ -1168,9 +1177,17 @@
   border-radius: var(--r-md);
   background: var(--c-surface-3);
 }
-.batchtable td,
-.batchtable th {
+.batchtable th,
+.batchtable .num,
+.batchtable td:last-child {
   white-space: nowrap;
+}
+.batchtable td {
+  vertical-align: middle;
+}
+.batchtable__who {
+  max-width: 200px;
+  overflow-wrap: anywhere;
 }
 .batchtable .num {
   text-align: right;

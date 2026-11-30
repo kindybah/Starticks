@@ -5,6 +5,7 @@ import { Alert, Badge, Button, EmptyState, Icon, Skeleton, Textarea, cx, useAsyn
 import { relativeTime } from '@starticks/ui/notifications';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useOrgAccount } from '../useOrgAccount';
 import { usePageHeader } from '../components/Shell';
 import { UserAvatar } from '../components/bits';
 import { longDate, publicOrganizerUrl } from '../lib';
@@ -77,7 +78,8 @@ export function RatingSummaryCard({ summary, followers }: { summary: RatingSumma
 
 export function ReviewsPage() {
   usePageHeader({ title: 'Reviews' });
-  const { user } = useAuth();
+  const { user: me } = useAuth();
+  const user = useOrgAccount().account ?? me;
   const list = useAsync(() => api.organizer.ratings(), []);
   const page = useAsync(() => api.organizerPage(user!.id), [user!.id]);
   const [filter, setFilter] = useState<'all' | 'unreplied'>('all');
@@ -139,7 +141,8 @@ export function ReviewsPage() {
 }
 
 function Review({ r, onSaved }: { r: OrganizerRating; onSaved: (r: OrganizerRating) => void }) {
-  const { user } = useAuth();
+  const { user: me } = useAuth();
+  const user = useOrgAccount().account ?? me;
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(r.reply?.body ?? '');

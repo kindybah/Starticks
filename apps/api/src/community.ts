@@ -91,6 +91,9 @@ export function registerCommunity(app: Hono<Env>, d: CommunityDeps) {
     return c.json(await media.createUpload(contentType));
   });
 
+  /** The organizer account being acted for (differs from /me when a team admin works in someone else's account). */
+  app.get('/organizer/account', (c) => c.json(toUser(requireOrganizer(c))));
+
   app.put('/organizer/profile', async (c) => {
     const u = requireOrganizer(c);
     const { organizerName, ...organizerProfile } = parse(OrganizerProfileInput, await body(c));

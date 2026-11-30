@@ -343,7 +343,7 @@ export function TemplateEditor() {
             </div>
           </div>
 
-          <div className={cx('sted__stage', compare && 'sted__stage--compare')}>
+          <div className={cx('sted__stage', compare && 'sted__stage--compare', compare && specFor(draft).widthMm / specFor(draft).heightMm > 1.3 && 'sted__stage--stacked')}>
             {compare && <Canvas label="Before" template={baseline} ticket={ticket} zoom={zoom} />}
             <Canvas label={compare ? 'After' : undefined} template={draft} ticket={ticket} zoom={zoom} />
           </div>

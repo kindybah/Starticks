@@ -12,6 +12,7 @@ import {
 import { Alert, Badge, Button, Field, Icon, Input, PageSpinner, Select, Textarea, buttonClass, cx, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { useOrgAccount } from '../useOrgAccount';
 import { usePageHeader } from '../components/Shell';
 import { DocSlot } from '../components/DocSlot';
 import { VerifiedSeal } from '../components/verification';
@@ -44,7 +45,8 @@ const DOC_HINTS: Record<VerificationDocType, string> = {
 
 export function VerificationPage() {
   usePageHeader({ title: 'Verification' });
-  const { user, refresh } = useAuth();
+  const { user: me, refresh } = useAuth();
+  const user = useOrgAccount().account ?? me;
   const [view, setView] = useState<OrganizerVerificationView | null>(null);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'auto' | 'wizard'>('auto');
@@ -187,7 +189,8 @@ function firstIncompleteStep(f: VForm): VStep {
 }
 
 function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVerificationView; startStep?: VStep; onSubmitted: (v: OrganizerVerificationView) => void; onReload: () => void }) {
-  const { user } = useAuth();
+  const { user: me } = useAuth();
+  const user = useOrgAccount().account ?? me;
   const toast = useToast();
   const [form, setForm] = useState<VForm>(() => (view.business || view.contact || view.documents ? fromView(view, user!) : blankForm(user!)));
   const [step, setStep] = useState<VStep>(() => startStep ?? (hasProgress(view) ? firstIncompleteStep(fromView(view, user!)) : 'business'));
@@ -876,7 +879,8 @@ function PendingScreen({ view, fresh }: { view: OrganizerVerificationView; fresh
 }
 
 function ApprovedScreen({ view }: { view: OrganizerVerificationView }) {
-  const { user } = useAuth();
+  const { user: me } = useAuth();
+  const user = useOrgAccount().account ?? me;
   return (
     <StatusLayout
       view={view}
