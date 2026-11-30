@@ -64,7 +64,7 @@ export function BillingTab({ view, onChange }: { view: CampaignView; onChange: (
         >
           <dl className="ws-money">
             <Line k={t('billing.amountPaid')} v={money(f.paid)} strong />
-            <Line k={t('common.serviceFee')} v={f.fees ? money(f.fees) : 'None'} note={f.fees ? t('billing.earnedStarticksOnceDelivery') : undefined} />
+            <Line k={t('common.serviceFee')} v={f.fees ? money(f.fees) : t('billing.none')} note={f.fees ? t('billing.earnedStarticksOnceDelivery') : undefined} />
             <Line k={t('billing.mediaBudgetApproved')} v={money(approved)} />
             <Line k={t('billing.actualSpendPosted')} v={money(posted)} note="Starticks spend is posted hourly; Facebook and Instagram when Meta reports" />
             {est > 0 && <Line k={t('billing.estimatedNotReportedMeta')} v={`~${money(est)}`} note={t('billing.estimateRealFigureArrives')} />}
@@ -196,9 +196,9 @@ function Payments({ data, view, onChange }: { data: CampaignBilling; view: Campa
           {payments.map((p) => {
             const s = PAY_STATUS[p.status];
             const parts = [
-              p.amounts.starticks && `Starticks ${money(p.amounts.starticks)}`,
+              p.amounts.starticks && t('billing.partStarticks', { amount: money(p.amounts.starticks) }),
               p.amounts.meta && t('billing.facebookInstagramMeta', { meta: money(p.amounts.meta) }),
-              p.amounts.fee && `service fee ${money(p.amounts.fee)}`,
+              p.amounts.fee && t('billing.partFee', { amount: money(p.amounts.fee) }),
             ].filter(Boolean);
             return (
               <li key={p.id} className="ws-payment">
@@ -267,19 +267,19 @@ function Ledger({ data }: { data: CampaignBilling }) {
             </thead>
             <tbody>
               {rows.map((e) => {
-                const t = ledgerText(e);
+                const lt = ledgerText(e);
                 return (
                   <tr key={e.id}>
                     <td className="nowrap text-xs muted hide-sm">{dateTime(e.createdAt)}</td>
                     <td>
-                      {t.title}
+                      {lt.title}
                       <span className="ws-block text-xs muted ws-show-sm">{dateTime(e.createdAt)}</span>
                       {(e.note || (e.source === 'meta_reconciliation' && e.reference)) && (
-                        <span className="ws-block text-xs muted">{e.note ?? `Meta report for ${e.reference!.split(':')[0]}${/:v[2-9]/.test(e.reference!) ? ' (corrected)' : ''}`}</span>
+                        <span className="ws-block text-xs muted">{e.note ?? t(/:v[2-9]/.test(e.reference!) ? 'billing.metaReportCorrected' : 'billing.metaReport', { ref: e.reference!.split(':')[0] })}</span>
                       )}
                     </td>
                     <td className="num tnum nowrap">
-                      {t.sign === -1 ? '−' : t.sign === 1 ? '+' : ''}
+                      {lt.sign === -1 ? '−' : lt.sign === 1 ? '+' : ''}
                       {money(Math.abs(e.amountCents))}
                     </td>
                   </tr>

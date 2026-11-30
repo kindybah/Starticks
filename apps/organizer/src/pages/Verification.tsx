@@ -419,7 +419,7 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
                     optional: sole,
                     inputMode: 'numeric',
                     placeholder: '12-3456789',
-                    hint: sole ? tr('pagesVerification.optionalSoleProprietors9') : '9 digits, from your IRS letter. Format: 12-3456789.',
+                    hint: sole ? tr('pagesVerification.optionalSoleProprietors9') : tr('pagesVerification.einHint'),
                     onValue: formatEin,
                   })}
                   {text('business.formationDate', sole ? tr('pagesVerification.dateStarted') : tr('pagesVerification.formationDate'), { type: 'date', optional: true, max: new Date().toISOString().slice(0, 10) })}
@@ -428,19 +428,19 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
               </VPanel>
 
               <VPanel title={tr('pagesVerification.businessAddressContact')} sub={tr('pagesVerification.whereBusinessBasedHow')}>
-                {text('business.address.line1', tr('pagesVerification.streetAddress'), { autoComplete: 'address-line1', placeholder: '123 Main St' })}
-                {text('business.address.line2', 'Apartment, suite, etc.', { optional: true, autoComplete: 'address-line2' })}
+                {text('business.address.line1', tr('pagesVerification.streetAddress'), { autoComplete: 'address-line1', placeholder: tr('pagesVerification.streetPlaceholder') })}
+                {text('business.address.line2', tr('pagesVerification.line2'), { optional: true, autoComplete: 'address-line2' })}
                 <div className="grid3">
-                  {text('business.address.city', 'City', { autoComplete: 'address-level2' })}
-                  {select('business.address.state', 'State', US_STATES, { placeholder: tr('pagesVerification.state') })}
-                  {text('business.address.postalCode', 'ZIP code', { autoComplete: 'postal-code', inputMode: 'numeric' })}
+                  {text('business.address.city', tr('common.city'), { autoComplete: 'address-level2' })}
+                  {select('business.address.state', tr('pagesVerification.stateLabel'), US_STATES, { placeholder: tr('pagesVerification.state') })}
+                  {text('business.address.postalCode', tr('pagesVerification.zip'), { autoComplete: 'postal-code', inputMode: 'numeric' })}
                 </div>
-                {text('business.address.country', 'Country', { autoComplete: 'country-name' })}
+                {text('business.address.country', tr('pagesVerification.country'), { autoComplete: 'country-name' })}
                 <div className="grid2">
                   {text('business.phone', tr('pagesVerification.businessPhone'), { type: 'tel', autoComplete: 'tel', placeholder: '+1 212 555 0100' })}
                   {text('business.email', tr('pagesVerification.businessEmail'), { type: 'email', autoComplete: 'email' })}
                 </div>
-                {text('business.website', 'Website', { optional: true, type: 'url', placeholder: 'https://', inputMode: 'url' })}
+                {text('business.website', tr('pagesVerification.website'), { optional: true, type: 'url', placeholder: 'https://', inputMode: 'url' })}
                 <Field label={tr('pagesVerification.whatEventsDoRun')} error={err('business.description')} hint={tr('pagesVerification.length1000ExampleMonthly', { length: b.description.length })}>
                   {(p) => (
                     <Textarea
@@ -463,8 +463,8 @@ function Wizard({ view, startStep, onSubmitted, onReload }: { view: OrganizerVer
               {text('contact.fullName', tr('pagesVerification.fullLegalName'), { autoComplete: 'name', hint: tr('pagesVerification.appearsTheirGovernmentId') })}
               {text('contact.title', tr('pagesVerification.titleRole'), { placeholder: tr('pagesVerification.eGOwnerManaging'), autoComplete: 'organization-title' })}
               <div className="grid2">
-                {text('contact.email', 'Email', { type: 'email', autoComplete: 'email' })}
-                {text('contact.phone', 'Phone', { type: 'tel', autoComplete: 'tel', placeholder: '+1 212 555 0100' })}
+                {text('contact.email', tr('common.email'), { type: 'email', autoComplete: 'email' })}
+                {text('contact.phone', tr('pagesVerification.phone'), { type: 'tel', autoComplete: 'tel', placeholder: '+1 212 555 0100' })}
               </div>
               {text('contact.dateOfBirth', tr('pagesVerification.dateBirth'), { type: 'date', autoComplete: 'bday', max: adultMax, hint: tr('pagesVerification.theyMust18Older') })}
               <p className="securenote">
@@ -570,11 +570,11 @@ function SaveStatus({ state, at }: { state: SaveState; at: Date | null }) {
     return () => window.clearInterval(t);
   }, []);
   let label = '';
-  if (state === 'saving') label = 'Saving…';
+  if (state === 'saving') label = tr('pagesVerification.saving');
   else if (state === 'error') label = tr('pagesVerification.couldntSaveWellRetry');
   else if (at) {
     const s = (Date.now() - at.getTime()) / 1000;
-    label = s < 45 ? tr('common.draftSaved') : tr('pagesVerification.draftSavedValue', { value: s < 3600 ? `${Math.round(s / 60)} min ago` : shortDateTime(at.toISOString()) });
+    label = s < 45 ? tr('common.draftSaved') : tr('pagesVerification.draftSavedValue', { value: s < 3600 ? tr('pagesVerification.minAgo', { n: Math.round(s / 60) }) : shortDateTime(at.toISOString()) });
   }
   return (
     <span className={cx('savestatus text-xs', state === 'error' && 'is-error')} aria-live="polite">
@@ -710,12 +710,12 @@ function Summary({ form, onEdit, issues }: { form: VForm; onEdit: (s: VStep) => 
           ...(b.dba ? ([['DBA', b.dba]] as Row[]) : []),
           [tr('pagesVerification.businessType'), b.entityType ? entityLabel(b.entityType) : ''],
           ['EIN', b.ein ? maskEin(b.ein) : b.entityType === 'sole_proprietor' ? tr('pagesVerification.notNeeded') : ''],
-          ['Formed', [b.formationState, b.formationDate && longDate(b.formationDate)].filter(Boolean).join(' · ')],
-          ['Address', addressLine(b.address)],
-          ['Phone', b.phone],
-          ['Email', b.email],
-          ...(b.website ? ([['Website', b.website]] as Row[]) : []),
-          ['Events', <span className="vsum__long">{b.description}</span>],
+          [tr('pagesVerification.rowFormed'), [b.formationState, b.formationDate && longDate(b.formationDate)].filter(Boolean).join(' · ')],
+          [tr('pagesVerification.rowAddress'), addressLine(b.address)],
+          [tr('pagesVerification.phone'), b.phone],
+          [tr('common.email'), b.email],
+          ...(b.website ? ([[tr('pagesVerification.website'), b.website]] as Row[]) : []),
+          [tr('pagesVerification.rowEvents'), <span className="vsum__long">{b.description}</span>],
         ]}
       />
       <SummaryBlock
@@ -724,10 +724,10 @@ function Summary({ form, onEdit, issues }: { form: VForm; onEdit: (s: VStep) => 
         onEdit={() => onEdit('contact')}
         error={has('contact')}
         rows={[
-          ['Name', c.fullName],
-          ['Title', c.title],
-          ['Email', c.email],
-          ['Phone', c.phone],
+          [tr('pagesVerification.rowName'), c.fullName],
+          [tr('pagesVerification.rowTitle'), c.title],
+          [tr('common.email'), c.email],
+          [tr('pagesVerification.phone'), c.phone],
           [tr('pagesVerification.dateBirth'), c.dateOfBirth ? longDate(c.dateOfBirth) : ''],
         ]}
       />
@@ -752,10 +752,10 @@ function SubmittedSummary({ view }: { view: OrganizerVerificationView }) {
           ...(b?.dba ? ([['DBA', b.dba]] as Row[]) : []),
           [tr('pagesVerification.businessType'), b?.entityType ? entityLabel(b.entityType) : ''],
           ['EIN', b?.ein ? (/[•*]/.test(b.ein) ? b.ein : maskEin(b.ein)) : tr('pagesVerification.notProvided')],
-          ['Address', addressLine(b?.address)],
+          [tr('pagesVerification.rowAddress'), addressLine(b?.address)],
         ]}
       />
-      <SummaryBlock title={tr('pagesVerification.personContact')} icon="user" rows={[['Name', c?.fullName ? `${c.fullName}${c.title ? `, ${c.title}` : ''}` : ''], ['Email', c?.email]]} />
+      <SummaryBlock title={tr('pagesVerification.personContact')} icon="user" rows={[[tr('pagesVerification.rowName'), c?.fullName ? `${c.fullName}${c.title ? `, ${c.title}` : ''}` : ''], [tr('common.email'), c?.email]]} />
       <SummaryBlock title={tr('pagesVerification.documents')} icon="file">
         <DocList docs={view.documents ?? {}} readOnly />
       </SummaryBlock>
@@ -827,7 +827,7 @@ function PendingScreen({ view, fresh }: { view: OrganizerVerificationView; fresh
   return (
     <StatusLayout
       view={view}
-      upcoming="Decision"
+      upcoming={tr('pagesVerification.decision')}
       hero={
         <section className="card vstatus vstatus--pending" aria-labelledby="vs-title">
           <span className="vstatus__icon" aria-hidden="true">

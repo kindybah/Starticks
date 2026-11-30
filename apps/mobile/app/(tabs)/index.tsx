@@ -1,14 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CATEGORIES } from '@starticks/shared';
+import { CATEGORIES, DEFAULT_SITE_SETTINGS } from '@starticks/shared';
 import { CATEGORY_GLOW, CategoryIcon } from '../../src/components/CategoryIcon';
 import { EventCard, EventCardSkeleton } from '../../src/components/EventCard';
 import { HeroCarousel, heroSlidesFrom } from '../../src/components/HeroCarousel';
 import { SearchAura } from '../../src/components/SearchAura';
+import { SellingFastRail, SellingFastSheet, useTrending } from '../../src/components/SellingFast';
 import { Logo } from '../../src/components/Logo';
 import { NotificationBell } from '../../src/components/NotificationBell';
 import { Chip, EmptyState, ErrorState, Ionicons, SectionHeader, Text } from '../../src/components/ui';
@@ -16,29 +17,38 @@ import { api } from '../../src/lib/api';
 import { feedKey, filterAccept, useAdViewability, useSponsored, type FeedItem } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
 import { useAsync } from '../../src/lib/hooks';
+import { useT } from '../../src/lib/i18n';
+import { launchState, markSellingFastShown, sellingFastCheckedThisSession, shouldShowSellingFast, useLaunchState } from '../../src/lib/launch';
 import { useLikes } from '../../src/lib/likes';
 import { FadeIn, PressableScale, useResponsive } from '../../src/lib/motion';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
+/** `label` is a message key. */
 const FILTERS: { key: string; label: string; q: Record<string, string> }[] = [
-  { key: 'all', label: 'All', q: {} },
-  { key: 'today', label: 'Today', q: { when: 'today' } },
-  { key: 'weekend', label: 'This weekend', q: { when: 'weekend' } },
-  { key: 'free', label: 'Free', q: { price: 'free' } },
-  { key: 'online', label: 'Online', q: { format: 'online' } },
-  { key: 'music', label: 'Music', q: { category: 'music' } },
-  { key: 'food', label: 'Food & drink', q: { category: 'food-drink' } },
+  { key: 'all', label: 'filter.all', q: {} },
+  { key: 'today', label: 'when.today', q: { when: 'today' } },
+  { key: 'weekend', label: 'when.weekend', q: { when: 'weekend' } },
+  { key: 'free', label: 'filter.free', q: { price: 'free' } },
+  { key: 'online', label: 'filter.online', q: { format: 'online' } },
+  { key: 'music', label: 'category.music', q: { category: 'music' } },
+  { key: 'food', label: 'category.food-drink', q: { category: 'food-drink' } },
 ];
+
+/** The "Selling fast" popup appears this long after Discover is first shown in a session. */
+const POPUP_DELAY_MS = 6000;
 
 type Site = Awaited<ReturnType<typeof api.site>>;
 
 function HeroHeader({ site, visible }: { site?: Site; visible: boolean }) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const t = useT();
   const r = useResponsive();
-  const hero = site?.settings.hero;
-  const title = hero?.title ?? 'Find the nights you’ll talk about for years.';
-  const accent = hero?.accent && title.includes(hero.accent) ? hero.accent : '';
+  // The stock CMS headline is translated; a custom one set by an admin is content and shown as written.
+  const stock = !site?.settings.hero || site.settings.hero.title === DEFAULT_SITE_SETTINGS.hero.title;
+  const hero = stock ? { title: t('home.heroTitle'), accent: t('home.heroAccent') } : site.settings.hero;
+  const title = hero.title;
+  const accent = hero.accent && title.includes(hero.accent) ? hero.accent : '';
   const [before, after] = accent ? title.split(accent) : [title, ''];
   const announcement = site?.settings.announcement;
   const slides = heroSlidesFrom(site?.settings, site?.featured);
@@ -64,7 +74,7 @@ function HeroHeader({ site, visible }: { site?: Site; visible: boolean }) {
           <Logo onDark size={28} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             {user ? <NotificationBell /> : null}
-            <PressableScale onPress={() => router.push(user ? '/account' : '/login')} accessibilityRole="button" accessibilityLabel={user ? 'Account' : 'Log in'} hitSlop={8} scaleTo={0.9}>
+            <PressableScale onPress={() => router.push(user ? '/account' : '/login')} accessibilityRole="button" accessibilityLabel={user ? t('tabs.account') : t('auth.login')} hitSlop={8} scaleTo={0.9}>
               {user ? (
                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
                   <Text variant="smallBold">{user.name.slice(0, 1).toUpperCase()}</Text>
@@ -72,7 +82,7 @@ function HeroHeader({ site, visible }: { site?: Site; visible: boolean }) {
               ) : (
                 <View style={{ paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }}>
                   <Text variant="smallBold" color={colors.white}>
-                    Log in
+                    {t('auth.login')}
                   </Text>
                 </View>
               )}
@@ -105,14 +115,14 @@ function HeroHeader({ site, visible }: { site?: Site; visible: boolean }) {
               <PressableScale
                 onPress={() => router.push('/search')}
                 accessibilityRole="search"
-                accessibilityLabel="Search events"
+                accessibilityLabel={t('search.a11y')}
                 scaleTo={0.98}
                 hapticOnPress="tap"
                 style={{ height: 54, borderRadius: radius.pill, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4), gap: 10 }}
               >
                 <Ionicons name="search" size={20} color={colors.ink3} />
                 <Text color={colors.ink3} style={{ flex: 1, fontFamily: fonts.medium }} numberOfLines={1}>
-                  Search events, artists, venues
+                  {t('home.searchPlaceholder')}
                 </Text>
                 <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="arrow-forward" size={18} color={colors.white} />
@@ -129,7 +139,13 @@ function HeroHeader({ site, visible }: { site?: Site; visible: boolean }) {
 export default function Discover() {
   const r = useResponsive();
   const likes = useLikes();
+  const t = useT();
   const [filter, setFilter] = useState(FILTERS[0]!);
+  const trending = useTrending(8);
+  const launch = useLaunchState();
+  const [popup, setPopup] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const popupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const site = useAsync(() => api.site(), []);
   const list = useAsync(() => api.events({ ...filter.q, limit: 30 }), [filter.key]);
   const [heroVisible, setHeroVisible] = useState(true);
@@ -138,9 +154,31 @@ export default function Discover() {
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
-      return () => setStatusBarStyle('dark');
+      setFocused(true);
+      return () => {
+        setStatusBarStyle('dark');
+        setFocused(false);
+      };
     }, []),
   );
+
+  // "Selling fast" popup: ~6 s after Discover is first on screen in a session (splash gone, not during onboarding,
+  // nothing stacked on top), at most once a day. Leaving Discover before then cancels it until the next visit.
+  const hasTrending = !!trending.data?.events.length;
+  useEffect(() => {
+    if (!focused || !launch.splashDone || launch.onboarding || !hasTrending || sellingFastCheckedThisSession()) return;
+    popupTimer.current = setTimeout(async () => {
+      const s = launchState();
+      if (s.onboarding || !s.splashDone || !(await shouldShowSellingFast())) return;
+      await markSellingFastShown();
+      setPopup(true);
+    }, POPUP_DELAY_MS);
+    return () => clearTimeout(popupTimer.current);
+  }, [focused, launch.splashDone, launch.onboarding, hasTrending]);
+  // Another screen pushed over Discover (event, checkout, login…) closes the popup.
+  useEffect(() => {
+    if (!focused) setPopup(false);
+  }, [focused]);
 
   const featured = site.data?.featured ?? [];
   const hidden = new Set(site.data?.settings.hiddenCategories ?? []);
@@ -161,10 +199,10 @@ export default function Discover() {
               <PressableScale
                 onPress={() => router.push({ pathname: '/search', params: { category: c.id } })}
                 accessibilityRole="button"
-                accessibilityLabel={c.label}
+                accessibilityLabel={t(`category.${c.id}`)}
                 scaleTo={0.92}
                 hapticOnPress="tap"
-                style={{ alignItems: 'center', width: 76, gap: 6 }}
+                style={{ alignItems: 'center', width: 84, gap: 6 }}
               >
                 <View
                   style={{
@@ -188,17 +226,19 @@ export default function Discover() {
                   <CategoryIcon id={c.id} size={44} animated />
                 </View>
                 <Text variant="caption" numberOfLines={2} style={{ textAlign: 'center', fontFamily: fonts.bold }}>
-                  {c.label}
+                  {t(`category.${c.id}`)}
                 </Text>
               </PressableScale>
             </FadeIn>
           ))}
         </ScrollView>
 
+        <SellingFastRail data={trending.data} side={side} />
+
         {featured.length > 0 && (
           <View style={{ marginBottom: space(6) }}>
             <View style={{ paddingHorizontal: side - space(5) }}>
-              <SectionHeader title="Featured" />
+              <SectionHeader title={t('home.featured')} />
             </View>
             <FlatList
               horizontal
@@ -218,17 +258,17 @@ export default function Discover() {
         )}
 
         <View style={{ paddingHorizontal: side - space(5) }}>
-          <SectionHeader title="Browse events" />
+          <SectionHeader title={t('home.browse')} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2), paddingHorizontal: side, paddingBottom: space(4) }}>
           {FILTERS.map((f) => (
-            <Chip key={f.key} label={f.label} active={f.key === filter.key} onPress={() => setFilter(f)} />
+            <Chip key={f.key} label={t(f.label)} active={f.key === filter.key} onPress={() => setFilter(f)} />
           ))}
         </ScrollView>
       </View>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [site.data, heroVisible, featured, filter.key, likes.ids, cardW, cats.length, side],
+    [site.data, heroVisible, featured, filter.key, likes.ids, cardW, cats.length, side, t, trending.data],
   );
 
   // Discovery placement; a category chip makes it the Category placement. Sponsored units are inserted at their
@@ -238,6 +278,7 @@ export default function Discover() {
   const viewability = useAdViewability();
   const itemW = cols > 1 ? (Math.min(r.width, r.maxContent) - r.gutter * 2 - colGap * (cols - 1)) / cols : undefined;
   return (
+    <>
     <FlatList
       key={`cols-${cols}`}
       style={{ backgroundColor: colors.white }}
@@ -272,7 +313,7 @@ export default function Discover() {
         ) : list.error ? (
           <ErrorState message={list.error.message} onRetry={list.reload} />
         ) : (
-          <EmptyState icon="calendar-outline" title="Nothing here yet" body="Try another filter, or check back soon. New events are added every day." />
+          <EmptyState icon="calendar-outline" title={t('home.emptyTitle')} body={t('home.emptyBody')} />
         )
       }
       refreshControl={
@@ -281,6 +322,7 @@ export default function Discover() {
           onRefresh={() => {
             list.refresh();
             site.reload();
+            trending.refresh();
           }}
           tintColor={colors.black}
           colors={[colors.black]}
@@ -288,5 +330,7 @@ export default function Discover() {
         />
       }
     />
+    <SellingFastSheet visible={popup} data={trending.data} onClose={() => setPopup(false)} />
+    </>
   );
 }

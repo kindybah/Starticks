@@ -1,4 +1,5 @@
 import { TicketDesign, type TicketTemplateInput } from '@starticks/shared';
+import { t } from '../i18n';
 
 const ALL = { venue: true, date: true, price: true, holder: true, tier: true, orderId: true, organizer: true, terms: false };
 
@@ -30,7 +31,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'neon-festival',
     name: 'Neon gradient festival',
-    blurb: 'Electric gradient, confetti and a VIP-ready badge',
+    get blurb() { return t('preset.neon-festival.blurb'); },
     template: make({
       name: 'Neon gradient festival',
       layout: 'festival',
@@ -51,7 +52,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'luxe-gold',
     name: 'Luxe gold black-tie',
-    blurb: 'Black and gold, serif display type, double border',
+    get blurb() { return t('preset.luxe-gold.blurb'); },
     template: make({
       name: 'Luxe gold black-tie',
       layout: 'stub',
@@ -76,7 +77,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'minimal-mono',
     name: 'Minimal mono',
-    blurb: 'Swiss-style black on white with a laser barcode',
+    get blurb() { return t('preset.minimal-mono.blurb'); },
     template: make({
       name: 'Minimal mono',
       layout: 'minimal',
@@ -96,7 +97,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'retro-stub',
     name: 'Retro concert stub',
-    blurb: 'Cream card stock, typewriter type, halftone and a numbered stub',
+    get blurb() { return t('preset.retro-stub.blurb'); },
     template: make({
       name: 'Retro concert stub',
       layout: 'classic',
@@ -121,7 +122,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'holo-vip',
     name: 'Holographic VIP',
-    blurb: 'Foil sheen, VIP badge and a backstage watermark',
+    get blurb() { return t('preset.holo-vip.blurb'); },
     template: make({
       name: 'Holographic VIP',
       layout: 'classic',
@@ -144,7 +145,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'pastel-family',
     name: 'Pastel family day',
-    blurb: 'Soft pastels, rounded type and friendly waves',
+    get blurb() { return t('preset.pastel-family.blurb'); },
     template: make({
       name: 'Pastel family day',
       layout: 'classic',
@@ -166,7 +167,7 @@ export const STUDIO_PRESETS: StudioPreset[] = [
   {
     key: 'conference-badge',
     name: 'Conference crew badge',
-    blurb: 'Lanyard badge with dots, big name and a role pill',
+    get blurb() { return t('preset.conference-badge.blurb'); },
     template: make({
       name: 'Conference crew badge',
       layout: 'badge',

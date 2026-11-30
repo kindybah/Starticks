@@ -29,17 +29,22 @@ import CampaignsPage from './pages/marketing/Campaigns';
 import CampaignWizard from './pages/marketing/CampaignWizard';
 import CampaignWorkspace from './pages/marketing/CampaignWorkspace';
 import { RealtimeProvider } from './realtime';
+import { WelcomeOnboarding } from './components/Language';
 import { SupportProvider } from './support';
 
 export function App() {
   const { user, loading } = useAuth();
   if (loading) return <PageSpinner />;
   return (
-    <Routes>
-      {/* Invite links work signed in or out. */}
-      <Route path="/join" element={<JoinTeam />} />
-      <Route path="*" element={user ? <SignedIn /> : <SignedOut />} />
-    </Routes>
+    <>
+      <Routes>
+        {/* Invite links work signed in or out. */}
+        <Route path="/join" element={<JoinTeam />} />
+        <Route path="*" element={user ? <SignedIn /> : <SignedOut />} />
+      </Routes>
+      {/* First sign-in or sign-up without a saved language: welcome + language choice. Keyed so a new account gets its own. */}
+      {user && <WelcomeOnboarding key={user.id} />}
+    </>
   );
 }
 

@@ -269,7 +269,7 @@ export function FollowButton({ following, busy, onClick, name, size = 'md' }: { 
       disabled={busy}
       className={cx('follow-btn', following && 'follow-btn--on')}
     >
-      {following ? t('nav.following') : t('follow.follow')}
+      {following ? t('follow.following') : t('follow.follow')}
     </Button>
   );
 }

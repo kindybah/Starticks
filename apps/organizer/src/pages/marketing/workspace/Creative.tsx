@@ -281,7 +281,7 @@ function NewVersion({
                       icon="upload"
                       loading={uploading === a.id}
                       onClick={() => inputs.current[a.id]?.click()}
-                      aria-label={`${img ? 'Replace' : 'Upload'} ${a.label} image`}
+                      aria-label={t(img ? 'creative.replaceImage' : 'creative.uploadImage', { label: a.label })}
                     >
                       {img ? t('common.replace') : t('common.upload')}
                     </Button>

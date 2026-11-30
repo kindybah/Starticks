@@ -10,6 +10,7 @@ import { Ionicons, Text } from './ui';
 
 /** Logo, name and the user's role in an organizer account. */
 export function OrgIdentity({ org, dark, size = 44 }: { org: OrgMembership; dark?: boolean; size?: number }) {
+  const t = useT();
   const scoped = org.role === 'box_office' && org.eventIds?.length;
   return (
     <View

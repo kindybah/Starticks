@@ -9,6 +9,7 @@ import './app.css';
 import './community.css';
 import './marketing.css';
 import './team.css';
+import './language.css';
 import { App } from './App';
 import { AuthProvider } from './auth';
 import { OrgProvider } from './org';

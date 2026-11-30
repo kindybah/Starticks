@@ -155,11 +155,9 @@ export function Onboarding() {
           </h2>
         ) : (
           <>
-            {phase !== 'splash' && (
-              <button type="button" className="onb__close" onClick={close} aria-label={t('onb.close')}>
-                <Icon name="x" size={18} />
-              </button>
-            )}
+            <button type="button" className="onb__close" onClick={close} aria-label={t('onb.close')}>
+              <Icon name="x" size={18} />
+            </button>
             <ol className="onb__steps" aria-label={t('onb.progress', { step, total: 2 })}>
               <li className={step >= 1 ? 'is-on' : undefined} />
               <li className={step >= 2 ? 'is-on' : undefined} />

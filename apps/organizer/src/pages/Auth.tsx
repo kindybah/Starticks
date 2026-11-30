@@ -8,6 +8,7 @@ import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
 import { ForgotPassword } from '../components/ForgotPassword';
 import { t } from '../i18n';
+import { AuthLanguageSwitch } from '../components/Language';
 
 const PROPS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'spark', get title() { return t('pagesAuth.sellTicketsMinutes'); }, get body() { return t('pagesAuth.guidedBuilderTakesIdea'); } },
@@ -87,6 +88,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       <div className="auth__formside">
         <div className="auth__top">
           <Logo product="Organizer" size={28} />
+          <span className="spacer" />
+          <AuthLanguageSwitch />
         </div>
         {forgot && !signup ? (
           <div className="auth__form">
@@ -180,6 +183,7 @@ export function OrganizerSetup() {
         <div className="auth__top">
           <Logo product="Organizer" size={28} />
           <span className="spacer" />
+          <AuthLanguageSwitch />
           <Button variant="ghost" size="sm" onClick={logout}>
             {t('pagesAuth.logOut')}</Button>
         </div>
@@ -223,6 +227,7 @@ export function VerifyEmailPage({ onLater }: { onLater: () => void }) {
         <div className="auth__top">
           <Logo product="Organizer" size={28} />
           <span className="spacer" />
+          <AuthLanguageSwitch />
           <Button variant="ghost" size="sm" onClick={logout}>
             {t('pagesAuth.logOut')}</Button>
         </div>

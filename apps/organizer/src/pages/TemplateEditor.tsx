@@ -42,7 +42,7 @@ const FIELD_LABELS: Record<keyof TicketFields, string> = {
   get terms() { return tr('templateEditor.termsConditions'); },
 };
 const COLOR_LABELS = { get background() { return tr('templateEditor.background'); }, get text() { return tr('templateEditor.text'); }, get accent() { return tr('templateEditor.accent'); }, get muted() { return tr('templateEditor.secondaryText'); } } as const;
-const BADGE_IDEAS = ['VIP', 'Backstage', 'Early bird', 'Staff', 'Press'];
+const badgeIdeas = () => ['VIP', tr('templateEditor.ideaBackstage'), tr('templateEditor.ideaEarlyBird'), tr('templateEditor.ideaStaff'), tr('templateEditor.ideaPress')];
 
 /** Which parts of a template each inspector panel owns (for "Reset section" and error routing). */
 const SECTION_KEYS: Record<PanelId, { top: (keyof Draft)[]; design: (keyof TicketDesign)[] }> = {
@@ -334,7 +334,7 @@ export function TemplateEditor() {
                 {tr('templateEditor.beforeAfter')}</button>
             </div>
             <div className="ctool__group">
-              <Segmented size="sm" label={tr('templateEditor.zoom')} options={['fit', '100', '200'] as const} value={zoom} onChange={setZoom} labels={{ fit: 'Fit', '100': '100%', '200': '200%' }} />
+              <Segmented size="sm" label={tr('templateEditor.zoom')} options={['fit', '100', '200'] as const} value={zoom} onChange={setZoom} labels={{ fit: tr('templateEditor.zoomFit'), '100': '100%', '200': '200%' }} />
               <Segmented size="sm" label={tr('templateEditor.canvasBackground')} options={['dark', 'light'] as const} value={mat} onChange={setMat} labels={{ dark: tr('templateEditor.dark'), light: tr('templateEditor.light') }} />
             </div>
           </div>
@@ -362,7 +362,7 @@ export function TemplateEditor() {
                   requestAnimationFrame(() => document.getElementById('a11y-checks')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
                 }}
               >
-                {failing.length ? tr('templateEditor.lengthContrastIssueValue', { length: failing.length, value: failing.length > 1 ? 's' : '' }) : tr('templateEditor.contrastOk')}
+                {failing.length ? tr('templateEditor.lengthContrastIssue', { count: failing.length }) : tr('templateEditor.contrastOk')}
               </button>
             </div>
           </div>
@@ -536,7 +536,7 @@ export function TemplateEditor() {
                   onChange={(e) => setD({ badge: { ...D.badge, text: e.target.value } }, 'badge')}
                 />
                 <div className="st-chips" role="group" aria-label={tr('templateEditor.badgeIdeas')}>
-                  {BADGE_IDEAS.map((b) => (
+                  {badgeIdeas().map((b) => (
                     <button key={b} type="button" className={cx('st-chip', D.badge.text === b && 'st-chip--on')} aria-pressed={D.badge.text === b} onClick={() => setD({ badge: { ...D.badge, text: D.badge.text === b ? '' : b } })}>
                       {b}
                     </button>
@@ -600,7 +600,7 @@ export function TemplateEditor() {
                 </label>
               ))}
             </div>
-            <Row label={tr('templateEditor.termsConditions')} htmlFor="terms" error={allIssues.terms} hint={`${draft.terms.length}/400${draft.fields.terms ? '' : ' · Turn on “Terms & conditions” above to print them.'}`}>
+            <Row label={tr('templateEditor.termsConditions')} htmlFor="terms" error={allIssues.terms} hint={`${draft.terms.length}/400${draft.fields.terms ? '' : ` · ${tr('templateEditor.turnOnTerms')}`}`}>
               <Textarea id="terms" rows={3} maxLength={400} value={draft.terms} placeholder={tr('templateEditor.eGNonTransferable')} onChange={(e) => set({ terms: e.target.value }, 'terms')} />
             </Row>
           </Panel>

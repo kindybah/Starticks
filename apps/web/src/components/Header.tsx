@@ -63,13 +63,13 @@ export function SearchBar({ compact, autoFocus, onSubmitted }: { compact?: boole
       <label className="searchbar__part">
         <Icon name="search" size={18} />
         <span className="sr-only">{t('search.events')}</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search.events')} autoFocus={autoFocus} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(compact ? 'search.short' : 'search.events')} autoFocus={autoFocus} />
       </label>
       <span className="searchbar__divider" aria-hidden="true" />
       <label className="searchbar__part searchbar__city">
         <Icon name="pin" size={18} />
         <span className="sr-only">{t('search.city')}</span>
-        <input value={city} onChange={(e) => setCity(e.target.value)} placeholder={t('search.anyCity')} />
+        <input value={city} onChange={(e) => setCity(e.target.value)} placeholder={t(compact ? 'search.cityShort' : 'search.anyCity')} />
       </label>
       <button type="submit" className="searchbar__go" aria-label={t('search.submit')}>
         <Icon name="search" size={18} />
@@ -175,7 +175,7 @@ export function Header() {
         </div>
         <nav className="header__nav" aria-label={t('nav.main')}>
           <NavLink to="/search" className="navlink">
-            {t('nav.findEvents')}
+            {t('nav.explore')}
           </NavLink>
           <a href={ORGANIZER_URL} className="navlink">
             {t('nav.createEvents')}

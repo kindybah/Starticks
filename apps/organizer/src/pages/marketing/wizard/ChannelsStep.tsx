@@ -8,10 +8,10 @@ import { GroupError, Panel, gap, type StepProps } from './ui';
 import { t } from '../../../i18n';
 
 const PLACEMENT_HINT: Record<StarticksPlacement, string> = {
-  search: 'Top of search results',
-  discovery: 'Home page discovery',
-  category: 'Category pages',
-  related: '“You might also like” on event pages',
+  get search() { return t('channelsStep.whereSearch'); },
+  get discovery() { return t('channelsStep.whereDiscovery'); },
+  get category() { return t('channelsStep.whereCategory'); },
+  get related() { return t('channelsStep.whereRelated'); },
 };
 const POSITION_LABEL: Record<MetaPosition, string> = { get feed() { return t('common.feed'); }, get story() { return t('common.stories'); }, get reels() { return t('common.reels'); } };
 
@@ -20,10 +20,10 @@ export function ChannelsStep({ draft, update, issues, ctx }: StepProps) {
   const killed = ctx.catalogue.controls;
   const why = (ch: AdChannel): string | undefined => {
     if (ctx.allowed[ch]) return undefined;
-    if (killed[ch]) return `${CHANNEL_LABEL[ch]} ads are temporarily unavailable.`;
+    if (killed[ch]) return t('channelsStep.adsUnavailable', { channel: CHANNEL_LABEL[ch] });
     if (isPostpaid(draft)) return t('channelsStep.paySalesCampaignsRun');
     if (ch !== 'starticks' && !ctx.catalogue.socialAvailable) return t('channelsStep.comingSoon');
-    return `Not included in ${ctx.pkg?.name ?? 'this package'}.`;
+    return ctx.pkg?.name ? t('channelsStep.notIncludedIn', { name: ctx.pkg.name }) : t('channelsStep.notIncludedThis');
   };
   const both = b.metaOn && draft.facebook.enabled && draft.instagram.enabled && ctx.allowed.facebook && ctx.allowed.instagram;
   const setMeta = (ch: 'facebook' | 'instagram', patch: Partial<MetaChannelDraft>) => update({ [ch]: { ...draft[ch], ...patch } });

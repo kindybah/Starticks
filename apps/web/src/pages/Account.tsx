@@ -339,10 +339,8 @@ export function Account() {
         </form>
       </div>
 
-      <div className="settings-grid">
-        <AppearanceSection />
-        <LanguageSection />
-      </div>
+      <AppearanceSection />
+      <LanguageSection />
 
       <div className="profile__more">
         <Link to="/following" className="profile__link card">

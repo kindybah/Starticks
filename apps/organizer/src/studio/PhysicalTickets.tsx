@@ -8,7 +8,7 @@ import { TicketPreview } from './TicketPreview';
 import type { usePrintSheet } from './print';
 import { t as tr, locale } from '../i18n';
 
-const LABEL_IDEAS = ['Box office', 'Guest', 'Comp', 'Staff', 'Press'];
+const labelIdeas = () => [tr('physicalTickets.ideaBoxOffice'), tr('physicalTickets.ideaGuest'), tr('physicalTickets.ideaComp'), tr('physicalTickets.ideaStaff'), tr('physicalTickets.ideaPress')];
 const MAX_BATCH = 500;
 
 const when = (iso: string) => new Date(iso).toLocaleString(locale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -218,7 +218,7 @@ export function PhysicalTickets({
                 <div>
                   <Input {...p} maxLength={40} value={label} disabled={blocked} onChange={(e) => setLabel(e.target.value)} />
                   <div className="phys__labels" role="group" aria-label={tr('physicalTickets.labelIdeas')}>
-                    {LABEL_IDEAS.map((l) => (
+                    {labelIdeas().map((l) => (
                       <button key={l} type="button" className={cx('st-chip', label === l && 'st-chip--on')} aria-pressed={label === l} disabled={blocked} onClick={() => setLabel(l)}>
                         {l}
                       </button>

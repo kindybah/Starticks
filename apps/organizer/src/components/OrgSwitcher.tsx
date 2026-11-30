@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import type { OrgMembership } from '@starticks/shared';
-import { Alert, Button, Icon, Logo, Modal, buttonClass, cx } from '@starticks/ui';
+import { Alert, Button, Icon, Logo, Modal, buttonClass, cx, useI18n } from '@starticks/ui';
 import { useAuth } from '../auth';
 import { homeFor, isDoorStaff, roleMeta, useOrg } from '../org';
 import { usePageHeader } from './Shell';
 import { UserAvatar } from './bits';
 import { VerifiedSeal, useVerificationStatus } from './verification';
 import { AppearanceDialog } from './Appearance';
+import { LanguageDialog } from './Language';
 import { t } from '../i18n';
 
 export function OrgAvatar({ org, size = 36 }: { org: Pick<OrgMembership, 'orgName' | 'logoUrl'>; size?: number }) {
@@ -34,6 +35,8 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState<OrgMembership | null>(null);
   const [appearance, setAppearance] = useState(false);
+  const [language, setLanguage] = useState(false);
+  const { lang } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
@@ -147,12 +150,26 @@ export function OrgSwitcher({ placement = 'up', compact }: { placement?: 'up' | 
             }}
           >
             <Icon name="eye" size={18} /> {t('orgSwitcher.appearance')}</button>
+          <button
+            role="menuitem"
+            className="menu__item"
+            onClick={() => {
+              setOpen(false);
+              setLanguage(true);
+            }}
+          >
+            <Icon name="globe" size={18} /> {t('orgSwitcher.language')}
+            <span className="menu__hint" aria-hidden="true">
+              {lang.toUpperCase()}
+            </span>
+          </button>
           <button role="menuitem" className="menu__item" onClick={logout}>
             <Icon name="logout" size={18} /> {t('orgSwitcher.logOut')}</button>
         </div>
       )}
       <LeaveDialog org={leaving} onClose={() => setLeaving(null)} />
       <AppearanceDialog open={appearance} onClose={() => setAppearance(false)} />
+      <LanguageDialog open={language} onClose={() => setLanguage(false)} />
     </div>
   );
 }

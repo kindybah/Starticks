@@ -110,7 +110,7 @@ export default function CampaignWizard() {
       const prev = evList.find((x) => x.id === d.eventId);
       const next: Draft = { ...d, eventId };
       if (!e) return next;
-      const name = `${e.title.slice(0, 60)} · Boost`;
+      const name = t('campaignWizard.boostName', { title: e.title.slice(0, 60) });
       if (!d.name || d.name === autoName.current) {
         next.name = name;
         autoName.current = name;
@@ -159,7 +159,7 @@ export default function CampaignWizard() {
     if (step !== 'review' || !inputJson || localCount) return;
     let live = true;
     setCheck({ status: 'checking', issues: [] });
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       api.organizer.ads.validate(JSON.parse(inputJson)).then(
         (v) => live && setCheck(v.ok ? { status: 'ok', issues: [] } : { status: 'issues', issues: v.issues }),
         (err: unknown) => {
@@ -167,14 +167,14 @@ export default function CampaignWizard() {
           if (err instanceof ApiError && Object.keys(err.issues).length) {
             setServerIssues(err.issues);
             const k = Object.keys(err.issues)[0]!;
-            setCheck({ status: 'error', issues: [], message: `${err.message}. Fix it in ${STEPS.find((s) => s.id === stepOf(k))?.label ?? 'the earlier steps'}.` });
+            setCheck({ status: 'error', issues: [], message: t('campaignWizard.fixItIn', { message: err.message, step: STEPS.find((s) => s.id === stepOf(k))?.label ?? t('campaignWizard.earlierSteps') }) });
           } else setCheck({ status: 'error', issues: [], message: err instanceof Error ? err.message : undefined });
         },
       );
     }, 300);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [step, inputJson, localCount, recheck]);
 
@@ -328,7 +328,7 @@ export default function CampaignWizard() {
                   onClick={() => go(s.id)}
                   disabled={locked}
                   aria-current={s.id === step ? 'step' : undefined}
-                  aria-label={`${s.label}${err ? ', needs attention' : done ? ', done' : ''}`}
+                  aria-label={`${s.label}${err ? t('campaignWizard.ariaNeedsAttention') : done ? t('campaignWizard.ariaDone') : ''}`}
                 >
                   <span className="step__num">{err ? '!' : done ? <Icon name="check" size={14} /> : i + 1}</span>
                   <span className="step__text">
@@ -371,7 +371,7 @@ export default function CampaignWizard() {
           <div className="alert alert--warning">
             <Icon name="lock" size={18} />
             <span className="spacer">
-              {boostState(notice) === 'draft' ? t('campaignWizard.publishTitleBoost', { title: notice.title }) : `“${notice.title}” can’t be boosted right now (${boostState(notice) === 'sold_out' ? 'it’s sold out' : 'it has started'}).`}
+              {boostState(notice) === 'draft' ? t('campaignWizard.publishTitleBoost', { title: notice.title }) : t(boostState(notice) === 'sold_out' ? 'campaignWizard.cantBoostSoldOut' : 'campaignWizard.cantBoostStarted', { title: notice.title })}
             </span>
             {boostState(notice) === 'draft' && (
               <Link to={`/events/${notice.id}/edit`} className="linkbtn nowrap">

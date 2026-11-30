@@ -55,7 +55,7 @@ export function ScheduleStep({ draft, update, issues, ctx }: StepProps) {
           <div className="segmented" role="radiogroup" aria-labelledby="wz-where">
             {(
               [
-                ['cities', 'Cities', 'pin'],
+                ['cities', t('scheduleStep.cities'), 'pin'],
                 ['radius', t('scheduleStep.radiusAroundPoint'), 'globe'],
               ] as const
             ).map(([v, l, ic]) => (

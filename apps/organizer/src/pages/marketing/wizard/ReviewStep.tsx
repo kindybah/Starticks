@@ -55,7 +55,7 @@ export function ReviewStep({
   const unpublished = ev && ev.status !== 'published';
   const blocked = localCount > 0 || check.status !== 'ok' || !verified || !!unpublished || (post && !consent);
   const thumb = c.images.square ?? c.images.portrait ?? c.images.vertical;
-  const where = draft.where === 'radius' ? `${draft.radius.km} km around ${draft.radius.label || 'your point'}` : (draft.cities.length ? draft.cities : ev?.venue?.city ? [ev.venue.city] : []).join(', ') || 'Everywhere';
+  const where = draft.where === 'radius' ? t('reviewStep.kmAround', { km: draft.radius.km, label: draft.radius.label || t('reviewStep.yourPoint') }) : (draft.cities.length ? draft.cities : ev?.venue?.city ? [ev.venue.city] : []).join(', ') || t('reviewStep.everywhere');
 
   return (
     <div className="stack" style={gap(16)}>
@@ -110,7 +110,7 @@ export function ReviewStep({
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="spacer">
             <h2 id="wz-checks">{t('reviewStep.checks')}</h2>
-            <p className="muted text-sm">{fb || ig ? t('reviewStep.checkScheduleBudgetAgainst') : `We check your schedule, budget and channels before you ${post ? 'submit' : 'pay'}.`}</p>
+            <p className="muted text-sm">{fb || ig ? t('reviewStep.checkScheduleBudgetAgainst') : t(post ? 'reviewStep.weCheckSubmit' : 'reviewStep.weCheckPay')}</p>
           </div>
           {localCount === 0 && check.status !== 'checking' && (
             <Button variant="ghost" size="sm" onClick={onRecheck}>
@@ -206,7 +206,7 @@ export function ReviewStep({
           <span className="text-xs muted">
             {post
               ? t('reviewStep.chargedPerQualifiedImpression')
-              : `Includes a ${usd(a.fee)} service fee. Unused media budget is ${ctx.pkg?.unusedMedia === 'credit' ? 'kept as ads credit' : 'refunded to your card'} after the campaign.`}
+              : t(ctx.pkg?.unusedMedia === 'credit' ? 'reviewStep.feeUnusedCredit' : 'reviewStep.feeUnusedRefund', { fee: usd(a.fee) })}
           </span>
         </div>
         {post && (

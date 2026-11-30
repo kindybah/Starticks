@@ -21,17 +21,17 @@ export const LAYOUT_META: Record<TicketLayout, { label: string; blurb: string; s
   festival: { get label() { return t('studioLibCtx.festival'); }, get blurb() { return t('studioLibCtx.loudCondensedTypeStriped'); }, size: 'ticket' },
   minimal: { get label() { return t('studioLibCtx.minimal'); }, get blurb() { return t('studioLibCtx.quietEditorialLayoutHairline'); }, size: 'ticket' },
   stub: { get label() { return t('studioLibCtx.perforatedStub'); }, get blurb() { return t('studioLibCtx.vintageEngravedTicketNumbered'); }, size: 'a4' },
-  thermal: { get label() { return t('studioLibCtx.thermalReceipt'); }, blurb: '80 mm box-office printer, black only', size: 'thermal-80mm' },
+  thermal: { get label() { return t('studioLibCtx.thermalReceipt'); }, get blurb() { return t('studioLibCtx.thermalBlurb'); }, size: 'thermal-80mm' },
   badge: { get label() { return t('studioLibCtx.lanyardBadge'); }, get blurb() { return t('studioLibCtx.bigNameBadgeConferences'); }, size: 'badge-4x3' },
 };
 
 /** Short size label that doesn't repeat the layout name ("Thermal receipt · Thermal receipt · 80 mm"). */
 export const SIZE_SHORT: Record<TicketSize, string> = {
-  ticket: '8 × 3 in ticket',
-  a4: 'A4 · 3 per page',
-  letter: 'US Letter · 3 per page',
-  'thermal-80mm': '80 mm roll',
-  'badge-4x3': '4 × 3 in badge',
+  get ticket() { return t('studioLibCtx.sizeTicket'); },
+  get a4() { return t('studioLibCtx.sizeA4'); },
+  get letter() { return t('studioLibCtx.sizeLetter'); },
+  get 'thermal-80mm'() { return t('studioLibCtx.sizeThermal'); },
+  get 'badge-4x3'() { return t('studioLibCtx.sizeBadge'); },
 };
 
 export const FONT_LABELS: Record<TicketFont, string> = {
@@ -50,14 +50,14 @@ export const BRAND_SWATCHES = ['#000000', '#FFFFFF', '#FFC32C', '#00D9C5', '#1D1
 
 /** Colour presets; `color2` is used when the background is a gradient. */
 export const PALETTES: { name: string; colors: TicketTemplateInput['colors']; color2: string }[] = [
-  { name: 'Midnight neon', colors: { background: '#0B0B1A', text: '#FFFFFF', accent: '#00D9C5', muted: '#A5A6C9' }, color2: '#3A0CA3' },
-  { name: 'Brand yellow', colors: { background: '#FFC32C', text: '#000000', accent: '#000000', muted: '#5C4500' }, color2: '#FF9F1C' },
-  { name: 'Mono', colors: { background: '#FFFFFF', text: '#000000', accent: '#000000', muted: '#6B6B73' }, color2: '#E7E7EA' },
-  { name: 'Pastel', colors: { background: '#FDF1F5', text: '#2D2240', accent: '#B07CE8', muted: '#6E5F80' }, color2: '#DDF3FF' },
-  { name: 'Festival', colors: { background: '#00D9C5', text: '#000000', accent: '#FFC32C', muted: '#0B4D47' }, color2: '#FFC32C' },
-  { name: 'Luxe gold', colors: { background: '#0E0E10', text: '#F5E7C6', accent: '#D4AF37', muted: '#A89770' }, color2: '#2A2418' },
-  { name: 'Night', colors: { background: '#000000', text: '#FFFFFF', accent: '#FFC32C', muted: '#A1A1AA' }, color2: '#1D1D22' },
-  { name: 'Paper', colors: { background: '#FFFFFF', text: '#000000', accent: '#00D9C5', muted: '#6B6B73' }, color2: '#F6F6F7' },
+  { get name() { return t('studioLibCtx.palMidnightNeon'); }, colors: { background: '#0B0B1A', text: '#FFFFFF', accent: '#00D9C5', muted: '#A5A6C9' }, color2: '#3A0CA3' },
+  { get name() { return t('studioLibCtx.palBrandYellow'); }, colors: { background: '#FFC32C', text: '#000000', accent: '#000000', muted: '#5C4500' }, color2: '#FF9F1C' },
+  { get name() { return t('studioLibCtx.palMono'); }, colors: { background: '#FFFFFF', text: '#000000', accent: '#000000', muted: '#6B6B73' }, color2: '#E7E7EA' },
+  { get name() { return t('studioLibCtx.palPastel'); }, colors: { background: '#FDF1F5', text: '#2D2240', accent: '#B07CE8', muted: '#6E5F80' }, color2: '#DDF3FF' },
+  { get name() { return t('studioLibCtx.palFestival'); }, colors: { background: '#00D9C5', text: '#000000', accent: '#FFC32C', muted: '#0B4D47' }, color2: '#FFC32C' },
+  { get name() { return t('studioLibCtx.palLuxeGold'); }, colors: { background: '#0E0E10', text: '#F5E7C6', accent: '#D4AF37', muted: '#A89770' }, color2: '#2A2418' },
+  { get name() { return t('studioLibCtx.palNight'); }, colors: { background: '#000000', text: '#FFFFFF', accent: '#FFC32C', muted: '#A1A1AA' }, color2: '#1D1D22' },
+  { get name() { return t('studioLibCtx.palPaper'); }, colors: { background: '#FFFFFF', text: '#000000', accent: '#00D9C5', muted: '#6B6B73' }, color2: '#F6F6F7' },
 ];
 
 export const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -110,7 +110,7 @@ export function placeholderTicket(physical = false): PrintableTicket {
     endsAt: new Date(start.getTime() + 3 * 3_600_000).toISOString(),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     venue: t('studioLibCtx.venueName'),
-    city: 'City',
+    get city() { return t('common.city'); },
     online: false,
     organizerName: t('common.organizerName'),
     ...(physical ? { physical: true, serial: 1 } : {}),

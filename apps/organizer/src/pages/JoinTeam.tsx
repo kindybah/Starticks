@@ -92,7 +92,7 @@ export function JoinTeam() {
                   <Icon name={roleIcon(p.role)} size={22} />
                 </span>
                 <div className="stack" style={{ '--gap': '2px' } as React.CSSProperties}>
-                  <strong>{t('joinTeam.youllJoinRolelabel', { roleLabel: p.roleLabel })}</strong>
+                  <strong>{t('joinTeam.youllJoinRolelabel', { roleLabel: role?.label ?? p.roleLabel })}</strong>
                   <span className="text-sm">{role?.description}</span>
                 </div>
               </div>

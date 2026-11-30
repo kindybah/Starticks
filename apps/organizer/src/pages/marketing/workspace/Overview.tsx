@@ -79,7 +79,7 @@ export function OverviewTab({
                     <ChannelGlyph channel={st.channel} size={24} />
                     <div className="ws-delivery__main">
                       <strong>{CHANNEL_LABEL[st.channel]}</strong>
-                      <span className="muted text-xs">{row ? `${num(row.impressions)} impressions · ${money(row.spendCents)}${isMeta(st.channel) ? ' (Meta-reported)' : ''}` : tr('overview.noDelivery')}</span>
+                      <span className="muted text-xs">{row ? tr(isMeta(st.channel) ? 'overview.impressionsSpendMeta' : 'overview.impressionsSpend', { n: num(row.impressions), spend: money(row.spendCents) }) : tr('overview.noDelivery')}</span>
                     </div>
                     <StatusBadge tone={s.tone} icon={s.icon}>
                       {s.label}
@@ -149,7 +149,7 @@ function PaceRow({ f, frac, sharedMeta }: { f: ChannelFunds; frac: number; share
   const expected = f.approved * frac;
   const used = f.posted + f.estimatedUnposted;
   const ratio = expected ? used / expected : 0;
-  const verdict = !f.approved ? '' : used >= f.approved ? tr('overview.budgetUsedUp') : frac === 0 ? tr('overview.notStarted') : ratio > 1.15 ? tr('overview.aheadPace') : ratio < 0.85 ? tr('overview.behindPace') : 'On pace';
+  const verdict = !f.approved ? '' : used >= f.approved ? tr('overview.budgetUsedUp') : frac === 0 ? tr('overview.notStarted') : ratio > 1.15 ? tr('overview.aheadPace') : ratio < 0.85 ? tr('overview.behindPace') : tr('overview.onPace');
   const over = f.posted - f.approved;
   return (
     <div className="ws-pace">
@@ -164,7 +164,7 @@ function PaceRow({ f, frac, sharedMeta }: { f: ChannelFunds; frac: number; share
       <div
         className="ws-pace__track"
         role="img"
-        aria-label={tr('overview.channelLabelPostedSpent', { CHANNEL_LABEL: CHANNEL_LABEL[f.channel], posted: money(f.posted), value: f.estimatedUnposted ? `, about ${money(f.estimatedUnposted)} more not yet reported by Meta` : '', approved: money(f.approved), round: money(Math.round(expected)), verdict })}
+        aria-label={tr('overview.channelLabelPostedSpent', { CHANNEL_LABEL: CHANNEL_LABEL[f.channel], posted: money(f.posted), value: f.estimatedUnposted ? tr('overview.aboutMoreUnreported', { amount: money(f.estimatedUnposted) }) : '', approved: money(f.approved), round: money(Math.round(expected)), verdict })}
       >
         <span className="ws-pace__spent" style={{ width: `${spent * 100}%` }} />
         {est > 0 && <span className="ws-pace__est" style={{ left: `${spent * 100}%`, width: `${est * 100}%` }} />}

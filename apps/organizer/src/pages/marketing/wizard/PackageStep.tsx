@@ -14,11 +14,7 @@ const FEATURE_LABEL: Record<PackageFeature, string> = {
   get priority_support() { return t('packageStep.prioritySupport'); },
 };
 
-const POSTPAID_TERMS = `Pay from ticket sales (Starticks placements only).
-1. You set a spending limit. Starticks placements are charged per qualified impression at the published rate.
-2. Spend is deducted from your ticket-sales payouts. Nothing is charged to a card.
-3. We never deduct more than your limit. If there isn't enough in your payout balance, delivery pauses.
-4. Delivery starts only after the campaign is approved by Starticks.`;
+const postpaidTerms = () => t('packageStep.postpaidTerms');
 
 /** Starticks media / Meta media / fee as a stacked bar with a legend. */
 export function SplitBar({ starticks, meta, fee, compact }: { starticks: number; meta: number; fee: number; compact?: boolean }) {
@@ -53,7 +49,7 @@ export function PackageStep({ draft, update, issues, ctx }: StepProps) {
   const social = catalogue.socialAvailable;
   const choose = (patch: Partial<Draft>) => update(patch);
   const selected = ctx.pkg;
-  const terms = isPostpaid(draft) ? POSTPAID_TERMS : selected?.termsText;
+  const terms = isPostpaid(draft) ? postpaidTerms() : selected?.termsText;
 
   return (
     <Panel title={t('common.choosePackage')} sub={t('packageStep.everyPackageShowsExactly')} id="wz-package">

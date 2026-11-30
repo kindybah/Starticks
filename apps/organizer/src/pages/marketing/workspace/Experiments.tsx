@@ -83,7 +83,7 @@ function ExperimentResult({ x, result, view, onChange }: { x: Experiment; result
             ? t('experiments.startsSoon')
             : t('experiments.collectingData');
   const tone = state === 'winner' ? 'success' : state === 'inconclusive' ? 'warning' : 'brand';
-  const statusLabel = x.status === 'ended' ? 'Ended' : x.status === 'scheduled' ? 'Scheduled' : 'Running';
+  const statusLabel = x.status === 'ended' ? t('common.ended') : x.status === 'scheduled' ? t('experiments.scheduled') : t('experiments.running');
 
   return (
     <SectionCard
@@ -315,7 +315,7 @@ function NewExperiment({ view, onChange, onLocked }: { view: CampaignView; onCha
           <div className="ws-seg" role="radiogroup" aria-label={t('experiments.split')}>
             {[
               [5000, '50/50'],
-              [7000, '70/30 (more to A)'],
+              [7000, t('experiments.split7030')],
             ].map(([v, l]) => (
               <button key={v} type="button" role="radio" aria-checked={alloc === v} className="ws-seg__opt" onClick={() => setAlloc(v as number)}>
                 {l}

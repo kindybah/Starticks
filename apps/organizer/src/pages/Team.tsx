@@ -132,7 +132,7 @@ export function TeamPage() {
                 const why = self ? t('team.cantChangeOwnRole') : !canManage(you.role, m.role) ? t('team.onlyOwnerManageAdmins') : '';
                 return (
                   <tr key={m.id}>
-                    <td data-label="Member">
+                    <td data-label={t('team.colMember')}>
                       <div className="team__who">
                         <UserAvatar name={m.name ?? m.email} size={36} />
                         <span className="stack" style={{ '--gap': '0px', minWidth: 0 } as React.CSSProperties}>
@@ -143,13 +143,13 @@ export function TeamPage() {
                         </span>
                       </div>
                     </td>
-                    <td data-label="Role">
+                    <td data-label={t('team.colRole')}>
                       <RoleChip role={m.role} />
                     </td>
-                    <td data-label="Status">
+                    <td data-label={t('team.colStatus')}>
                       <MemberStatus m={m} />
                     </td>
-                    <td data-label="Events">
+                    <td data-label={t('team.colEvents')}>
                       {m.role !== 'box_office' ? (
                         <span className="muted text-sm">{t('common.all')}</span>
                       ) : m.eventIds.length === 0 ? (
@@ -160,7 +160,7 @@ export function TeamPage() {
                         </span>
                       )}
                     </td>
-                    <td data-label="Invited">
+                    <td data-label={t('team.colInvited')}>
                       <span className="text-sm">{shortDate(m.invitedAt)}</span>
                       <div className="text-xs muted truncate">{t('team.invitedby', { invitedBy: m.invitedBy })}</div>
                     </td>

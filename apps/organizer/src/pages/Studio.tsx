@@ -105,7 +105,7 @@ export function Studio() {
               </span>
               <span className="preset__new" aria-hidden="true">
                 {tr('studio.new')}</span>
-              <span className="preset__name">{p.name}</span>
+              <span className="preset__name">{tr(`preset.${p.key}`)}</span>
               <span className="text-xs muted">{p.blurb}</span>
             </button>
           ))}
@@ -228,13 +228,13 @@ function DesignTags({ t }: { t: TicketTemplate }) {
   const d = t.design;
   if (!d) return null;
   const tags = [
-    d.background.type === 'gradient' && 'Gradient',
-    d.background.type === 'image' && 'Photo',
+    d.background.type === 'gradient' && tr('studio.featGradient'),
+    d.background.type === 'image' && tr('studio.featPhoto'),
     d.background.pattern !== 'none' && d.background.pattern[0]!.toUpperCase() + d.background.pattern.slice(1),
-    d.sheen && 'Foil',
-    d.qr.barcode && 'Barcode',
-    d.badge.text && `“${d.badge.text}” badge`,
-    d.numbering && 'Numbered',
+    d.sheen && tr('studio.featFoil'),
+    d.qr.barcode && tr('studio.featBarcode'),
+    d.badge.text && tr('studio.featBadge', { text: d.badge.text }),
+    d.numbering && tr('studio.featNumbered'),
   ].filter(Boolean) as string[];
   if (!tags.length) return null;
   return (

@@ -277,7 +277,7 @@ export function PrintTickets() {
             <h2>{t('common.preview')}</h2>
             <p className="muted">
               {tickets.length
-                ? `Showing ${Math.min(PREVIEW_LIMIT, tickets.length)} of ${tickets.length} · ${spec.perPage > 1 ? `${spec.perPage} per page, ${Math.ceil(tickets.length / spec.perPage)} page(s)` : `one per page`}`
+                ? `${t('printTickets.showingOf', { shown: Math.min(PREVIEW_LIMIT, tickets.length), total: tickets.length })} · ${spec.perPage > 1 ? t('printTickets.perPagePages', { perPage: spec.perPage, count: Math.ceil(tickets.length / spec.perPage) }) : t('printTickets.onePerPage')}`
                 : t('printTickets.selectTicketsPreviewThem')}
             </p>
           </header>

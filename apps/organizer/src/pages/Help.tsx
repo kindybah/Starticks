@@ -9,7 +9,7 @@ import { Markdown, excerpt } from '../components/Markdown';
 import { longDate } from '../lib';
 import { t } from '../i18n';
 
-const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? 'Other';
+const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? t('help.other');
 const CAT_ICON: Record<string, 'ticket' | 'dollar' | 'user' | 'calendar' | 'shield' | 'help'> = {
   orders: 'ticket',
   payments: 'dollar',

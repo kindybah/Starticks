@@ -10,6 +10,7 @@ import { UserAvatar } from '../components/bits';
 import { VerifiedSeal, useVerificationStatus } from '../components/verification';
 import { displayUrl, publicOrganizerUrl } from '../lib';
 import { AppearancePanel } from '../components/Appearance';
+import { LanguagePanel } from '../components/Language';
 import { t, locale } from '../i18n';
 
 type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
@@ -214,6 +215,7 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
         </form>
 
         <AppearancePanel />
+        <LanguagePanel />
       </div>
 
       <aside className="profile-preview" aria-label={t('profile.publicPagePreview')}>
@@ -281,7 +283,7 @@ function ImagePicker({ kind, label, hint, url, name, seed, error, onChange }: { 
   return (
     <div className={cx('imgpick', `imgpick--${kind}`)}>
       <span className="field__label">{label}</span>
-      <button type="button" className={cx('imgpick__art', drag && 'is-drag', (err || error) && 'is-error')} onClick={() => input.current?.click()} aria-label={`${url ? 'Change' : 'Upload'} ${label.toLowerCase()}`} {...dnd}>
+      <button type="button" className={cx('imgpick__art', drag && 'is-drag', (err || error) && 'is-error')} onClick={() => input.current?.click()} aria-label={url ? t('profile.changeImage', { label: label.toLowerCase() }) : t('profile.uploadImage', { label: label.toLowerCase() })} {...dnd}>
         {art}
         <span className="imgpick__overlay" aria-hidden="true">
           {busy ? <span className="spinner" /> : <Icon name="camera" size={20} />}

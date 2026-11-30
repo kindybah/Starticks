@@ -203,7 +203,7 @@ export function validate(d: Draft, ctx: { pkg?: AdPackage; event?: PublicEvent; 
     if (ctx.isNew && s < Date.now() - 3_600_000) i['schedule.start'] = t('model.startTodayLater');
     if (e <= s) i['schedule.end'] = t('model.endAfterStartDate');
     else if (ctx.event && e > Date.parse(ctx.event.startsAt)) i['schedule.end'] = t('model.campaignMustEndBefore');
-    else if (days < lim.min || days > lim.max) i['schedule.end'] = `${isPostpaid(d) ? t('model.paySalesCampaignsRun') : `${ctx.pkg?.name ?? t('model.package')} runs`} for ${lim.min}–${lim.max} days (this is ${days})`;
+    else if (days < lim.min || days > lim.max) i['schedule.end'] = t(isPostpaid(d) ? 'model.postpaidRunsFor' : 'model.packageRunsFor', { name: ctx.pkg?.name ?? t('model.package'), min: lim.min, max: lim.max, days });
   }
   if (d.where === 'radius') {
     const lat = Number(d.radius.lat);
@@ -219,7 +219,7 @@ export function validate(d: Draft, ctx: { pkg?: AdPackage; event?: PublicEvent; 
   else if (fb && !d.facebook.positions.length) i['channels.facebook'] = t('model.pickLeastOneFacebook');
   else if (ig && !d.instagram.positions.length) i['channels.instagram'] = t('model.pickLeastOneInstagram');
   else if (!fb && !ig && !isPostpaid(d) && ctx.pkg && allocation(d, ctx.pkg).meta > 0 && (ctx.allowed.facebook || ctx.allowed.instagram))
-    i.channels = `${ctx.pkg.name} includes ${usd(allocation(d, ctx.pkg).meta)} for Facebook and Instagram. Turn on at least one, or choose Marketplace Boost.`;
+    i.channels = t('model.includesMeta', { name: ctx.pkg.name, amount: usd(allocation(d, ctx.pkg).meta) });
   const c = d.creative;
   if (c.headline.trim().length < 3) i['creative.headline'] = t('model.addHeadline');
   else if (c.headline.trim().length > 40) i['creative.headline'] = t('model.keepHeadlineUnder40');

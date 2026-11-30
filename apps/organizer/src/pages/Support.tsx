@@ -13,7 +13,7 @@ import { useSupport } from '../support';
 import { shortDateTime } from '../lib';
 import { t as tr, locale } from '../i18n';
 
-const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? 'Other';
+const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? tr('pagesSupport.other');
 
 export function StatusBadge({ status }: { status: SupportStatus }) {
   if (status === 'resolved') return <Badge tone="success">{tr('pagesSupport.resolved')}</Badge>;
@@ -80,8 +80,8 @@ export function SupportListPage() {
           <div className="tabs" role="tablist" aria-label={tr('pagesSupport.requestStatus')}>
             {(
               [
-                ['open', 'Open', open.length],
-                ['resolved', 'Resolved', resolved.length],
+                ['open', tr('pagesSupport.open'), open.length],
+                ['resolved', tr('pagesSupport.resolved'), resolved.length],
               ] as const
             ).map(([v, l, n]) => (
               <button key={v} role="tab" className="tab" aria-selected={tab === v} onClick={() => setTab(v)}>
@@ -106,7 +106,7 @@ export function SupportListPage() {
                       <span className="ticketrow__top">
                         <strong className="truncate">{t.subject}</strong>
                         {t.unreadByUser > 0 && (
-                          <span className="countbadge" aria-label={`${t.unreadByUser} new repl${t.unreadByUser === 1 ? 'y' : 'ies'}`}>
+                          <span className="countbadge" aria-label={tr('pagesSupport.newReplies', { count: t.unreadByUser })}>
                             {t.unreadByUser}
                           </span>
                         )}
@@ -623,7 +623,7 @@ function groupByDay(ms: ChatMessage[]): [string, ChatMessage[]][] {
   const yesterday = new Date(Date.now() - 86_400_000).toDateString();
   for (const m of ms) {
     const d = new Date(m.createdAt);
-    const key = d.toDateString() === today ? 'Today' : d.toDateString() === yesterday ? 'Yesterday' : d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
+    const key = d.toDateString() === today ? tr('pagesSupport.today') : d.toDateString() === yesterday ? tr('pagesSupport.yesterday') : d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
     const last = out[out.length - 1];
     if (last && last[0] === key) last[1].push(m);
     else out.push([key, [m]]);

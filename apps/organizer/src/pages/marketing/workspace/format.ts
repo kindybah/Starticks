@@ -45,8 +45,8 @@ export const ymd = (d: Date) => d.toISOString().slice(0, 10);
 export function ago(iso?: string, now = Date.now()) {
   if (!iso) return t('format.notSynced');
   const m = Math.round((now - Date.parse(iso)) / 60_000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
+  if (m < 1) return t('format.justNow');
+  if (m < 60) return t('format.minAgo', { n: m });
   const h = Math.round(m / 60);
   if (h < 24) return `${h} h ago`;
   return dateTime(iso);

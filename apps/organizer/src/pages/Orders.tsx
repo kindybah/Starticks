@@ -67,7 +67,7 @@ export function Orders() {
           className={buttonClass('secondary')}
           onClick={() =>
             downloadCsv('orders.csv', [
-              [t('orders.orderId'), 'Buyer', 'Email', 'Event', 'Tickets', 'Amount', 'Date'],
+              [t('orders.orderId'), t('orders.buyer'), t('common.email'), t('common.event'), t('common.tickets'), t('common.amount'), t('common.date')],
               ...rows.map((o) => [o.orderId, o.buyer, o.email, o.event.title, o.tickets.length, (o.amount / 100).toFixed(2), o.createdAt]),
             ])
           }

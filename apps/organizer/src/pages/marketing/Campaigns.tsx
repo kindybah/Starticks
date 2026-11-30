@@ -142,12 +142,12 @@ export default function CampaignsPage() {
   };
 
   function exportCsv() {
-    const head = ['Campaign', 'Event', 'Tier', 'Status', 'Start', 'End', t('campaigns.approvedBudgetUsd'), t('campaigns.spendUsd'), 'Impressions', t('campaigns.linkClicks'), t('common.attributedOrders'), t('campaigns.costPerAttributedOrder'), 'Starticks', 'Facebook', 'Instagram'];
+    const head = [t('campaigns.campaign'), t('common.event'), t('campaigns.colTier'), t('common.status'), t('campaigns.colStart'), t('campaigns.colEnd'), t('campaigns.approvedBudgetUsd'), t('campaigns.spendUsd'), t('common.impressions'), t('campaigns.linkClicks'), t('common.attributedOrders'), t('campaigns.costPerAttributedOrder'), 'Starticks', 'Facebook', 'Instagram'];
     if (compare) head.push(t('campaigns.previousSpendUsd'), t('campaigns.previousImpressions'), t('campaigns.previousLinkClicks'), t('campaigns.previousAttributedOrders'));
     const d = (c: number | null) => (c === null ? '' : (c / 100).toFixed(2));
     const ch = (r: CampaignRow, c: AdChannel) => {
       const x = r.channels.find((y) => y.channel === c);
-      return x ? (CHANNEL_STATUS[x.status as keyof typeof CHANNEL_STATUS]?.label ?? x.status) : 'Off';
+      return x ? (CHANNEL_STATUS[x.status as keyof typeof CHANNEL_STATUS]?.label ?? x.status) : t('campaigns.off');
     };
     const out: (string | number)[][] = [head];
     for (const r of list) {

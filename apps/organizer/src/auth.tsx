@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@starticks/shared';
-import { Modal, applyLanguage, applyTheme } from '@starticks/ui';
+import { Modal, applyLanguage, applyTheme, hasChosenLanguage, useLanguage } from '@starticks/ui';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { api } from './api';
 import { resendCooldown } from './lib';
@@ -47,6 +47,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (savedLanguage) applyLanguage(savedLanguage);
   }, [savedLanguage]);
+  // Chosen on this device (e.g. on the sign-in page) but not on the account yet: save it so it follows them.
+  const lang = useLanguage();
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId && !savedLanguage && hasChosenLanguage()) api.setPreferences({ language: lang }).catch(() => undefined);
+  }, [userId, savedLanguage, lang]);
 
   const setSession = useCallback((token: string, u: User) => {
     api.setToken(token);

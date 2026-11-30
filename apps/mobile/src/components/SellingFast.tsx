@@ -157,21 +157,21 @@ function PopupCard({ item, stats, width, onClose }: { item: FeedItem; stats?: Tr
           <Text variant="h3" color={colors.white} numberOfLines={2} style={{ minHeight: 44 }}>
             {title}
           </Text>
-          <Text variant="small" color={colors.yellow} style={{ fontFamily: fonts.bold }}>
+          <Text variant="small" color={colors.yellow} style={{ fontFamily: fonts.bold }} numberOfLines={1}>
             {formatCardDate(e.startsAt, e.timezone)}
+          </Text>
+          <Text variant="smallBold" color="rgba(255,255,255,0.8)" numberOfLines={1}>
+            {e.soldOut ? t('event.soldOut') : priceText(e)}
           </Text>
         </View>
       </PressableScale>
-      <View style={{ padding: space(3), flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
-        <Text variant="smallBold" color="rgba(255,255,255,0.8)" style={{ flex: 1 }} numberOfLines={1}>
-          {e.soldOut ? t('event.soldOut') : priceText(e)}
-        </Text>
+      <View style={{ padding: space(3) }}>
         <PressableScale
           onPress={() => go(true)}
           accessibilityRole="button"
           accessibilityLabel={`${t('event.getTickets')}: ${title}`}
-          scaleTo={0.94}
-          style={{ height: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.yellow, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          scaleTo={0.96}
+          style={{ height: 42, borderRadius: radius.pill, backgroundColor: colors.yellow, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
           <Ionicons name="ticket" size={15} color={colors.black} />
           <Text variant="smallBold">{t('event.getTickets')}</Text>

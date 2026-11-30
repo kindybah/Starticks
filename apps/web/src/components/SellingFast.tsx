@@ -121,6 +121,7 @@ export function SellingFastRail() {
   if (failed || (data && data.events.length === 0)) return null;
   return (
     <section className="container section sf-rail" aria-labelledby="sf-rail-title">
+      <div className="sf-rail__panel">
       <div className="sf-rail__head">
         <div>
           <h2 id="sf-rail-title" className="browse-title sf-rail__title">
@@ -147,6 +148,7 @@ export function SellingFastRail() {
                 <Skeleton h={250} r={16} />
               </div>
             ))}
+      </div>
       </div>
     </section>
   );

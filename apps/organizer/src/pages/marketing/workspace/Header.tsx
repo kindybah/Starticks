@@ -165,7 +165,7 @@ export function WorkspaceHeader({ view, onChange }: { view: CampaignView; onChan
         open={dialog === 'postpaid'}
         title={t('header.submitSpendingLimit')}
         confirmLabel={t('common.submitReview')}
-        consent={`I authorise Starticks to deduct up to ${money(c.funding.model === 'postpaid' ? c.funding.capCents : 0)} for qualified impressions from my ticket-sales balance.`}
+        consent={t('header.consentDeduct', { amount: money(c.funding.model === 'postpaid' ? c.funding.capCents : 0) })}
         onClose={() => setDialog(null)}
         onConfirm={() => run('pay', () => api.organizer.ads.submit(c.id, true), t('header.submittedReview'))}
       >
