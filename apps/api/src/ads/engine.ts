@@ -291,19 +291,27 @@ export class AdsEngine {
         if (transient) {
           const backoff = e.retryAfterMs ?? Math.min(3_600_000, 30_000 * 2 ** (running.attempts - 1)) * (0.8 + Math.random() * 0.4);
           await this.store.putJob({ ...running, status: 'pending', runAt: new Date(this.d.now().getTime() + backoff).toISOString(), lastError: { at: this.iso(), code: e.code, message: e.message, transient: true }, updatedAt: this.iso() });
-          if (e.kind === 'rate_limit' && running.channel) await this.mutate(running.campaignId, (c) => this.setChannel(c, running.channel!, { action: undefined, reason: `Meta is limiting requests right now. We’ll retry automatically.` })).catch(() => undefined);
+          if (e.kind === 'rate_limit')
+            await this.mutate(running.campaignId, (c) => {
+              for (const st of c.channels.filter((x) => x.enabled && isMetaChannel(x.channel) && (!running.channel || x.channel === running.channel))) st.reason = 'Meta is limiting requests right now. We’ll retry automatically.';
+            }).catch(() => undefined);
         } else {
           failed++;
           await this.store.putJob({ ...running, status: 'failed', lastError: { at: this.iso(), code: e.code, message: e.message, transient: false }, updatedAt: this.iso() });
-          if (running.channel) {
+          const affected = running.channel
+            ? [running.channel]
+            : ['provision', 'sync', 'activate', 'stop', 'update_budget'].includes(running.type)
+              ? ((await this.store.getCampaign(running.campaignId))?.channels.filter((x) => x.enabled && isMetaChannel(x.channel) && !['ended', 'rejected', 'draft'].includes(x.status)).map((x) => x.channel) ?? [])
+              : [];
+          for (const channel of affected) {
             const reason =
               e.kind === 'auth'
                 ? 'Starticks’ connection to Meta needs to be renewed. Our team has been alerted; you don’t need to do anything.'
                 : e.kind === 'validation'
                   ? `Meta didn’t accept this ad: ${e.message}`
                   : 'Something went wrong delivering this ad. Our team has been alerted.';
-            const c = await this.mutate(running.campaignId, (cc) => this.setChannel(cc, running.channel!, { status: 'error', reason, action: e.kind === 'validation' ? 'Edit the ad and submit it again, or contact support.' : undefined })).catch(() => null);
-            if (c) await this.activity(c, 'meta', 'provider_error', `${label(running.channel)}: ${reason}`, { code: e.code, job: running.type });
+            const c = await this.mutate(running.campaignId, (cc) => this.setChannel(cc, channel, { status: 'error', reason, action: e.kind === 'validation' ? 'Edit the ad and submit it again, or contact support.' : undefined })).catch(() => null);
+            if (c) await this.activity(c, 'meta', 'provider_error', `${label(channel)}: ${reason}`, { code: e.code, job: running.type });
           }
         }
       }
@@ -706,12 +714,13 @@ export class AdsEngine {
     const funds = deriveFunds(entries);
     for (const pool of this.pools(c)) {
       const chans = funds.channels.filter((x) => pool.includes(x.channel));
-      const approved = chans.reduce((n, x) => n + x.approved, 0);
+      // Media already released (refunded or credited) after settlement is no longer available to cover late costs.
+      const approved = chans.reduce((n, x) => n + x.approved - x.released, 0);
       const posted = chans.reduce((n, x) => n + x.posted, 0);
       const recorded = entries.filter((e) => e.type === 'overage_review' && e.channel && pool.includes(e.channel)).reduce((n, e) => n + e.amountCents, 0);
       const over = posted - approved - recorded;
-      if (approved && over > 0) {
-        await this.ledger(c, { type: 'overage_review', channel: pool[0], amountCents: over, source: pool[0] === 'starticks' ? 'starticks_delivery' : 'meta_reconciliation', note: `Spend ${dollars(posted)} exceeded approved ${dollars(approved)}; absorbed by Starticks pending review`, idempotencyKey: `${c.id}:overage:${pool.join('+')}:${posted}` });
+      if (chans.some((x) => x.approved) && over > 0) {
+        await this.ledger(c, { type: 'overage_review', channel: pool[0], amountCents: over, source: pool[0] === 'starticks' ? 'starticks_delivery' : 'meta_reconciliation', note: `Spend ${dollars(posted)} exceeded the ${dollars(approved)} available; absorbed by Starticks pending review`, idempotencyKey: `${c.id}:overage:${pool.join('+')}:${posted}` });
         await this.activity(c, 'system', 'finance', `Provider spend exceeded the approved budget by ${dollars(over)}. Starticks covers this; you won’t be charged.`);
       }
     }
@@ -805,7 +814,12 @@ export class AdsEngine {
   /** Ends delivery everywhere. Local delivery stops at once; Meta gets a stop request; settlement follows. */
   async end(c: AdCampaign, actor: string, reason?: string) {
     if (['ended', 'canceled'].includes(c.status)) return c;
-    const delivered = (await this.store.listLedger(c.id)).some((e) => e.type === 'media_spend') || c.channels.some((x) => ['active', 'paused', 'pause_requested'].includes(x.status));
+    // "Delivered" means money was actually spent somewhere (not just that a channel was switched on).
+    const delivered =
+      (await this.store.listLedger(c.id)).some((e) => e.type === 'media_spend') ||
+      (await this.store.getCounters(c.id)).some((x) => x.spentMicros > 0) ||
+      (await this.store.listSnapshots(c.id)).some((s) => s.metrics.spendCents > 0) ||
+      c.channels.some((x) => isMetaChannel(x.channel) && x.provider?.effectiveStatus === 'ACTIVE');
     const before = c.status;
     const next = await this.mutate(c.id, (cur) => {
       for (const st of cur.channels) {

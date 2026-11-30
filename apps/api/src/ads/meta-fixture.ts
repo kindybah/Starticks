@@ -74,7 +74,7 @@ export class MetaFixture implements GraphTransport {
   }
 
   async call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, unknown> = {}): Promise<T> {
-    this.calls.push({ method, path, params });
+    this.calls.push({ method, path, params: structuredClone(params) });
     const fault = this.take(method, path);
     if (fault?.kind === 'timeout') throw new MetaError('timeout', 'No response from Meta (fixture timeout)');
     if (fault?.kind === 'rate_limit') throw new MetaError('rate_limit', 'User request limit reached', 80004, undefined, (fault.minutes ?? 0) * 60_000 || undefined);
@@ -101,7 +101,7 @@ export class MetaFixture implements GraphTransport {
         return { data: this.byKind(kind).filter((o) => !f || o.name.includes(f)).map((o) => ({ id: o.id, name: o.name })) };
       }
       const id = `${++this.n}${kind === 'campaign' ? '0' : kind === 'adset' ? '1' : kind === 'adcreative' ? '2' : '3'}`;
-      this.objects.set(id, { id, kind, name: String(params.name ?? id), status: (params.status as 'PAUSED') ?? 'PAUSED', params });
+      this.objects.set(id, { id, kind, name: String(params.name ?? id), status: (params.status as 'PAUSED') ?? 'PAUSED', params: structuredClone(params) });
       return { id };
     }
     if (parts[1] === 'adimages' && method === 'POST') {

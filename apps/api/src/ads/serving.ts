@@ -100,9 +100,10 @@ export class AdServer {
     if (remaining <= 0.5) return 0;
     const now = this.d.now();
     const daysLeft = Math.max(1, Math.ceil((Date.parse(c.schedule.end) - now.getTime()) / 86_400_000));
-    const target = remaining / daysLeft;
     const today = now.toISOString().slice(0, 10);
     const todaySpent = (await this.ads.store.listDaily(c.id)).filter((r) => r.date === today && r.channel === 'starticks').reduce((n, r) => n + r.spendMicros, 0) / 10_000;
+    // Daily target from the budget left at the start of today (so it doesn't shrink as today's spend grows).
+    const target = (remaining + todaySpent) / daysLeft;
     if (todaySpent >= target * 1.2) return 0;
     return todaySpent < target * 0.5 && now.getUTCHours() >= 12 ? 1.3 : 1;
   }
