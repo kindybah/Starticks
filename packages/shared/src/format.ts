@@ -22,7 +22,9 @@ export function formatMoney(cents: number, currency = 'USD'): string {
       currency,
       minimumFractionDigits: Number.isInteger(major) ? 0 : d,
       maximumFractionDigits: d,
-    }).format(major);
+    })
+      .format(major)
+      .replace(/\u202f/g, '\u00a0');
   } catch {
     return `${major.toFixed(Number.isInteger(major) ? 0 : d)} ${currency}`;
   }
@@ -83,7 +85,7 @@ export function idFromEventParam(param: string): string {
 export function formatAmount(cents: number, currency = 'USD'): string {
   if (cents !== 0) return formatMoney(cents, currency);
   try {
-    return new Intl.NumberFormat(LOC, { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(0);
+    return new Intl.NumberFormat(LOC, { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(0).replace(/\u202f/g, '\u00a0');
   } catch {
     return `0 ${currency}`;
   }

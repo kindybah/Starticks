@@ -1,4 +1,17 @@
-import { DEFAULT_TEMPLATE_ID, EventInput, type CategoryId, type PublicEvent } from '@starticks/shared';
+import {
+  COUNTRIES,
+  CURRENCY_CODES,
+  DEFAULT_TEMPLATE_ID,
+  EventInput,
+  countryInfo,
+  currencyDecimals,
+  isStripeCurrency,
+  minorToInput,
+  toMinor,
+  type CategoryId,
+  type OrganizerProfile,
+  type PublicEvent,
+} from '@starticks/shared';
 import { t, locale } from '../i18n';
 
 export type StepId = 'basics' | 'when' | 'details' | 'tickets' | 'publish';
@@ -16,7 +29,7 @@ export interface TierDraft {
   name: string;
   description: string;
   free: boolean;
-  price: string; // dollars, as typed
+  price: string; // major units of the event currency, as typed ("12.50", "50 000")
   capacity: string;
   maxPerOrder: string;
   sold: number;
@@ -35,7 +48,11 @@ export interface Draft {
   format: 'in_person' | 'online';
   venue: { name: string; address: string; city: string; country: string };
   onlineUrl: string;
+  /** ISO 3166-1 alpha-2, or '' when not chosen (older events). The source of truth for `venue.country`. */
+  country: string;
   currency: string;
+  /** True once the organizer picked the currency themselves; choosing a country then leaves it alone. */
+  currencyManual: boolean;
   refundPolicy: 'none' | '1_day' | '7_days' | '30_days';
   tiers: TierDraft[];
   /** Print-studio design used for this event's tickets. */
@@ -109,7 +126,83 @@ export function isoToWall(iso: string, tz: string): string {
   return new Date(ms + tzOffsetMs(ms, tz)).toISOString().slice(0, 16);
 }
 
-export function emptyDraft(): Draft {
+/* ---------- Country & currency ---------- */
+
+/** Region subtag of a BCP-47 tag ("fr-GN" → "GN"), or the likely region of a bare language ("fr" → "FR"). */
+export function regionOf(tag: string): string {
+  const m = /^[a-z]{2,3}(?:[-_][A-Za-z]{4})?[-_]([A-Za-z]{2})\b/i.exec(tag.trim());
+  if (m) return m[1]!.toUpperCase();
+  try {
+    const IntlLocale = (Intl as unknown as { Locale?: new (t: string) => { maximize(): { region?: string } } }).Locale;
+    return IntlLocale ? (new IntlLocale(tag).maximize().region ?? '') : '';
+  } catch {
+    return '';
+  }
+}
+
+/** The usual currency for a country, or USD. */
+export const currencyForCountry = (country: string) => countryInfo(country)?.currency ?? 'USD';
+
+/**
+ * Country and currency for a new event: the organizer profile's defaults, otherwise a guess from the browser
+ * language ("fr-GN" → Guinea / GNF), otherwise USD with no country.
+ */
+export function newEventDefaults(profile?: Pick<OrganizerProfile, 'country' | 'currency'>, languages: readonly string[] = browserLanguages()) {
+  const known = (c?: string) => (c && countryInfo(c) ? c.toUpperCase() : '');
+  let country = known(profile?.country);
+  if (!country) for (const l of languages) if ((country = known(regionOf(l)))) break;
+  const picked = profile?.currency && CURRENCY_CODES.includes(profile.currency.toUpperCase()) ? profile.currency.toUpperCase() : '';
+  const currency = picked || (country ? currencyForCountry(country) : 'USD');
+  return { country, currency, currencyManual: !!picked && picked !== (country ? currencyForCountry(country) : 'USD') };
+}
+
+function browserLanguages(): readonly string[] {
+  if (typeof navigator === 'undefined') return [];
+  return navigator.languages?.length ? navigator.languages : navigator.language ? [navigator.language] : [];
+}
+
+/** Example amount for a price field in this currency: "50000" (GNF), "25.00" (EUR), "25.000" (KWD). */
+export const pricePlaceholder = (currency: string) => {
+  const d = currencyDecimals(currency);
+  return d === 0 ? '50000' : (25).toFixed(d);
+};
+/** Prefill for a new ticket type's price. Zero-decimal currencies start empty (no sensible universal amount). */
+export const defaultPrice = (currency: string) => (currencyDecimals(currency) === 0 ? '' : '25');
+/** Keeps only characters a price in this currency can contain. */
+export const cleanPrice = (v: string, currency: string) => v.replace(currencyDecimals(currency) === 0 ? /[^0-9\s]/g : /[^0-9.,\s]/g, '');
+/** Typed price → stored integer (NaN when invalid). */
+export const tierMinor = (tr: Pick<TierDraft, 'free' | 'price'>, currency: string) => (tr.free ? 0 : toMinor(tr.price, currency));
+
+/** Finds the country code for a free-text venue country ("Guinea", "guinée" in English data) on older events. */
+function countryFromName(name: string): string {
+  const n = name.trim().toLowerCase();
+  if (!n) return '';
+  if (/^[a-z]{2}$/.test(n) && countryInfo(n)) return n.toUpperCase();
+  return COUNTRIES.find((c) => c.name.toLowerCase() === n)?.code ?? '';
+}
+
+/**
+ * Applies a country choice: the currency follows the country unless the organizer picked one by hand, or tickets
+ * have been sold (the currency is locked then).
+ */
+export function withCountry(d: Draft, country: string): Partial<Draft> {
+  const locked = d.tiers.some((x) => x.sold > 0);
+  if (locked || d.currencyManual || !country) return { country };
+  return { country, ...withCurrency(d, currencyForCountry(country), false) };
+}
+
+/** Applies a currency change. Untouched default prices are swapped for the new currency's default. */
+export function withCurrency(d: Draft, currency: string, manual = true): Partial<Draft> {
+  const from = defaultPrice(d.currency);
+  const to = defaultPrice(currency);
+  return {
+    currency,
+    currencyManual: manual,
+    tiers: d.tiers.map((x) => (!x.sold && !x.id && !x.free && x.price === from ? { ...x, price: to } : x)),
+  };
+}
+
+export function emptyDraft(defaults: { country: string; currency: string; currencyManual: boolean } = newEventDefaults()): Draft {
   const d = new Date();
   d.setDate(d.getDate() + 14);
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -126,14 +219,17 @@ export function emptyDraft(): Draft {
     format: 'in_person',
     venue: { name: '', address: '', city: '', country: '' },
     onlineUrl: '',
-    currency: 'USD',
+    country: defaults.country,
+    currency: defaults.currency,
+    currencyManual: defaults.currencyManual,
     refundPolicy: '7_days',
-    tiers: [newTier()],
+    tiers: [newTier({ price: defaultPrice(defaults.currency) })],
     ticketTemplateId: DEFAULT_TEMPLATE_ID,
   };
 }
 
 export function fromEvent(e: PublicEvent): Draft {
+  const country = e.country && countryInfo(e.country) ? e.country : countryFromName(e.venue?.country ?? '');
   return {
     title: e.title,
     summary: e.summary,
@@ -147,7 +243,9 @@ export function fromEvent(e: PublicEvent): Draft {
     format: e.format,
     venue: { name: e.venue?.name ?? '', address: e.venue?.address ?? '', city: e.venue?.city ?? '', country: e.venue?.country ?? '' },
     onlineUrl: e.onlineUrl ?? '',
+    country,
     currency: e.currency,
+    currencyManual: !country || e.currency !== currencyForCountry(country),
     refundPolicy: e.refundPolicy,
     ticketTemplateId: e.ticketTemplateId ?? DEFAULT_TEMPLATE_ID,
     tiers: [...e.tiers]
@@ -158,7 +256,7 @@ export function fromEvent(e: PublicEvent): Draft {
           name: t.name,
           description: t.description,
           free: t.price === 0,
-          price: t.price === 0 ? '' : (t.price / 100).toFixed(t.price % 100 ? 2 : 0),
+          price: t.price === 0 ? '' : minorToInput(t.price, e.currency),
           capacity: String(t.capacity),
           maxPerOrder: String(t.maxPerOrder),
           sold: t.sold,
@@ -184,9 +282,16 @@ export function toPayload(d: Draft) {
     format: d.format,
     venue:
       d.format === 'in_person' && (d.venue.name.trim() || d.venue.city.trim())
-        ? { ...d.venue, name: d.venue.name.trim(), city: d.venue.city.trim() }
+        ? {
+            ...d.venue,
+            name: d.venue.name.trim(),
+            city: d.venue.city.trim(),
+            // The picker is the source of truth; the stored text is the English name (kept for older readers).
+            country: d.country ? (countryInfo(d.country)?.name ?? d.venue.country) : d.venue.country.trim(),
+          }
         : undefined,
     onlineUrl: d.format === 'online' ? d.onlineUrl.trim() : undefined,
+    country: d.country || undefined,
     currency: d.currency,
     refundPolicy: d.refundPolicy,
     ticketTemplateId: d.ticketTemplateId || undefined,
@@ -194,7 +299,7 @@ export function toPayload(d: Draft) {
       id: t.id,
       name: t.name,
       description: t.description,
-      price: t.free ? 0 : Math.round(num(t.price) * 100),
+      price: tierMinor(t, d.currency),
       capacity: num(t.capacity),
       maxPerOrder: num(t.maxPerOrder),
     })),
@@ -207,6 +312,7 @@ const FRIENDLY: Record<string, string> = {
   get endsAt() { return t('builderModel.chooseEndDateTime'); },
   get onlineUrl() { return t('builderModel.enterValidLinkE'); },
   get coverUrl() { return t('builderModel.enterValidImageUrl'); },
+  get country() { return t('money.chooseCountry'); },
 };
 
 export function validate(d: Draft): Record<string, string> {
@@ -217,6 +323,14 @@ export function validate(d: Draft): Record<string, string> {
       const key = i.path.join('.') || '_';
       if (out[key]) continue;
       const base = key.replace(/^tiers\.\d+\./, 'tiers.*.');
+      if (key === 'currency') {
+        out[key] = isStripeCurrency(d.currency) ? t('money.chooseCurrency') : t('money.noCardPaymentsError', { currency: d.currency });
+        continue;
+      }
+      if (key === 'tiers' && currencyDecimals(d.currency) === 3 && d.tiers.some((x) => tierMinor(x, d.currency) % 10 !== 0)) {
+        out[key] = t('money.atMostTwoDecimals', { currency: d.currency });
+        continue;
+      }
       out[key] =
         FRIENDLY[key] ??
         (base === 'tiers.*.price' ? t('builderModel.enterPriceMarkFree') : base === 'tiers.*.capacity' ? t('builderModel.enterHowManyAvailable') : base === 'tiers.*.maxPerOrder' ? t('builderModel.between110') : i.message);
@@ -228,14 +342,16 @@ export function validate(d: Draft): Record<string, string> {
     delete out.venue;
   }
   if (d.format === 'online' && !d.onlineUrl.trim()) out.onlineUrl ??= 'Add the link attendees will use to join';
+  // Checked here too: zod only runs the schema-level refinements once every field parses.
+  if (!isStripeCurrency(d.currency) && d.tiers.some((x) => !x.free)) out.currency ??= t('money.noCardPaymentsError', { currency: d.currency });
   return out;
 }
 
 export function stepOf(key: string): StepId {
   if (/^(title|summary|category|tags)/.test(key)) return 'basics';
-  if (/^(startsAt|endsAt|timezone|format|venue|onlineUrl)/.test(key)) return 'when';
+  if (/^(startsAt|endsAt|timezone|format|venue|onlineUrl|country)/.test(key)) return 'when';
   if (/^(coverUrl|description)/.test(key)) return 'details';
-  if (/^(tiers|ticketTemplateId)/.test(key)) return 'tickets';
+  if (/^(tiers|ticketTemplateId|currency)/.test(key)) return 'tickets';
   return 'publish';
 }
 

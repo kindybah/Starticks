@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { computeTotals, ticketFee, type FinanceSettings, type FinanceSettingsInput, type OrganizerBalance, type Payout } from '@starticks/shared';
+import { CURRENCIES, computeTotals, currencyInfo, feesFor, minorToInput, ticketFee, toMinor, type FinanceSettings, type FinanceSettingsInput, type OrganizerBalance, type Payout } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Field, Icon, Input, Modal, QtyStepper, Select, Skeleton, Textarea, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
 import { FinanceChart } from '../components/FinanceChart';
@@ -17,6 +17,10 @@ const parseCents = (s: string) => (AMOUNT.test(s.trim()) ? Math.round(Number(s.t
 /** "3.5" (%) → 350 basis points. */
 const parseBps = parseCents;
 const dollars = (cents: number) => (cents / 100).toFixed(2);
+/** Platform currency: the main fees, minimum payout and Stripe balances are in USD. */
+const PLATFORM = 'USD';
+/** "GNF · Guinean Franc" for currency pickers. */
+const currencyOption = (code: string) => `${code} · ${currencyInfo(code).name}`;
 const pct = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
 
 function FinanceNav() {
@@ -78,6 +82,9 @@ export function ConnectBadge({ status }: { status: OrganizerBalance['connect']['
     );
   return <Badge>{t('finance.notConnected')}</Badge>;
 }
+
+/** Older payouts have no method: they were all Stripe transfers in USD. */
+export const payoutMethod = (p: Payout): 'stripe' | 'manual' => p.method ?? (p.currency === PLATFORM ? 'stripe' : 'manual');
 
 export function PayoutStatus({ p }: { p: Payout }) {
   return p.status === 'paid' ? (
@@ -203,6 +210,8 @@ interface FeeForm {
   taxOnFees: boolean;
   payoutDelayDays: string;
   minPayout: string;
+  /** Fixed fee per ticket for events priced in other currencies (amount typed in that currency). */
+  fixedByCurrency: { currency: string; amount: string }[];
 }
 
 const toForm = (s: FinanceSettings): FeeForm => ({
@@ -215,6 +224,9 @@ const toForm = (s: FinanceSettings): FeeForm => ({
   taxOnFees: s.taxOnFees,
   payoutDelayDays: String(s.payoutDelayDays),
   minPayout: dollars(s.minPayout),
+  fixedByCurrency: Object.entries(s.feeFixedByCurrency ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, n]) => ({ currency, amount: minorToInput(n, currency) })),
 });
 
 /** Client-side check mirroring the API schema, keyed like the API's issues. */
@@ -234,11 +246,19 @@ function fromForm(f: FeeForm): { value: FinanceSettingsInput | null; errors: Rec
   if (!f.taxLabel.trim() || f.taxLabel.trim().length > 40) errors.taxLabel = t('finance.enterLabelUp40');
   if (!(payoutDelayDays >= 0 && payoutDelayDays <= 60)) errors.payoutDelayDays = t('finance.enterWholeNumberDays');
   if (!(minPayout >= 0 && minPayout <= 1_000_000)) errors.minPayout = t('finance.enterAmount010');
+  const feeFixedByCurrency: Record<string, number> = {};
+  f.fixedByCurrency.forEach((r, i) => {
+    const n = toMinor(r.amount, r.currency);
+    if (!r.currency || r.currency === PLATFORM) errors[`fixedByCurrency.${i}`] = t('finance.chooseCurrency');
+    else if (r.currency in feeFixedByCurrency) errors[`fixedByCurrency.${i}`] = t('finance.currencyListedTwice');
+    else if (!(n >= 0 && n <= 100_000_000)) errors[`fixedByCurrency.${i}`] = t('finance.enterAmountCurrency', { currency: r.currency });
+    else feeFixedByCurrency[r.currency] = n;
+  });
   // The cap warning is advice, not a blocker.
   const blocking = Object.keys(errors).filter((k) => !(k === 'feeMaxPerTicket' && feeMaxPerTicket >= 0 && feeMaxPerTicket <= 100_000));
   if (blocking.length) return { value: null, errors };
   return {
-    value: { feePercentBps, feeFixed, feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps, taxLabel: f.taxLabel.trim(), taxOnFees: f.taxOnFees, payoutDelayDays, minPayout, currency: 'USD' },
+    value: { feePercentBps, feeFixed, feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps, taxLabel: f.taxLabel.trim(), taxOnFees: f.taxOnFees, payoutDelayDays, minPayout, currency: 'USD', feeFixedByCurrency },
     errors,
   };
 }
@@ -262,6 +282,8 @@ export function FinanceFees() {
   const [saving, setSaving] = useState(false);
   const [price, setPrice] = useState('25.00');
   const [qty, setQty] = useState(2);
+  /** Currency the preview prices a ticket in (USD or one with its own fixed fee row). */
+  const [previewCur, setPreviewCur] = useState(PLATFORM);
 
   useEffect(() => {
     if (data) setForm(toForm(data));
@@ -296,6 +318,20 @@ export function FinanceFees() {
     });
   };
   const err = (k: string) => issues[k] ?? parsed?.errors[k];
+  const setRow = (i: number, patch: Partial<FeeForm['fixedByCurrency'][number]>) =>
+    set(
+      'fixedByCurrency',
+      form!.fixedByCurrency.map((r, j) => (j === i ? { ...r, ...patch } : r)),
+    );
+  const usedCurrencies = new Set(form?.fixedByCurrency.map((r) => r.currency));
+  const addRow = () => {
+    const next = ['EUR', 'GNF', 'XOF', 'XAF', 'GBP', 'NGN', 'GHS'].find((c) => !usedCurrencies.has(c)) ?? CURRENCIES.find((c) => c.code !== PLATFORM && !usedCurrencies.has(c.code))!.code;
+    set('fixedByCurrency', [...form!.fixedByCurrency, { currency: next, amount: '' }]);
+  };
+  const removeRow = (i: number) => {
+    if (form!.fixedByCurrency[i]?.currency === previewCur) setPreviewCur(PLATFORM);
+    set('fixedByCurrency', form!.fixedByCurrency.filter((_, j) => j !== i));
+  };
 
   async function save(e?: FormEvent) {
     e?.preventDefault();
@@ -318,9 +354,13 @@ export function FinanceFees() {
   }
 
   const effective: FinanceSettings | undefined = parsed?.value ? { ...parsed.value, updatedAt: '' } : data;
-  const unit = parseCents(price);
-  const sample = effective && unit >= 0 ? computeTotals(Array(qty).fill(unit), effective) : null;
-  const perTicket = effective && unit >= 0 ? ticketFee(unit, effective) : 0;
+  // The preview can price a ticket in USD or any currency that has a fixed-fee row (or is being typed in).
+  const previewOptions = [PLATFORM, ...(form?.fixedByCurrency.map((r) => r.currency).filter((c) => c && c !== PLATFORM) ?? [])];
+  const cur = previewOptions.includes(previewCur) ? previewCur : PLATFORM;
+  const unit = toMinor(price, cur);
+  const sample = effective && unit >= 0 ? computeTotals(Array(qty).fill(unit), effective, cur) : null;
+  const perTicket = effective && unit >= 0 ? ticketFee(unit, feesFor(effective, cur)) : 0;
+  const m = (n: number) => money(n, cur);
   const isDefault = !data || data.updatedAt.startsWith('1970');
 
   return (
@@ -383,6 +423,54 @@ export function FinanceFees() {
                     </Prefixed>
                   )}
                 </Field>
+              </div>
+              <div className="field fees__currencies">
+                <span className="field__label" id="fixed-cur-label">
+                  {t('finance.fixedFeeOtherCurrencies')}
+                </span>
+                <p className="muted text-sm">{t('finance.fixedFeeOtherCurrenciesHint')}</p>
+                {form.fixedByCurrency.length > 0 && (
+                  <ul className="curfees" aria-labelledby="fixed-cur-label">
+                    {form.fixedByCurrency.map((r, i) => {
+                      const e = err(`fixedByCurrency.${i}`) ?? issues[`feeFixedByCurrency.${r.currency}`];
+                      return (
+                        <li key={i} className="curfees__row">
+                          <Select
+                            aria-label={t('finance.currency')}
+                            value={r.currency}
+                            onChange={(ev) => {
+                              if (previewCur === r.currency) setPreviewCur(ev.target.value);
+                              setRow(i, { currency: ev.target.value });
+                            }}
+                          >
+                            {CURRENCIES.filter((c) => c.code !== PLATFORM && (c.code === r.currency || !usedCurrencies.has(c.code))).map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {currencyOption(c.code)}
+                              </option>
+                            ))}
+                          </Select>
+                          <Prefixed suffix={r.currency}>
+                            <Input
+                              aria-label={t('finance.fixedFeeIn', { currency: r.currency })}
+                              aria-invalid={!!e || undefined}
+                              inputMode={currencyInfo(r.currency).decimals ? 'decimal' : 'numeric'}
+                              placeholder={minorToInput(0, r.currency)}
+                              value={r.amount}
+                              onChange={(ev) => setRow(i, { amount: ev.target.value })}
+                            />
+                          </Prefixed>
+                          <Button type="button" size="sm" variant="ghost" icon="x" onClick={() => removeRow(i)} aria-label={t('finance.removeCurrency', { currency: r.currency })} />
+                          {e && <span className="field__error curfees__error">{e}</span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <div>
+                  <Button type="button" size="sm" variant="secondary" icon="plus" onClick={addRow}>
+                    {t('finance.addCurrency')}
+                  </Button>
+                </div>
               </div>
               <div className="field">
                 <span className="field__label" id="paidby-label">
@@ -460,10 +548,33 @@ export function FinanceFees() {
               <span className="spacer" />
               {dirty && <Badge tone="warning">{t('finance.unsaved')}</Badge>}
             </div>
-            <div className="fees__sample">
+            <div className={`fees__sample${previewOptions.length > 1 ? ' fees__sample--cur' : ''}`}>
+              {previewOptions.length > 1 && (
+                <Field label={t('finance.currency')}>
+                  {(p) => (
+                    <Select
+                      {...p}
+                      value={cur}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        // Keep the sample price sensible: 25.00 USD ≈ a typical ticket; whole-unit currencies get a round number.
+                        const v = toMinor(price, cur);
+                        if (v >= 0) setPrice(minorToInput(currencyInfo(next).decimals === currencyInfo(cur).decimals ? v : currencyInfo(next).decimals === 0 ? 50000 : 2500, next));
+                        setPreviewCur(next);
+                      }}
+                    >
+                      {previewOptions.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              )}
               <Field label={t('finance.ticketPrice2')}>
                 {(p) => (
-                  <Prefixed prefix="$">
+                  <Prefixed prefix={cur === PLATFORM ? '$' : undefined} suffix={cur === PLATFORM ? undefined : cur}>
                     <Input {...p} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
                   </Prefixed>
                 )}
@@ -479,42 +590,42 @@ export function FinanceFees() {
                   <span className="receipt__title">{t('finance.buyerPays')}</span>
                   <div className="receipt__row">
                     <span>
-                      {qty} × {money(unit)}
+                      {qty} × {m(unit)}
                     </span>
-                    <span>{money(sample.subtotal)}</span>
+                    <span>{m(sample.subtotal)}</span>
                   </div>
                   <div className="receipt__row">
                     <span>
                       {t('common.serviceFee')}{effective.feePaidBy === 'organizer' && <span className="muted"> {' '}{t('finance.paidOrganizer')}</span>}
                     </span>
-                    <span>{money(sample.fees)}</span>
+                    <span>{m(sample.fees)}</span>
                   </div>
                   {effective.taxRateBps > 0 && (
                     <div className="receipt__row">
                       <span>
                         {effective.taxLabel} ({pct(effective.taxRateBps)})
                       </span>
-                      <span>{money(sample.tax)}</span>
+                      <span>{m(sample.tax)}</span>
                     </div>
                   )}
                   <div className="receipt__row receipt__row--total">
                     <span>{t('common.total')}</span>
-                    <span>{money(sample.total)}</span>
+                    <span>{m(sample.total)}</span>
                   </div>
                 </div>
                 <div className="receipt receipt--split">
                   <div>
                     <span className="receipt__title">{t('finance.organizerEarns')}</span>
-                    <strong className="receipt__big">{money(sample.organizerShare)}</strong>
-                    {sample.absorbedFees > 0 && <span className="muted text-xs">{t('finance.afterAbsorbedfeesFees', { absorbedFees: money(sample.absorbedFees) })}</span>}
+                    <strong className="receipt__big">{m(sample.organizerShare)}</strong>
+                    {sample.absorbedFees > 0 && <span className="muted text-xs">{t('finance.afterAbsorbedfeesFees', { absorbedFees: m(sample.absorbedFees) })}</span>}
                   </div>
                   <div>
                     <span className="receipt__title">{t('finance.starticksKeeps')}</span>
-                    <strong className="receipt__big">{money(sample.platformRevenue)}</strong>
-                    <span className="muted text-xs">{t('finance.perticketPerTicket', { perTicket: money(perTicket) })}</span>
+                    <strong className="receipt__big">{m(sample.platformRevenue)}</strong>
+                    <span className="muted text-xs">{t('finance.perticketPerTicket', { perTicket: m(perTicket) })}</span>
                   </div>
                 </div>
-                {sample.tax > 0 && <p className="muted text-xs">{t('finance.taxTaxCollectedRemittance', { tax: money(sample.tax) })}</p>}
+                {sample.tax > 0 && <p className="muted text-xs">{t('finance.taxTaxCollectedRemittance', { tax: m(sample.tax) })}</p>}
               </>
             ) : (
               <p className="muted text-sm">{t('finance.enterValidTicketPrice')}</p>
@@ -530,37 +641,46 @@ export function FinanceFees() {
 
 function PayoutModal({
   balance,
+  currency = PLATFORM,
   minPayout,
   stripeOn,
   onClose,
   onDone,
 }: {
   balance: OrganizerBalance;
+  /** USD = Stripe transfer; any other currency = a manual payout (bank / mobile money) that is only recorded. */
+  currency?: string;
   minPayout: number;
   stripeOn: boolean;
   onClose: () => void;
   onDone: (p: Payout) => void;
 }) {
-  const [amount, setAmount] = useState(dollars(balance.available));
+  const manual = currency !== PLATFORM;
+  const bal = manual ? balance.otherCurrencies?.find((b) => b.currency === currency) ?? { currency, available: 0, pending: 0, paidOut: 0, refunded: 0 } : balance;
+  const fmt = (n: number) => money(n, currency);
+  const [amount, setAmount] = useState(minorToInput(bal.available, currency));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const cents = parseCents(amount);
-  const amountError = !(cents > 0)
-    ? t('finance.enterAmountEG')
-    : cents > balance.available
-      ? t('finance.onlyAvailableAvailable', { available: money(balance.available) })
-      : cents < minPayout
-        ? t('finance.minimumPayoutMinpayout', { minPayout: money(minPayout) })
+  const minor = toMinor(amount, currency);
+  const amountError = !(minor > 0)
+    ? t('finance.enterAmountIn', { example: minorToInput(currencyInfo(currency).decimals ? 12000 : 50000, currency), currency })
+    : minor > bal.available
+      ? t('finance.onlyAvailableAvailable', { available: fmt(bal.available) })
+      : !manual && minor < minPayout
+        ? t('finance.minimumPayoutMinpayout', { minPayout: fmt(minPayout) })
         : undefined;
+  const blocked = !manual && !stripeOn;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (amountError) return;
+    if (amountError || blocked) return;
     setBusy(true);
     setError('');
     try {
-      onDone(await api.admin.createPayout({ organizerId: balance.organizerId, amount: cents, note: note.trim() || undefined }));
+      // `currency` picks the balance; non-USD payouts are recorded as manual (no Stripe transfer).
+      const input: { organizerId: string; amount: number; currency: string; note?: string } = { organizerId: balance.organizerId, amount: minor, currency, note: note.trim() || undefined };
+      onDone(await api.admin.createPayout(input));
     } catch (ex) {
       setError(errorMessage(ex));
     } finally {
@@ -572,15 +692,17 @@ function PayoutModal({
     <Modal
       open
       onClose={() => !busy && onClose()}
-      title={t('finance.payOutOrganizername', { organizerName: balance.organizerName })}
+      title={manual ? t('finance.recordPayoutTitle', { organizerName: balance.organizerName, currency }) : t('finance.payOutOrganizername', { organizerName: balance.organizerName })}
       width={500}
       footer={
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" form="payout-form" variant="accent" loading={busy} disabled={!!amountError || !stripeOn}>
-            {cents > 0 ? t('finance.sendCents', { cents: money(cents) }) : t('finance.sendPayout')}
+          <Button type="submit" form="payout-form" variant="accent" loading={busy} disabled={!!amountError || blocked}>
+            {manual
+              ? minor > 0 ? t('finance.recordAmount', { amount: fmt(minor) }) : t('finance.recordManualPayout')
+              : minor > 0 ? t('finance.sendCents', { cents: fmt(minor) }) : t('finance.sendPayout')}
           </Button>
         </div>
       }
@@ -589,32 +711,37 @@ function PayoutModal({
         <div className="payout-sum">
           <div>
             <span className="receipt__title">{t('finance.available')}</span>
-            <strong>{money(balance.available)}</strong>
+            <strong>{fmt(bal.available)}</strong>
           </div>
           <div>
             <span className="receipt__title">{t('common.pending')}</span>
-            <strong>{money(balance.pending)}</strong>
+            <strong>{fmt(bal.pending)}</strong>
           </div>
           <div>
-            <span className="receipt__title">{t('finance.bank')}</span>
-            <ConnectBadge status={balance.connect.status} />
+            <span className="receipt__title">{manual ? t('finance.method') : t('finance.bank')}</span>
+            {manual ? <Badge>{t('finance.methodManual')}</Badge> : <ConnectBadge status={balance.connect.status} />}
           </div>
         </div>
-        {!stripeOn && <Alert tone="warning">{t('finance.stripeIsntConfiguredSo')}</Alert>}
-        {stripeOn && balance.connect.status !== 'active' && (
+        {manual && <Alert tone="info">{t('finance.manualPayoutExplain', { currency })}</Alert>}
+        {!manual && !stripeOn && <Alert tone="warning">{t('finance.stripeIsntConfiguredSo')}</Alert>}
+        {!manual && stripeOn && balance.connect.status !== 'active' && (
           <Alert tone="warning">
             {t('finance.organizernameHasntFinishedConnecting', { organizerName: balance.organizerName })}
           </Alert>
         )}
         {error && <Alert tone="error">{error}</Alert>}
-        <Field label={t('finance.amount')} error={amount && amountError ? amountError : undefined} hint={t('finance.minimumMinpayoutSentStarticks', { minPayout: money(minPayout) })}>
+        <Field
+          label={t('finance.amount')}
+          error={amount && amountError ? amountError : undefined}
+          hint={manual ? t('finance.amountPaidOutside', { currency }) : t('finance.minimumMinpayoutSentStarticks', { minPayout: fmt(minPayout) })}
+        >
           {(p) => (
-            <Prefixed prefix="$">
-              <Input {...p} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-autofocus />
+            <Prefixed prefix={manual ? undefined : '$'} suffix={manual ? currency : undefined}>
+              <Input {...p} inputMode={currencyInfo(currency).decimals ? 'decimal' : 'numeric'} value={amount} onChange={(e) => setAmount(e.target.value)} data-autofocus />
             </Prefixed>
           )}
         </Field>
-        <Field label={t('finance.note')} optional hint={t('finance.shownPayoutHistoryE')}>
+        <Field label={t('finance.note')} optional hint={manual ? t('finance.manualNoteHint') : t('finance.shownPayoutHistoryE')}>
           {(p) => <Textarea {...p} rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
       </form>
@@ -627,23 +754,35 @@ export function FinancePayouts() {
   const { data, error, loading, reload } = useAsync(() => Promise.all([api.admin.balances(), api.admin.payouts(), api.admin.financeSettings(), api.pricing()]), []);
   const [q, setQ] = useState('');
   const [view, setView] = useState<'owed' | 'all'>('owed');
-  const [paying, setPaying] = useState<OrganizerBalance | null>(null);
+  const [paying, setPaying] = useState<{ balance: OrganizerBalance; currency: string } | null>(null);
   const [balances, payouts, settings, pricing] = data ?? [];
   const stripeOn = !!pricing && pricing.payments !== 'off';
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     return (balances ?? [])
-      .filter((b) => view === 'all' || b.available + b.pending > 0)
+      .filter((b) => view === 'all' || b.available + b.pending > 0 || (b.otherCurrencies ?? []).some((o) => o.available + o.pending > 0))
       .filter((b) => !term || `${b.organizerName} ${b.email}`.toLowerCase().includes(term))
       .sort((a, b) => b.available - a.available || b.pending - a.pending);
   }, [balances, q, view]);
   const sum = (k: 'available' | 'pending' | 'paidOut') => (balances ?? []).reduce((n, b) => n + b[k], 0);
+  /** Totals of non-USD balances per currency ("GNF 1,500,000 available"), never added to the USD KPIs. */
+  const otherTotals = useMemo(() => {
+    const by = new Map<string, { available: number; pending: number }>();
+    for (const b of balances ?? [])
+      for (const o of b.otherCurrencies ?? []) {
+        const x = by.get(o.currency) ?? { available: 0, pending: 0 };
+        x.available += o.available;
+        x.pending += o.pending;
+        by.set(o.currency, x);
+      }
+    return [...by].filter(([, x]) => x.available + x.pending > 0).sort(([a], [b]) => a.localeCompare(b));
+  }, [balances]);
 
   const exportCsv = () =>
     downloadCsv(`starticks-payouts-${new Date().toISOString().slice(0, 10)}.csv`, [
-      [t('finance.payoutId'), t('csv.date'), t('finance.organizer'), t('csv.amount'), t('csv.currency'), t('csv.status'), t('finance.stripeTransfer'), t('finance.failureReason'), t('csv.note'), t('finance.sent')],
-      ...(payouts ?? []).map((p) => [p.id, p.createdAt, p.organizerName, dollars(p.amount), p.currency, p.status, p.stripeTransferId ?? '', p.failureReason ?? '', p.note ?? '', p.createdBy]),
+      [t('finance.payoutId'), t('csv.date'), t('finance.organizer'), t('csv.amount'), t('csv.currency'), t('finance.method'), t('csv.status'), t('finance.stripeTransfer'), t('finance.failureReason'), t('csv.note'), t('finance.sent')],
+      ...(payouts ?? []).map((p) => [p.id, p.createdAt, p.organizerName, minorToInput(p.amount, p.currency), p.currency, payoutMethod(p), p.status, p.stripeTransferId ?? '', p.failureReason ?? '', p.note ?? '', p.createdBy]),
     ]);
 
   return (
@@ -667,8 +806,21 @@ export function FinancePayouts() {
         <div className="kpis kpis--3">
           <Kpi icon="dollar" tone="yellow" label={t('finance.availablePayOut')} value={money(sum('available'))} hint={((n) => t('finance.nOrganizers', { count: n }))(balances.filter((b) => b.available > 0).length)} />
           <Kpi icon="clock" label={t('common.pending')} value={money(sum('pending'))} hint={t('finance.eventsNotPastHold')} />
-          <Kpi icon="check" tone="teal" label={t('finance.paidOut')} value={money(sum('paidOut'))} hint={((n) => t('finance.nTransfers', { count: n }))((payouts ?? []).filter((p) => p.status === 'paid').length)} />
+          <Kpi icon="check" tone="teal" label={t('finance.paidOut')} value={money(sum('paidOut'))} hint={((n) => t('finance.nTransfers', { count: n }))((payouts ?? []).filter((p) => p.status === 'paid' && p.currency === PLATFORM).length)} />
         </div>
+      )}
+      {otherTotals.length > 0 && (
+        <p className="muted text-sm" style={{ marginTop: -8 }}>
+          {t('finance.otherCurrenciesSummary')}{' '}
+          {otherTotals.map(([c, x], i) => (
+            <span key={c} className="nowrap">
+              {i > 0 && ' · '}
+              {(x.available > 0 || !x.pending) && <><strong>{money(x.available, c)}</strong> {t('finance.availableLower')}</>}
+              {x.available > 0 && x.pending > 0 && ' + '}
+              {x.pending > 0 && <>{money(x.pending, c)} {t('finance.pendingLower')}</>}
+            </span>
+          ))}
+        </p>
       )}
 
       <section className="card">
@@ -705,7 +857,8 @@ export function FinancePayouts() {
               </thead>
               <tbody>
                 {rows.map((b) => (
-                  <tr key={b.organizerId}>
+                  <Fragment key={b.organizerId}>
+                  <tr>
                     <td>
                       <div className="cell-user__name">{b.organizerName}</div>
                       <div className="muted text-sm">{b.email}</div>
@@ -720,11 +873,32 @@ export function FinancePayouts() {
                     <td className="num">{money(b.paidOut)}</td>
                     <td className="num">{b.refunded ? money(b.refunded) : <span className="muted">—</span>}</td>
                     <td className="num">
-                      <Button size="sm" variant={b.available > 0 ? 'primary' : 'secondary'} disabled={b.available <= 0} title={b.available <= 0 ? t('finance.nothingAvailable') : undefined} onClick={() => setPaying(b)}>
+                      <Button size="sm" variant={b.available > 0 ? 'primary' : 'secondary'} disabled={b.available <= 0} title={b.available <= 0 ? t('finance.nothingAvailable') : undefined} onClick={() => setPaying({ balance: b, currency: PLATFORM })}>
                         {t('finance.payOut')}
                       </Button>
                     </td>
                   </tr>
+                  {(b.otherCurrencies ?? []).map((o) => (
+                    <tr key={o.currency} className="table__subrow">
+                      <td colSpan={2}>
+                        <span className="muted text-sm">
+                          {t('finance.balanceIn', { currency: currencyOption(o.currency) })}
+                        </span>
+                      </td>
+                      <td className="num">
+                        <strong>{money(o.available, o.currency)}</strong>
+                      </td>
+                      <td className="num">{money(o.pending, o.currency)}</td>
+                      <td className="num">{money(o.paidOut, o.currency)}</td>
+                      <td className="num">{o.refunded ? money(o.refunded, o.currency) : <span className="muted">—</span>}</td>
+                      <td className="num">
+                        <Button size="sm" variant="secondary" disabled={o.available <= 0} title={o.available <= 0 ? t('finance.nothingAvailable') : t('finance.recordManualPayoutHint')} onClick={() => setPaying({ balance: b, currency: o.currency })}>
+                          {t('finance.recordManualPayout')}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -748,6 +922,8 @@ export function FinancePayouts() {
                   <th>{t('common.date')}</th>
                   <th>{t('common.organizer')}</th>
                   <th className="num">{t('finance.amount')}</th>
+                  <th>{t('csv.currency')}</th>
+                  <th>{t('finance.method')}</th>
                   <th>{t('common.status')}</th>
                   <th>{t('finance.stripeTransfer')}</th>
                   <th>{t('common.details')}</th>
@@ -760,6 +936,12 @@ export function FinancePayouts() {
                     <td>{p.organizerName}</td>
                     <td className="num">
                       <strong>{money(p.amount, p.currency)}</strong>
+                    </td>
+                    <td>
+                      <code className="code">{p.currency}</code>
+                    </td>
+                    <td>
+                      <Badge tone={payoutMethod(p) === 'manual' ? 'warning' : undefined}>{payoutMethod(p) === 'manual' ? t('finance.methodManual') : t('finance.methodStripe')}</Badge>
                     </td>
                     <td>
                       <PayoutStatus p={p} />
@@ -780,7 +962,8 @@ export function FinancePayouts() {
 
       {paying && settings && (
         <PayoutModal
-          balance={paying}
+          balance={paying.balance}
+          currency={paying.currency}
           minPayout={settings.minPayout}
           stripeOn={stripeOn}
           onClose={() => {
@@ -789,7 +972,7 @@ export function FinancePayouts() {
           }}
           onDone={(p) => {
             setPaying(null);
-            toast(t('finance.amountSentOrganizername', { amount: money(p.amount, p.currency), organizerName: p.organizerName }));
+            toast(t(p.method === 'manual' ? 'finance.amountRecordedOrganizername' : 'finance.amountSentOrganizername', { amount: money(p.amount, p.currency), organizerName: p.organizerName }));
             reload();
           }}
         />

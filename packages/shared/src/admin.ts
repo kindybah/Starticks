@@ -72,6 +72,8 @@ export interface AdminStats {
   /** Starticks service-fee revenue (minor units). */
   feeRevenue: number;
   currency: string;
+  /** Paid sales in other currencies (not included in grossSales/feeRevenue). */
+  otherCurrencyGross?: Record<string, number>;
   demo: { users: number; events: number };
   series: { date: string; sales: number; orders: number; signups: number }[];
   topOrganizers: { id: string; name: string; events: number; gross: number }[];

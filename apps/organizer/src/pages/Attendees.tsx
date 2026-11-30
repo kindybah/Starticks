@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { Alert, Badge, Button, EmptyState, Icon, PageSpinner, Tabs, buttonClass, useAsync, useToast } from '@starticks/ui';
-import { formatDateRange, type Attendee } from '@starticks/shared';
+import { formatDateRange, minorToInput, type Attendee } from '@starticks/shared';
 import { api } from '../api';
 import { usePageHeader } from '../components/Shell';
 import { useOrg } from '../org';
@@ -63,8 +63,8 @@ export function Attendees() {
 
   function exportCsv() {
     downloadCsv(`${event!.slug}-attendees.csv`, [
-      [t('attendees.csvName'), t('common.email'), t('common.ticketType'), t('attendees.csvKind'), t('attendees.csvSerial'), t('attendees.csvCode'), t('attendees.csvPrice'), t('attendees.orderId'), t('attendees.ordered'), t('attendees.checked'), t('attendees.checked2')],
-      ...attendees.map((a) => [a.holderName, a.holderEmail, a.tierName, a.physical ? t('attendees.physical') : t('attendees.online'), a.serial ?? '', a.code, (a.price / 100).toFixed(2), a.orderId, a.orderCreatedAt, a.checkedInAt ?? '', a.checkedInAt ? (a.checkedInBy ?? t('attendees.owner')) : '']),
+      [t('attendees.csvName'), t('common.email'), t('common.ticketType'), t('attendees.csvKind'), t('attendees.csvSerial'), t('attendees.csvCode'), t('attendees.csvPrice'), t('money.currency'), t('attendees.orderId'), t('attendees.ordered'), t('attendees.checked'), t('attendees.checked2')],
+      ...attendees.map((a) => [a.holderName, a.holderEmail, a.tierName, a.physical ? t('attendees.physical') : t('attendees.online'), a.serial ?? '', a.code, minorToInput(a.price, event!.currency), event!.currency, a.orderId, a.orderCreatedAt, a.checkedInAt ?? '', a.checkedInAt ? (a.checkedInBy ?? t('attendees.owner')) : '']),
     ]);
   }
 

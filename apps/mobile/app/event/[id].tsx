@@ -2,7 +2,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { Animated, FlatList, Linking, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatDateRange, type PublicEvent } from '@starticks/shared';
+import { countryFlag, countryName, formatDateRange, type PublicEvent } from '@starticks/shared';
 import { EventCard, priceText } from '../../src/components/EventCard';
 import { OrganizerRow } from '../../src/components/OrganizerRow';
 import { Badge, Button, Cover, Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconName } from '../../src/components/ui';
@@ -118,6 +118,8 @@ export default function EventScreen() {
   const { event: e } = res.data;
   const liked = likes.ids.has(e.id);
   const share = () => Share.share({ message: `${t('event.shareOn', { title: e.title })} ${API_URL.replace(/\/api$/, '')}/e/${e.slug}-${e.id}` }).catch(() => {});
+  // English name on purpose: Hermes has no Intl.DisplayNames (countryName with 'en' never touches it).
+  const country = e.country ? `${countryFlag(e.country)} ${countryName(e.country)}` : '';
   const mapsQuery = encodeURIComponent([e.venue?.name, e.venue?.address, e.venue?.city].filter(Boolean).join(', '));
   const toggleLike = () => {
     haptic[liked ? 'tap' : 'success']();
@@ -184,12 +186,12 @@ export default function EventScreen() {
               <View style={{ gap: space(5), marginTop: space(4) }}>
                 <InfoRow icon="calendar-outline" title={t('event.dateTime')} lines={[formatDateRange(e.startsAt, e.endsAt, e.timezone), e.timezone]} />
                 {e.format === 'online' ? (
-                  <InfoRow icon="globe-outline" title={t('event.online')} lines={[t('event.onlineLink')]} />
+                  <InfoRow icon="globe-outline" title={t('event.online')} lines={[t('event.onlineLink'), country]} />
                 ) : (
                   <InfoRow
                     icon="location-outline"
                     title={e.venue?.name ?? t('event.venue')}
-                    lines={[[e.venue?.address, e.venue?.city, e.venue?.country].filter(Boolean).join(', ')]}
+                    lines={[[e.venue?.address, e.venue?.city, country || e.venue?.country].filter(Boolean).join(', ')]}
                     action={{ label: t('event.directions'), onPress: () => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`) }}
                   />
                 )}

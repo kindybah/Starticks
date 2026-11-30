@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { AdminOrder, Order } from '@starticks/shared';
+import { minorToInput, type AdminOrder, type Order } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Field, Modal, Tabs, Textarea, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
 import { PageHead, SearchBox, TableSkeleton } from '../components/bits';
@@ -140,7 +140,13 @@ export function Orders() {
       .filter((o) => filter === 'all' || o.status === filter)
       .filter((o) => !term || [o.id, o.buyerName, o.buyerEmail, o.eventTitle, o.organizerName].join(' ').toLowerCase().includes(term));
   }, [data, q, filter]);
-  const total = rows.filter((o) => o.status === 'paid').reduce((n, o) => n + o.total, 0);
+  // Paid totals per currency (never add GNF to USD): "$1,234 + GNF 500,000".
+  const paidTotals = useMemo(() => {
+    const by = new Map<string, number>();
+    for (const o of rows) if (o.status === 'paid') by.set(o.currency, (by.get(o.currency) ?? 0) + o.total);
+    if (!by.size) by.set('USD', 0);
+    return [...by].sort(([a], [b]) => (a === 'USD' ? -1 : b === 'USD' ? 1 : a.localeCompare(b))).map(([c, n]) => money(n, c)).join(' + ');
+  }, [rows]);
 
   const exportCsv = () =>
     downloadCsv(`starticks-orders-${new Date().toISOString().slice(0, 10)}.csv`, [
@@ -153,11 +159,11 @@ export function Orders() {
         o.eventTitle,
         o.organizerName,
         o.tickets.length,
-        (o.subtotal / 100).toFixed(2),
-        (o.fees / 100).toFixed(2),
-        ((o.tax ?? 0) / 100).toFixed(2),
-        (o.total / 100).toFixed(2),
-        ((o.refundedAmount ?? 0) / 100).toFixed(2),
+        minorToInput(o.subtotal, o.currency),
+        minorToInput(o.fees, o.currency),
+        minorToInput((o.tax ?? 0), o.currency),
+        minorToInput(o.total, o.currency),
+        minorToInput((o.refundedAmount ?? 0), o.currency),
         o.currency,
         o.status,
       ]),
@@ -192,7 +198,7 @@ export function Orders() {
         </div>
         {data && rows.length > 0 && (
           <div className="toolbar__summary toolbar__summary--pad">
-            <strong>{rows.length.toLocaleString()}</strong> {' '}{t('orders.orders')}{' '}<strong>{money(total)}</strong> {' '}{t('orders.paid')}
+            <strong>{rows.length.toLocaleString()}</strong> {' '}{t('orders.orders')}{' '}<strong>{paidTotals}</strong> {' '}{t('orders.paid')}
           </div>
         )}
         {loading && !data && <TableSkeleton />}

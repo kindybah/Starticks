@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, EmptyState, PageSpinner, buttonClass, useAsync } from '@starticks/ui';
-import { formatAmount, formatMoney, type Attendee, type PublicEvent } from '@starticks/shared';
+import { formatAmount, formatMoney, minorToInput, type Attendee, type PublicEvent } from '@starticks/shared';
 import { api } from '../api';
 import { usePageHeader } from '../components/Shell';
 import { SearchBox, Thumb } from '../components/bits';
@@ -45,8 +45,8 @@ export function Orders() {
   if (data.error) return <Alert tone="error">{t('orders.couldntLoadOrdersMessage', { message: data.error.message })}</Alert>;
 
   const all = data.data!;
-  const total = all.reduce((s, o) => s + o.amount, 0);
-  const currency = all[0]?.event.currency ?? 'USD';
+  // Gross per currency, biggest first (amounts in different currencies are never added together).
+  const totals = [...all.reduce((m, o) => m.set(o.event.currency, (m.get(o.event.currency) ?? 0) + o.amount), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
 
   if (!all.length)
     return (
@@ -59,7 +59,7 @@ export function Orders() {
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <div className="toolbar">
         <p className="text-sm">
-          <strong>{all.length}</strong> {t('orders.orders')}{' '}<strong>{formatAmount(total, currency)}</strong> <span className="muted">{t('orders.gross')}</span>
+          <strong>{all.length}</strong> {t('orders.orders')}{' '}<strong>{totals.length ? totals.map(([c, v]) => formatAmount(v, c)).join(' + ') : formatAmount(0, 'USD')}</strong> <span className="muted">{t('orders.gross')}</span>
         </p>
         <span className="spacer" />
         <SearchBox value={q} onChange={setQ} placeholder={t('orders.searchBuyerEmailEvent')} />
@@ -67,8 +67,8 @@ export function Orders() {
           className={buttonClass('secondary')}
           onClick={() =>
             downloadCsv('orders.csv', [
-              [t('orders.orderId'), t('orders.buyer'), t('common.email'), t('common.event'), t('common.tickets'), t('common.amount'), t('common.date')],
-              ...rows.map((o) => [o.orderId, o.buyer, o.email, o.event.title, o.tickets.length, (o.amount / 100).toFixed(2), o.createdAt]),
+              [t('orders.orderId'), t('orders.buyer'), t('common.email'), t('common.event'), t('common.tickets'), t('common.amount'), t('money.currency'), t('common.date')],
+              ...rows.map((o) => [o.orderId, o.buyer, o.email, o.event.title, o.tickets.length, minorToInput(o.amount, o.event.currency), o.event.currency, o.createdAt]),
             ])
           }
         >

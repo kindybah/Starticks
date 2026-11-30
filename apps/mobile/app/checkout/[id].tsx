@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@starticks/client';
-import { computeTotals, DEFAULT_FINANCE, formatCardDate, formatMoney, ticketFee, type FinanceSettings, type OrderTotals, type OrderWithEvent, type PublicEvent } from '@starticks/shared';
+import { computeTotals, DEFAULT_FINANCE, feesFor, formatCardDate, formatMoney, ticketFee, type FinanceSettings, type OrderTotals, type OrderWithEvent, type PublicEvent } from '@starticks/shared';
 import { AuthForm } from '../../src/components/AuthForm';
 import { Confetti, SuccessCheck } from '../../src/components/Celebration';
 import { VerifyEmailPanel } from '../../src/components/VerifyEmail';
@@ -125,7 +125,9 @@ export default function Checkout() {
   const finance: FinanceSettings = useMemo(() => ({ ...DEFAULT_FINANCE, ...(pricing.data ?? {}) }), [pricing.data]);
   const payments = pricing.data?.payments ?? 'test';
   const prices = useMemo(() => (e ? e.tiers.flatMap((t) => Array.from({ length: qty[t.id] ?? 0 }, () => t.price)) : []), [e, qty]);
-  const totals = useMemo(() => computeTotals(prices, finance), [prices, finance]);
+  // Event currency decides the fee rules (USD fixed fee/cap, or the per-currency fixed fee, or percentage only).
+  const totals = useMemo(() => computeTotals(prices, finance, e?.currency), [prices, finance, e?.currency]);
+  const feeRules = useMemo(() => feesFor(finance, e?.currency), [finance, e?.currency]);
   const paid = totals.total > 0;
   const paymentsOff = paid && payments === 'off';
 
@@ -246,7 +248,7 @@ export default function Checkout() {
               const remaining = Math.max(0, tier.capacity - tier.sold);
               const n = qty[tier.id] ?? 0;
               const max = Math.min(tier.maxPerOrder, remaining, n + (MAX_PER_ORDER - count));
-              const fee = finance.feePaidBy === 'buyer' ? ticketFee(tier.price, finance) : 0;
+              const fee = finance.feePaidBy === 'buyer' ? ticketFee(tier.price, feeRules) : 0;
               return (
                 <FadeIn key={tier.id} index={i}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4), borderRadius: radius.lg, borderWidth: n ? 2 : 1, borderColor: n ? colors.black : colors.line, backgroundColor: n ? colors.yellowSoft : colors.white }}>

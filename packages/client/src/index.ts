@@ -398,7 +398,7 @@ export function createClient(opts: {
       financeSummary: () => request<FinanceSummary>('GET', '/admin/finance/summary'),
       balances: () => request<OrganizerBalance[]>('GET', '/admin/payouts/balances'),
       payouts: () => request<Payout[]>('GET', '/admin/payouts'),
-      createPayout: (b: { organizerId: string; amount: number; note?: string }) => request<Payout>('POST', '/admin/payouts', b),
+      createPayout: (b: { organizerId: string; amount: number; currency?: string; note?: string }) => request<Payout>('POST', '/admin/payouts', b),
       refundOrder: (id: string, reason?: string) => request<OrderWithEvent>('POST', `/admin/orders/${id}/refund`, { reason }),
       verifications: (status?: VerificationStatus) => request<VerificationQueueRow[]>('GET', `/admin/verifications${qs({ status })}`),
       verification: (organizerId: string) => request<AdminVerificationDetail>('GET', `/admin/verifications/${organizerId}`),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { formatDateRange, idFromEventParam, type PublicEvent, type TFunction } from '@starticks/shared';
+import { countryFlag, countryName, formatDateRange, idFromEventParam, type PublicEvent, type TFunction } from '@starticks/shared';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { Button, Cover, EmptyState, Icon, PageSpinner, buttonClass, useAsync, useI18n, useT, useToast } from '@starticks/ui';
 import { appDeepLink, attributionFor, isMobileWeb, saveAttribution, useSponsored } from '../ads';
@@ -137,7 +137,7 @@ function duration(a: string, b: string, t: TFunction) {
 export function EventPage() {
   const { param = '' } = useParams();
   const id = idFromEventParam(param);
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const res = useAsync(() => api.event(id), [id]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -186,6 +186,8 @@ export function EventPage() {
   const cta = ended ? t('event.ended') : e.soldOut ? t('event.soldOut') : free ? t('event.reserve') : t('event.getTickets');
   const disabled = ended || e.soldOut;
   const draft = e.status !== 'published';
+  /** "🇬🇳 Guinée" — the event's country with its flag, named in the interface language. */
+  const country = e.country ? `${countryFlag(e.country)} ${countryName(e.country, lang)}` : '';
 
   return (
     <>
@@ -251,11 +253,17 @@ export function EventPage() {
                   <>
                     <p className="ev-info__main">{t('event.onlineEvent')}</p>
                     <p className="text-sm muted">{t('event.onlineBody')}</p>
+                    {country && <p className="text-sm muted">{country}</p>}
                   </>
                 ) : (
                   <>
                     <p className="ev-info__main">{e.venue.name}</p>
-                    <p className="text-sm muted">{locationText({ ...e, venue: { ...e.venue, name: '' } }, t).replace(/^, /, '')}</p>
+                    <p className="text-sm muted">
+                      {/* The structured country replaces the free-text venue country so it isn't shown twice. */}
+                      {[locationText({ ...e, venue: { ...e.venue, name: '', country: country ? '' : e.venue.country } }, t).replace(/^(, )+/, ''), country]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </p>
                     <a className="text-sm" href={mapsUrl(e)} target="_blank" rel="noreferrer">
                       {t('event.directions')} <Icon name="external" size={14} style={{ verticalAlign: '-2px' }} />
                     </a>

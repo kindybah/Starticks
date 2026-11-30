@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { formatMoney, ticketFee, type OrganizerBalance, type Payout } from '@starticks/shared';
+import { currencyName, formatAmount, formatMoney, ticketFee, type CurrencyBalance, type OrganizerBalance, type Payout } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Icon, Skeleton, useAsync, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { usePageHeader } from '../components/Shell';
 import { Kpi } from '../components/bits';
 import { isUnverified, shortDate, shortDateTime } from '../lib';
-import { t, locale } from '../i18n';
+import { t, locale, currentLanguage } from '../i18n';
 
-/** Like formatMoney, but $0 instead of "Free" (these are balances, not prices). */
-const money = (cents: number, currency = 'USD') =>
-  new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
+/** Balances and payouts in their own currency's decimals ($0 rather than "Free"). */
+const money = (amount: number, currency = 'USD') => formatAmount(amount, currency);
 const pct = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
 
 function ConnectCard({ status, disabled, onConnect, busy, error }: { status: OrganizerBalance['connect']['status']; disabled: boolean; onConnect: () => void; busy: boolean; error: string }) {
@@ -72,25 +71,36 @@ function ConnectCard({ status, disabled, onConnect, busy, error }: { status: Org
 }
 
 function PayoutRow({ p }: { p: Payout }) {
+  const manual = p.method === 'manual';
   return (
     <tr>
       <td className="nowrap">{shortDateTime(p.createdAt)}</td>
-      <td style={{ textAlign: 'right', fontWeight: 700 }} className="tnum">
+      <td style={{ textAlign: 'right', fontWeight: 700 }} className="tnum nowrap">
         {money(p.amount, p.currency)}
+        {!money(p.amount, p.currency).includes(p.currency) && <span className="text-xs muted"> {p.currency}</span>}
       </td>
       <td>
-        {p.status === 'paid' ? (
-          <Badge tone="success" dot>
-            {t('payouts.sent')}
-          </Badge>
-        ) : (
-          <Badge tone="danger" dot>
-            {t('payouts.notSent')}
-          </Badge>
-        )}
+        <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {p.status === 'paid' ? (
+            <Badge tone="success" dot>
+              {t('payouts.sent')}
+            </Badge>
+          ) : (
+            <Badge tone="danger" dot>
+              {t('payouts.notSent')}
+            </Badge>
+          )}
+          {manual && <Badge>{t('money.manual')}</Badge>}
+        </span>
       </td>
       <td className="hide-sm">
-        {p.status === 'paid' && p.stripeTransferId ? <code className="code">{p.stripeTransferId}</code> : <span className="text-sm muted">{t('payouts.didntGoThroughTeam')}</span>}
+        {p.status === 'paid' && p.stripeTransferId ? (
+          <code className="code">{p.stripeTransferId}</code>
+        ) : p.status === 'paid' && manual ? (
+          <span className="text-sm muted">{t('money.manualReference')}</span>
+        ) : (
+          <span className="text-sm muted">{t('payouts.didntGoThroughTeam')}</span>
+        )}
       </td>
       <td className="hide-md text-sm">{p.note || <span className="muted">—</span>}</td>
     </tr>
@@ -166,6 +176,8 @@ export function PayoutsPage() {
           </>
         )}
       </div>
+
+      {b?.otherCurrencies && b.otherCurrencies.length > 0 && <OtherBalances list={b.otherCurrencies} />}
 
       {paymentsOff && <Alert>{t('payouts.paidTicketsPayoutsArent')}</Alert>}
 
@@ -258,5 +270,48 @@ export function PayoutsPage() {
         {view && view.payouts.length > 0 && <p className="text-xs muted">{t('payouts.showingLengthPayoutsSince', { length: view.payouts.length, shortDate: shortDate(view.payouts[view.payouts.length - 1]!.createdAt) })}</p>}
       </section>
     </div>
+  );
+}
+
+/** Earnings from events priced in other currencies: kept apart from the main balance and paid out manually. */
+function OtherBalances({ list }: { list: CurrencyBalance[] }) {
+  const lang = currentLanguage();
+  return (
+    <section className="card section" aria-labelledby="othercur-title">
+      <div className="section__head">
+        <h2 id="othercur-title">{t('money.otherCurrencyBalances')}</h2>
+      </div>
+      <div className="curbal">
+        {list.map((c) => (
+          <div key={c.currency} className="curbal__card">
+            <div className="curbal__head">
+              <strong>{c.currency}</strong>
+              <span className="text-sm muted truncate">{currencyName(c.currency, lang)}</span>
+              <span className="spacer" />
+              <Badge>{t('money.manual')}</Badge>
+            </div>
+            <dl className="curbal__stats">
+              <div>
+                <dt>{t('payouts.available')}</dt>
+                <dd>{money(c.available, c.currency)}</dd>
+              </div>
+              <div>
+                <dt>{t('payouts.pending')}</dt>
+                <dd>{money(c.pending, c.currency)}</dd>
+              </div>
+              <div>
+                <dt>{t('payouts.paidOut')}</dt>
+                <dd>{money(c.paidOut, c.currency)}</dd>
+              </div>
+            </dl>
+            {c.refunded > 0 && <span className="text-xs muted">{t('payouts.refundedRefundedBuyers', { refunded: money(c.refunded, c.currency) })}</span>}
+          </div>
+        ))}
+      </div>
+      <p className="curnote">
+        <Icon name="building" size={16} />
+        <span>{t('money.manualPayoutNote')}</span>
+      </p>
+    </section>
   );
 }

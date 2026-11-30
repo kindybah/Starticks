@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEven
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import { Alert, Badge, Button, Cover, Field, Icon, Input, PageSpinner, Select, Spinner, Textarea, buttonClass, cx, useToast } from '@starticks/ui';
-import { eventPath, formatCardDate, priceLabel, type EventInput, type PublicEvent } from '@starticks/shared';
+import { countryFlag, countryName, currencyInfo, currencyName, eventPath, formatCardDate, isStripeCurrency, priceLabel, type EventInput, type PublicEvent } from '@starticks/shared';
 import { CATEGORIES } from '../i18n/shared';
 import { api, CUSTOMER_URL } from '../api';
 import { useAuth } from '../auth';
@@ -10,6 +10,8 @@ import { isUnverified } from '../lib';
 import { usePageHeader } from '../components/Shell';
 import { useVerificationGate, useVerificationStatus } from '../components/verification';
 import { emojiFor, StatusBadge } from '../components/bits';
+import { CountryPicker, CurrencyPicker } from '../components/RegionPickers';
+import { useOrgAccount } from '../useOrgAccount';
 import { BoostButton } from '../marketing-shared';
 import { TemplatePicker } from '../studio/TemplatePicker';
 import { sampleTicket, useTemplates } from '../studio/lib';
@@ -17,19 +19,26 @@ import type { PrintableTicket, VerificationStatus } from '@starticks/shared';
 import {
   STEPS,
   TIMEZONES,
+  cleanPrice,
+  defaultPrice,
   emptyDraft,
   fromEvent,
+  newEventDefaults,
   newTier,
+  pricePlaceholder,
   stepComplete,
   stepOf,
+  tierMinor,
   toPayload,
   validate,
   wallToIso,
+  withCountry,
+  withCurrency,
   type Draft,
   type StepId,
   type TierDraft,
 } from './builder-model';
-import { t as tr } from '../i18n';
+import { currentLanguage, t as tr } from '../i18n';
 
 const gap = (g: number) => ({ '--gap': `${g}px` }) as CSSProperties;
 
@@ -37,8 +46,11 @@ export function Builder() {
   const { id } = useParams();
   const toast = useToast();
   const { user, requireVerified } = useAuth();
-  const [draft, setDraft] = useState<Draft | null>(id ? null : emptyDraft());
-  const [saved, setSaved] = useState<string>(id ? '' : JSON.stringify(emptyDraft()));
+  const { account } = useOrgAccount();
+  // Created once: a new draft starts from the organizer profile's country/currency (or a guess from the browser).
+  const [initial] = useState(() => (id ? null : emptyDraft(newEventDefaults(account?.organizerProfile))));
+  const [draft, setDraft] = useState<Draft | null>(initial);
+  const [saved, setSaved] = useState<string>(initial ? JSON.stringify(initial) : '');
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [step, setStep] = useState<StepId>('basics');
   const [visited, setVisited] = useState<Set<StepId>>(() => new Set(['basics']));
@@ -65,6 +77,18 @@ export function Builder() {
       (e: Error) => setError(e.message),
     );
   }, [id]);
+
+  // Team admins: the organization's defaults load after mount; apply them while the new draft is untouched.
+  const profile = account?.organizerProfile;
+  useEffect(() => {
+    if (id || event || !account || !draft || JSON.stringify(draft) !== saved) return;
+    const def = newEventDefaults(profile);
+    if (def.country === draft.country && def.currency === draft.currency) return;
+    const next = { ...draft, ...withCurrency(draft, def.currency, def.currencyManual), country: def.country };
+    setDraft(next);
+    setSaved(JSON.stringify(next));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account?.id, profile?.country, profile?.currency]);
 
   const dirty = !!draft && JSON.stringify(draft) !== saved;
   useEffect(() => {
@@ -172,6 +196,20 @@ export function Builder() {
   const next = STEPS[stepIdx + 1];
   const prev = STEPS[stepIdx - 1];
   const tierIssues = (i: number, f: string) => issues[`tiers.${i}.${f}`];
+  const lang = currentLanguage();
+  const currencyLocked = draft.tiers.some((x) => x.sold > 0);
+  const cardsOff = !isStripeCurrency(draft.currency);
+  const hasPaid = draft.tiers.some((x) => !x.free);
+  const countryHint = draft.country
+    ? currencyLocked || draft.currencyManual
+      ? tr('money.countryHintKept', { currency: draft.currency })
+      : tr('money.countryHintFollows', { currency: draft.currency })
+    : tr('money.countryHintEmpty');
+  const countryField = (
+    <Field label={tr('builder.country')} error={issues.country} hint={countryHint}>
+      {(p) => <CountryPicker field={p} value={draft.country} onChange={(c) => update(withCountry(draft, c))} />}
+    </Field>
+  );
 
   return (
     <div className="builder">
@@ -288,15 +326,16 @@ export function Builder() {
                   <Field label={tr('common.city')} error={issues['venue.city']}>
                     {(p) => <Input {...p} autoComplete="address-level2" value={draft.venue.city} onChange={(e) => update({ venue: { ...draft.venue, city: e.target.value } })} />}
                   </Field>
-                  <Field label={tr('builder.country')} optional error={issues['venue.country']}>
-                    {(p) => <Input {...p} autoComplete="country-name" value={draft.venue.country} onChange={(e) => update({ venue: { ...draft.venue, country: e.target.value } })} />}
-                  </Field>
+                  {countryField}
                 </div>
               </div>
             ) : (
-              <Field label={tr('builder.linkJoin')} hint={tr('builder.onlySharedTicketHolders')} error={issues.onlineUrl}>
-                {(p) => <Input {...p} type="url" value={draft.onlineUrl} placeholder="https://" onChange={(e) => update({ onlineUrl: e.target.value })} />}
-              </Field>
+              <>
+                <Field label={tr('builder.linkJoin')} hint={tr('builder.onlySharedTicketHolders')} error={issues.onlineUrl}>
+                  {(p) => <Input {...p} type="url" value={draft.onlineUrl} placeholder="https://" onChange={(e) => update({ onlineUrl: e.target.value })} />}
+                </Field>
+                {countryField}
+              </>
             )}
           </Panel>
         )}
@@ -322,6 +361,27 @@ export function Builder() {
 
         {step === 'tickets' && (
           <Panel title={tr('common.tickets')} sub={tr('builder.createTicketTypesEarly')}>
+            <Field
+              label={tr('money.currency')}
+              error={issues.currency}
+              hint={currencyLocked ? tr('money.currencyLocked') : tr('money.currencyHint', { name: currencyName(draft.currency, lang) })}
+            >
+              {(p) => (
+                <div className="row" style={{ alignItems: 'center', gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <CurrencyPicker field={p} value={draft.currency} disabled={currencyLocked} onChange={(c) => update(withCurrency(draft, c))} />
+                  </div>
+                  {currencyLocked && <Icon name="lock" size={18} className="muted" />}
+                </div>
+              )}
+            </Field>
+            {cardsOff && !issues.currency && (
+              <Alert tone={hasPaid ? 'error' : 'warning'}>
+                <span>
+                  <strong>{tr('money.noCardPaymentsTitle', { currency: draft.currency })}</strong> {tr('money.noCardPaymentsBody')}
+                </span>
+              </Alert>
+            )}
             {issues.tiers && <Alert tone="error">{issues.tiers}</Alert>}
             <div className="stack">
               {draft.tiers.map((t, i) => (
@@ -329,6 +389,7 @@ export function Builder() {
                   key={t.key}
                   tier={t}
                   index={i}
+                  currency={draft.currency}
                   canRemove={draft.tiers.length > 1 && t.sold === 0}
                   err={(f) => tierIssues(i, f)}
                   onChange={(patch) => update({ tiers: draft.tiers.map((x) => (x.key === t.key ? { ...x, ...patch } : x)) })}
@@ -337,7 +398,7 @@ export function Builder() {
               ))}
             </div>
             {draft.tiers.length < 10 && (
-              <Button variant="secondary" icon="plus" onClick={() => update({ tiers: [...draft.tiers, newTier({ name: '', price: '', capacity: '50' })] })}>
+              <Button variant="secondary" icon="plus" onClick={() => update({ tiers: [...draft.tiers, newTier({ name: '', price: '', capacity: '50', free: cardsOff })] })}>
                 {tr('builder.addTicketType')}
               </Button>
             )}
@@ -520,7 +581,10 @@ function CoverUpload({ url, error, onChange, seed }: { url: string; error?: stri
   );
 }
 
-function TierCard({ tier, index, canRemove, err, onChange, onRemove }: { tier: TierDraft; index: number; canRemove: boolean; err: (f: string) => string | undefined; onChange: (p: Partial<TierDraft>) => void; onRemove: () => void }) {
+function TierCard({ tier, index, currency, canRemove, err, onChange, onRemove }: { tier: TierDraft; index: number; currency: string; canRemove: boolean; err: (f: string) => string | undefined; onChange: (p: Partial<TierDraft>) => void; onRemove: () => void }) {
+  const info = currencyInfo(currency);
+  // Only real symbols go inside the field; the ISO code is already in the label.
+  const symbol = info.symbol ?? '';
   return (
     <div className="tier card">
       <div className="tier__head">
@@ -529,7 +593,7 @@ function TierCard({ tier, index, canRemove, err, onChange, onRemove }: { tier: T
         {tier.sold > 0 && <Badge tone="brand">{tr('builder.soldSold', { sold: tier.sold })}</Badge>}
         <span className="spacer" />
         <label className="check">
-          <input type="checkbox" checked={tier.free} onChange={(e) => onChange({ free: e.target.checked })} /> {tr('builder.free')}
+          <input type="checkbox" checked={tier.free} onChange={(e) => onChange({ free: e.target.checked, ...(!e.target.checked && !tier.price ? { price: defaultPrice(currency) } : {}) })} /> {tr('builder.free')}
         </label>
         <Button variant="ghost" size="sm" icon="trash" aria-label={tr('builder.removeTicketType')} title={tier.sold > 0 ? tr('builder.ticketTypesSalesCant') : undefined} disabled={!canRemove} onClick={onRemove} />
       </div>
@@ -537,11 +601,19 @@ function TierCard({ tier, index, canRemove, err, onChange, onRemove }: { tier: T
         <Field label={tr('builder.name')} error={err('name')}>
           {(p) => <Input {...p} value={tier.name} placeholder={tr('builder.eGEarlyBird')} onChange={(e) => onChange({ name: e.target.value })} />}
         </Field>
-        <Field label={tr('builder.price')} error={err('price')}>
+        <Field label={<>{tr('builder.price')} <span className="muted" style={{ fontWeight: 600 }}>· {currency}</span></>} error={err('price')}>
           {(p) => (
             <div className="money">
-              <span aria-hidden="true">$</span>
-              <Input {...p} inputMode="decimal" disabled={tier.free} value={tier.free ? '0' : tier.price} placeholder="0.00" onChange={(e) => onChange({ price: e.target.value.replace(/[^0-9.]/g, '') })} />
+              {symbol && <span aria-hidden="true">{symbol}</span>}
+              <Input
+                {...p}
+                style={symbol ? { paddingLeft: `calc(${symbol.length}ch + ${symbol.length > 1 ? 20 : 16}px)` } : { paddingLeft: 14 }}
+                inputMode={info.decimals ? 'decimal' : 'numeric'}
+                disabled={tier.free}
+                value={tier.free ? '0' : tier.price}
+                placeholder={pricePlaceholder(currency)}
+                onChange={(e) => onChange({ price: cleanPrice(e.target.value, currency) })}
+              />
             </div>
           )}
         </Field>
@@ -561,7 +633,8 @@ function TierCard({ tier, index, canRemove, err, onChange, onRemove }: { tier: T
 
 function PreviewCard({ draft, organizer, seed }: { draft: Draft; organizer: string; seed: string }) {
   const iso = wallToIso(draft.start, draft.timezone);
-  const prices = draft.tiers.map((t) => (t.free ? 0 : Math.round(Number(t.price || 0) * 100)));
+  const prices = draft.tiers.map((t) => tierMinor(t, draft.currency) || 0);
+  const country = draft.country ? countryName(draft.country, currentLanguage()) : '';
   return (
     <article className="pcard">
       <Cover src={draft.coverUrl} alt="" seed={seed} emoji={draft.category ? emojiFor(draft.category) : '🎟️'} />
@@ -571,6 +644,11 @@ function PreviewCard({ draft, organizer, seed }: { draft: Draft; organizer: stri
         <span className="text-sm muted truncate">
           {draft.format === 'online' ? tr('builder.onlineEvent') : [draft.venue.name, draft.venue.city].filter(Boolean).join(' · ') || tr('builder.venue')}
         </span>
+        {country && (
+          <span className="text-sm muted pcard__country">
+            <span aria-hidden="true">{countryFlag(draft.country)}</span> {country}
+          </span>
+        )}
         <span className="pcard__price">{prices.length ? priceLabel(Math.min(...prices), Math.max(...prices), draft.currency) : tr('builder.free')}</span>
         <span className="text-xs muted">
           <Icon name="user" size={12} style={{ verticalAlign: '-1px' }} /> {organizer}
@@ -622,8 +700,25 @@ function PublishStep({ draft, issues, event, published, onGo, verification }: { 
 
   const required = checks.filter((c) => !c.optional);
   const ready = required.every((c) => c.ok);
+  const lang = currentLanguage();
   return (
     <Panel title={event?.status === 'published' ? tr('builder.eventLive') : tr('builder.readyPublish')} sub={ready ? tr('builder.everythingRequiredPlace') : tr('builder.finishTheseItemsPublish')}>
+      <dl className="pubsummary">
+        <div>
+          <dt>{tr('builder.country')}</dt>
+          <dd>{draft.country ? `${countryFlag(draft.country)} ${countryName(draft.country, lang)}` : <button className="linkbtn" onClick={() => onGo('when')}>{tr('builder.add')}</button>}</dd>
+        </div>
+        <div>
+          <dt>{tr('money.currency')}</dt>
+          <dd>{`${draft.currency} · ${currencyName(draft.currency, lang)}`}</dd>
+        </div>
+      </dl>
+      {issues.currency && (
+        <Alert tone="error">
+          {issues.currency}{' '}
+          <button className="linkbtn" onClick={() => onGo('tickets')}>{tr('builder.fix')}</button>
+        </Alert>
+      )}
       <ul className="pubchecks">
         {checks.map((c) => (
           <li key={c.label} className={c.ok ? 'is-ok' : c.optional ? 'is-opt' : 'is-missing'}>
@@ -687,7 +782,7 @@ function draftTicket(d: Draft, organizerName?: string): PrintableTicket {
     city: d.format === 'online' ? undefined : d.venue.city || base.city,
     online: d.format === 'online',
     tierName: tier?.name || base.tierName,
-    price: tier ? (tier.free ? 0 : Math.round((Number(tier.price) || 0) * 100)) : base.price,
+    price: tier ? tierMinor(tier, d.currency) || 0 : base.price,
     currency: d.currency,
   };
 }

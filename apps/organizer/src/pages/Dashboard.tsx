@@ -34,7 +34,7 @@ export function Dashboard() {
     .filter((e) => Date.parse(e.endsAt) >= Date.now())
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 5);
-  const gross = new Map((s?.topEvents ?? []).map((t) => [t.id, t.gross]));
+  const gross = new Map((s?.topEvents ?? []).map((t) => [t.id, t]));
   const noEvents = events.data && events.data.length === 0;
 
   return (
@@ -62,7 +62,17 @@ export function Dashboard() {
       <div className="kpis">
         {s ? (
           <>
-            <Kpi icon="dollar" label={t('dashboard.grossSales')} value={money(s.grossSales, s.currency)} sub={t('dashboard.allTimeBeforeFees')} />
+            <Kpi
+              icon="dollar"
+              label={t('dashboard.grossSales')}
+              value={money(s.grossSales, s.currency)}
+              sub={
+                <>
+                  {t('dashboard.allTimeBeforeFees')}
+                  <OtherCurrencies amounts={s.otherCurrencyGross} />
+                </>
+              }
+            />
             <Kpi icon="ticket" label={t('dashboard.ticketsSold')} value={s.ticketsSold.toLocaleString()} />
             <Kpi icon="list" label={t('common.orders')} value={s.ordersCount.toLocaleString()} />
             <Kpi icon="calendar" label={t('dashboard.liveEvents')} value={s.liveEvents} sub={t('dashboard.drafteventsDraftValue', { count: s.draftEvents })} />
@@ -114,7 +124,7 @@ export function Dashboard() {
                       </span>
                       <span className="uplist__side">
                         <StatusBadge event={e} />
-                        <span className="text-sm" style={{ fontWeight: 700 }}>{money(gross.get(e.id) ?? 0, e.currency)}</span>
+                        <span className="text-sm" style={{ fontWeight: 700 }}>{money(gross.get(e.id)?.gross ?? 0, gross.get(e.id)?.currency ?? e.currency)}</span>
                       </span>
                     </Link>
                   </li>
@@ -125,6 +135,21 @@ export function Dashboard() {
         </Section>
       </div>
     </div>
+  );
+}
+
+/** Sales in currencies other than the main one, as small chips ("+ 1 250 000 GNF"). Never summed with the main total. */
+export function OtherCurrencies({ amounts }: { amounts?: Record<string, number> }) {
+  const list = Object.entries(amounts ?? {}).filter(([, v]) => v > 0);
+  if (!list.length) return null;
+  return (
+    <span className="othercur" aria-label={t('money.otherCurrencies')}>
+      {list.map(([cur, v]) => (
+        <span key={cur} className="othercur__chip">
+          + {money(v, cur)}
+        </span>
+      ))}
+    </span>
   );
 }
 

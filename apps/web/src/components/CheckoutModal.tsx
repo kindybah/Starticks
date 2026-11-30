@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '@starticks/client';
 import {
   computeTotals,
+  feesFor,
   formatCardDate,
   formatMoney,
   ticketFee,
@@ -70,7 +71,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const totalQty = Object.values(qty).reduce((a, b) => a + b, 0);
   // Same maths the API uses (admin-configured fee %, fixed fee, cap, who pays, tax).
   const prices = tiers.flatMap((t) => Array.from({ length: qty[t.id] ?? 0 }, () => t.price));
-  const totals = computeTotals(prices, finance);
+  const totals = computeTotals(prices, finance, event.currency);
+  // Fee rules for this event's currency (fixed fee/cap apply only to USD unless a per-currency fixed fee is set).
+  const feeRules = feesFor(finance, event.currency);
   const { subtotal, fees, tax, total } = totals;
   const free = event.maxPrice === 0;
   const paymentsOff = paymentsMode === 'off' && total > 0;
@@ -343,7 +346,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                     <div className="tier__name">{t.name}</div>
                     <div className="tier__price">{formatMoney(t.price, event.currency)}</div>
                     {t.price > 0 && finance.feePaidBy === 'buyer' && (
-                      <div className="text-xs muted">{tr('co.plusFee', { fee: formatMoney(ticketFee(t.price, finance), event.currency) })}</div>
+                      <div className="text-xs muted">{tr('co.plusFee', { fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })}</div>
                     )}
                     {t.description && <p className="text-sm muted">{t.description}</p>}
                     {rem === 0 ? (

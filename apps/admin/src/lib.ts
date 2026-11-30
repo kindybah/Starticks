@@ -1,3 +1,4 @@
+import { currencyDecimals, fromMinor } from '@starticks/shared';
 import { locale } from './i18n';
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
@@ -7,9 +8,19 @@ export const dateTime = (iso: string) =>
 
 export const compact = (n: number) => new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
-/** Money in minor units → "$1,234" (always shows $0, unlike formatMoney's "Free"). */
-export const money = (cents: number, currency = 'USD') =>
-  new Intl.NumberFormat(locale(), { style: 'currency', currency, maximumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);
+/**
+ * Money in the currency's minor unit → "$1,234", "50 000 GNF", "KWD 1.250" (always shows $0, unlike formatMoney's "Free").
+ * Decimals follow the currency (2 for USD/EUR, 0 for GNF/XOF/JPY, 3 for KWD); whole amounts drop the decimals.
+ */
+export const money = (minor: number, currency = 'USD') => {
+  const d = currencyDecimals(currency);
+  const major = fromMinor(minor, currency);
+  try {
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency, minimumFractionDigits: Number.isInteger(major) ? 0 : d, maximumFractionDigits: Number.isInteger(major) ? 0 : d }).format(major);
+  } catch {
+    return `${major.toFixed(Number.isInteger(major) ? 0 : d)} ${currency}`;
+  }
+};
 
 export function downloadCsv(filename: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => {

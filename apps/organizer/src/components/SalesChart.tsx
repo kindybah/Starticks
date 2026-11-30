@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatAmount, formatMoney } from '@starticks/shared';
+import { formatAmount, formatMoney, fromMinor } from '@starticks/shared';
 import { t, locale } from '../i18n';
 
 interface Point {
@@ -19,8 +19,13 @@ function niceMax(v: number) {
 const label = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** Short axis labels ("$1.2K", "1,2 k $US") so longer locales fit the left gutter. */
-const axisMoney = (cents: number, currency: string) =>
-  new Intl.NumberFormat(locale(), { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(cents / 100);
+const axisMoney = (amount: number, currency: string) => {
+  try {
+    return new Intl.NumberFormat(locale(), { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(fromMinor(amount, currency));
+  } catch {
+    return `${fromMinor(amount, currency).toLocaleString(locale(), { notation: 'compact', maximumFractionDigits: 1 })} ${currency}`;
+  }
+};
 
 /** 30-day sales bar chart in plain SVG with hover tooltip. */
 export function SalesChart({ data, currency }: { data: Point[]; currency: string }) {

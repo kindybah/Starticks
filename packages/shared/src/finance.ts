@@ -101,6 +101,8 @@ export type PublicPricing = Pick<FinanceSettings, 'feePercentBps' | 'feeFixed' |
 
 export interface FinanceSummary {
   currency: string;
+  /** Paid sales and fees in other currencies (not included in the USD figures). */
+  otherCurrencies?: Record<string, { gross: number; fees: number }>;
   grossSales: number;
   platformFees: number;
   taxCollected: number;

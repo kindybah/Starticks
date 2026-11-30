@@ -3641,3 +3641,43 @@ kbd {
 .acct__lang { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
 .login__formside { position: relative; }
 .login__lang { position: absolute; top: 20px; right: 20px; z-index: 1; }
+
+/* Fixed fee per currency (Finance › Fees & tax) */
+.fees__sample--cur {
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto;
+}
+.fees__currencies {
+  gap: 10px;
+}
+.curfees {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.curfees__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.curfees__error {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .curfees__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .curfees__row .affix {
+    grid-column: 1;
+  }
+}
+
+/* Non-USD balances under an organizer (Finance › Payouts) */
+.table__subrow td {
+  border-top: 0;
+  padding-top: 4px;
+  background: var(--c-surface-2);
+}

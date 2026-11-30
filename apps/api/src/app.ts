@@ -1470,7 +1470,12 @@ export function createApp({
   app.get('/admin/stats', async (c) => {
     requireAdmin(c);
     const [users, events, allOrders] = await Promise.all([store.listUsers(), store.listAllEvents(), store.listAllOrders()]);
-    const orders = allOrders.filter(isPaid);
+    const paid = allOrders.filter(isPaid);
+    // Money figures are in USD; sales in other currencies are listed per currency, never added in.
+    const isUsd = (o: { currency?: string }) => (o.currency || 'USD').toUpperCase() === 'USD';
+    const orders = paid.filter(isUsd);
+    const otherCurrencyGross: Record<string, number> = {};
+    for (const o of paid) if (!isUsd(o)) otherCurrencyGross[o.currency.toUpperCase()] = (otherCurrencyGross[o.currency.toUpperCase()] ?? 0) + o.subtotal;
     const day = 86_400_000;
     const today = Date.UTC(now().getUTCFullYear(), now().getUTCMonth(), now().getUTCDate());
     const series = new Map<string, { sales: number; orders: number; signups: number }>();
@@ -1505,11 +1510,12 @@ export function createApp({
         cancelled: events.filter((e) => e.status === 'cancelled').length,
         upcoming: events.filter((e) => e.status === 'published' && Date.parse(e.endsAt) >= nowMs).length,
       },
-      orders: orders.length,
-      ticketsSold: orders.reduce((n, o) => n + o.tickets.length, 0),
+      orders: paid.length,
+      ticketsSold: paid.reduce((n, o) => n + o.tickets.length, 0),
       grossSales: orders.reduce((n, o) => n + o.subtotal, 0),
       feeRevenue: orders.reduce((n, o) => n + o.fees, 0),
       currency: 'USD',
+      otherCurrencyGross,
       demo: { users: users.filter((u) => u.isDemo).length, events: events.filter((e) => e.isDemo).length },
       series: [...series].map(([date, v]) => ({ date, ...v })),
       topOrganizers: users
@@ -1806,10 +1812,20 @@ export function createApp({
       stripe: { configured: !!payments, mode: payments?.mode ?? 'off' },
     };
     let refundedFees = 0;
+    const other: Record<string, { gross: number; fees: number }> = {};
     for (const o of orders) {
       sum.orders[o.status] = (sum.orders[o.status] ?? 0) + 1;
       if (o.status !== 'paid' && o.status !== 'refunded') continue;
       const fee = o.platformFee ?? o.fees;
+      const cur = (o.currency || 'USD').toUpperCase();
+      if (cur !== sum.currency) {
+        const b = (other[cur] ??= { gross: 0, fees: 0 });
+        if (o.status === 'paid') {
+          b.gross += o.total;
+          b.fees += fee;
+        }
+        continue;
+      }
       sum.grossSales += o.total;
       sum.platformFees += fee;
       sum.taxCollected += o.tax ?? 0;
@@ -1827,7 +1843,8 @@ export function createApp({
       }
     }
     sum.netPlatformRevenue = sum.platformFees - refundedFees;
-    sum.paidOut = payouts.filter((p) => p.status === 'paid').reduce((n, p) => n + p.amount, 0);
+    sum.paidOut = payouts.filter((p) => p.status === 'paid' && (p.currency || 'USD').toUpperCase() === sum.currency).reduce((n, p) => n + p.amount, 0);
+    sum.otherCurrencies = other;
     sum.organizerLiability = (await computeBalances()).reduce((n, b) => n + b.available + b.pending, 0);
     sum.series = [...series].map(([date, v]) => ({ date, ...v }));
     return c.json(sum);

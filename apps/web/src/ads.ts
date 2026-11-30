@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { OrderWithEvent, PublicEvent, SponsoredUnit, StarticksPlacement } from '@starticks/shared';
+import { fromMinor, type OrderWithEvent, type PublicEvent, type SponsoredUnit, type StarticksPlacement } from '@starticks/shared';
 import { api } from './api';
 
 /*
@@ -412,7 +412,7 @@ export function trackPurchase(o: Pick<OrderWithEvent, 'id' | 'subtotal' | 'curre
     done = [];
   }
   if (done.includes(o.id)) return;
-  window.fbq?.('track', 'Purchase', { value: o.subtotal / 100, currency: o.currency }, { eventID: `order_${o.id}` });
+  window.fbq?.('track', 'Purchase', { value: fromMinor(o.subtotal, o.currency), currency: o.currency }, { eventID: `order_${o.id}` });
   store.set(PURCHASE_KEY, JSON.stringify([...done, o.id].slice(-50)));
 }
 

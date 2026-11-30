@@ -1,7 +1,7 @@
 /**
  * Printable ticket faces for the Starticks print studio.
  *
- * Dependency-free on purpose (packages/ui has no runtime deps): the template / ticket types below are
+ * Nearly dependency-free (only @starticks/shared's currency helpers, for prices): the template / ticket types below are
  * structural mirrors of `TicketTemplate` and `PrintableTicket` in @starticks/shared, the caller passes the
  * physical size (from TICKET_SIZE_SPECS) and renders the QR code itself (e.g. qrcode.react's QRCodeSVG).
  *
@@ -13,6 +13,7 @@
  * option (gradients, patterns, borders, QR framing, barcode, badge, numbering, watermark, sheen …) applies.
  */
 import { useId, type CSSProperties, type ReactNode } from 'react';
+import { currencyDecimals, fromMinor } from '@starticks/shared';
 
 export type TicketLayoutName = 'classic' | 'stub' | 'minimal' | 'festival' | 'thermal' | 'badge';
 export type TicketFontName = 'jakarta' | 'serif' | 'mono' | 'condensed' | 'display' | 'rounded' | 'elegant' | 'grotesk' | 'typewriter';
@@ -253,10 +254,13 @@ const dayNum = (t: TicketFaceData) => fmt(t.startsAt, t.timezone, { day: 'numeri
 const weekday = (t: TicketFaceData) => fmt(t.startsAt, t.timezone, { weekday: 'long' });
 function price(t: TicketFaceData) {
   if (t.price === 0) return 'Free';
+  // Stored in the currency's minor unit: 2 decimals for USD/EUR, whole units for GNF/XOF/JPY, 3 for KWD.
+  const d = currencyDecimals(t.currency);
+  const major = fromMinor(t.price, t.currency);
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: t.currency, minimumFractionDigits: t.price % 100 ? 2 : 0 }).format(t.price / 100);
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: t.currency, minimumFractionDigits: Number.isInteger(major) ? 0 : d, maximumFractionDigits: d }).format(major);
   } catch {
-    return `${(t.price / 100).toFixed(2)} ${t.currency}`;
+    return `${major.toFixed(d)} ${t.currency}`;
   }
 }
 const place = (t: TicketFaceData) => (t.online ? 'Online event' : [t.venue, t.city].filter(Boolean).join(' · '));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '@starticks/client';
-import { OrganizerProfileInput, ProfileInput, type User } from '@starticks/shared';
+import { OrganizerProfileInput, ProfileInput, currencyName, type User } from '@starticks/shared';
 import { Alert, Button, Cover, Field, Icon, Input, PageSpinner, Textarea, cx, useAsync, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -11,9 +11,11 @@ import { VerifiedSeal, useVerificationStatus } from '../components/verification'
 import { displayUrl, publicOrganizerUrl } from '../lib';
 import { AppearancePanel } from '../components/Appearance';
 import { LanguagePanel } from '../components/Language';
-import { t, locale } from '../i18n';
+import { t, locale, currentLanguage } from '../i18n';
+import { CountryPicker, CurrencyPicker } from '../components/RegionPickers';
+import { currencyForCountry } from './builder-model';
 
-type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
+type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; country: string; currency: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
 
 const fromUser = (u: User): OrgForm => {
   const p = u.organizerProfile ?? {};
@@ -23,6 +25,8 @@ const fromUser = (u: User): OrgForm => {
     coverUrl: p.coverUrl ?? '',
     bio: p.bio ?? '',
     city: p.city ?? '',
+    country: p.country ?? '',
+    currency: p.currency ?? '',
     website: p.website ?? '',
     instagram: p.instagram ?? '',
     x: p.x ?? '',
@@ -70,6 +74,13 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [orgDirty, acctDirty]);
+
+  // Like the event builder: the default currency follows the default country until it's picked by hand.
+  const [currencyManual, setCurrencyManual] = useState(() => !!org.currency && org.currency !== (org.country ? currencyForCountry(org.country) : ''));
+  const setCountry = (c: string) => {
+    setO('country', c);
+    if (!currencyManual) setO('currency', currencyForCountry(c));
+  };
 
   const setO = (k: keyof OrgForm, v: string) => {
     setOrg((o) => ({ ...o, [k]: v }));
@@ -168,6 +179,29 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
               </Field>
               <Field label={t('profile.website')} optional error={orgIssues.website}>
                 {(p) => <Input {...p} type="url" inputMode="url" value={org.website} onChange={(e) => setO('website', e.target.value)} placeholder="https://" />}
+              </Field>
+            </div>
+
+            <div className="grid2">
+              <Field label={t('money.defaultCountry')} optional error={orgIssues.country} hint={t('money.defaultCountryHint')}>
+                {(p) => <CountryPicker field={p} value={org.country} onChange={setCountry} />}
+              </Field>
+              <Field
+                label={t('money.defaultCurrency')}
+                optional
+                error={orgIssues.currency}
+                hint={org.currency ? t('money.defaultCurrencyHint', { name: currencyName(org.currency, currentLanguage()) }) : t('money.defaultCurrencyHintEmpty')}
+              >
+                {(p) => (
+                  <CurrencyPicker
+                    field={p}
+                    value={org.currency}
+                    onChange={(c) => {
+                      setCurrencyManual(true);
+                      setO('currency', c);
+                    }}
+                  />
+                )}
               </Field>
             </div>
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COUNTRY_CODES, CURRENCY_CODES } from './money';
 import { CATEGORY_IDS } from './categories';
 
 /* ================================================================== Profile */
@@ -59,8 +60,8 @@ export const OrganizerProfileInput = z.object({
   bio: optionalText(1000),
   city: optionalText(80),
   /** Defaults for new events: ISO country and currency codes. */
-  country: z.string().trim().toUpperCase().length(2).optional().or(z.literal('').transform(() => undefined)),
-  currency: z.string().trim().toUpperCase().length(3).optional().or(z.literal('').transform(() => undefined)),
+  country: z.string().trim().toUpperCase().refine((c) => COUNTRY_CODES.includes(c), 'Choose a country').optional().or(z.literal('').transform(() => undefined)),
+  currency: z.string().trim().toUpperCase().refine((c) => CURRENCY_CODES.includes(c), 'Choose a currency').optional().or(z.literal('').transform(() => undefined)),
   website: optionalUrl,
   instagram: optionalText(60),
   x: optionalText(60),
