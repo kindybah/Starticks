@@ -64,6 +64,13 @@ import { createHash, randomInt } from 'node:crypto';
 import { FakePayments, type CheckoutLine, type Payments } from './payments';
 import { createRealtime, type RealtimeSender } from './realtime';
 import { registerCommunity } from './community';
+import { AdsEngine, DEFAULT_FLAGS, type AdsFlags } from './ads/engine';
+import { MetaProvider, type MetaConfig } from './ads/meta';
+import { MetaFixture } from './ads/meta-fixture';
+import { ConversionsApi } from './ads/capi';
+import { registerAds } from './ads/routes';
+import type { GraphTransport } from './ads/meta';
+import { randomBytes } from 'node:crypto';
 import QRCode from 'qrcode';
 import { hashPassword, verifyPassword, type Tokens } from './auth';
 import {
@@ -117,6 +124,7 @@ export function toUser(u: StoredUser): User {
     profileCompletion: profileCompletion({ ...u, emailVerified: u.emailVerified !== false }),
     organizerVerification: u.organizerName ? (u.isDemo ? 'approved' : (u.organizerVerification ?? 'unverified')) : undefined,
     organizerProfile: u.organizerName ? (u.organizerProfile ?? {}) : undefined,
+    adminPermissions: u.role === 'admin' ? (u.adminPermissions ?? ['finance', 'moderation', 'ops']) : undefined,
     createdAt: u.createdAt,
   };
 }
@@ -222,6 +230,16 @@ export interface AppDeps {
   realtimeSender?: RealtimeSender;
   /** wss:// URL clients connect to (returned by GET /site). */
   realtimeUrl?: string;
+  /** Starticks Ads. Defaults: flags off for live charges / Meta / Pixel, Meta served by the in-memory fixture. */
+  ads?: {
+    flags?: Partial<AdsFlags>;
+    secret?: string;
+    meta?: Partial<MetaConfig>;
+    /** Graph transport (HTTP when ADS_META_LIVE is on; fixture otherwise). */
+    graph?: GraphTransport;
+    settlementDays?: number;
+    capiTestEventCode?: string;
+  };
 }
 
 export type Env = { Variables: { user: StoredUser | null } };
@@ -239,6 +257,7 @@ export function createApp({
   organizerVerification = true,
   realtimeSender,
   realtimeUrl,
+  ads: adsOpts = {},
 }: AppDeps) {
   const realtime = createRealtime(store, realtimeSender);
   const app = new Hono<Env>().basePath('/api');
@@ -301,6 +320,43 @@ export function createApp({
       console.error('notification failed', kind, err);
     }
   };
+
+  // ---------- Starticks Ads ----------
+  const adsFlags: AdsFlags = { ...DEFAULT_FLAGS, ...adsOpts.flags };
+  const metaCfg: MetaConfig = { mode: adsFlags.metaLive ? 'live' : 'fixture', apiVersion: 'v27.0', adAccountId: '', pageId: '', ...adsOpts.meta };
+  if (metaCfg.mode === 'fixture') Object.assign(metaCfg, { adAccountId: metaCfg.adAccountId || 'fixture_account', pageId: metaCfg.pageId || 'fixture_page', instagramUserId: metaCfg.instagramUserId || 'fixture_ig' });
+  // Live Graph calls require both the flag and an injected HTTP transport; otherwise the fixture answers.
+  const graph: GraphTransport = adsFlags.metaLive && adsOpts.graph ? adsOpts.graph : (adsOpts.graph ?? new MetaFixture());
+  const organizerSite = emailContext.site.replace('://', '://organizer.');
+  const adsEngine = new AdsEngine({
+    store,
+    payments,
+    now,
+    secret: adsOpts.secret ?? randomBytes(32).toString('hex'),
+    flags: adsFlags,
+    meta: new MetaProvider(graph, metaCfg),
+    site: emailContext.site,
+    organizerSite: emailContext.site.startsWith('http://localhost') ? 'http://localhost:5174' : organizerSite,
+    api: emailContext.api,
+    settlementDays: adsOpts.settlementDays ?? 3,
+    notify: (u, k, t, b, l, a) => notify(u, k, t, b, l, a),
+  });
+  const capi = adsFlags.pixel && metaCfg.pixelId ? new ConversionsApi(graph, metaCfg.pixelId, adsOpts.capiTestEventCode) : undefined;
+  /** Ad attribution + Conversions API on every completed order (best effort: never blocks the order). */
+  const adsOnPaid = async (o: Order, ctx: { ip?: string; userAgent?: string; fbc?: string; fbp?: string } = {}) => {
+    try {
+      await adsServer.creditOrder(o);
+      if (capi && o.marketingConsent) {
+        const e = await store.getEvent(o.eventId);
+        await capi.purchase(o, { ...ctx, eventUrl: e ? `${emailContext.site}/e/${e.slug}-${e.id}` : emailContext.site });
+      }
+      const e = await store.getEvent(o.eventId);
+      if (e && e.tiers.every((t) => t.sold >= t.capacity)) await adsEngine.onEventChanged(e.id);
+    } catch (err) {
+      console.error('ads order hook failed', o.id, err);
+    }
+  };
+  let adsServer: import('./ads/serving').AdServer;
 
   // ---------- Email verification (6-digit code) ----------
   interface OtpState { hash: string; expiresAt: number; attempts: number; sentAt: number; day: string; sentToday: number }
@@ -554,6 +610,7 @@ export function createApp({
       await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${paid.buyerName} bought ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
       await sendEmail(paid.buyerEmail, orderConfirmationEmail(emailContext, paid, e));
     }
+    await adsOnPaid(paid);
     return paid;
   };
 
@@ -628,6 +685,8 @@ export function createApp({
         expiresAt: paid ? new Date(now().getTime() + CHECKOUT_HOLD_MS).toISOString() : undefined,
         paidAt: paid ? undefined : now().toISOString(),
         tickets,
+        attributionClickId: input.attributionClickId,
+        marketingConsent: input.marketingConsent || undefined,
         createdAt: now().toISOString(),
       };
       try {
@@ -643,6 +702,7 @@ export function createApp({
         await notify(u.id, 'order_confirmed', 'Order confirmed', `${n} ticket${n > 1 ? 's' : ''} for ${e.title}. Your QR codes are ready.`, '/tickets');
         await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${input.buyer.name} registered ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
         await sendEmail(input.buyer.email, orderConfirmationEmail(emailContext, order, e));
+        await adsOnPaid(order, { ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(), userAgent: c.req.header('user-agent'), fbc: input.fbc, fbp: input.fbp });
         const [full] = await withEvent([order]);
         return c.json(full, 201);
       }
@@ -715,6 +775,11 @@ export function createApp({
     }
     const obj = event.data.object;
     const orderId = (obj.metadata?.orderId ?? obj.client_reference_id) as string | undefined;
+    // Starticks Ads package and top-up payments.
+    if (orderId?.startsWith('adpay_')) {
+      await adsEngine.handleStripe(event.type, obj);
+      return c.json({ received: true });
+    }
     switch (event.type) {
       case 'checkout.session.completed':
       case 'checkout.session.async_payment_succeeded':
@@ -746,6 +811,7 @@ export function createApp({
     await store.releaseInventory(o.eventId, reservationsOf(o));
     const refunded: Order = { ...o, status: 'refunded', refundedAt: now().toISOString(), refundedAmount: amount };
     await store.updateOrder(refunded);
+    await adsServer.refundOrder(o, amount).catch((err) => console.error('ads refund hook failed', err));
     const e = await store.getEvent(o.eventId);
     if (e) {
       await notify(o.userId, 'order_refunded', 'Refund issued', `${formatAmount(amount, o.currency)} for ${e.title} is on its way back to you.`, '/tickets');
@@ -1148,6 +1214,7 @@ export function createApp({
       const next: StoredEvent = { ...e, ...patch, version: e.version + 1, updatedAt: now().toISOString() };
       try {
         await store.replaceEvent(next);
+        if (patch.status && patch.status !== e.status) await adsEngine.onEventChanged(e.id);
         if (patch.status === 'cancelled' && e.status !== 'cancelled') {
           // Tell every ticket holder once (one notification + email per buyer).
           const buyers = new Map<string, { email: string; name: string }>();
@@ -1268,7 +1335,9 @@ export function createApp({
       const row = rows.get(p.organizerId);
       if (row && p.status === 'paid') row.paidOut += p.amount;
     }
-    for (const row of rows.values()) row.available = Math.max(0, row.available - row.paidOut);
+    // Postpaid ad spend ("pay from ticket sales") is deducted from the organizer's balance.
+    const deductions = await adsEngine.payoutDeductions(onlyOrganizerId);
+    for (const row of rows.values()) row.available = Math.max(0, row.available - row.paidOut - (deductions.get(row.organizerId) ?? 0));
     return [...rows.values()].sort((a, b) => b.available + b.pending - (a.available + a.pending));
   };
   const connectStatus = async (accountId?: string): Promise<OrganizerBalance['connect']['status']> => {
@@ -1481,6 +1550,7 @@ export function createApp({
     return c.json({ token: await tokens.sign(u.id, tokenVersion), user: toUser(fresh) });
   });
 
+  ({ server: adsServer } = registerAds(app, { ads: adsEngine, requireUser, requireOrganizer, requireAdmin }));
   registerCommunity(app, { store, media, now, realtime, realtimeUrl, emailContext, requireUser, requireOrganizer, requireAdmin, notify, sendEmail, toUser, toPublic });
 
   // Local development only: private verification documents (S3 in production).
@@ -1499,5 +1569,5 @@ export function createApp({
     });
   }
 
-  return app;
+  return Object.assign(app, { ads: adsEngine });
 }

@@ -347,7 +347,7 @@ export interface AdCampaign {
   name: string;
   objective: AdObjective;
   status: CampaignStatus;
-  funding: { model: 'prepaid'; package: PackageSnapshot; paidAt?: string; checkoutSessionId?: string } | { model: 'postpaid'; capCents: number; authorizedAt: string; authorizedBy: string };
+  funding: { model: 'prepaid'; package: PackageSnapshot; payments: AdPayment[] } | { model: 'postpaid'; capCents: number; authorizedAt?: string; authorizedBy?: string };
   schedule: { start: string; end: string };
   targeting: AdTargeting;
   channels: ChannelState[];
@@ -359,13 +359,35 @@ export interface AdCampaign {
   experiment?: Experiment;
   /** Organizer-authorised automation rule. */
   autoRule?: { allowMetaReallocationBps: number };
+  /** Meta object ids, persisted step by step during provisioning. */
+  metaObjects?: { campaignId?: string; structure?: 'per_platform' | 'combined'; adSets: Partial<Record<'facebook' | 'instagram' | 'combined', string>>; imageHash?: string; creativeId?: string; ads: Partial<Record<'facebook' | 'instagram' | 'combined', string>>; retiredAds?: string[] };
+  dismissedSuggestions?: string[];
+  /** Opaque id for this campaign's tracked links. */
   linkId: string;
+  /** Why the campaign stopped early (event cancelled, sold out, admin, budget). */
+  endReason?: string;
   createdAt: string;
   updatedAt: string;
   submittedAt?: string;
   endedAt?: string;
   settledAt?: string;
   version: number;
+}
+
+export interface AdPayment {
+  id: string;
+  kind: 'package' | 'topup';
+  amounts: { starticks: number; meta: number; fee: number };
+  totalCents: number;
+  status: 'pending' | 'paid' | 'failed' | 'expired';
+  sessionId?: string;
+  checkoutUrl?: string;
+  paymentIntentId?: string;
+  refundedCents: number;
+  /** Explicit organizer consent (top-ups and any additional charge). */
+  consent?: { at: string; by: string; text: string };
+  createdAt: string;
+  paidAt?: string;
 }
 
 /* ======================================================================== Ledger */
@@ -379,7 +401,7 @@ export interface LedgerEntry {
   orgId: string;
   type: LedgerType;
   channel?: AdChannel;
-  /** Cents. Positive for every type except `adjustment`, which is a signed change to posted spend. */
+  /** Cents. Positive, except `adjustment` (signed change to posted spend) and `media_reserve` (negative when moved to another channel). */
   amountCents: number;
   currency: string;
   source: 'stripe' | 'starticks_delivery' | 'meta_reconciliation' | 'settlement' | 'admin' | 'payout';

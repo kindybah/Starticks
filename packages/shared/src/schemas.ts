@@ -39,6 +39,8 @@ export interface User extends UserProfile {
   /** Organizers only. Events can be published only when 'approved'. */
   organizerVerification?: VerificationStatus;
   organizerProfile?: OrganizerProfile;
+  /** Admins only: finance / moderation / ops (absent = all, for existing admins). */
+  adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   createdAt: string;
 }
 
@@ -140,6 +142,13 @@ export const OrderInput = z.object({
     name: z.string().trim().min(2, 'Enter the attendee name').max(80),
     email: z.string().trim().toLowerCase().email('Enter a valid email'),
   }),
+  /** Signed sponsored-click id (?sc=…) kept for 7 days by the web/app, for ad attribution. */
+  attributionClickId: z.string().max(400).optional(),
+  /** Buyer agreed to marketing measurement (Meta Pixel / Conversions API). Only used when that feature is on. */
+  marketingConsent: z.boolean().optional(),
+  /** Meta browser ids (_fbc/_fbp cookies), sent only with consent. */
+  fbc: z.string().max(200).optional(),
+  fbp: z.string().max(200).optional(),
 });
 export type OrderInput = z.infer<typeof OrderInput>;
 
@@ -188,6 +197,8 @@ export interface Order {
   paidAt?: string;
   refundedAt?: string;
   refundedAmount?: number;
+  attributionClickId?: string;
+  marketingConsent?: boolean;
   createdAt: string;
 }
 

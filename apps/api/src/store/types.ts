@@ -34,6 +34,8 @@ export interface StoredUser extends UserProfile {
   organizerProfile?: OrganizerProfile;
   /** Denormalised from the verification record so every request knows it without another read. */
   organizerVerification?: VerificationStatus;
+  /** Admin permissions (finance / moderation / ops). Absent = all three. */
+  adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   createdAt: string;
 }
 
@@ -51,6 +53,7 @@ export interface UserPatch {
   profile?: UserProfile;
   organizerProfile?: OrganizerProfile;
   organizerVerification?: VerificationStatus;
+  adminPermissions?: ('finance' | 'moderation' | 'ops')[];
 }
 
 /** A live WebSocket connection (API Gateway connection id) and who it belongs to. */
@@ -75,7 +78,11 @@ export interface Reservation {
   quantity: number;
 }
 
+import type { AdsStore } from './ads-types';
+
 export interface Store {
+  /** Starticks Ads records (campaigns, ledger, jobs…). */
+  readonly ads: AdsStore;
   createUser(u: StoredUser): Promise<void>; // ConflictError if email taken
   getUser(id: string): Promise<StoredUser | null>;
   getUserByEmail(email: string): Promise<StoredUser | null>;

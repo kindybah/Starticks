@@ -22,6 +22,7 @@ import {
   type StoredUser,
   type UserPatch,
 } from './types';
+import { DynamoAdsStore } from './ads-dynamo';
 
 /**
  * Single-table design. Access patterns and keys:
@@ -50,8 +51,10 @@ import {
  */
 export class DynamoStore implements Store {
   private db: DynamoDBDocumentClient;
+  readonly ads: DynamoAdsStore;
   constructor(private table: string, client = new DynamoDBClient({})) {
     this.db = DynamoDBDocumentClient.from(client, { marshallOptions: { removeUndefinedValues: true } });
+    this.ads = new DynamoAdsStore(table, this.db);
   }
 
   private async queryAll<T>(input: Omit<QueryCommandInput, 'TableName'>): Promise<T[]> {
@@ -331,7 +334,7 @@ export class DynamoStore implements Store {
         sets.push(`#a${n} = :v${n}`);
       }
     };
-    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification'] as const)
+    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification', 'adminPermissions'] as const)
       if (patch[k] !== undefined) set(k, patch[k]);
     if (patch.organizerName !== undefined) set('organizerName', patch.organizerName);
     if (patch.profile)

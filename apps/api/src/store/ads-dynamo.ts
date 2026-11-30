@@ -110,7 +110,7 @@ export class DynamoAdsStore implements AdsStore {
         new TransactWriteCommand({
           TransactItems: [
             { Put: { TableName: this.table, Item: { PK: `ADLKEY#${e.idempotencyKey}`, SK: 'LOCK', type: 'adLedgerKey' }, ConditionExpression: 'attribute_not_exists(PK)' } },
-            { Put: { TableName: this.table, Item: { PK: `ADCMP#${e.campaignId}`, SK: `LEDGER#${e.createdAt}#${e.id}`, type: 'adLedger', ...e } } },
+            { Put: { TableName: this.table, Item: { PK: `ADCMP#${e.campaignId}`, SK: `LEDGER#${e.createdAt}#${e.id}`, ...e, type: 'adLedger', ledgerType: e.type } } },
           ],
         }),
       );
@@ -120,11 +120,16 @@ export class DynamoAdsStore implements AdsStore {
       throw err;
     }
   }
+  // The entry's own `type` is stored as `ledgerType` (`type` is the table's item discriminator).
+  private fromLedger = (r: Record<string, unknown>) => {
+    const { ledgerType, ...rest } = r;
+    return { ...rest, type: ledgerType } as LedgerEntry;
+  };
   async listLedger(campaignId: string) {
-    return (await this.part(`ADCMP#${campaignId}`, 'LEDGER#')) as unknown as LedgerEntry[];
+    return (await this.part(`ADCMP#${campaignId}`, 'LEDGER#')).map(this.fromLedger);
   }
   async listAllLedger() {
-    return this.scan<LedgerEntry>('adLedger');
+    return (await this.scan<Record<string, unknown>>('adLedger')).map(this.fromLedger);
   }
 
   // ---------------- Counters & daily stats ----------------
@@ -279,13 +284,19 @@ export class DynamoAdsStore implements AdsStore {
     await this.db.send(
       new PutCommand({
         TableName: this.table,
-        Item: { PK: `ADJOB#${j.id}`, SK: 'META', type: 'adJob', ...(j.status === 'pending' ? { GSI1PK: 'ADJOBS#pending', GSI1SK: j.runAt } : {}), ...j },
+        Item: { PK: `ADJOB#${j.id}`, SK: 'META', ...(j.status === 'pending' ? { GSI1PK: 'ADJOBS#pending', GSI1SK: j.runAt } : {}), ...j, type: 'adJob', jobType: j.type },
       }),
     );
   }
+  // The job's own `type` is stored as `jobType`.
+  private fromJob = (r: Record<string, unknown> | null) => {
+    if (!r) return null;
+    const { jobType, ...rest } = r;
+    return { ...rest, type: jobType } as AdJob;
+  };
   async getJob(id: string) {
     const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `ADJOB#${id}`, SK: 'META' } }));
-    return this.strip<AdJob>(r.Item);
+    return this.fromJob(this.strip<Record<string, unknown>>(r.Item));
   }
   async listDueJobs(nowIso: string, limit: number) {
     const r = await this.db.send(
@@ -297,10 +308,10 @@ export class DynamoAdsStore implements AdsStore {
         Limit: limit,
       }),
     );
-    return (r.Items ?? []).map((i) => this.strip<AdJob>(i)!);
+    return (r.Items ?? []).map((i) => this.fromJob(this.strip<Record<string, unknown>>(i))!);
   }
   async listJobs(campaignId?: string) {
-    const all = await this.scan<AdJob>('adJob');
+    const all = (await this.scan<Record<string, unknown>>('adJob')).map((r) => this.fromJob(r)!);
     return campaignId ? all.filter((j) => j.campaignId === campaignId) : all;
   }
 }

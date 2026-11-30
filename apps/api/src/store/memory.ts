@@ -13,7 +13,10 @@ import {
 const clone = <T>(v: T): T => structuredClone(v);
 
 /** In-process store for local development and tests. Same semantics as the DynamoDB store. */
+import { MemoryAdsStore } from './ads-memory';
+
 export class MemoryStore implements Store {
+  readonly ads = new MemoryAdsStore();
   private users = new Map<string, StoredUser>();
   private emails = new Map<string, string>();
   private events = new Map<string, StoredEvent>();
@@ -167,6 +170,7 @@ export class MemoryStore implements Store {
     }
     if (patch.organizerProfile !== undefined) u.organizerProfile = clone(patch.organizerProfile);
     if (patch.organizerVerification !== undefined) u.organizerVerification = patch.organizerVerification;
+    if (patch.adminPermissions !== undefined) u.adminPermissions = [...patch.adminPermissions];
   }
   async deleteUser(id: string) {
     const u = this.users.get(id);
