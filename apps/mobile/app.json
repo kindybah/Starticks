@@ -72,10 +72,17 @@
         "asyncRoutes": {
           "web": true
         }
+      },
+      "eas": {
+        "projectId": "9144d81c-a688-4b0a-aa42-642554d9be78"
       }
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "owner": "mohbah3",
+    "updates": {
+      "url": "https://u.expo.dev/9144d81c-a688-4b0a-aa42-642554d9be78"
     }
   }
 }
