@@ -217,7 +217,7 @@ export function SupportNewPage() {
           <Field label={tr('pagesSupport.topic')} error={issues.category}>
             {(p) => (
               <Select {...p} value={form.category} onChange={(e) => set('category', e.target.value)}>
-                {SUPPORT_CATEGORIES.filter((c) => c.id !== 'orders').map((c) => (
+                {SUPPORT_CATEGORIES.filter((c) => c.id !== 'orders' && c.id !== 'report').map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
                   </option>

@@ -643,6 +643,7 @@ export const fr: Record<keyof typeof en, string> = {
   'supportCat.payouts': 'Versements',
   'supportCat.verification': 'Vérification de l’organisateur',
   'supportCat.other': 'Autre chose',
+  'supportCat.report': 'Contenu signalé',
 
   /* ---------------------------------------------------------------- support */
   'support.title': 'Assistance',

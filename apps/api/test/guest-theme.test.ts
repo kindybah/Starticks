@@ -157,3 +157,35 @@ describe('themes', () => {
     expect(t.stats[hot.id]).toEqual({ sold: 4, left: 46 });
   });
 });
+
+describe('reporting and blocking (App Store guideline 1.2)', () => {
+  it('files reports to the admin inbox and hides blocked organizers everywhere', async () => {
+    const org = await signup('org@example.com', 'Pulse');
+    const other = await signup('other@example.com', 'Other Co');
+    const e1 = await event(org.token, 0);
+    const e2 = await event(other.token, 0);
+    const fan = await signup('fan@example.com');
+    const admin = await signup('admin@example.com');
+    await store.updateUser(admin.id, { role: 'admin' });
+
+    expect((await call('POST', '/reports', { body: { targetType: 'event', targetId: e1.id, reason: 'spam' } })).status).toBe(401);
+    const r = await call('POST', '/reports', { token: fan.token, body: { targetType: 'event', targetId: e1.id, reason: 'misleading', details: 'Fake lineup' } });
+    expect(r.status).toBe(201);
+    expect((await call('POST', '/reports', { token: fan.token, body: { targetType: 'review', targetId: `${org.id}:${other.id}`, reason: 'offensive' } })).status).toBe(201);
+    expect((await call('POST', '/reports', { token: fan.token, body: { targetType: 'event', targetId: 'nope', reason: 'spam' } })).status).toBe(404);
+    const inbox = (await call('GET', '/admin/support/tickets', { token: admin.token })).json;
+    const tickets = Array.isArray(inbox) ? inbox : inbox.tickets;
+    const report = tickets.find((t: any) => t.ref === r.json.ref);
+    expect(report).toMatchObject({ category: 'report', priority: 'high', eventId: e1.id });
+
+    const ids = async (token?: string) => (await call('GET', '/events', { token })).json.events.map((e: any) => e.id).sort();
+    expect(await ids(fan.token)).toEqual([e1.id, e2.id].sort());
+    expect((await call('PUT', `/me/blocks/${org.id}`, { token: fan.token })).json.blocked).toEqual([org.id]);
+    expect(await ids(fan.token)).toEqual([e2.id]);
+    expect((await call('GET', '/events/trending', { token: fan.token })).json.events.map((e: any) => e.id)).not.toContain(e1.id);
+    expect(await ids()).toEqual([e1.id, e2.id].sort()); // others still see it
+    expect((await call('GET', '/me/blocks', { token: fan.token })).json).toEqual([{ id: org.id, name: 'Pulse' }]);
+    await call('DELETE', `/me/blocks/${org.id}`, { token: fan.token });
+    expect(await ids(fan.token)).toEqual([e1.id, e2.id].sort());
+  });
+});

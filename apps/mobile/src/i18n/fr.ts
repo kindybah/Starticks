@@ -310,6 +310,7 @@ export const fr: Record<keyof typeof en, string> = {
   'support.category.payouts': 'Versements',
   'support.category.verification': 'Vérification organisateur',
   'support.category.other': 'Autre chose',
+  'support.category.report': 'Contenu signalé',
   'support.status.open': 'En attente de notre réponse',
   'support.status.pending': 'Répondu',
   'support.status.resolved': 'Résolu',

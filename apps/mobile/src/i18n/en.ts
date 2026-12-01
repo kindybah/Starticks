@@ -311,6 +311,7 @@ export const en = {
   'support.category.payouts': 'Payouts',
   'support.category.verification': 'Organizer verification',
   'support.category.other': 'Something else',
+  'support.category.report': 'Reported content',
   'support.status.open': 'Waiting on us',
   'support.status.pending': 'Replied',
   'support.status.resolved': 'Resolved',

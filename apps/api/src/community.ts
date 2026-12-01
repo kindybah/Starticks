@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
   ALLOWED_DOC_TYPES,
   CreateSupportTicketInput,
+  REPORT_REASONS,
+  ReportInput,
   HelpArticleInput,
   HelpFeedbackInput,
   OrganizerProfileInput,
@@ -506,6 +508,87 @@ export function registerCommunity(app: Hono<Env>, d: CommunityDeps) {
     await publishTicket(t, message);
     for (const a of await admins()) await notify(a.id, 'support_ticket', `New request ${t.ref}`, `${u.name}: ${t.subject}`, `/support/${t.id}`, 'admin');
     return c.json({ ticket: t, messages: [message] }, 201);
+  });
+
+  /**
+   * Report an event, organizer or review (App Store guideline 1.2). Opens a high-priority "Reported content"
+   * request in the admin support inbox, linked to the reporter so the team can follow up.
+   */
+  app.post('/reports', async (c) => {
+    const u = requireUser(c);
+    const input = parse(ReportInput, await body(c));
+    const recent = (await store.listUserSupportTickets(u.id)).filter((t) => t.category === 'report' && Date.parse(t.createdAt) > Date.now() - 86_400_000);
+    if (recent.length >= 20) throw new ApiError(429, 'You’ve sent a lot of reports today. Our team is reviewing them.');
+    let label = input.targetId;
+    let eventId: string | undefined;
+    if (input.targetType === 'event') {
+      const e = await store.getEvent(input.targetId);
+      if (!e) throw new ApiError(404, 'Event not found');
+      label = `${e.title} (${e.organizerName})`;
+      eventId = e.id;
+    } else {
+      const orgId = input.targetType === 'review' ? input.targetId.split(':')[0]! : input.targetId;
+      const org = await store.getUser(orgId);
+      if (!org?.organizerName) throw new ApiError(404, 'Organizer not found');
+      label = input.targetType === 'review' ? `a review on ${org.organizerName} (reviewer ${input.targetId.split(':')[1] ?? '?'})` : org.organizerName;
+    }
+    const reason = REPORT_REASONS.find((r) => r.id === input.reason)!.label;
+    const id = newId();
+    const at = iso();
+    const text = `Reported ${input.targetType}: ${label}\nTarget id: ${input.targetId}\nReason: ${reason}${input.details ? `\n\n${input.details}` : ''}`;
+    const message: SupportMessage = { id: newId(), ticketId: id, authorId: u.id, authorName: u.name, authorAvatarUrl: u.avatarUrl, role: 'user', body: text, createdAt: at };
+    const t: SupportTicket = {
+      id,
+      ref: ref(id),
+      userId: u.id,
+      userName: u.name,
+      userEmail: u.email,
+      userAvatarUrl: u.avatarUrl,
+      isOrganizer: !!u.organizerName,
+      app: input.app,
+      subject: `Report: ${label}`.slice(0, 120),
+      category: 'report',
+      status: 'open',
+      priority: 'high',
+      eventId,
+      lastMessageAt: at,
+      lastMessagePreview: preview(text),
+      lastMessageBy: 'user',
+      unreadByUser: 0,
+      unreadByAgent: 1,
+      createdAt: at,
+      updatedAt: at,
+    };
+    await store.putSupportMessage(message);
+    await publishTicket(t, message);
+    for (const a of await admins()) await notify(a.id, 'support_ticket', `Content reported ${t.ref}`, `${reason}: ${label}`.slice(0, 140), `/support/${t.id}`, 'admin');
+    return c.json({ ok: true, ref: t.ref }, 201);
+  });
+
+  /** Organizers this person has blocked: their events disappear from this person's feeds and search. */
+  app.get('/me/blocks', async (c) => {
+    const u = requireUser(c);
+    const ids = u.blockedOrganizerIds ?? [];
+    const users = await Promise.all(ids.map((id) => store.getUser(id)));
+    return c.json(users.filter((x): x is StoredUser => !!x?.organizerName).map((x) => ({ id: x.id, name: x.organizerName!, logoUrl: x.organizerProfile?.logoUrl })));
+  });
+  app.put('/me/blocks/:organizerId', async (c) => {
+    const u = requireUser(c);
+    const id = c.req.param('organizerId');
+    if (id === u.id) throw new ApiError(400, 'You can’t block yourself');
+    const org = await store.getUser(id);
+    if (!org?.organizerName) throw new ApiError(404, 'Organizer not found');
+    const next = [...new Set([...(u.blockedOrganizerIds ?? []), id])].slice(-500);
+    await store.updateUser(u.id, { blockedOrganizerIds: next });
+    // Blocking also unfollows.
+    await store.setFollow(u.id, id, false, iso()).catch(() => undefined);
+    return c.json({ blocked: next });
+  });
+  app.delete('/me/blocks/:organizerId', async (c) => {
+    const u = requireUser(c);
+    const next = (u.blockedOrganizerIds ?? []).filter((x) => x !== c.req.param('organizerId'));
+    await store.updateUser(u.id, { blockedOrganizerIds: next });
+    return c.json({ blocked: next });
   });
 
   app.get('/support/tickets', async (c) => {

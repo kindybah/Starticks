@@ -10,6 +10,7 @@ export const SUPPORT_CATEGORIES = [
   { id: 'payouts', label: 'Payouts' },
   { id: 'verification', label: 'Organizer verification' },
   { id: 'other', label: 'Something else' },
+  { id: 'report', label: 'Reported content' },
 ] as const;
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number]['id'];
 
@@ -158,3 +159,24 @@ export type RealtimeEvent =
   | { type: 'support.typing'; ticketId: string; name: string; role: 'user' | 'agent' }
   | { type: 'notification'; unread: number; title: string; body: string; link?: string; app?: string }
   | { type: 'pong' };
+
+/* ============================================================ Reporting & blocking (App Store guideline 1.2) */
+
+export const REPORT_REASONS = [
+  { id: 'spam', label: 'Spam or scam' },
+  { id: 'offensive', label: 'Offensive or inappropriate' },
+  { id: 'misleading', label: 'Misleading or fake event' },
+  { id: 'dangerous', label: 'Dangerous or illegal' },
+  { id: 'other', label: 'Something else' },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]['id'];
+
+export const ReportInput = z.object({
+  targetType: z.enum(['event', 'organizer', 'review']),
+  /** Event id, organizer id, or for reviews `${organizerId}:${reviewerUserId}`. */
+  targetId: z.string().trim().min(1).max(100),
+  reason: z.enum(REPORT_REASONS.map((r) => r.id) as [ReportReason, ...ReportReason[]]),
+  details: z.string().trim().max(1000).optional(),
+  app: z.enum(['web', 'organizer', 'mobile']).default('mobile'),
+});
+export type ReportInput = z.infer<typeof ReportInput>;

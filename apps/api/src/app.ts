@@ -601,9 +601,15 @@ export function createApp({
   });
 
   // ---------- Discovery ----------
+  /** Drops events from organizers the signed-in viewer has blocked. */
+  const visibleTo = <T extends { organizerId: string }>(c: Context<Env>, list: T[]): T[] => {
+    const blocked = (c.get('user') as StoredUser | undefined)?.blockedOrganizerIds;
+    return blocked?.length ? list.filter((e) => !blocked.includes(e.organizerId)) : list;
+  };
+
   app.get('/events', async (c) => {
     const q = parse(EventQuery, c.req.query());
-    const events = filterEvents(await store.listPublishedEvents(), q, now());
+    const events = visibleTo(c, filterEvents(await store.listPublishedEvents(), q, now()));
     events.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     const cities = [...new Set(events.map((e) => e.venue?.city).filter(Boolean))];
     return c.json({ events: events.slice(0, q.limit).map(toPublic), total: events.length, cities });
@@ -631,7 +637,7 @@ export function createApp({
       trendingCache = { at: now().getTime(), events: scored.map((x) => toPublic(x.e)), stats: Object.fromEntries(scored.map((x) => [x.e.id, { sold: x.sold, left: x.left }])) };
     }
     c.header('cache-control', 'public, max-age=120');
-    const events = trendingCache.events.slice(0, limit);
+    const events = visibleTo(c, trendingCache.events).slice(0, limit);
     return c.json({ events, stats: Object.fromEntries(events.map((e) => [e.id, trendingCache!.stats[e.id]])) });
   });
 
@@ -647,7 +653,7 @@ export function createApp({
     const u = c.get('user');
     // Drafts are visible only to their organizer (for previews).
     if (!e || (e.status !== 'published' && e.organizerId !== u?.id)) throw new ApiError(404, 'Event not found');
-    const more = filterEvents(await store.listPublishedEvents(), { limit: 4 }, now())
+    const more = visibleTo(c, filterEvents(await store.listPublishedEvents(), { limit: 4 }, now()))
       .filter((x) => x.id !== e.id && (x.organizerId === e.organizerId || x.category === e.category))
       .slice(0, 4)
       .map(toPublic);
@@ -1289,7 +1295,7 @@ export function createApp({
 
   app.get('/site', async (c) => {
     const settings = await siteSettings();
-    const upcoming = filterEvents(await store.listPublishedEvents(), { limit: 60 }, now());
+    const upcoming = visibleTo(c, filterEvents(await store.listPublishedEvents(), { limit: 60 }, now()));
     const byId = new Map(upcoming.map((e) => [e.id, e]));
     // Pinned order from the CMS first, then any events admins flagged as featured.
     const pinned = settings.featuredEventIds.map((id) => byId.get(id)).filter((e): e is StoredEvent => !!e);

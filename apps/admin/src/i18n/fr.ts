@@ -1600,6 +1600,7 @@ export const fr: Record<string, string> = {
   'supportCat.payouts': "Virements",
   'supportCat.verification': "Vérification de l’organisateur",
   'supportCat.other': "Autre sujet",
+  'supportCat.report': "Contenu signalé",
   'cta.BUY_TICKETS': "Acheter des billets",
   'cta.LEARN_MORE': "En savoir plus",
   'cta.SIGN_UP': "S’inscrire",

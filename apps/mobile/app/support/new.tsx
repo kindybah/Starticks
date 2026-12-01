@@ -57,7 +57,7 @@ export default function NewRequest() {
 
   if (!user) return <EmptyState icon="chatbubbles-outline" title={t('support.guestContact')} action={<Button title={t('auth.login')} onPress={() => router.push('/login')} />} />;
 
-  const cats = SUPPORT_CATEGORIES.filter((c) => user.organizerName || !ORGANIZER_ONLY.includes(c.id));
+  const cats = SUPPORT_CATEGORIES.filter((c) => c.id !== 'report' && (user.organizerName || !ORGANIZER_ONLY.includes(c.id)));
   const order = orders.data?.find((o) => o.id === orderId);
   const cols = r.width >= 680 ? 3 : 2;
   const cardW = (Math.min(r.width, r.readable) - r.gutter * 2 - space(3) * (cols - 1)) / cols;

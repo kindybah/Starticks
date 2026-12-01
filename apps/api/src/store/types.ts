@@ -40,6 +40,8 @@ export interface StoredUser extends UserProfile {
   adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   theme?: import('@starticks/shared').ThemeId;
   language?: import('@starticks/shared').LanguageId;
+  /** Organizers whose events this person has chosen not to see. */
+  blockedOrganizerIds?: string[];
   createdAt: string;
 }
 
@@ -60,6 +62,8 @@ export interface UserPatch {
   adminPermissions?: ('finance' | 'moderation' | 'ops')[];
   theme?: import('@starticks/shared').ThemeId;
   language?: import('@starticks/shared').LanguageId;
+  /** Organizers whose events this person has chosen not to see. */
+  blockedOrganizerIds?: string[];
 }
 
 /** A live WebSocket connection (API Gateway connection id) and who it belongs to. */

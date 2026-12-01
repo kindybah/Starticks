@@ -642,6 +642,7 @@ export const en = {
   'supportCat.payouts': 'Payouts',
   'supportCat.verification': 'Organizer verification',
   'supportCat.other': 'Something else',
+  'supportCat.report': 'Reported content',
 
   /* ---------------------------------------------------------------- support */
   'support.title': 'Support',

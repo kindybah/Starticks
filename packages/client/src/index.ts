@@ -291,6 +291,12 @@ export function createClient(opts: {
     me: () => request<User>('GET', '/me'),
     /** Saves the colour theme to the account (follows the user across devices). */
     setPreferences: (b: { theme?: import('@starticks/shared').ThemeId; language?: import('@starticks/shared').LanguageId }) => request<User>('PUT', '/me/preferences', b),
+    /** Report an event, organizer or review to the Starticks team (opens a high-priority support request). */
+    report: (b: import('@starticks/shared').ReportInput) => request<{ ok: true; ref: string }>('POST', '/reports', b),
+    /** Organizers the signed-in person has blocked. */
+    blocks: () => request<{ id: string; name: string; logoUrl?: string }[]>('GET', '/me/blocks'),
+    block: (organizerId: string) => request<{ blocked: string[] }>('PUT', `/me/blocks/${encodeURIComponent(organizerId)}`),
+    unblock: (organizerId: string) => request<{ blocked: string[] }>('DELETE', `/me/blocks/${encodeURIComponent(organizerId)}`),
     /** Best-selling upcoming events right now (for the "Selling fast" popup). */
     trending: (limit = 6) => request<{ events: PublicEvent[]; stats: Record<string, { sold: number; left: number | null }> }>('GET', `/events/trending?limit=${limit}`),
     /** Guest checkout: no account. The response carries `guestToken` (keep it to view the order). */

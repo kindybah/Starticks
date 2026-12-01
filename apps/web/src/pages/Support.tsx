@@ -49,7 +49,7 @@ export function SupportNew() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const t = useT();
-  const topics = user?.organizerName ? SUPPORT_CATEGORIES.map((c) => c.id) : ATTENDEE_TOPICS;
+  const topics = user?.organizerName ? SUPPORT_CATEGORIES.map((c) => c.id).filter((id) => id !== 'report') : ATTENDEE_TOPICS;
   const preset = params.get('topic') as SupportCategory | null;
   const [category, setCategory] = useState<SupportCategory | ''>(preset && topics.includes(preset) ? preset : preset ? 'other' : '');
   const [subject, setSubject] = useState(params.get('article') ? t('support.questionAbout', { title: params.get('article')! }).slice(0, 120) : '');
