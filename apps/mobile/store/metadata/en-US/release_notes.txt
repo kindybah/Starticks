@@ -1,0 +1,6 @@
+• All-new door scanner: one ticket at a time, ticket ID, live count and scan history
+• English and French, with a new welcome and language choice
+• “Selling fast” picks and a fresh home screen
+• Events in any country and currency
+• Report content and block organizers
+• Bug fixes and performance improvements

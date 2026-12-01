@@ -1,0 +1,6 @@
+• Nouveau scanner d’entrée : un billet à la fois, identifiant du billet, compteur en direct et historique
+• Français et anglais, avec un nouvel accueil et le choix de la langue
+• La sélection « Ça part vite » et un nouvel écran d’accueil
+• Événements dans tous les pays et toutes les devises
+• Signalement de contenu et blocage d’organisateurs
+• Corrections de bugs et améliorations de performance
