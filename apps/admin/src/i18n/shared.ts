@@ -23,6 +23,8 @@ export const CTA_TYPES = relabel(S.CTA_TYPES, 'cta', { label: '' });
 export const ASPECT_RATIOS = relabel(S.ASPECT_RATIOS, 'aspect', { label: '', use: '.use' });
 export const EXPERIMENT_METRICS = relabel(S.EXPERIMENT_METRICS, 'metric', { label: '' });
 export const VERIFICATION_DOC_TYPES = relabel(S.VERIFICATION_DOC_TYPES, 'docType', { label: '' });
+export const FEATURES = relabel(S.FEATURES, 'feature', { label: '', description: '.description' });
+export const PURGE_TARGETS = relabel(S.PURGE_TARGETS, 'purgeTarget', { label: '', description: '.description' });
 export const PLACEMENT_LABELS = Object.fromEntries(
   Object.keys(S.PLACEMENT_LABELS).map((k) => [k, undefined]),
 ) as unknown as Record<S.StarticksPlacement, string>;

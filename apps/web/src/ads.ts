@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fromMinor, type OrderWithEvent, type PublicEvent, type SponsoredUnit, type StarticksPlacement } from '@starticks/shared';
 import { api } from './api';
+import { useFeatures, useFeaturesSettled } from './features';
 
 /*
  * Starticks Ads on the customer web app (docs/ADS.md §1, §4–5):
@@ -158,7 +159,10 @@ export function mergeSponsored(organic: PublicEvent[], sponsored: { unit: Sponso
  * own filters exclude (e.g. a paid event under "Free"). Returns undefined while the organic list is loading.
  */
 export function useSponsored(query: ServeQuery | null, organic: PublicEvent[] | undefined, accept?: (e: PublicEvent) => boolean): FeedItem[] | undefined {
-  const key = query ? JSON.stringify(query) : '';
+  // Admins can switch sponsored listings off: then nothing is fetched or merged in.
+  const { sponsoredListings } = useFeatures();
+  const settled = useFeaturesSettled();
+  const key = query && sponsoredListings && settled ? JSON.stringify(query) : '';
   const [served, setServed] = useState<{ key: string; units: { unit: SponsoredUnit; event: PublicEvent }[] }>({ key: '', units: [] });
   const ready = organic !== undefined;
 

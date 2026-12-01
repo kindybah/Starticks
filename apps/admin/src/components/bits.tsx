@@ -63,7 +63,7 @@ export interface ConfirmSpec {
   body: ReactNode;
   confirmLabel: string;
   danger?: boolean;
-  /** When set, the user must type this word to enable the button (for destructive actions). */
+  /** When set, the user must type this word (any case) to enable the button (for destructive actions). */
   typeToConfirm?: string;
   run: () => Promise<void>;
 }
@@ -99,7 +99,7 @@ export function useConfirm() {
       setBusy(false);
     }
   };
-  const blocked = !!spec?.typeToConfirm && typed.trim().toUpperCase() !== spec.typeToConfirm;
+  const blocked = !!spec?.typeToConfirm && typed.trim().toUpperCase() !== spec.typeToConfirm.toUpperCase();
   const node = (
     <Modal
       open={!!spec}

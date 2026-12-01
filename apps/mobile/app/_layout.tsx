@@ -14,6 +14,7 @@ import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { MaintenanceFrame, startFeatures, useFeatures, useFeaturesReady } from '../src/lib/features';
 import { I18nProvider, useI18n } from '../src/lib/i18n';
 import { isOnboarded, setSplashDone } from '../src/lib/launch';
 import { LikesProvider } from '../src/lib/likes';
@@ -26,16 +27,24 @@ import { colors, fonts } from '../src/lib/theme';
 // ready; then the JS splash takes over from an identical first frame and animates into the app.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-/** First launch: send a cold start on Discover to onboarding (deep links to other screens are left alone). */
+// Feature switches: read the cached copy and fetch fresh ones while the splash is up.
+void startFeatures();
+
+/**
+ * First launch: send a cold start on Discover to onboarding (deep links to other screens are left alone). Skipped when
+ * an admin has switched the welcome screens off.
+ */
 function OnboardingGate({ onboarded }: { onboarded: boolean }) {
   const nav = useRootNavigationState();
   const pathname = usePathname();
+  const { onboarding } = useFeatures();
   const done = useRef(false);
   useEffect(() => {
     if (done.current || onboarded || !nav?.key) return;
     done.current = true;
+    if (!onboarding) return;
     if (pathname === '/' || pathname === '') router.replace('/onboarding');
-  }, [nav?.key, onboarded, pathname]);
+  }, [nav?.key, onboarded, pathname, onboarding]);
   return null;
 }
 
@@ -51,15 +60,17 @@ function Root() {
   });
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [splash, setSplash] = useState(true);
+  const featuresReady = useFeaturesReady();
   useEffect(() => {
     isOnboarded().then(setOnboarded);
   }, []);
-  const done = ready && fontsLoaded && langReady && onboarded !== null;
+  const done = ready && fontsLoaded && langReady && onboarded !== null && featuresReady;
   if (!done) return null;
 
   return (
     <>
       <StatusBar style="dark" />
+      <MaintenanceFrame>
       <Stack
         screenOptions={{
           headerTitleStyle: { fontFamily: fonts.bold, fontSize: 17 },
@@ -99,6 +110,7 @@ function Root() {
         <Stack.Screen name="support/new" options={{ title: t('support.newRequest'), presentation: 'modal' }} />
         <Stack.Screen name="support/[id]" options={{ headerShown: false }} />
       </Stack>
+      </MaintenanceFrame>
       <OnboardingGate onboarded={onboarded} />
       {splash ? (
         <AnimatedSplash

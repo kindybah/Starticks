@@ -2043,3 +2043,35 @@ code {
   flex-direction: column;
   gap: 18px;
 }
+
+/* ---------- Maintenance mode banner (admin feature switch) ---------- */
+.maint-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 32px;
+  background: var(--c-yellow);
+  color: var(--c-on-yellow);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: center;
+}
+.maint-banner svg {
+  flex: none;
+}
+.auth .maint-banner {
+  border-radius: 12px;
+  padding: 10px 16px;
+}
+@media (max-width: 760px) {
+  .maint-banner {
+    padding: 8px 16px;
+  }
+}
+.auth__fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

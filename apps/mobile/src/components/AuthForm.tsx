@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError } from '@starticks/client';
 import { useAuth } from '../lib/auth';
+import { featureMessage, useFeatures } from '../lib/features';
 import { useT } from '../lib/i18n';
 import { markCodeSent } from './VerifyEmail';
 import { colors, space } from '../lib/theme';
@@ -32,10 +33,16 @@ export function AuthForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [issues, setIssues] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string>();
+  // Admins can pause new sign-ups; logging in always works.
+  const { signups } = useFeatures();
+  const signupsOff = mode === 'signup' && !signups;
 
   async function submit() {
+    if (signupsOff) return;
     setBusy(true);
     setError(undefined);
+    setNotice(undefined);
     setIssues({});
     try {
       if (mode === 'login') {
@@ -49,7 +56,9 @@ export function AuthForm({
         if (u.emailVerified === false && !verifyInline) router.push('/verify-email');
       }
     } catch (e) {
-      if (e instanceof ApiError) {
+      const paused = featureMessage(e);
+      if (paused) setNotice(paused);
+      else if (e instanceof ApiError) {
         setIssues(e.issues);
         setError(Object.keys(e.issues).length ? undefined : e.message);
       } else setError(t('common.genericError'));
@@ -67,6 +76,14 @@ export function AuthForm({
         </View>
       )}
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {notice ? <Notice tone="warning">{notice}</Notice> : null}
+      {signupsOff ? (
+        <>
+          <Notice tone="warning">{t('feature.signupsOff')}</Notice>
+          <Button title={t('auth.login')} size="lg" onPress={() => setMode('login')} />
+        </>
+      ) : (
+        <>
       {mode === 'signup' && <Field label={t('auth.fullName')} value={name} onChangeText={setName} autoComplete="name" textContentType="name" error={issues.name} returnKeyType="next" />}
       <Field
         label={t('auth.email')}
@@ -104,14 +121,18 @@ export function AuthForm({
         </Pressable>
       ) : null}
       <Button title={mode === 'login' ? t('auth.login') : t('auth.createAccount')} size="lg" loading={busy} onPress={submit} />
-      <Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')} accessibilityRole="button" style={{ alignSelf: 'center', padding: 8 }}>
-        <Text variant="smallBold">
-          {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
-          <Text variant="smallBold" color={colors.tealInk}>
-            {mode === 'login' ? t('auth.signup') : t('auth.login')}
+      {signups ? (
+        <Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')} accessibilityRole="button" style={{ alignSelf: 'center', padding: 8 }}>
+          <Text variant="smallBold">
+            {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
+            <Text variant="smallBold" color={colors.tealInk}>
+              {mode === 'login' ? t('auth.signup') : t('auth.login')}
+            </Text>
           </Text>
-        </Text>
-      </Pressable>
+        </Pressable>
+      ) : null}
+        </>
+      )}
     </View>
   );
 }

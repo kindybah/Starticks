@@ -31,11 +31,13 @@ import {
 } from './wizard/model';
 import { gap, type WizardCtx } from './wizard/ui';
 import { t } from '../../i18n';
+import { useFeatures } from '../../features';
 
 const EDITABLE: AdCampaign['status'][] = ['draft', 'awaiting_payment'];
 
 export default function CampaignWizard() {
   const { id } = useParams();
+  const { maintenance } = useFeatures();
   const [sp] = useSearchParams();
   const nav = useNavigate();
   const toast = useToast();
@@ -420,7 +422,7 @@ export default function CampaignWizard() {
           <span className="text-xs muted hide-sm nowrap" aria-live="polite">
             {campaignId ? (dirty ? t('common.unsavedChanges') : t('common.allChangesSaved')) : ''}
           </span>
-          <Button variant="secondary" loading={busy === 'save'} disabled={!!busy || !draft.eventId} onClick={saveDraft}>
+          <Button variant="secondary" loading={busy === 'save'} disabled={!!busy || !draft.eventId || maintenance} title={maintenance ? t('maint.saving') : undefined} onClick={saveDraft}>
             {t('campaignWizard.saveDraft')}
           </Button>
           {next && (

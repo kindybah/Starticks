@@ -9,6 +9,7 @@ import { useAuth } from '../auth';
 import { ForgotPassword } from '../components/ForgotPassword';
 import { t } from '../i18n';
 import { AuthLanguageSwitch } from '../components/Language';
+import { MaintenanceBanner, featureMessage, useFeatures } from '../features';
 
 const PROPS: { icon: IconName; title: string; body: string }[] = [
   { icon: 'spark', get title() { return t('pagesAuth.sellTicketsMinutes'); }, get body() { return t('pagesAuth.guidedBuilderTakesIdea'); } },
@@ -58,15 +59,21 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const [form, setForm] = useState({ name: '', email: '', password: '', organizerName: '' });
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
   const signup = mode === 'signup';
+  const features = useFeatures();
+  // Admins can pause new organizer accounts (and sign-ups in general). Logging in always works.
+  const signupClosed = signup && (!features.organizerSignups || !features.signups);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (signupClosed) return;
     setBusy(true);
     setError('');
+    setNotice('');
     setIssues({});
     try {
       const r = signup
@@ -75,7 +82,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
       setSession(r.token, r.user);
       nav('/', { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) {
+      const paused = featureMessage(err);
+      if (paused) setNotice(paused);
+      else if (err instanceof ApiError) {
         setIssues(err.issues);
         if (!Object.keys(err.issues).length || err.status !== 400) setError(err.message);
       } else setError(t('pagesAuth.somethingWentWrong'));
@@ -109,7 +118,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             <h1 className="auth__title">{signup ? t('pagesAuth.createOrganizerAccount') : t('pagesAuth.welcomeBack')}</h1>
             <p className="muted">{signup ? t('pagesAuth.freeStartOnlyPay') : t('pagesAuth.logManageEventsSales')}</p>
           </div>
+          <MaintenanceBanner />
           {error && <Alert tone="error">{error}</Alert>}
+          {notice && <Alert tone="warning">{notice}</Alert>}
+          {signupClosed && <Alert tone="warning">{features.organizerSignups ? t('feature.signupsOff') : t('feature.organizerSignupsOff')}</Alert>}
+          <fieldset disabled={signupClosed} className="auth__fields stack">
           {signup && (
             <Field label={t('common.name')} error={issues.name}>
               {(p) => <Input {...p} autoComplete="name" value={form.name} onChange={set('name')} />}
@@ -135,9 +148,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               </button>
             )}
           </div>
-          <Button type="submit" size="lg" block loading={busy}>
+          <Button type="submit" size="lg" block loading={busy} disabled={signupClosed}>
             {signup ? t('pagesAuth.createAccount') : t('pagesAuth.log')}
           </Button>
+          </fieldset>
           <p className="text-sm muted" style={{ textAlign: 'center' }}>
             {signup ? (
               <>
@@ -162,6 +176,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
 export function OrganizerSetup() {
   const { user, setUser, logout } = useAuth();
+  const { organizerSignups } = useFeatures();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -173,7 +188,7 @@ export function OrganizerSetup() {
     try {
       setUser(await api.becomeOrganizer(name));
     } catch (err) {
-      setError(err instanceof ApiError ? (Object.values(err.issues)[0] ?? err.message) : t('pagesAuth.somethingWentWrong'));
+      setError(featureMessage(err) ?? (err instanceof ApiError ? (Object.values(err.issues)[0] ?? err.message) : t('pagesAuth.somethingWentWrong')));
     } finally {
       setBusy(false);
     }
@@ -196,10 +211,12 @@ export function OrganizerSetup() {
             <h1 className="auth__title">{t('pagesAuth.setUpOrganizerProfile')}</h1>
             <p className="muted">{t('pagesAuth.hiSplitChooseName', { split: user?.name.split(' ')[0] })}</p>
           </div>
+          <MaintenanceBanner />
+          {!organizerSignups && <Alert tone="warning">{t('feature.organizerSignupsOff')}</Alert>}
           <Field label={t('common.organizerName')} error={error}>
-            {(p) => <Input {...p} autoFocus value={name} placeholder={t('pagesAuth.eGPulseCollective')} onChange={(e) => setName(e.target.value)} />}
+            {(p) => <Input {...p} autoFocus value={name} disabled={!organizerSignups} placeholder={t('pagesAuth.eGPulseCollective')} onChange={(e) => setName(e.target.value)} />}
           </Field>
-          <Button type="submit" size="lg" block loading={busy}>
+          <Button type="submit" size="lg" block loading={busy} disabled={!organizerSignups}>
             {t('pagesAuth.continueDashboard')}
           </Button>
         </form>

@@ -14,6 +14,7 @@ import { usePrintSheet } from '../studio/print';
 import { PhysicalTickets } from '../studio/PhysicalTickets';
 import '../studio/studio.css';
 import { t } from '../i18n';
+import { useFeatures } from '../features';
 
 const PREVIEW_LIMIT = 6;
 type Mode = 'attendees' | 'physical';
@@ -36,6 +37,7 @@ export function PrintTickets() {
   const mode: Mode = params.get('tab') === 'physical' ? 'physical' : 'attendees';
   const setMode = (m: Mode) => setParams(m === 'physical' ? { tab: 'physical' } : {}, { replace: true });
   const printer = usePrintSheet();
+  const { printedTickets } = useFeatures();
   const attendeesRef = useRef<Attendee[] | null>(null);
   attendeesRef.current = attendees;
   usePageHeader({ title: t('common.printTickets'), back: { to: id ? `/events/${id}/attendees` : '/events', label: t('printTickets.attendees') }, hideCreate: true });
@@ -77,6 +79,20 @@ export function PrintTickets() {
     );
   }, [attendees, tier, status, q]);
 
+  // Switched off by an admin: printing (and issuing printed batches) is unavailable for now.
+  if (!printedTickets)
+    return (
+      <EmptyState
+        icon="ticket"
+        title={t('feature.printedOffTitle')}
+        body={t('feature.printedOff')}
+        action={
+          <Link to={id ? `/events/${id}/attendees` : '/events'} className={buttonClass('secondary')}>
+            {t('printTickets.attendees')}
+          </Link>
+        }
+      />
+    );
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!event || !attendees || tpl.loading) return <PageSpinner />;
 

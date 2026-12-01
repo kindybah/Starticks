@@ -9,6 +9,7 @@ import { OrgBell, OrgVerifyBanner } from './OrgNotifications';
 import { OrgSwitcher } from './OrgSwitcher';
 import { STATUS_META, StatusDot, useVerificationStatus } from './verification';
 import { t } from '../i18n';
+import { MaintenanceBanner } from '../features';
 
 type NavItem = { to: string; label: string; icon: IconName; end?: boolean; perm?: OrgPermission[] };
 const NAV: NavItem[] = [
@@ -57,6 +58,7 @@ function ScannerShell() {
   return (
     <HeaderCtx.Provider value={setHeader}>
       <div className="scanshell">
+        <MaintenanceBanner scanner />
         <header className="scanshell__top">
           <Link to="/check-in" aria-label={t('common.check')} className="scanshell__brand">
             <span className="hide-sm">
@@ -168,6 +170,7 @@ function FullShell() {
         {drawer && <div className="scrim" onClick={() => setDrawer(false)} />}
 
         <div className="main">
+          <MaintenanceBanner scanner={loc.pathname.startsWith('/check-in')} />
           <header className="topbar">
             <span className="topbar__menuwrap">
               <Button

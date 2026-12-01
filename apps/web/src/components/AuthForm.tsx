@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
 import type { User } from '@starticks/shared';
-import { Alert, Button, Field, Input, useT } from '@starticks/ui';
+import { Alert, Button, Field, Input, useI18n } from '@starticks/ui';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { useAuth } from '../auth';
+import { featureMessage, useFeatures } from '../features';
 
 /** Shared login/signup form used by the auth pages, the auth modal and checkout. */
 export function AuthForm({
@@ -27,7 +28,8 @@ export function AuthForm({
   onLeave?: () => void;
 }) {
   const loc = useLocation();
-  const t = useT();
+  const { t, lang } = useI18n();
+  const { signups } = useFeatures();
   const { login, signup, logout, verifyEmail, resendCode } = useAuth();
   const [pending, setPending] = useState<User | null>(null);
   const [mode, setMode] = useState(initialMode);
@@ -36,12 +38,17 @@ export function AuthForm({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
+
+  // Sign-ups switched off by an admin: the sign-up tab only shows a notice (logging in still works).
+  const signupsOff = mode === 'signup' && !signups;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    setNotice('');
     setIssues({});
     try {
       if (mode === 'login') onDone(await login(email, password));
@@ -52,7 +59,9 @@ export function AuthForm({
         else onDone(u);
       }
     } catch (err) {
-      if (err instanceof ApiError) {
+      const blocked = featureMessage(err, t, lang);
+      if (blocked) setNotice(blocked);
+      else if (err instanceof ApiError) {
         setIssues(err.issues);
         if (!Object.keys(err.issues).length || err.status !== 400) setError(err.message);
       } else setError(t('common.genericError'));
@@ -95,51 +104,65 @@ export function AuthForm({
         </button>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
-      {mode === 'signup' && (
-        <Field label={t('auth.fullName')} error={issues.name}>
-          {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />}
-        </Field>
-      )}
-      <Field label={t('auth.email')} error={issues.email}>
-        {(p) => (
-          <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        )}
-      </Field>
-      <Field
-        label={t('auth.password')}
-        error={issues.password}
-        hint={mode === 'signup' ? t('auth.passwordHint') : undefined}
-      >
-        {(p) => (
-          <Input
-            {...p}
-            type="password"
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        )}
-      </Field>
-      {mode === 'login' && (
-        <p className="auth-forgot">
-          <Link
-            to={`/forgot-password?${new URLSearchParams({ ...(email ? { email } : {}), next: next ?? loc.pathname + loc.search })}`}
-            onClick={onLeave}
+      {notice && <Alert tone="warning">{notice}</Alert>}
+      {signupsOff ? (
+        <>
+          <Alert tone="warning">{t('feature.signupsOff')}</Alert>
+          <Button type="button" size="lg" block onClick={() => setMode('login')}>
+            {t('nav.login')}
+          </Button>
+        </>
+      ) : (
+        <>
+          {mode === 'signup' && (
+            <Field label={t('auth.fullName')} error={issues.name}>
+              {(p) => <Input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />}
+            </Field>
+          )}
+          <Field label={t('auth.email')} error={issues.email}>
+            {(p) => (
+              <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            )}
+          </Field>
+          <Field
+            label={t('auth.password')}
+            error={issues.password}
+            hint={mode === 'signup' ? t('auth.passwordHint') : undefined}
           >
-            {t('auth.forgot')}
-          </Link>
-        </p>
+            {(p) => (
+              <Input
+                {...p}
+                type="password"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            )}
+          </Field>
+          {mode === 'login' && (
+            <p className="auth-forgot">
+              <Link
+                to={`/forgot-password?${new URLSearchParams({ ...(email ? { email } : {}), next: next ?? loc.pathname + loc.search })}`}
+                onClick={onLeave}
+              >
+                {t('auth.forgot')}
+              </Link>
+            </p>
+          )}
+          <Button type="submit" size="lg" block loading={busy}>
+            {mode === 'login' ? t('nav.login') : t('auth.createAccount')}
+          </Button>
+          {signups && (
+            <p className="text-sm muted" style={{ textAlign: 'center' }}>
+              {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
+              <button type="button" className="link-btn" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
+                {mode === 'login' ? t('auth.createAnAccount') : t('nav.login')}
+              </button>
+            </p>
+          )}
+        </>
       )}
-      <Button type="submit" size="lg" block loading={busy}>
-        {mode === 'login' ? t('nav.login') : t('auth.createAccount')}
-      </Button>
-      <p className="text-sm muted" style={{ textAlign: 'center' }}>
-        {mode === 'login' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
-        <button type="button" className="link-btn" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
-          {mode === 'login' ? t('auth.createAnAccount') : t('nav.login')}
-        </button>
-      </p>
     </form>
   );
 }

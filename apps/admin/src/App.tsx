@@ -23,6 +23,8 @@ import { AdsCampaignDetail, AdsCampaigns } from './pages/ads/AdsCampaigns';
 import { AdsSettlements, AdsSpend } from './pages/ads/AdsMoney';
 import { AdsAccess, AdsAudit, AdsJobs } from './pages/ads/AdsOps';
 import { NotFound } from './pages/NotFound';
+import { Features, Purge } from './pages/Settings';
+import { FeaturesProvider } from './features';
 
 export function App() {
   const { user, loading } = useAuth();
@@ -31,6 +33,7 @@ export function App() {
   if (user.role !== 'admin') return <NoAccess />;
   return (
     <LiveProvider>
+      <FeaturesProvider>
       <Shell>
         <Routes>
           <Route path="/" element={<Overview />} />
@@ -63,10 +66,14 @@ export function App() {
           <Route path="/ads/audit" element={<AdsAudit />} />
           <Route path="/ads/access" element={<AdsAccess />} />
           <Route path="/demo" element={<Demo />} />
+          <Route path="/settings" element={<Navigate to="/settings/features" replace />} />
+          <Route path="/settings/features" element={<Features />} />
+          <Route path="/settings/purge" element={<Purge />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Shell>
+      </FeaturesProvider>
     </LiveProvider>
   );
 }

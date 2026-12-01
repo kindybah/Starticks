@@ -17,6 +17,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { downloadIcs, remaining } from '../lib';
 import { AuthForm } from './AuthForm';
+import { featureMessage, useFeatures } from '../features';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { isUnverified, resendCooldown } from '../lib';
 import { financeFrom, useSite } from '../site';
@@ -48,7 +49,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function CheckoutModal({ event, open, onClose, onPurchased }: { event: PublicEvent; open: boolean; onClose: () => void; onPurchased?: () => void }) {
   const { user, verifyEmail, resendCode, logout, refresh } = useAuth();
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
+  const features = useFeatures();
   const tr = t; // `t` is shadowed by ticket tiers in the lists below
   // A code is emailed at sign-up; only allow "resend" once the 60 s cooldown since then has passed.
   const verifyCooldown = user ? resendCooldown(user.createdAt) : 0;
@@ -58,6 +60,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
   const [guestMode, setGuestMode] = useState<GuestMode>('choose');
@@ -68,6 +71,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const finance = financeFrom(site.data?.pricing);
   const paymentsMode = site.data?.payments ?? 'test';
   const tiers = useMemo(() => [...event.tiers].sort((a, b) => a.position - b.position), [event.tiers]);
+  /** Admin switches: paid tiers can't be added while card payments are off; nothing can be bought in maintenance. */
+  const tierPaused = (tier: { price: number }) => tier.price > 0 && !features.paidTickets;
+  const maintenance = features.maintenance;
+  const guestAllowed = features.guestCheckout;
   const totalQty = Object.values(qty).reduce((a, b) => a + b, 0);
   // Same maths the API uses (admin-configured fee %, fixed fee, cap, who pays, tax).
   const prices = tiers.flatMap((t) => Array.from({ length: qty[t.id] ?? 0 }, () => t.price));
@@ -77,6 +84,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const { subtotal, fees, tax, total } = totals;
   const free = event.maxPrice === 0;
   const paymentsOff = paymentsMode === 'off' && total > 0;
+  const blocked = maintenance || tiers.some((tier) => (qty[tier.id] ?? 0) > 0 && tierPaused(tier));
 
   const holding = open && totalQty > 0 && step !== 'done';
   const left = useCountdown(holding);
@@ -86,16 +94,27 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     if (open) {
       setStep('tickets');
       setError('');
+      setNotice('');
       setIssues({});
       setOrder(null);
-      setGuestMode('choose');
+      setGuestMode(features.guestCheckout ? 'choose' : 'auth');
       // Preselect one ticket when there's only a single tier: one less tap.
       const only = tiers.length === 1 ? tiers[0] : undefined;
-      setQty(only && remaining(only) > 0 ? { [only.id]: 1 } : {});
+      setQty(only && remaining(only) > 0 && !tierPaused(only) ? { [only.id]: 1 } : {});
     }
     // Reset only when the modal opens; event refreshes after purchase must not wipe the success step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Guest checkout switched off while the modal is open: go straight to sign in.
+  useEffect(() => {
+    if (!guestAllowed && guestMode !== 'auth') setGuestMode('auth');
+  }, [guestAllowed, guestMode]);
+  // Paid tickets switched off while the modal is open: drop paid tiers from the selection.
+  useEffect(() => {
+    if (!features.paidTickets) setQty((q) => Object.fromEntries(Object.entries(q).filter(([id]) => !tierPaused(tiers.find((x) => x.id === id) ?? { price: 0 }))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [features.paidTickets]);
 
   useEffect(() => {
     if (user) {
@@ -116,6 +135,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     e.preventDefault();
     setBusy(true);
     setError('');
+    setNotice('');
     setIssues({});
     try {
       const origin = window.location.origin;
@@ -177,7 +197,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         setBusy(false);
         return;
       }
-      if (err instanceof ApiError) {
+      const paused = featureMessage(err, t, lang);
+      if (paused) setNotice(paused);
+      else if (err instanceof ApiError) {
         const fieldIssues = Object.fromEntries(Object.entries(err.issues).map(([k, v]) => [k.replace(/^buyer\./, ''), v]));
         setIssues(fieldIssues);
         setError(err.message);
@@ -197,8 +219,8 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         {step === 'details' && (
           <button
             className="co-back"
-            onClick={() => (!user && guestMode !== 'choose' ? setGuestMode('choose') : setStep('tickets'))}
-            aria-label={!user && guestMode !== 'choose' ? t('co.backOptions') : t('co.backTickets')}
+            onClick={() => (!user && guestAllowed && guestMode !== 'choose' ? setGuestMode('choose') : setStep('tickets'))}
+            aria-label={!user && guestAllowed && guestMode !== 'choose' ? t('co.backOptions') : t('co.backTickets')}
           >
             <Icon name="arrowLeft" size={18} />
           </button>
@@ -223,6 +245,8 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   // Payment notes, terms and the submit button: shared by the signed-in and guest forms.
   const payment = (
     <>
+      {notice && <Alert tone="warning">{notice}</Alert>}
+      {maintenance && !notice && <Alert tone="warning">{t('maint.purchases')}</Alert>}
       {paymentsOff ? (
         <Alert tone="warning">
           <Icon name="shield" size={18} />
@@ -251,7 +275,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
           <span className="text-xs muted">{t('co.total')}</span>
           <strong>{total ? formatMoney(total, event.currency) : t('price.free')}</strong>
         </div>
-        <Button type="submit" size="lg" loading={busy} disabled={paymentsOff}>
+        <Button type="submit" size="lg" loading={busy} disabled={paymentsOff || blocked}>
           {total ? t('co.continuePay') : t('co.register')}
           {total > 0 && !busy && <Icon name="arrowRight" size={18} />}
         </Button>
@@ -335,13 +359,16 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       {step === 'tickets' && (
         <div className="co-grid">
           <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
+            {maintenance && <Alert tone="warning">{tr('maint.purchases')}</Alert>}
+            {!features.paidTickets && tiers.some((x) => x.price > 0) && <Alert tone="warning">{tr('feature.paidOff')}</Alert>}
             {tiers.map((t) => {
               const rem = remaining(t);
+              const paused = tierPaused(t);
               const others = totalQty - (qty[t.id] ?? 0);
               const max = Math.min(t.maxPerOrder, rem, MAX_TOTAL - others);
               const n = qty[t.id] ?? 0;
               return (
-                <div key={t.id} className={`tier${n ? ' tier--on' : ''}${rem === 0 ? ' tier--out' : ''}`}>
+                <div key={t.id} className={`tier${n ? ' tier--on' : ''}${rem === 0 || paused ? ' tier--out' : ''}`}>
                   <div className="tier__info">
                     <div className="tier__name">{t.name}</div>
                     <div className="tier__price">{formatMoney(t.price, event.currency)}</div>
@@ -349,13 +376,15 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                       <div className="text-xs muted">{tr('co.plusFee', { fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })}</div>
                     )}
                     {t.description && <p className="text-sm muted">{t.description}</p>}
-                    {rem === 0 ? (
+                    {paused && rem > 0 ? (
+                      <Badge tone="warning">{tr('feature.salesPaused')}</Badge>
+                    ) : rem === 0 ? (
                       <Badge>{tr('event.soldOut')}</Badge>
                     ) : rem < 20 ? (
                       <span className="tier__left">{tr('co.onlyLeft', { count: rem })}</span>
                     ) : null}
                   </div>
-                  {rem > 0 && (
+                  {rem > 0 && !paused && (
                     <QtyStepper label={t.name} value={n} max={Math.max(n, max)} onChange={(v) => setQty((q) => ({ ...q, [t.id]: v }))} />
                   )}
                 </div>
@@ -367,7 +396,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                 <span className="text-xs muted">{t('co.total')}</span>
                 <strong>{totalQty ? (total ? formatMoney(total, event.currency) : t('price.free')) : '—'}</strong>
               </div>
-              <Button size="lg" disabled={totalQty === 0} onClick={() => setStep('details')}>
+              <Button size="lg" disabled={totalQty === 0 || blocked} onClick={() => setStep('details')}>
                 {free ? t('co.reserve') : t('co.checkout')}
               </Button>
             </div>
@@ -378,7 +407,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
 
       {step === 'details' && (
         <div className="co-grid">
-          {!user && guestMode === 'choose' ? (
+          {!user && guestMode === 'choose' && guestAllowed ? (
             <div className="stack" style={{ '--gap': '12px' } as React.CSSProperties}>
               <div className="guest-choice" role="group" aria-label={t('co.options')}>
                 <button type="button" className="guest-choice__opt guest-choice__opt--primary" onClick={() => setGuestMode('guest')}>
@@ -399,16 +428,18 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                 </button>
               </div>
             </div>
-          ) : !user && guestMode === 'auth' ? (
+          ) : !user && (guestMode === 'auth' || !guestAllowed) ? (
             <div className="stack" style={{ '--gap': '16px' } as React.CSSProperties}>
               <p className="text-sm muted">{t('co.authIntro')}</p>
               <AuthForm onDone={() => {}} />
-              <p className="text-sm muted guest-switch">
-                {t('co.ratherNot')}{' '}
-                <button type="button" className="link-btn" onClick={() => setGuestMode('guest')}>
-                  {t('co.guest')}
-                </button>
-              </p>
+              {guestAllowed && (
+                <p className="text-sm muted guest-switch">
+                  {t('co.ratherNot')}{' '}
+                  <button type="button" className="link-btn" onClick={() => setGuestMode('guest')}>
+                    {t('co.guest')}
+                  </button>
+                </p>
+              )}
             </div>
           ) : !user ? (
             <form className="stack" style={{ '--gap': '16px' } as React.CSSProperties} onSubmit={place} noValidate>

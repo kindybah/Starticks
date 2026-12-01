@@ -14,6 +14,7 @@ import { LanguagePanel } from '../components/Language';
 import { t, locale, currentLanguage } from '../i18n';
 import { CountryPicker, CurrencyPicker } from '../components/RegionPickers';
 import { currencyForCountry } from './builder-model';
+import { useFeatures } from '../features';
 
 type OrgForm = { organizerName: string; logoUrl: string; coverUrl: string; bio: string; city: string; country: string; currency: string; website: string; instagram: string; x: string; tiktok: string; facebook: string };
 
@@ -49,6 +50,8 @@ export function ProfilePage() {
 }
 
 function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boolean; setOrgUser: (u: User) => void }) {
+  const { maintenance } = useFeatures();
+  const maintTitle = maintenance ? t('maint.saving') : undefined;
   const { user, setUser } = useAuth();
   void isOwn; // personal account fields below always belong to the signed-in person
   const toast = useToast();
@@ -221,7 +224,7 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
             <Button variant="ghost" disabled={!orgDirty || orgBusy} onClick={() => { setOrg(JSON.parse(orgSaved) as OrgForm); setOrgIssues({}); }}>
               {t('profile.discard')}
             </Button>
-            <Button type="submit" loading={orgBusy} disabled={!orgDirty}>
+            <Button type="submit" loading={orgBusy} disabled={!orgDirty || maintenance} title={maintTitle}>
               {t('profile.savePublicPage')}
             </Button>
           </footer>
@@ -246,7 +249,7 @@ function ProfileForm({ orgUser, isOwn, setOrgUser }: { orgUser: User; isOwn: boo
           </div>
           <footer className="formfoot">
             <span className="spacer" />
-            <Button type="submit" loading={acctBusy} disabled={!acctDirty}>
+            <Button type="submit" loading={acctBusy} disabled={!acctDirty || maintenance} title={maintTitle}>
               {t('profile.saveAccount')}
             </Button>
           </footer>

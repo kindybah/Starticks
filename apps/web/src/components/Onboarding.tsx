@@ -4,6 +4,7 @@ import { LANGUAGES, type LanguageId } from '@starticks/shared';
 import { Icon, LogoMark, hasChosenLanguage, useI18n } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
 import { useAuth } from '../auth';
+import { useFeatures, useFeaturesSettled } from '../features';
 
 /* ------------------------------------------------------------------ open state (read by the "Selling fast" popup) */
 
@@ -45,6 +46,8 @@ export function Onboarding() {
   const { user, ready } = useAuth();
   const { t, lang, setLanguage } = useI18n();
   const { pathname } = useLocation();
+  const { onboarding } = useFeatures();
+  const featuresSettled = useFeaturesSettled();
   const [phase, setPhase] = useState<Phase | null>(null);
   const decided = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -52,12 +55,18 @@ export function Onboarding() {
 
   // Decide once, after auth has settled (a signed-in account with a saved language never sees it).
   useEffect(() => {
-    if (!ready || decided.current) return;
+    if (!ready || !featuresSettled || decided.current) return;
     decided.current = true;
-    if (user?.language || hasChosenLanguage() || SKIP.test(pathname)) return;
+    // Admins can switch the welcome screens off.
+    if (!onboarding || user?.language || hasChosenLanguage() || SKIP.test(pathname)) return;
     restore.current = document.activeElement as HTMLElement | null;
     setPhase('splash');
-  }, [ready, user, pathname]);
+  }, [ready, user, pathname, featuresSettled, onboarding]);
+
+  // Switched off while it's showing: close it.
+  useEffect(() => {
+    if (!onboarding) setPhase(null);
+  }, [onboarding]);
 
   const open = phase !== null;
   useEffect(() => {

@@ -12,6 +12,7 @@ import { useRealtime, useRealtimeEvent, type RealtimeStatus } from '../realtime'
 import { useSupport } from '../support';
 import { shortDateTime } from '../lib';
 import { t as tr, locale } from '../i18n';
+import { featureMessage, useFeatures } from '../features';
 
 const catLabel = (id: string) => SUPPORT_CATEGORIES.find((c) => c.id === id)?.label ?? tr('pagesSupport.other');
 
@@ -158,6 +159,7 @@ export function SupportNewPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [suggest, setSuggest] = useState<HelpArticle[]>([]);
+  const { supportChat } = useFeatures();
 
   // Suggest help articles as the organizer types a subject.
   useEffect(() => {
@@ -195,13 +197,36 @@ export function SupportNewPage() {
       upsert(thread.ticket);
       nav(`/support/${thread.ticket.id}`, { replace: true, state: { thread } });
     } catch (err) {
-      if (err instanceof ApiError) {
+      const paused = featureMessage(err);
+      if (paused) setError(paused);
+      else if (err instanceof ApiError) {
         setIssues(err.issues);
         setError(err.message);
       } else setError(tr('common.somethingWentWrongPlease'));
       setBusy(false);
     }
   }
+
+  // New requests switched off by an admin: point to email instead (existing requests stay viewable).
+  if (!supportChat)
+    return (
+      <div className="support-new">
+        <section className="card panel supportform">
+          <header>
+            <h2>{tr('pagesSupport.howHelp')}</h2>
+          </header>
+          <Alert tone="warning">{tr('feature.supportOff')}</Alert>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <a href="mailto:support@starticks.com" className={buttonClass('primary')}>
+              <Icon name="mail" size={18} /> support@starticks.com
+            </a>
+            <Link to="/support" className={buttonClass('secondary')}>
+              {tr('pagesSupport.support')}
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
 
   const upcoming = (events.data ?? []).slice().sort((a, b) => b.startsAt.localeCompare(a.startsAt));
 

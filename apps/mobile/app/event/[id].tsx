@@ -10,6 +10,7 @@ import { Badge, Button, Cover, Divider, ErrorState, IconButton, Ionicons, Skelet
 import { api, API_URL } from '../../src/lib/api';
 import { feedKey, saveAttribution, useNestedAdViewability, useSponsored } from '../../src/lib/ads';
 import { useBlocks } from '../../src/lib/blocks';
+import { useFeatures } from '../../src/lib/features';
 import { useAsync } from '../../src/lib/hooks';
 import { tr, useT } from '../../src/lib/i18n';
 import { useLikes } from '../../src/lib/likes';
@@ -46,8 +47,14 @@ function InfoRow({ icon, title, lines, action }: { icon: IconName; title: string
   );
 }
 
-function ticketCta(e: PublicEvent) {
+/** True when an admin switch stops this event's tickets being bought right now (maintenance, or paid sales off). */
+function salesPaused(e: PublicEvent, f: { maintenance: boolean; paidTickets: boolean }) {
+  return !e.soldOut && (f.maintenance || (!f.paidTickets && e.minPrice > 0));
+}
+
+function ticketCta(e: PublicEvent, paused: boolean) {
   if (e.soldOut) return tr('event.soldOut');
+  if (paused) return tr('feature.salesPaused');
   return e.maxPrice === 0 ? tr('event.reserve') : tr('event.getTickets');
 }
 
@@ -57,6 +64,7 @@ export default function EventScreen() {
   const insets = useSafeAreaInsets();
   const likes = useLikes();
   const t = useT();
+  const features = useFeatures();
   const r = useResponsive();
   const reduce = useReduceMotion();
   const res = useAsync(() => api.event(id!), [id]);
@@ -307,11 +315,11 @@ export default function EventScreen() {
         >
           <View style={{ flex: 1 }}>
             <Text variant="caption" color={colors.ink3}>
-              {e.soldOut ? t('event.thisEventIs') : t('event.ticketsLabel')}
+              {e.soldOut ? t('event.thisEventIs') : salesPaused(e, features) ? (features.maintenance ? t('maint.short') : t('feature.paidShort')) : t('event.ticketsLabel')}
             </Text>
             <Text variant="h3">{e.soldOut ? t('event.soldOut') : priceText(e)}</Text>
           </View>
-          <Button title={ticketCta(e)} size="lg" kind="accent" disabled={e.soldOut} onPress={() => router.push(`/checkout/${e.id}`)} style={{ minWidth: r.isSmall ? 140 : 170 }} />
+          <Button title={ticketCta(e, salesPaused(e, features))} size="lg" kind="accent" disabled={e.soldOut || salesPaused(e, features)} onPress={() => router.push(`/checkout/${e.id}`)} style={{ minWidth: r.isSmall ? 140 : 170 }} />
         </View>
       </FadeIn>
     </View>

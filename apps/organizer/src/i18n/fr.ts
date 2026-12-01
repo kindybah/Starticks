@@ -2631,4 +2631,18 @@ export const fr: Record<string, string> = {
   'money.manual': "Manuel",
   'money.manualReference': "Virement bancaire ou mobile money",
   'money.manualPayoutNote': "Versé par Starticks par virement bancaire ou mobile money. Contactez le support pour planifier un versement.",
+  // fonctions désactivables et mode maintenance (admin → Réglages → Fonctions)
+  'maint.banner': "Starticks est en maintenance. Vous pouvez consulter vos données, mais l’enregistrement et la publication sont suspendus.",
+  'maint.scanner': "Starticks est en maintenance. Le contrôle des billets à l’entrée fonctionne toujours.",
+  'maint.saving': "L’enregistrement et la publication sont suspendus pendant la maintenance.",
+  'maint.action': "Starticks est en maintenance, les modifications sont donc suspendues. Réessayez dans quelques instants.",
+  'feature.paused': "Cette fonction est suspendue pour le moment. Réessayez plus tard.",
+  'feature.signupsOff': "Les nouvelles inscriptions sont suspendues pour le moment. Si vous avez déjà un compte, vous pouvez toujours vous connecter.",
+  'feature.organizerSignupsOff': "La création de comptes organisateur est suspendue pour le moment. Si vous avez déjà un compte, vous pouvez toujours vous connecter.",
+  'feature.printPausedMenu': "Impression suspendue",
+  'feature.printedOffTitle': "L’impression des billets est suspendue",
+  'feature.printedOff': "L’impression des billets n’est pas disponible sur Starticks pour le moment. Les participants peuvent toujours présenter leur billet sur leur téléphone.",
+  'feature.paidOffTitle': "Les ventes payantes sont suspendues.",
+  'feature.paidOffBuilder': "Starticks a suspendu les paiements par carte pour le moment. Vous pouvez créer des billets payants, mais seuls les billets gratuits peuvent être réservés jusqu’à la reprise des paiements.",
+  'feature.supportOff': "Les nouvelles demandes d’assistance sont suspendues pour le moment. Écrivez à support@starticks.com et nous vous aiderons.",
 };

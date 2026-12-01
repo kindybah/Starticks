@@ -19,6 +19,7 @@ import { useAuth } from '../../src/lib/auth';
 import { useOnBlocksChange } from '../../src/lib/blocks';
 import { useAsync } from '../../src/lib/hooks';
 import { useT } from '../../src/lib/i18n';
+import { useFeatures } from '../../src/lib/features';
 import { launchState, markSellingFastShown, sellingFastCheckedThisSession, shouldShowSellingFast, useLaunchState } from '../../src/lib/launch';
 import { useLikes } from '../../src/lib/likes';
 import { FadeIn, PressableScale, useResponsive } from '../../src/lib/motion';
@@ -143,6 +144,7 @@ export default function Discover() {
   const t = useT();
   const [filter, setFilter] = useState(FILTERS[0]!);
   const trending = useTrending(8);
+  const { sellingFast } = useFeatures();
   const launch = useLaunchState();
   const [popup, setPopup] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -337,7 +339,7 @@ export default function Discover() {
         />
       }
     />
-    <SellingFastSheet visible={popup} data={trending.data} onClose={() => setPopup(false)} />
+    <SellingFastSheet visible={popup && sellingFast} data={trending.data} onClose={() => setPopup(false)} />
     </>
   );
 }

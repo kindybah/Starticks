@@ -12,6 +12,7 @@ import { Button, Divider, ErrorState, Field, Ionicons, Notice, QtyStepper, Skele
 import { api } from '../../src/lib/api';
 import { attributionFor } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
+import { featureMessage, useFeatures } from '../../src/lib/features';
 import { CANCEL_URL, payOrder, SUCCESS_URL } from '../../src/lib/checkout';
 import { useAsync } from '../../src/lib/hooks';
 import { useT } from '../../src/lib/i18n';
@@ -82,6 +83,7 @@ export default function Checkout() {
   const [info, setInfo] = useState<string>();
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [order, setOrder] = useState<OrderWithEvent>();
+  const features = useFeatures();
 
   const count = Object.values(qty).reduce((a, b) => a + b, 0);
   const left = useCountdown(count > 0 && step !== 'done', step === 'paying' ? order?.expiresAt : undefined);
@@ -130,6 +132,10 @@ export default function Checkout() {
   const feeRules = useMemo(() => feesFor(finance, e?.currency), [finance, e?.currency]);
   const paid = totals.total > 0;
   const paymentsOff = paid && payments === 'off';
+  // Admin switches: with paid tickets off only free tiers can be picked; maintenance pauses every purchase.
+  const tierPaused = (price: number) => price > 0 && !features.paidTickets;
+  const maint = features.maintenance;
+  const blocked = maint || (!features.paidTickets && paid);
 
   if (res.loading)
     return (
@@ -189,7 +195,11 @@ export default function Checkout() {
       else setError(t('checkout.startFailed'));
     } catch (err) {
       haptic.error();
-      if (err instanceof ApiError && err.issues.email === 'unverified') {
+      const paused = featureMessage(err);
+      if (paused) {
+        setError(undefined);
+        setInfo(paused);
+      } else if (err instanceof ApiError && err.issues.email === 'unverified') {
         await refresh(); // shows the code entry inline
         setError(undefined);
       } else if (err instanceof ApiError) {
@@ -242,10 +252,19 @@ export default function Checkout() {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {info ? <Notice tone="info">{info}</Notice> : null}
 
+        {step === 'select' || step === 'details' ? (
+          maint ? (
+            <Notice tone="warning">{t('maint.purchases')}</Notice>
+          ) : !features.paidTickets && e.tiers.some((x) => x.price > 0) ? (
+            <Notice tone="warning">{t('feature.paidOff')}</Notice>
+          ) : null
+        ) : null}
+
         {step === 'select' && (
           <>
             {e.tiers.map((tier, i) => {
               const remaining = Math.max(0, tier.capacity - tier.sold);
+              const paused = tierPaused(tier.price);
               const n = qty[tier.id] ?? 0;
               const max = Math.min(tier.maxPerOrder, remaining, n + (MAX_PER_ORDER - count));
               const fee = finance.feePaidBy === 'buyer' ? ticketFee(tier.price, feeRules) : 0;
@@ -265,7 +284,11 @@ export default function Checkout() {
                           {tier.description}
                         </Text>
                       ) : null}
-                      {remaining === 0 ? (
+                      {paused && remaining > 0 ? (
+                        <Text variant="smallBold" color={colors.warning}>
+                          {t('feature.salesPaused')}
+                        </Text>
+                      ) : remaining === 0 ? (
                         <Text variant="smallBold" color={colors.danger}>
                           {t('event.soldOut')}
                         </Text>
@@ -275,7 +298,7 @@ export default function Checkout() {
                         </Text>
                       ) : null}
                     </View>
-                    {remaining > 0 ? <QtyStepper label={tier.name} value={n} max={max} onChange={(v) => setQty({ ...qty, [tier.id]: Math.max(0, v) })} /> : null}
+                    {remaining > 0 && !paused ? <QtyStepper label={tier.name} value={n} max={max} onChange={(v) => setQty({ ...qty, [tier.id]: Math.max(0, v) })} /> : null}
                   </View>
                 </FadeIn>
               );
@@ -382,7 +405,7 @@ export default function Checkout() {
                 <Text variant="h3">{paid ? money(totals.total) : count ? t('filter.free') : '—'}</Text>
               </View>
               {step === 'select' ? (
-                <Button title={t('common.continue')} size="lg" disabled={!count || paymentsOff} onPress={() => setStep('details')} style={{ minWidth: r.isSmall ? 130 : 160 }} />
+                <Button title={t('common.continue')} size="lg" disabled={!count || paymentsOff || blocked} onPress={() => setStep('details')} style={{ minWidth: r.isSmall ? 130 : 160 }} />
               ) : (
                 <>
                   <Button kind="secondary" size="lg" icon="chevron-back" accessibilityLabel={t('checkout.backToSelection')} onPress={() => setStep('select')} />
@@ -392,7 +415,7 @@ export default function Checkout() {
                     size="lg"
                     kind="accent"
                     loading={busy}
-                    disabled={!user || user.emailVerified === false || paymentsOff}
+                    disabled={!user || user.emailVerified === false || paymentsOff || blocked}
                     onPress={placeOrder}
                     style={{ minWidth: r.isSmall ? 120 : 150 }}
                   />

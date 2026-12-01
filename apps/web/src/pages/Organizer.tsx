@@ -5,6 +5,7 @@ import type { OrganizerRating, PublicOrganizer, RatingList, TFunction } from '@s
 import { Alert, Button, Cover, EmptyState, Field, Icon, Modal, PageSpinner, Skeleton, Textarea, buttonClass, useAsync, useI18n, useT, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { featureMessage, useFeatures } from '../features';
 import { EventGrid } from '../components/EventCard';
 import { FollowButton, OrgLogo, RatingBreakdown, StarInput, Stars, UserAvatar, VerifiedBadge, countText, relTime, useFollow } from '../components/Community';
 import { Opt } from '../components/Opt';
@@ -77,11 +78,13 @@ function RateDialog({
   onSaved: (r: OrganizerRating | null) => void;
 }) {
   const toast = useToast();
-  const t = useT();
+  const { t, lang } = useI18n();
   const [stars, setStars] = useState(mine?.stars ?? 0);
   const [comment, setComment] = useState(mine?.comment ?? '');
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  /** The error is a feature-switch/maintenance refusal (shown as a notice, not a failure). */
+  const [warn, setWarn] = useState(false);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -105,7 +108,10 @@ function RateDialog({
       toast(mine ? t('review.updated') : t('review.thanks'));
       onClose();
     } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.issues).length) setIssues(err.issues);
+      const paused = featureMessage(err, t, lang);
+      setWarn(!!paused);
+      if (paused) setError(paused);
+      else if (err instanceof ApiError && Object.keys(err.issues).length) setIssues(err.issues);
       else setError(err instanceof ApiError ? err.message : t('review.saveFailed'));
     } finally {
       setBusy(null);
@@ -120,7 +126,9 @@ function RateDialog({
       toast(t('review.deleted'));
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('review.deleteFailed'));
+      const paused = featureMessage(err, t, lang);
+      setWarn(!!paused);
+      setError(paused ?? (err instanceof ApiError ? err.message : t('review.deleteFailed')));
     } finally {
       setBusy(null);
     }
@@ -130,7 +138,7 @@ function RateDialog({
     <Modal open={open} onClose={onClose} title={mine ? t('review.edit') : t('review.rate', { name: org.name })} width={520}>
       <form className="stack" style={{ '--gap': '18px' } as React.CSSProperties} onSubmit={save} noValidate>
         <p className="text-sm muted">{t('review.intro')}</p>
-        {error && <Alert tone="error">{error}</Alert>}
+        {error && <Alert tone={warn ? 'warning' : 'error'}>{error}</Alert>}
         <StarInput value={stars} onChange={(n) => (setStars(n), setIssues(({ stars: _s, ...rest }) => rest))} error={issues.stars} />
         <Field label={<>{t('review.yours')}<Opt /></>} error={issues.comment} hint={`${comment.length}/1000`}>
           {(p) => (
@@ -174,7 +182,9 @@ function RateDialog({
 }
 
 function Reviews({ org, ratings, mine, onRate, loading }: { org: PublicOrganizer; ratings?: RatingList; mine?: OrganizerRating; onRate: () => void; loading: boolean }) {
-  const canRate = !!org.viewer?.canRate;
+  // Admins can pause new ratings and reviews; existing reviews stay visible.
+  const { reviews: reviewsOn } = useFeatures();
+  const canRate = !!org.viewer?.canRate && reviewsOn;
   const others = (ratings?.items ?? []).filter((r) => r.userId !== mine?.userId);
   const summary = ratings?.summary ?? org.rating;
   const t = useT();
@@ -197,6 +207,11 @@ function Reviews({ org, ratings, mine, onRate, loading }: { org: PublicOrganizer
               </Button>
             </div>
           )}
+          {!reviewsOn && org.viewer?.canRate && (
+            <p className="text-sm muted rate-paused" role="note">
+              <Icon name="clock" size={14} /> {t('feature.reviewsOff')}
+            </p>
+          )}
         </div>
         <div>
           {loading && !ratings ? (
@@ -208,7 +223,7 @@ function Reviews({ org, ratings, mine, onRate, loading }: { org: PublicOrganizer
             <EmptyState icon="star" title={t('review.none')} body={canRate ? t('review.beFirst') : t('review.noneBody')} />
           ) : (
             <ul className="reviews">
-              {mine && <ReviewItem r={mine} orgName={org.name} mine onEdit={onRate} />}
+              {mine && <ReviewItem r={mine} orgName={org.name} mine onEdit={reviewsOn ? onRate : undefined} />}
               {others.map((r) => (
                 <ReviewItem key={r.userId} r={r} orgName={org.name} />
               ))}

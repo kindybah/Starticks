@@ -7,6 +7,7 @@ import { LAYOUT_META, SIZE_SHORT, specFor, type useTemplates } from './lib';
 import { TicketPreview } from './TicketPreview';
 import type { usePrintSheet } from './print';
 import { t as tr, locale } from '../i18n';
+import { featureMessage } from '../features';
 
 const labelIdeas = () => [tr('physicalTickets.ideaBoxOffice'), tr('physicalTickets.ideaGuest'), tr('physicalTickets.ideaComp'), tr('physicalTickets.ideaStaff'), tr('physicalTickets.ideaPress')];
 const MAX_BATCH = 500;
@@ -129,7 +130,11 @@ export function PhysicalTickets({
       // Fresh batch: serials are 1..N in print order.
       await printer.print(template, batchTickets(b, event, new Map()));
     } catch (e) {
-      if (e instanceof ApiError) {
+      const paused = featureMessage(e);
+      if (paused) {
+        setConfirm(false);
+        setError(paused);
+      } else if (e instanceof ApiError) {
         setIssues(e.issues);
         setError(e.message);
         if (e.status === 409) {

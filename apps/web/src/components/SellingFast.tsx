@@ -4,6 +4,7 @@ import { eventPath, formatCardDate, type PublicEvent, type SponsoredUnit, type T
 import { Cover, Icon, Skeleton, buttonClass, useI18n } from '@starticks/ui';
 import { impressions, useSponsored, type FeedItem } from '../ads';
 import { api } from '../api';
+import { useFeatures, useFeaturesSettled } from '../features';
 import { CategoryIcon } from './CategoryIcon';
 import { SponsoredLabel } from './EventCard';
 import { useOnboardingOpen } from './Onboarding';
@@ -117,8 +118,12 @@ function RailCard({ event, stats }: { event: PublicEvent; stats?: Stats[string] 
 /** Always-visible "Selling fast right now" section on the home page. Hidden when nothing qualifies. */
 export function SellingFastRail() {
   const { t } = useI18n();
-  const { data, failed } = useTrending();
-  if (failed || (data && data.events.length === 0)) return null;
+  // Admins can switch the rail and popup off.
+  const { sellingFast } = useFeatures();
+  // On a first visit, wait for the switches before fetching (nothing is cached yet).
+  const settled = useFeaturesSettled();
+  const { data, failed } = useTrending(sellingFast && settled);
+  if (!sellingFast || failed || (data && data.events.length === 0)) return null;
   return (
     <section className="container section sf-rail" aria-labelledby="sf-rail-title">
       <div className="sf-rail__panel">
@@ -237,7 +242,8 @@ export function SellingFastPopup() {
   const { t } = useI18n();
   const onboarding = useOnboardingOpen();
   const reduced = useReducedMotion();
-  const eligible = ELIGIBLE.has(pathname);
+  const { sellingFast } = useFeatures();
+  const eligible = sellingFast && ELIGIBLE.has(pathname);
   const [armed, setArmed] = useState(false);
   const [data, setData] = useState<Trending | null>(null);
   const [open, setOpen] = useState(false);

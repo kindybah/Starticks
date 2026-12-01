@@ -770,4 +770,16 @@ export const fr: Record<keyof typeof en, string> = {
   'block.emptyTitle': 'Aucun organisateur bloqué',
   'block.emptyBody': 'Pour bloquer un organisateur, ouvrez sa page ou l’un de ses événements et touchez ••• → Bloquer.',
   'block.guestTitle': 'Connectez-vous pour gérer les organisateurs bloqués',
+  // Fonctions désactivables et mode maintenance (admin → Réglages → Fonctions)
+  'maint.banner': 'Starticks est en maintenance. Vous pouvez naviguer, mais les achats et les modifications sont suspendus.',
+  'maint.purchases': 'Les achats sont suspendus pendant la maintenance. Revenez dans quelques instants.',
+  'maint.action': 'Starticks est en maintenance, les modifications sont donc suspendues. Réessayez dans quelques instants.',
+  'maint.short': 'Suspendu pour maintenance',
+  'feature.paused': 'Cette fonction est suspendue pour le moment. Réessayez plus tard.',
+  'feature.signupsOff': 'Les nouvelles inscriptions sont suspendues pour le moment. Si vous avez déjà un compte, vous pouvez toujours vous connecter.',
+  'feature.paidOff': 'Les paiements par carte sont suspendus pour le moment. Les billets gratuits restent disponibles.',
+  'feature.paidShort': 'Paiements par carte suspendus',
+  'feature.salesPaused': 'Ventes suspendues',
+  'feature.reviewsOff': 'Les nouvelles notes et les nouveaux avis sont suspendus pour le moment.',
+  'feature.supportOff': 'Les nouvelles demandes d’assistance sont suspendues pour le moment. Écrivez à support@starticks.com et nous vous aiderons.',
 };

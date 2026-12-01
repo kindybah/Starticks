@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { DemoSeedResult } from '@starticks/shared';
 import { Alert, Badge, Button, Icon, Skeleton, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
@@ -64,6 +65,9 @@ export function Demo() {
           </div>
           <p className="muted">
             {t('demo.everythingCreatedHereFlagged')}{' '}<Badge tone="warning">{t('common.demo')}</Badge> {' '}{t('demo.badgeConsoleDemoEvents')}
+          </p>
+          <p className="muted text-sm">
+            {t('demo.purgeHint')}{' '}<Link to="/settings/purge">{t('shell.dataPurge')}</Link>
           </p>
           {error && <Alert tone="error">{error}</Alert>}
           {result && (

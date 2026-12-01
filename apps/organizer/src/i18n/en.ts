@@ -2631,4 +2631,18 @@ export const en = {
   'money.manual': "Manual",
   'money.manualReference': "Bank transfer or mobile money",
   'money.manualPayoutNote': "Paid out by Starticks via bank transfer or mobile money. Contact support to schedule a payout.",
+  // feature switches and maintenance mode (admin → Settings → Features)
+  'maint.banner': "Starticks is undergoing maintenance. You can look around, but saving and publishing are paused.",
+  'maint.scanner': "Starticks is undergoing maintenance. Check-in at the door keeps working.",
+  'maint.saving': "Saving and publishing are paused during maintenance.",
+  'maint.action': "Starticks is undergoing maintenance, so changes are paused. Please try again shortly.",
+  'feature.paused': "This is paused right now. Please try again later.",
+  'feature.signupsOff': "New sign-ups are paused right now. If you already have an account, you can still log in.",
+  'feature.organizerSignupsOff': "New organizer accounts are paused right now. If you already have an account, you can still log in.",
+  'feature.printPausedMenu': "Printing paused",
+  'feature.printedOffTitle': "Printing tickets is paused",
+  'feature.printedOff': "Printing tickets is unavailable on Starticks right now. Attendees can still show their tickets on their phone.",
+  'feature.paidOffTitle': "Paid sales are paused.",
+  'feature.paidOffBuilder': "Starticks has paused card payments for now. You can set up paid ticket types, but only free tickets can be booked until payments resume.",
+  'feature.supportOff': "New support requests are paused right now. Email support@starticks.com and we’ll help.",
 };

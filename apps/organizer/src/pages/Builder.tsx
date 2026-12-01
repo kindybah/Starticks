@@ -39,6 +39,7 @@ import {
   type TierDraft,
 } from './builder-model';
 import { currentLanguage, t as tr } from '../i18n';
+import { featureMessage, useFeatures } from '../features';
 
 const gap = (g: number) => ({ '--gap': `${g}px` }) as CSSProperties;
 
@@ -63,6 +64,10 @@ export function Builder() {
   const templates = useTemplates();
   const gate = useVerificationGate();
   const vstatus = useVerificationStatus();
+  const features = useFeatures();
+  /** Maintenance mode: the API refuses event changes, so saving and publishing wait until it's over. */
+  const maint = features.maintenance;
+  const [errorWarn, setErrorWarn] = useState(false);
   usePageHeader({ title: id || event ? tr('builder.editEvent') : tr('common.createEvent'), back: { to: '/events', label: tr('common.events') }, hideCreate: true });
 
   useEffect(() => {
@@ -140,7 +145,10 @@ export function Builder() {
       if (!event) window.history.replaceState(window.history.state, '', `/events/${e.id}/edit`);
       return e;
     } catch (err) {
-      if (err instanceof ApiError) {
+      const paused = featureMessage(err);
+      setErrorWarn(!!paused);
+      if (paused) setError(paused);
+      else if (err instanceof ApiError) {
         setServerIssues(err.issues);
         const k = Object.keys(err.issues)[0];
         if (k) go(stepOf(k));
@@ -184,9 +192,13 @@ export function Builder() {
           try {
             await attempt();
           } catch (err2) {
-            if (!gate.check(err2)) setError(err2 instanceof ApiError ? err2.message : tr('builder.couldntPublish'));
+            if (!gate.check(err2)) setError(featureMessage(err2) ?? (err2 instanceof ApiError ? err2.message : tr('builder.couldntPublish')));
           }
-        } else if (!gate.check(err)) setError(err instanceof ApiError ? err.message : tr('builder.couldntPublish'));
+        } else if (!gate.check(err)) {
+          const paused = featureMessage(err);
+          setErrorWarn(!!paused);
+          setError(paused ?? (err instanceof ApiError ? err.message : tr('builder.couldntPublish')));
+        }
       }
     }
     setBusy(null);
@@ -252,7 +264,7 @@ export function Builder() {
             <BoostButton event={event} />
           </div>
         )}
-        {error && <Alert tone="error">{error}</Alert>}
+        {error && <Alert tone={errorWarn ? 'warning' : 'error'}>{error}</Alert>}
 
         {step === 'basics' && (
           <Panel title={tr('builder.basics')} sub={tr('builder.nameEventTellPeople')}>
@@ -375,6 +387,13 @@ export function Builder() {
                 </div>
               )}
             </Field>
+            {!features.paidTickets && (
+              <Alert tone="warning">
+                <span>
+                  <strong>{tr('feature.paidOffTitle')}</strong> {tr('feature.paidOffBuilder')}
+                </span>
+              </Alert>
+            )}
             {cardsOff && !issues.currency && (
               <Alert tone={hasPaid ? 'error' : 'warning'}>
                 <span>
@@ -440,7 +459,8 @@ export function Builder() {
           )}
           <span className="spacer" />
           <span className="text-xs muted hide-sm nowrap">{dirty ? tr('common.unsavedChanges') : event ? tr('common.allChangesSaved') : ''}</span>
-          <Button variant="secondary" loading={busy === 'save'} disabled={!!busy} onClick={saveDraft}>
+          {maint && <span className="text-xs muted builder__maint" role="note">{tr('maint.saving')}</span>}
+          <Button variant="secondary" loading={busy === 'save'} disabled={!!busy || maint} title={maint ? tr('maint.saving') : undefined} onClick={saveDraft}>
             {event?.status === 'published' ? tr('common.save') : tr('builder.saveDraft')}
           </Button>
           {next ? (
@@ -448,7 +468,7 @@ export function Builder() {
               {tr('common.continue')}{' '}<Icon name="arrowRight" size={18} />
             </Button>
           ) : (
-            <Button loading={busy === 'publish'} disabled={!!busy || (event?.status === 'published' && !dirty)} onClick={publish}>
+            <Button loading={busy === 'publish'} disabled={!!busy || maint || (event?.status === 'published' && !dirty)} title={maint ? tr('maint.saving') : undefined} onClick={publish}>
               {event?.status === 'published' ? tr('builder.updateLiveEvent') : tr('builder.publishEvent')}
             </Button>
           )}

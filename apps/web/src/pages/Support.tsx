@@ -5,6 +5,7 @@ import { SUPPORT_CATEGORIES, formatCardDate, type SupportCategory, type SupportM
 import { Alert, Badge, Button, EmptyState, Field, Icon, Input, LogoMark, PageSpinner, Select, Skeleton, Textarea, buttonClass, cx, useAsync, useI18n, useT, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { featureMessage, useFeatures } from '../features';
 import { UserAvatar, relTime } from '../components/Community';
 import { LiveIndicator, useRealtime, useRealtimeEvent } from '../realtime';
 import { supportTopicName } from '../i18n';
@@ -48,7 +49,8 @@ export function SupportNew() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const t = useT();
+  const { t, lang } = useI18n();
+  const { supportChat } = useFeatures();
   const topics = user?.organizerName ? SUPPORT_CATEGORIES.map((c) => c.id).filter((id) => id !== 'report') : ATTENDEE_TOPICS;
   const preset = params.get('topic') as SupportCategory | null;
   const [category, setCategory] = useState<SupportCategory | ''>(preset && topics.includes(preset) ? preset : preset ? 'other' : '');
@@ -57,6 +59,7 @@ export function SupportNew() {
   const [orderId, setOrderId] = useState(params.get('order') ?? '');
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [featureBlocked, setFeatureBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const orders = useAsync(() => api.orders(), []);
 
@@ -85,11 +88,36 @@ export function SupportNew() {
       const t = await api.createSupportTicket({ category: category as SupportCategory, subject: subject.trim(), message: message.trim(), orderId: order?.id, eventId: order?.eventId, app: 'web' });
       navigate(`/support/${t.ticket.id}`, { replace: true, state: { created: true } });
     } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.issues).length) setIssues(err.issues);
+      const paused = featureMessage(err, t, lang);
+      setFeatureBlocked(!!paused);
+      if (paused) setError(paused);
+      else if (err instanceof ApiError && Object.keys(err.issues).length) setIssues(err.issues);
       else setError(err instanceof ApiError ? err.message : t('support.sendFailed'));
       setBusy(false);
     }
   }
+
+  // New requests switched off by an admin: point to email instead (existing requests stay viewable).
+  if (!supportChat)
+    return (
+      <div className="container page support-new">
+        <Link to="/support" className="back-link text-sm">
+          <Icon name="arrowLeft" size={16} /> {t('footer.yourRequests')}
+        </Link>
+        <div className="card card--pad stack support-paused" style={{ '--gap': '16px', maxWidth: 640 } as React.CSSProperties}>
+          <h1 className="page__title">{t('nav.contactSupport')}</h1>
+          <Alert tone="warning">{t('feature.supportOff')}</Alert>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <a href="mailto:support@starticks.com" className={buttonClass('primary')}>
+              <Icon name="mail" size={18} /> support@starticks.com
+            </a>
+            <Link to="/support" className={buttonClass('secondary')}>
+              {t('footer.yourRequests')}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
 
   return (
     <div className="container page support-new">
@@ -102,7 +130,7 @@ export function SupportNew() {
             <h1 className="page__title">{t('nav.contactSupport')}</h1>
             <p className="muted">{t('support.newIntro')}</p>
           </div>
-          {error && <Alert tone="error">{error}</Alert>}
+          {error && <Alert tone={featureBlocked ? 'warning' : 'error'}>{error}</Alert>}
 
           <fieldset className="topic-field" id="sn-category" aria-describedby={issues.category ? 'sn-cat-err' : undefined}>
             <legend className="field__label">{t('support.about')}</legend>
@@ -342,7 +370,7 @@ export function SupportThreadPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const toast = useToast();
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const { status, typing: sendTyping, reloadSupportUnread } = useRealtime();
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -471,7 +499,8 @@ export function SupportThreadPage() {
       });
     } catch (err) {
       setMessages((cur) => cur.map((m) => (m.id === localId ? { ...m, local: 'failed' } : m)));
-      toast(err instanceof ApiError ? err.message : t('support.notSentToast'), 'error');
+      const paused = featureMessage(err, t, lang);
+      toast(paused ?? (err instanceof ApiError ? err.message : t('support.notSentToast')), paused ? 'info' : 'error');
     }
   };
 
@@ -503,7 +532,8 @@ export function SupportThreadPage() {
       setTicket(await api.rateSupport(id, r));
     } catch (err) {
       setRating(null);
-      toast(err instanceof ApiError ? err.message : t('support.rateFailed'), 'error');
+      const paused = featureMessage(err, t, lang);
+      toast(paused ?? (err instanceof ApiError ? err.message : t('support.rateFailed')), paused ? 'info' : 'error');
     }
   };
 

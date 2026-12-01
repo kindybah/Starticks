@@ -9,6 +9,7 @@ import { useAuth } from '../auth';
 import { CheckoutModal } from '../components/CheckoutModal';
 import { EventGrid, LikeButton } from '../components/EventCard';
 import { FollowButton, OrgLogo, RatingInline, VerifiedBadge, useFollow } from '../components/Community';
+import { useFeatures } from '../features';
 import { categoryName } from '../i18n';
 import { downloadIcs, locationText, mapsUrl, priceText, refundText } from '../lib';
 
@@ -161,6 +162,7 @@ export function EventPage() {
   }, [evTitle, res.error, t]);
 
   const related = useSponsored(id ? { placement: 'related', eventId: id } : null, res.data?.related);
+  const features = useFeatures();
 
   if (res.loading && !res.data) return <PageSpinner />;
   if (res.error || !res.data)
@@ -183,8 +185,11 @@ export function EventPage() {
   const chip = dateChip(e.startsAt, e.timezone, locale);
   const free = e.maxPrice === 0;
   const ended = Date.parse(e.endsAt) < Date.now();
-  const cta = ended ? t('event.ended') : e.soldOut ? t('event.soldOut') : free ? t('event.reserve') : t('event.getTickets');
-  const disabled = ended || e.soldOut;
+  // Admin switches: maintenance pauses all purchases; with paid tickets off only free tiers can be booked.
+  const paused = !ended && !e.soldOut && (features.maintenance || (!features.paidTickets && e.minPrice > 0));
+  const pausedNote = features.maintenance ? t('maint.purchases') : t('feature.paidOff');
+  const cta = ended ? t('event.ended') : e.soldOut ? t('event.soldOut') : paused ? t('feature.salesPaused') : free ? t('event.reserve') : t('event.getTickets');
+  const disabled = ended || e.soldOut || paused;
   const draft = e.status !== 'published';
   /** "🇬🇳 Guinée" — the event's country with its flag, named in the interface language. */
   const country = e.country ? `${countryFlag(e.country)} ${countryName(e.country, lang)}` : '';
@@ -309,6 +314,11 @@ export function EventPage() {
             {!disabled && (
               <p className="text-xs muted ticket-panel__note">
                 <Icon name="shield" size={14} /> {t('event.secure')}
+              </p>
+            )}
+            {paused && (
+              <p className="text-xs muted ticket-panel__note" role="note">
+                <Icon name="clock" size={14} /> {pausedNote}
               </p>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@starticks/client';
 import { CreateSupportTicketInput, SUPPORT_CATEGORIES, formatCardDate, type OrderWithEvent, type SupportCategory } from '@starticks/shared';
@@ -8,6 +8,7 @@ import { Sheet } from '../../src/components/Sheet';
 import { Button, Cover, EmptyState, Field, Ionicons, Notice, Text } from '../../src/components/ui';
 import { api } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { featureMessage, useFeatures } from '../../src/lib/features';
 import { useT } from '../../src/lib/i18n';
 import { useAsync } from '../../src/lib/hooks';
 import { FadeIn, PressableScale, haptic, useResponsive } from '../../src/lib/motion';
@@ -54,6 +55,18 @@ export default function NewRequest() {
   const [sending, setSending] = useState(false);
   const messageRef = useRef<ComponentRef<typeof TextInput>>(null);
   const orders = useAsync(() => (user ? api.orders() : Promise.resolve([] as OrderWithEvent[])), [user?.id]);
+  const { supportChat } = useFeatures();
+
+  // New requests switched off by an admin: point to email instead (existing requests stay viewable).
+  if (!supportChat)
+    return (
+      <View style={{ padding: r.gutter, gap: space(4), width: '100%', maxWidth: r.readable, alignSelf: 'center' }}>
+        <Stack.Screen options={{ title: t('support.newRequest') }} />
+        <Notice tone="warning">{t('feature.supportOff')}</Notice>
+        <Button title="support@starticks.com" icon="mail-outline" size="lg" onPress={() => void Linking.openURL('mailto:support@starticks.com').catch(() => {})} />
+        <Button title={t('support.myRequests')} kind="secondary" size="lg" onPress={() => (router.canGoBack() ? router.back() : router.replace('/support'))} />
+      </View>
+    );
 
   if (!user) return <EmptyState icon="chatbubbles-outline" title={t('support.guestContact')} action={<Button title={t('auth.login')} onPress={() => router.push('/login')} />} />;
 
@@ -84,7 +97,9 @@ export default function NewRequest() {
       router.replace(`/support/${thread.ticket.id}`);
     } catch (e) {
       haptic.error();
-      if (e instanceof ApiError && Object.keys(e.issues).length) setErrors(e.issues);
+      const paused = featureMessage(e);
+      if (paused) setError(paused);
+      else if (e instanceof ApiError && Object.keys(e.issues).length) setErrors(e.issues);
       else setError(e instanceof Error ? e.message : t('support.sendFailed'));
     } finally {
       setSending(false);

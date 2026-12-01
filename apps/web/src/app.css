@@ -1700,6 +1700,26 @@
   background: rgb(127 127 127 / 0.2);
 }
 
+.maint-banner {
+  background: var(--c-yellow);
+  color: var(--c-on-yellow);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.maint-banner__inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  text-align: center;
+}
+.maint-banner__inner svg {
+  flex: none;
+}
+
 /* ---------- Legal pages ---------- */
 .legal {
   max-width: 760px;

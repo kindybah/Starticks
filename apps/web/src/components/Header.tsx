@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-
 import { Button, Icon, Logo, buttonClass, useT } from '@starticks/ui';
 import { ORGANIZER_URL } from '../api';
 import { useAuth } from '../auth';
+import { MaintenanceBanner, useFeatures } from '../features';
 import { useRealtime } from '../realtime';
 import { UserAvatar } from './Community';
 import { HeaderBell } from './HeaderBell';
@@ -157,6 +158,7 @@ export function Header() {
   const { pathname, search } = useLocation();
   const { logout } = useAuth();
   const { supportUnread } = useRealtime();
+  const features = useFeatures();
   const t = useT();
   useEffect(() => {
     setDrawer(false);
@@ -166,6 +168,7 @@ export function Header() {
 
   return (
     <header className="header">
+      <MaintenanceBanner />
       <div className="container header__inner">
         <Link to="/" className="header__logo" aria-label={t('nav.home')}>
           <Logo size={30} />
@@ -202,9 +205,11 @@ export function Header() {
               <Link to={`/login?next=${next}`} className={buttonClass('ghost')}>
                 {t('nav.login')}
               </Link>
-              <Link to={`/signup?next=${next}`} className={buttonClass('primary')}>
-                {t('nav.signup')}
-              </Link>
+              {features.signups && (
+                <Link to={`/signup?next=${next}`} className={buttonClass('primary')}>
+                  {t('nav.signup')}
+                </Link>
+              )}
             </>
           )}
           {user && <HeaderBell />}
@@ -271,9 +276,11 @@ export function Header() {
                 <Link to={`/login?next=${next}`} className={buttonClass('secondary', 'md', { block: true })}>
                   {t('nav.login')}
                 </Link>
-                <Link to={`/signup?next=${next}`} className={buttonClass('primary', 'md', { block: true })}>
-                  {t('nav.signup')}
-                </Link>
+                {features.signups && (
+                  <Link to={`/signup?next=${next}`} className={buttonClass('primary', 'md', { block: true })}>
+                    {t('nav.signup')}
+                  </Link>
+                )}
               </div>
             )}
           </div>

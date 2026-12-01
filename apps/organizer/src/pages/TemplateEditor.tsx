@@ -26,6 +26,7 @@ import { findPreset } from '../studio/presets';
 import { usePrintSheet } from '../studio/print';
 import '../studio/studio.css';
 import { t as tr } from '../i18n';
+import { useFeatures } from '../features';
 
 type Draft = TicketTemplateInput;
 type PanelId = 'layout' | 'type' | 'colors' | 'background' | 'qr' | 'elements' | 'fields' | 'size';
@@ -78,6 +79,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export function TemplateEditor() {
   const { id } = useParams();
+  const { maintenance } = useFeatures();
   const [search] = useSearchParams();
   const nav = useNavigate();
   const toast = useToast();
@@ -305,12 +307,12 @@ export function TemplateEditor() {
               <Button variant="ghost" size="sm" icon="copy" onClick={() => nav(`/studio/new?from=${encodeURIComponent(id)}`)}>
                 {tr('common.duplicate')}
               </Button>
-              <Button variant="secondary" size="sm" loading={busy === 'copy'} disabled={!!busy} onClick={() => save(true)}>
+              <Button variant="secondary" size="sm" loading={busy === 'copy'} disabled={!!busy || maintenance} title={maintenance ? tr('maint.saving') : undefined} onClick={() => save(true)}>
                 {tr('templateEditor.saveNew')}
               </Button>
             </>
           )}
-          <Button size="sm" loading={busy === 'save'} disabled={(!dirty && !!id) || !!busy} onClick={() => save()}>
+          <Button size="sm" loading={busy === 'save'} disabled={(!dirty && !!id) || !!busy || maintenance} title={maintenance ? tr('maint.saving') : undefined} onClick={() => save()}>
             {id ? tr('common.save') : tr('templateEditor.createTemplate')}
           </Button>
         </div>

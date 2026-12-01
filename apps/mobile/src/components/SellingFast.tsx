@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatCardDate, type PublicEvent, type SponsoredUnit } from '@starticks/shared';
 import { api } from '../lib/api';
 import { feedKey, openSponsored, useAdViewability, useSponsored, type FeedItem } from '../lib/ads';
+import { useFeatures } from '../lib/features';
 import { useAsync } from '../lib/hooks';
 import { currentLocale, useT } from '../lib/i18n';
 import { FadeIn, PressableScale, haptic, useReduceMotion, useResponsive } from '../lib/motion';
@@ -19,9 +20,15 @@ type Trending = { events: PublicEvent[]; stats: TrendingStats };
 /** Below this many seats left, the chip switches from "{n} going" to "Only {n} left". */
 const LOW_STOCK = 25;
 
-/** Best sellers right now (GET /events/trending, cached 2–5 min server-side). */
+const NONE: Trending = { events: [], stats: {} };
+
+/**
+ * Best sellers right now (GET /events/trending, cached 2–5 min server-side). Nothing is fetched while an admin has
+ * the "Selling fast" popup and section switched off.
+ */
 export function useTrending(limit = 8) {
-  return useAsync<Trending>(() => api.trending(limit), [limit]);
+  const { sellingFast } = useFeatures();
+  return useAsync<Trending>(() => (sellingFast ? api.trending(limit) : Promise.resolve(NONE)), [limit, sellingFast]);
 }
 
 /** "🔥 120 going" or "⏳ Only 8 left", from the trending stats. Null when there's nothing worth saying. */

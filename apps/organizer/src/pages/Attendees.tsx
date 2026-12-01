@@ -10,6 +10,7 @@ import { serialLabel } from '../scanner';
 import { Kpi, SearchBox, StatusBadge, Thumb } from '../components/bits';
 import { capacity, downloadCsv, shortDateTime, sold } from '../lib';
 import { t } from '../i18n';
+import { useFeatures } from '../features';
 
 type Filter = 'all' | 'in' | 'out';
 type Kind = 'all' | 'online' | 'physical';
@@ -23,6 +24,7 @@ export function Attendees() {
   const [filter, setFilter] = useState<Filter>('all');
   const [kind, setKind] = useState<Kind>('all');
   const { can } = useOrg();
+  const { printedTickets } = useFeatures();
   const [busy, setBusy] = useState<string | null>(null);
 
   const [event, attendees] = data.data ?? [null, [] as Attendee[]];
@@ -121,11 +123,16 @@ export function Attendees() {
         <Button variant="secondary" icon="download" onClick={exportCsv} disabled={!attendees.length}>
           {t('common.exportCsv')}
         </Button>
-        {can('print') && (
-          <Link to={`/events/${event!.id}/print`} className={buttonClass('primary')}>
-            <Icon name="ticket" size={18} /> {t('common.printTickets')}
-          </Link>
-        )}
+        {can('print') &&
+          (printedTickets ? (
+            <Link to={`/events/${event!.id}/print`} className={buttonClass('primary')}>
+              <Icon name="ticket" size={18} /> {t('common.printTickets')}
+            </Link>
+          ) : (
+            <Button icon="ticket" disabled title={t('feature.printedOff')}>
+              {t('common.printTickets')}
+            </Button>
+          ))}
       </div>
 
       {rows.length === 0 ? (

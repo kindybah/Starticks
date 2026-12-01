@@ -771,4 +771,16 @@ export const en = {
   'block.emptyTitle': 'No blocked organizers',
   'block.emptyBody': 'To block an organizer, open their page or one of their events and tap ••• → Block.',
   'block.guestTitle': 'Sign in to manage blocked organizers',
+  // Feature switches and maintenance mode (admin → Settings → Features)
+  'maint.banner': 'Starticks is undergoing maintenance. You can browse, but purchases and changes are paused.',
+  'maint.purchases': 'Purchases are paused during maintenance. Please check back shortly.',
+  'maint.action': 'Starticks is undergoing maintenance, so changes are paused. Please try again shortly.',
+  'maint.short': 'Paused for maintenance',
+  'feature.paused': 'This is paused right now. Please try again later.',
+  'feature.signupsOff': 'New sign-ups are paused right now. If you already have an account, you can still log in.',
+  'feature.paidOff': 'Card payments are paused right now. Free tickets can still be booked.',
+  'feature.paidShort': 'Card payments paused',
+  'feature.salesPaused': 'Sales paused',
+  'feature.reviewsOff': 'New ratings and reviews are paused right now.',
+  'feature.supportOff': 'New support requests are paused right now. Email support@starticks.com and we’ll help.',
 };

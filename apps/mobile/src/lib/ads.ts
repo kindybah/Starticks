@@ -7,6 +7,7 @@ import { AppState, Platform } from 'react-native';
 type Viewable = { item: FeedItem; isViewable: boolean };
 import { idFromEventParam, type PublicEvent, type SponsoredUnit, type StarticksPlacement } from '@starticks/shared';
 import { api } from './api';
+import { useFeatures } from './features';
 import { useBlockedIds } from './blocks';
 
 /*
@@ -178,7 +179,9 @@ export function filterAccept(f: { price?: string; format?: string }) {
 
 /** Sponsored units merged into `organic`. Serves once per query; undefined while the organic list is loading. */
 export function useSponsored(query: ServeQuery | null, organic: PublicEvent[] | undefined, accept?: (e: PublicEvent) => boolean): FeedItem[] | undefined {
-  const key = query ? JSON.stringify(query) : '';
+  // Admins can switch sponsored listings off: then nothing is fetched or merged in.
+  const { sponsoredListings } = useFeatures();
+  const key = query && sponsoredListings ? JSON.stringify(query) : '';
   const [served, setServed] = useState<{ key: string; units: { unit: SponsoredUnit; event: PublicEvent }[] }>({ key: '', units: [] });
   const ready = organic !== undefined;
   const organicRef = useRef(organic);

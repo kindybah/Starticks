@@ -11,6 +11,7 @@ import { useAuth } from '../auth';
 import { useVerificationGate } from '../components/verification';
 import { BoostButton, boostState, boostUrl } from '../marketing-shared';
 import { t } from '../i18n';
+import { errorText, featureMessage, useFeatures } from '../features';
 
 type Tab = 'upcoming' | 'drafts' | 'past';
 
@@ -25,6 +26,8 @@ export function EventsPage() {
   const [q, setQ] = useState('');
   const [confirm, setConfirm] = useState<PublicEvent | null>(null);
   const [busy, setBusy] = useState(false);
+  const features = useFeatures();
+  const maint = features.maintenance;
 
   const groups = useMemo(() => {
     const now = Date.now();
@@ -58,7 +61,8 @@ export function EventsPage() {
         return togglePublish(e, true);
       }
       if (gate.check(err)) return;
-      toast(err instanceof ApiError ? err.message : t('events.somethingWentWrong'), 'error');
+      const paused = featureMessage(err);
+      toast(paused ?? (err instanceof ApiError ? err.message : t('events.somethingWentWrong')), paused ? 'info' : 'error');
     }
   }
 
@@ -71,7 +75,7 @@ export function EventsPage() {
       toast(t('events.eventDeleted'));
       setConfirm(null);
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : t('events.somethingWentWrong'), 'error');
+      toast(errorText(err, t('events.somethingWentWrong')), 'error');
     } finally {
       setBusy(false);
     }
@@ -80,13 +84,16 @@ export function EventsPage() {
   const menu = (e: PublicEvent): MenuItem[] => [
     { label: t('common.edit'), icon: 'edit', onClick: () => nav(`/events/${e.id}/edit`) },
     { label: t('events.manageAttendees'), icon: 'users', onClick: () => nav(`/events/${e.id}/attendees`) },
-    { label: t('common.printTickets'), icon: 'ticket', onClick: () => nav(`/events/${e.id}/print`) },
+    features.printedTickets
+      ? { label: t('common.printTickets'), icon: 'ticket', onClick: () => nav(`/events/${e.id}/print`) }
+      : { label: t('feature.printPausedMenu'), icon: 'ticket', disabled: true },
     { label: boostState(e) === 'draft' ? t('events.boostEventPublishFirst') : t('events.boostEvent'), icon: 'spark', disabled: boostState(e) !== 'ok', onClick: () => nav(boostUrl(e.id)) },
     { label: t('events.viewSite'), icon: 'external', href: CUSTOMER_URL + eventPath(e), disabled: e.status !== 'published' },
+    // Maintenance mode pauses event changes (the API refuses them); the banner explains why.
     e.status === 'published'
-      ? { label: t('events.unpublish'), icon: 'eye', onClick: () => togglePublish(e) }
-      : { label: t('events.publish'), icon: 'spark', onClick: () => togglePublish(e) },
-    { label: t('events.delete'), icon: 'trash', danger: true, disabled: sold(e) > 0, onClick: () => setConfirm(e) },
+      ? { label: t('events.unpublish'), icon: 'eye', disabled: maint, onClick: () => togglePublish(e) }
+      : { label: t('events.publish'), icon: 'spark', disabled: maint, onClick: () => togglePublish(e) },
+    { label: t('events.delete'), icon: 'trash', danger: true, disabled: sold(e) > 0 || maint, onClick: () => setConfirm(e) },
   ];
 
   if (list.loading && !list.data) return <PageSpinner />;

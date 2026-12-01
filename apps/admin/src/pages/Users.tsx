@@ -6,6 +6,7 @@ import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { PageHead, SearchBox, TableSkeleton, VerificationBadge, useConfirm } from '../components/bits';
 import { shortDate } from '../lib';
+import { DeleteExplainer, ManageUser, deleteErrorMessage } from './ManageUser';
 import { t } from '../i18n';
 
 type Filter = 'all' | 'organizers' | 'admins' | 'suspended' | 'demo';
@@ -18,6 +19,7 @@ export function Users() {
   const [filter, setFilter] = useState<Filter>('all');
   const { data, error, loading, reload, setData } = useAsync(() => api.admin.users(), []);
   const confirm = useConfirm();
+  const [managing, setManaging] = useState<AdminUser | null>(null);
 
   useEffect(() => setQ(params.get('q') ?? ''), [params]);
 
@@ -98,7 +100,10 @@ export function Users() {
                         <Avatar name={u.name} size={36} />
                         <div>
                           <div className="cell-user__name">
-                            {u.name} {u.id === me!.id && <span className="muted text-xs">{t('common.you')}</span>}
+                            <button type="button" className="cell-user__open" onClick={() => setManaging(u)} title={t('users.manageAccount')} aria-label={t('users.manageName', { name: u.name })}>
+                              {u.name}
+                            </button>{' '}
+                            {u.id === me!.id && <span className="muted text-xs">{t('common.you')}</span>}
                           </div>
                           <div className="muted text-sm">{u.email}</div>
                         </div>
@@ -142,6 +147,7 @@ export function Users() {
                     <td className="actions-cell">
                       <RowMenu
                         items={[
+                          { label: t('users.manageAccount'), icon: 'settings' as const, run: () => setManaging(u) },
                           u.role === 'admin'
                             ? {
                                 label: t('users.removeAdminAccess'),
@@ -156,7 +162,7 @@ export function Users() {
                                     ),
                                     confirmLabel: t('users.removeAccess'),
                                     danger: true,
-                                    run: () => patch(u, { role: 'user' }, `${u.name} is no longer an admin`),
+                                    run: () => patch(u, { role: 'user' }, t('users.noLongerAdmin', { name: u.name })),
                                   }),
                               }
                             : {
@@ -171,7 +177,7 @@ export function Users() {
                                       </p>
                                     ),
                                     confirmLabel: t('users.makeAdmin'),
-                                    run: () => patch(u, { role: 'admin' }, `${u.name} is now an admin`),
+                                    run: () => patch(u, { role: 'admin' }, t('users.nowAdmin', { name: u.name })),
                                   }),
                               },
                           u.suspended
@@ -190,7 +196,7 @@ export function Users() {
                                     ),
                                     confirmLabel: t('users.suspendAccount'),
                                     danger: true,
-                                    run: () => patch(u, { suspended: true }, `${u.name} is suspended`),
+                                    run: () => patch(u, { suspended: true }, t('users.isSuspended', { name: u.name })),
                                   }),
                               },
                           ...(u.organizerName
@@ -224,6 +230,35 @@ export function Users() {
           </div>
         )}
       </div>
+      <ManageUser
+        user={managing}
+        me={me!.id}
+        onClose={() => setManaging(null)}
+        onSaved={(updated) => {
+          setData((data ?? []).map((x) => (x.id === updated.id ? updated : x)));
+          setManaging(updated);
+          toast(t('manage.savedToast', { name: updated.name }));
+        }}
+        onDelete={(u) => {
+          setManaging(null);
+          confirm.ask({
+            title: t('manage.deleteTitle', { name: u.name }),
+            body: <DeleteExplainer user={u} />,
+            confirmLabel: t('manage.deleteAccount'),
+            danger: true,
+            typeToConfirm: u.email,
+            run: async () => {
+              try {
+                await api.admin.deleteUser(u.id);
+              } catch (e) {
+                throw new Error(deleteErrorMessage(e, u));
+              }
+              setData((data ?? []).filter((x) => x.id !== u.id));
+              toast(t('manage.deletedToast', { name: u.name }));
+            },
+          });
+        }}
+      />
       {confirm.node}
     </div>
   );

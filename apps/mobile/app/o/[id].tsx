@@ -12,6 +12,7 @@ import { Sheet } from '../../src/components/Sheet';
 import { Button, Cover, Divider, EmptyState, ErrorState, Field, IconButton, Ionicons, Notice, Skeleton, Text, type IconName } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { featureMessage, useFeatures } from '../../src/lib/features';
 import { setOrganizerBlocked, useBlocks } from '../../src/lib/blocks';
 import { useAsync } from '../../src/lib/hooks';
 import { currentLocale, useT } from '../../src/lib/i18n';
@@ -63,7 +64,7 @@ function socials(o: PublicOrganizer) {
   return out;
 }
 
-function Review({ r, mine, organizerName, onEdit, onDelete, onReport }: { r: OrganizerRating; mine: boolean; organizerName: string; onEdit: () => void; onDelete: () => void; onReport?: () => void }) {
+function Review({ r, mine, organizerName, onEdit, onDelete, onReport }: { r: OrganizerRating; mine: boolean; organizerName: string; onEdit?: () => void; onDelete: () => void; onReport?: () => void }) {
   const t = useT();
   return (
     <View style={{ gap: space(2), paddingVertical: space(4) }}>
@@ -121,7 +122,7 @@ function Review({ r, mine, organizerName, onEdit, onDelete, onReport }: { r: Org
       ) : null}
       {mine ? (
         <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(1) }}>
-          <Button title={t('org.edit')} icon="create-outline" kind="secondary" size="sm" onPress={onEdit} />
+          {onEdit ? <Button title={t('org.edit')} icon="create-outline" kind="secondary" size="sm" onPress={onEdit} /> : null}
           <Button title={t('delete.delete')} icon="trash-outline" kind="ghost" size="sm" onPress={onDelete} />
         </View>
       ) : null}
@@ -151,6 +152,8 @@ export default function OrganizerPage() {
   const likes = useLikes();
   const t = useT();
   const { user } = useAuth();
+  // Admins can pause new ratings and reviews; existing reviews stay visible (and your own can still be deleted).
+  const { reviews: reviewsOn } = useFeatures();
   const page = useAsync<Page>(() => api.organizerPage(id!), [id, user?.id]);
   const reviews = useAsync<RatingList>(() => api.ratings(id!), [id]);
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -212,7 +215,7 @@ export default function OrganizerPage() {
       reviews.setData((d) => ({ summary: res.summary, items: [res.rating, ...(d?.items ?? []).filter((x) => x.userId !== res.rating.userId)] }));
     } catch (e) {
       haptic.error();
-      setRateErr(e instanceof Error ? e.message : t('org.saveRatingFailed'));
+      setRateErr(featureMessage(e) ?? (e instanceof Error ? e.message : t('org.saveRatingFailed')));
     } finally {
       setRating(false);
     }
@@ -226,7 +229,7 @@ export default function OrganizerPage() {
         setViewer({ myRating: undefined });
         reviews.setData((d) => ({ summary: res.summary, items: (d?.items ?? []).filter((x) => x.userId !== user?.id) }));
       } catch (e) {
-        setRateErr(e instanceof Error ? e.message : t('org.deleteReviewFailed'));
+        setRateErr(featureMessage(e) ?? (e instanceof Error ? e.message : t('org.deleteReviewFailed')));
       }
     };
     if (Platform.OS === 'web') return void go();
@@ -401,7 +404,12 @@ export default function OrganizerPage() {
               <Text variant="h2">{t('org.ratingsReviews')}</Text>
             </View>
             <RatingBreakdown summary={summary} />
-            {o.viewer?.canRate ? (
+            {o.viewer?.canRate && !reviewsOn ? (
+              <View style={{ marginTop: space(5) }}>
+                <Notice tone="warning">{t('feature.reviewsOff')}</Notice>
+              </View>
+            ) : null}
+            {o.viewer?.canRate && reviewsOn ? (
               <View style={{ marginTop: space(5), padding: space(4), borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="bodyBold">{mine ? t('org.thanksReview') : t('org.wentToOne')}</Text>
@@ -414,7 +422,7 @@ export default function OrganizerPage() {
             ) : null}
 
             <View style={{ marginTop: space(3) }}>
-              {mine ? <Review r={mine} mine organizerName={o.name} onEdit={openRate} onDelete={deleteRating} /> : null}
+              {mine ? <Review r={mine} mine organizerName={o.name} onEdit={reviewsOn ? openRate : undefined} onDelete={deleteRating} /> : null}
               {items.map((x, i) => (
                 <View key={x.userId}>
                   {i > 0 || mine ? <Divider /> : null}

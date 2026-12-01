@@ -6,6 +6,7 @@ import { useAuth } from '../auth';
 import { AdminBell } from './AdminBell';
 import { useLive } from '../live';
 import { t } from '../i18n';
+import { MaintenanceBanner } from '../features';
 
 type NavItem = { to: string; label: string; icon: IconName; badge?: 'verifications' | 'support' | 'ads'; match?: (path: string) => boolean };
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -42,6 +43,13 @@ const NAV: { label?: string; items: NavItem[] }[] = [
       { to: '/demo', get label() { return t('shell.demoData'); }, icon: 'spark' },
     ],
   },
+  {
+    get label() { return t('shell.settings'); },
+    items: [
+      { to: '/settings/features', get label() { return t('shell.features'); }, icon: 'settings' },
+      { to: '/settings/purge', get label() { return t('shell.dataPurge'); }, icon: 'trash' },
+    ],
+  },
 ];
 
 const TITLES: Record<string, string> = {
@@ -54,6 +62,8 @@ const TITLES: Record<string, string> = {
   get '/finance/payouts'() { return t('shell.payouts'); },
   get '/content'() { return t('shell.siteContent'); },
   get '/demo'() { return t('shell.demoData'); },
+  get '/settings/features'() { return t('shell.features'); },
+  get '/settings/purge'() { return t('shell.dataPurge'); },
   get '/verifications'() { return t('shell.verifications'); },
   get '/support'() { return t('shell.support'); },
   get '/reviews'() { return t('shell.reviews'); },
@@ -161,6 +171,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <button className="shell__scrim" aria-label={t('shell.closeMenu')} onClick={() => setDrawer(false)} />
 
       <div className="main">
+        <MaintenanceBanner />
         <header className="topbar">
           <button className="btn btn--ghost btn--icon topbar__menu" aria-label={t('shell.openMenu')} onClick={() => setDrawer(true)}>
             <Icon name="menu" />
