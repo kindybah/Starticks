@@ -7,6 +7,7 @@ import { AppState, Platform } from 'react-native';
 type Viewable = { item: FeedItem; isViewable: boolean };
 import { idFromEventParam, type PublicEvent, type SponsoredUnit, type StarticksPlacement } from '@starticks/shared';
 import { api } from './api';
+import { useBlockedIds } from './blocks';
 
 /*
  * Starticks Ads in the app (docs/ADS.md §1, §4–5). OTA-safe: only modules the app already ships (expo-secure-store,
@@ -182,6 +183,8 @@ export function useSponsored(query: ServeQuery | null, organic: PublicEvent[] | 
   const ready = organic !== undefined;
   const organicRef = useRef(organic);
   organicRef.current = organic;
+  // /ads/serve isn't filtered per viewer: drop units from organizers this person blocked.
+  const blocked = useBlockedIds();
 
   useEffect(() => {
     if (!key || !ready) return;
@@ -200,10 +203,10 @@ export function useSponsored(query: ServeQuery | null, organic: PublicEvent[] | 
 
   return useMemo(() => {
     if (!organic) return undefined;
-    const units = served.key === key ? served.units.filter((s) => !accept || accept(s.event)) : [];
+    const units = served.key === key ? served.units.filter((s) => !blocked.has(s.event.organizerId) && (!accept || accept(s.event))) : [];
     return mergeSponsored(organic, units);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [organic, served, key]);
+  }, [organic, served, key, blocked]);
 }
 
 /* ------------------------------------------------------------------ Qualified impressions */

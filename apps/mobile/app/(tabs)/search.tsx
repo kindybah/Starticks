@@ -10,6 +10,7 @@ import { api } from '../../src/lib/api';
 import { feedKey, filterAccept, useAdViewability, useSponsored, type FeedItem } from '../../src/lib/ads';
 import { useT } from '../../src/lib/i18n';
 import { PressableScale } from '../../src/lib/motion';
+import { useOnBlocksChange } from '../../src/lib/blocks';
 import { useAsync } from '../../src/lib/hooks';
 import { colors, fonts, radius, space } from '../../src/lib/theme';
 
@@ -92,6 +93,7 @@ export default function Search() {
   }, [text]);
 
   const res = useAsync(() => api.events({ q, category, when, price, format, limit: 50 }), [q, category, when, price, format]);
+  useOnBlocksChange(() => void res.refresh());
   const active = [category, when, price, format].filter(Boolean).length;
   // Search placement (q + category); browsing a category without a keyword is the Category placement.
   const adQuery = !q && category ? { placement: 'category' as const, category } : { placement: 'search' as const, q: q || undefined, category: category || undefined };

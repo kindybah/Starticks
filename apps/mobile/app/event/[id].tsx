@@ -1,13 +1,15 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Linking, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { countryFlag, countryName, formatDateRange, type PublicEvent } from '@starticks/shared';
 import { EventCard, priceText } from '../../src/components/EventCard';
+import { ModerationSheet } from '../../src/components/Moderation';
 import { OrganizerRow } from '../../src/components/OrganizerRow';
 import { Badge, Button, Cover, Divider, ErrorState, IconButton, Ionicons, Skeleton, Text, type IconName } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
 import { feedKey, saveAttribution, useNestedAdViewability, useSponsored } from '../../src/lib/ads';
+import { useBlocks } from '../../src/lib/blocks';
 import { useAsync } from '../../src/lib/hooks';
 import { tr, useT } from '../../src/lib/i18n';
 import { useLikes } from '../../src/lib/likes';
@@ -59,6 +61,8 @@ export default function EventScreen() {
   const reduce = useReduceMotion();
   const res = useAsync(() => api.event(id!), [id]);
   const scrollY = useRef(new Animated.Value(0)).current;
+  const blocks = useBlocks();
+  const [menu, setMenu] = useState(false);
   // Hero height: 4:5 photo on phones, capped on tablets / landscape so the details stay in view.
   const H = Math.round(Math.min(r.width / 1.25, r.isTablet ? 460 : r.isLandscape ? r.height * 0.6 : 520));
   const barH = insets.top + 56;
@@ -268,8 +272,20 @@ export default function EventScreen() {
           </Animated.View>
           <IconButton icon="share-outline" onPress={share} label={t('event.share')} />
           <IconButton icon={liked ? 'heart' : 'heart-outline'} color={liked ? colors.like : colors.black} onPress={toggleLike} label={liked ? t('likes.remove') : t('likes.save')} />
+          <IconButton icon="ellipsis-horizontal" onPress={() => setMenu(true)} label={t('mod.more')} />
         </View>
       </View>
+
+      <ModerationSheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        report={{ targetType: 'event', targetId: e.id, label: t('report.event') }}
+        block={{ organizerId: e.organizerId, organizerName: e.organizerName, blocked: !!blocks.data?.some((b) => b.id === e.organizerId) }}
+        // Blocked: their event is now hidden everywhere else, so leave it (the feeds refresh in the background).
+        onBlockChange={(blocked) => {
+          if (blocked) router.canGoBack() ? router.back() : router.replace('/');
+        }}
+      />
 
       {/* Sticky ticket bar */}
       <FadeIn delay={250} from={40} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>

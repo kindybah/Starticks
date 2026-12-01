@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { OrganizerRating, PublicEvent, PublicOrganizer, RatingList } from '@starticks/shared';
 import { Avatar, FollowButton, RatingBreakdown, StarInput, Stars, VerifiedBadge } from '../../src/components/community';
 import { EventCard } from '../../src/components/EventCard';
+import { ModerationSheet, type ReportTarget } from '../../src/components/Moderation';
 import { Sheet } from '../../src/components/Sheet';
 import { Button, Cover, Divider, EmptyState, ErrorState, Field, IconButton, Ionicons, Notice, Skeleton, Text, type IconName } from '../../src/components/ui';
 import { api, API_URL } from '../../src/lib/api';
 import { useAuth } from '../../src/lib/auth';
+import { setOrganizerBlocked, useBlocks } from '../../src/lib/blocks';
 import { useAsync } from '../../src/lib/hooks';
 import { currentLocale, useT } from '../../src/lib/i18n';
 import { useLikes } from '../../src/lib/likes';
@@ -61,7 +63,7 @@ function socials(o: PublicOrganizer) {
   return out;
 }
 
-function Review({ r, mine, organizerName, onEdit, onDelete }: { r: OrganizerRating; mine: boolean; organizerName: string; onEdit: () => void; onDelete: () => void }) {
+function Review({ r, mine, organizerName, onEdit, onDelete, onReport }: { r: OrganizerRating; mine: boolean; organizerName: string; onEdit: () => void; onDelete: () => void; onReport?: () => void }) {
   const t = useT();
   return (
     <View style={{ gap: space(2), paddingVertical: space(4) }}>
@@ -87,6 +89,21 @@ function Review({ r, mine, organizerName, onEdit, onDelete }: { r: OrganizerRati
             </Text>
           </View>
         </View>
+        {!mine && onReport ? (
+          <PressableScale
+            onPress={onReport}
+            accessibilityRole="button"
+            accessibilityLabel={t('report.reviewA11y', { name: r.userName })}
+            hitSlop={8}
+            hapticOnPress="tap"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface2 }}
+          >
+            <Ionicons name="flag-outline" size={13} color={colors.ink3} />
+            <Text variant="caption" color={colors.ink3} style={{ fontFamily: fonts.semibold }}>
+              {t('report.reviewShort')}
+            </Text>
+          </PressableScale>
+        ) : null}
       </View>
       {r.eventTitle ? (
         <Text variant="caption" color={colors.ink3}>
@@ -143,6 +160,10 @@ export default function OrganizerPage() {
   const [rateErr, setRateErr] = useState<string>();
   const [rating, setRating] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const blocks = useBlocks();
+  const [menu, setMenu] = useState(false);
+  const [reportReview, setReportReview] = useState<ReportTarget>();
+  const [unblocking, setUnblocking] = useState(false);
 
   const H = Math.round(r.isTablet ? 300 : Math.min(r.width * 0.62, 260));
   const barH = insets.top + 56;
@@ -215,6 +236,22 @@ export default function OrganizerPage() {
     ]);
   };
   const share = () => Share.share({ message: `${t('event.shareOn', { title: o.name })} ${SITE}/o/${o.id}` }).catch(() => {});
+  const blocked = !!blocks.data?.some((b) => b.id === o.id);
+  const unblock = async () => {
+    setUnblocking(true);
+    try {
+      await setOrganizerBlocked(o.id, false);
+      haptic.tap();
+    } catch {
+      haptic.error();
+    } finally {
+      setUnblocking(false);
+    }
+  };
+  const openReviewReport = (x: OrganizerRating) => {
+    if (!user) return router.push('/login');
+    setReportReview({ targetType: 'review', targetId: `${o.id}:${x.userId}`, label: t('report.review') });
+  };
 
   const coverStyle = reduce
     ? undefined
@@ -273,6 +310,21 @@ export default function OrganizerPage() {
                 <Stat value={String(o.eventsHosted)} label={t('org.eventsHosted')} />
               </View>
             </FadeIn>
+
+            {blocked ? (
+              <View accessibilityRole="summary" style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3), paddingLeft: space(4), borderRadius: radius.lg, backgroundColor: colors.dangerSoft }}>
+                <Ionicons name="ban-outline" size={20} color={colors.danger} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="smallBold" color={colors.danger}>
+                    {t('block.banner')}
+                  </Text>
+                  <Text variant="caption" color={colors.ink2}>
+                    {t('block.bannerBody')}
+                  </Text>
+                </View>
+                <Button title={t('block.unblock')} accessibilityLabel={t('block.unblockA11y', { name: o.name })} kind="secondary" size="sm" loading={unblocking} onPress={unblock} />
+              </View>
+            ) : null}
 
             {o.verified ? (
               <FadeIn index={3}>
@@ -366,7 +418,7 @@ export default function OrganizerPage() {
               {items.map((x, i) => (
                 <View key={x.userId}>
                   {i > 0 || mine ? <Divider /> : null}
-                  <Review r={x} mine={false} organizerName={o.name} onEdit={() => {}} onDelete={() => {}} />
+                  <Review r={x} mine={false} organizerName={o.name} onEdit={() => {}} onDelete={() => {}} onReport={() => openReviewReport(x)} />
                 </View>
               ))}
               {!mine && !items.length && !reviews.loading ? <EmptyState icon="star-outline" title={t('org.noReviews')} body={t('org.noReviewsBody')} /> : null}
@@ -403,8 +455,17 @@ export default function OrganizerPage() {
             {o.verified ? <VerifiedBadge size={16} /> : null}
           </Animated.View>
           <IconButton icon="share-outline" onPress={share} label={t('org.share')} />
+          <IconButton icon="ellipsis-horizontal" onPress={() => setMenu(true)} label={t('mod.more')} />
         </View>
       </View>
+
+      <ModerationSheet
+        visible={menu}
+        onClose={() => setMenu(false)}
+        report={{ targetType: 'organizer', targetId: o.id, label: t('report.organizer') }}
+        block={{ organizerId: o.id, organizerName: o.name, blocked }}
+      />
+      <ModerationSheet visible={!!reportReview} onClose={() => setReportReview(undefined)} start="report" report={reportReview ?? { targetType: 'review', targetId: '', label: t('report.review') }} />
 
       <Sheet
         visible={sheet}

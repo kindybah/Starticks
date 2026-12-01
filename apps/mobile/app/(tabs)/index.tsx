@@ -16,6 +16,7 @@ import { Chip, EmptyState, ErrorState, Ionicons, SectionHeader, Text } from '../
 import { api } from '../../src/lib/api';
 import { feedKey, filterAccept, useAdViewability, useSponsored, type FeedItem } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
+import { useOnBlocksChange } from '../../src/lib/blocks';
 import { useAsync } from '../../src/lib/hooks';
 import { useT } from '../../src/lib/i18n';
 import { launchState, markSellingFastShown, sellingFastCheckedThisSession, shouldShowSellingFast, useLaunchState } from '../../src/lib/launch';
@@ -149,6 +150,12 @@ export default function Discover() {
   const site = useAsync(() => api.site(), []);
   const list = useAsync(() => api.events({ ...filter.q, limit: 30 }), [filter.key]);
   const [heroVisible, setHeroVisible] = useState(true);
+  // Blocking / unblocking an organizer changes what every feed may show: refresh in the background.
+  useOnBlocksChange(() => {
+    void list.refresh();
+    void site.refresh();
+    void trending.refresh();
+  });
   const heroH = r.isTablet ? 480 : 440;
 
   useFocusEffect(

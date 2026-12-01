@@ -92,6 +92,7 @@ function Root() {
         <Stack.Screen name="profile/edit" options={{ title: t('account.editProfile') }} />
         <Stack.Screen name="o/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="following" options={{ title: t('account.following') }} />
+        <Stack.Screen name="blocked" options={{ title: t('account.blocked') }} />
         <Stack.Screen name="help/index" options={{ headerShown: false }} />
         <Stack.Screen name="help/[slug]" options={{ title: '' }} />
         <Stack.Screen name="support/index" options={{ title: t('support.myRequests') }} />

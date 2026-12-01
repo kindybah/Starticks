@@ -194,6 +194,8 @@ export default function Account() {
         <Row icon="ticket-outline" label={t('account.myTickets')} onPress={() => router.push('/tickets')} />
         <Divider />
         <Row icon="heart-outline" label={t('account.likedEvents')} onPress={() => router.push('/likes')} />
+        <Divider />
+        <Row icon="ban-outline" label={t('account.blocked')} onPress={() => router.push('/blocked')} />
       </View>
 
       {org.current || user.organizerName ? (

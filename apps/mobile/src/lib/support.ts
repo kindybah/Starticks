@@ -11,6 +11,7 @@ export const CATEGORY_ICON: Record<SupportCategory, IconName> = {
   payouts: 'wallet-outline',
   verification: 'shield-checkmark-outline',
   other: 'chatbubble-ellipses-outline',
+  report: 'flag-outline',
 };
 
 export const categoryName = (id: string) => (SUPPORT_CATEGORIES.some((c) => c.id === id) ? tr(`support.category.${id}`) : tr('support.category.other'));
