@@ -88,6 +88,9 @@ export const AdminUserPatch = z
     role: z.enum(['user', 'admin']).optional(),
     suspended: z.boolean().optional(),
     organizerName: z.string().trim().min(2).max(80).nullable().optional(),
+    name: z.string().trim().min(2, 'Enter a name').max(80).optional(),
+    email: z.string().trim().toLowerCase().email('Enter a valid email').optional(),
+    emailVerified: z.boolean().optional(),
   })
   .refine((p) => Object.keys(p).length > 0, 'Nothing to update');
 export type AdminUserPatch = z.infer<typeof AdminUserPatch>;
@@ -130,4 +133,58 @@ export interface DemoSeedResult {
   orders: number;
   /** Emails of the demo accounts (passwords live in AWS Secrets Manager, never in the API). */
   accounts: { role: string; email: string }[];
+}
+
+/* ============================================================ Feature switches (admin → Settings → Features) */
+
+export const FEATURES = [
+  { id: 'signups', label: 'New sign-ups', description: 'People can create new accounts.', default: true },
+  { id: 'organizerSignups', label: 'New organizers', description: 'People can become organizers and create events.', default: true },
+  { id: 'guestCheckout', label: 'Guest checkout', description: 'Buy tickets without an account.', default: true },
+  { id: 'paidTickets', label: 'Paid tickets', description: 'Card payments at checkout. When off, only free events can be booked.', default: true },
+  { id: 'sellingFast', label: '“Selling fast” popup and section', description: 'Best sellers popup and home section on the website and app.', default: true },
+  { id: 'sponsoredListings', label: 'Sponsored listings', description: 'Starticks Ads placements in search and discovery.', default: true },
+  { id: 'reviews', label: 'Ratings and reviews', description: 'People can rate organizers and post reviews.', default: true },
+  { id: 'supportChat', label: 'Support requests', description: 'New in-app support requests (existing ones stay open).', default: true },
+  { id: 'printedTickets', label: 'Printed tickets', description: 'Organizers can print physical tickets.', default: true },
+  { id: 'onboarding', label: 'Welcome screens', description: 'First-visit splash, language choice and onboarding.', default: true },
+  { id: 'maintenance', label: 'Maintenance mode', description: 'Shows a maintenance notice and pauses purchases, sign-ups and event edits for everyone except admins.', default: false },
+] as const;
+export type FeatureId = (typeof FEATURES)[number]['id'];
+export type FeatureFlags = Record<FeatureId, boolean>;
+export const DEFAULT_FEATURES = Object.fromEntries(FEATURES.map((f) => [f.id, f.default])) as FeatureFlags;
+export const FeatureFlagsPatch = z
+  .object(Object.fromEntries(FEATURES.map((f) => [f.id, z.boolean().optional()])) as Record<FeatureId, z.ZodOptional<z.ZodBoolean>>)
+  .refine((p) => Object.values(p).some((v) => v !== undefined), 'Nothing to update');
+
+/* ============================================================ Admin account management */
+
+export const AdminSetPasswordInput = z.union([
+  z.object({ password: z.string().min(8, 'Use at least 8 characters').max(200), signOutEverywhere: z.boolean().default(true) }),
+  z.object({ sendResetEmail: z.literal(true) }),
+]);
+
+/* ============================================================ Data purge */
+
+export const PURGE_TARGETS = [
+  { id: 'demo', label: 'Demo data', description: 'Demo accounts, events, orders and templates created by “Seed demo data”.', usesDays: false },
+  { id: 'abandonedCheckouts', label: 'Abandoned checkouts', description: 'Unpaid checkouts that expired (no tickets were issued).', usesDays: true },
+  { id: 'readNotifications', label: 'Old read notifications', description: 'Notifications people have already read.', usesDays: true },
+  { id: 'resolvedSupport', label: 'Resolved support requests', description: 'Resolved requests and their messages.', usesDays: true },
+  { id: 'scanHistory', label: 'Door scan history', description: 'Scan logs of events that ended (tickets stay checked in).', usesDays: true },
+  { id: 'unverifiedAccounts', label: 'Unverified accounts', description: 'Accounts that never confirmed their email and have no orders, events or team roles.', usesDays: true },
+] as const;
+export type PurgeTarget = (typeof PURGE_TARGETS)[number]['id'];
+export const PurgeInput = z.object({
+  targets: z.array(z.enum(PURGE_TARGETS.map((t) => t.id) as [PurgeTarget, ...PurgeTarget[]])).min(1, 'Choose what to purge'),
+  /** Only items older than this many days (ignored for demo data). */
+  olderThanDays: z.number().int().min(1).max(3650).default(90),
+  /** false = preview counts only. */
+  confirm: z.boolean().default(false),
+});
+export type PurgeInput = z.infer<typeof PurgeInput>;
+export interface PurgeResult {
+  dryRun: boolean;
+  olderThanDays: number;
+  counts: Partial<Record<PurgeTarget, number>>;
 }

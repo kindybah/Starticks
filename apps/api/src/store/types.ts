@@ -131,6 +131,10 @@ export interface Store {
   // ----- Admin / CMS (full-table reads are fine at MVP scale; see README "next steps") -----
   updateUser(id: string, patch: UserPatch): Promise<void>;
   deleteUser(id: string): Promise<void>;
+  /** Changes the sign-in email. Throws ConflictError if another account uses it. */
+  changeEmail(id: string, email: string): Promise<void>;
+  /** Deletes specific notifications of a user (data purge). */
+  deleteNotifications(userId: string, notifications: AppNotification[]): Promise<void>;
   listUsers(): Promise<StoredUser[]>;
   listAllEvents(): Promise<StoredEvent[]>;
   listAllOrders(): Promise<Order[]>;
@@ -176,6 +180,8 @@ export interface Store {
   listUserSupportTickets(userId: string): Promise<SupportTicket[]>;
   listSupportTickets(status?: SupportTicket['status']): Promise<SupportTicket[]>;
   putSupportMessage(m: SupportMessage): Promise<void>;
+  /** Removes a ticket and all its messages (data purge). */
+  deleteSupportTicket(id: string): Promise<void>;
   /** Oldest first. */
   listSupportMessages(ticketId: string): Promise<SupportMessage[]>;
 
@@ -204,6 +210,7 @@ export interface Store {
   putScan(r: ScanRecord): Promise<void>;
   /** Newest first. */
   listScans(eventId: string, limit: number): Promise<ScanRecord[]>;
+  deleteScans(scans: ScanRecord[]): Promise<void>;
 
   /** Small key/value records (e.g. the demo-seed marker). */
   getMeta<T>(key: string): Promise<T | null>;

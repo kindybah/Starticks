@@ -297,6 +297,8 @@ export function createClient(opts: {
     blocks: () => request<{ id: string; name: string; logoUrl?: string }[]>('GET', '/me/blocks'),
     block: (organizerId: string) => request<{ blocked: string[] }>('PUT', `/me/blocks/${encodeURIComponent(organizerId)}`),
     unblock: (organizerId: string) => request<{ blocked: string[] }>('DELETE', `/me/blocks/${encodeURIComponent(organizerId)}`),
+    /** Which features the admins have switched on (public; cached ~30 s). */
+    features: () => request<import('@starticks/shared').FeatureFlags>('GET', '/features'),
     /** Best-selling upcoming events right now (for the "Selling fast" popup). */
     trending: (limit = 6) => request<{ events: PublicEvent[]; stats: Record<string, { sold: number; left: number | null }> }>('GET', `/events/trending?limit=${limit}`),
     /** Guest checkout: no account. The response carries `guestToken` (keep it to view the order). */
@@ -393,6 +395,13 @@ export function createClient(opts: {
       stats: () => request<AdminStats>('GET', '/admin/stats'),
       users: (q?: string) => request<AdminUser[]>('GET', `/admin/users${qs({ q })}`),
       updateUser: (id: string, patch: AdminUserPatch) => request<AdminUser>('PATCH', `/admin/users/${id}`, patch),
+      deleteUser: (id: string) => request<{ deleted: true }>('DELETE', `/admin/users/${id}`),
+      /** Set a new password (signs them out everywhere by default) or email them a reset code. */
+      setUserPassword: (id: string, b: { password: string; signOutEverywhere?: boolean } | { sendResetEmail: true }) => request<{ updated?: true; signedOut?: boolean; sent?: true }>('POST', `/admin/users/${id}/password`, b),
+      features: () => request<import('@starticks/shared').FeatureFlags>('GET', '/admin/features'),
+      setFeatures: (patch: Partial<import('@starticks/shared').FeatureFlags>) => request<import('@starticks/shared').FeatureFlags>('PUT', '/admin/features', patch),
+      /** Preview (confirm: false) or run a data purge. */
+      purge: (b: { targets: import('@starticks/shared').PurgeTarget[]; olderThanDays?: number; confirm?: boolean }) => request<import('@starticks/shared').PurgeResult>('POST', '/admin/purge', b),
       events: (q: { status?: string; q?: string } = {}) => request<AdminEventRow[]>('GET', `/admin/events${qs(q)}`),
       updateEvent: (id: string, patch: AdminEventPatch) => request<AdminEventRow>('PATCH', `/admin/events/${id}`, patch),
       deleteEvent: (id: string) => request<{ deleted: boolean }>('DELETE', `/admin/events/${id}`),

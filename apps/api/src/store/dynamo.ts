@@ -802,4 +802,34 @@ export class DynamoStore implements Store {
       return rest as ScanRecord;
     });
   }
+
+  // ---------------- Admin: data purge & account edits ----------------
+  async deleteSupportTicket(id: string) {
+    const rows = await this.queryAll<{ SK: string }>({ KeyConditionExpression: 'PK = :pk', ExpressionAttributeValues: { ':pk': `SUPPORT#${id}` } });
+    for (const r of rows) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `SUPPORT#${id}`, SK: r.SK } }));
+  }
+  async changeEmail(id: string, email: string) {
+    const u = await this.getUser(id);
+    if (!u || u.email === email) return;
+    try {
+      await this.db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            { Put: { TableName: this.table, Item: { PK: `EMAIL#${email}`, SK: 'EMAIL', type: 'email', userId: id }, ConditionExpression: 'attribute_not_exists(PK)' } },
+            { Delete: { TableName: this.table, Key: { PK: `EMAIL#${u.email}`, SK: 'EMAIL' } } },
+            { Update: { TableName: this.table, Key: { PK: `USER#${id}`, SK: 'PROFILE' }, UpdateExpression: 'SET email = :e', ExpressionAttributeValues: { ':e': email } } },
+          ],
+        }),
+      );
+    } catch (err) {
+      if (err instanceof TransactionCanceledException) throw new ConflictError('Email already registered');
+      throw err;
+    }
+  }
+  async deleteNotifications(userId: string, list: AppNotification[]) {
+    for (const n of list) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `USER#${userId}`, SK: `NOTIF#${n.createdAt}#${n.id}` } }));
+  }
+  async deleteScans(list: ScanRecord[]) {
+    for (const r of list) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `SCANS#${r.eventId}`, SK: `SCAN#${r.scannedAt}#${r.id}` } }));
+  }
 }

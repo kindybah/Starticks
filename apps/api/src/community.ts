@@ -64,6 +64,8 @@ export interface CommunityDeps {
   sendEmail: (to: string, msg: Omit<EmailMessage, 'to'>) => Promise<void>;
   toUser: (u: StoredUser) => User;
   toPublic: (e: StoredEvent) => PublicEvent;
+  /** Throws 403 when an admin has switched the feature off. */
+  requireFeature?: (id: 'reviews' | 'supportChat', message: string) => Promise<void>;
 }
 
 const SAVED_REPLIES_KEY = 'support-saved-replies';
@@ -218,6 +220,7 @@ export function registerCommunity(app: Hono<Env>, d: CommunityDeps) {
   });
 
   app.put('/organizers/:id/rating', async (c) => {
+    await d.requireFeature?.('reviews', 'Reviews are paused right now.');
     const me = requireUser(c);
     const org = await organizerOr404(c.req.param('id'));
     if (org.id === me.id) throw new ApiError(400, 'You can’t rate your own events');
@@ -475,6 +478,7 @@ export function registerCommunity(app: Hono<Env>, d: CommunityDeps) {
 
   app.post('/support/tickets', async (c) => {
     const u = requireUser(c);
+    await d.requireFeature?.('supportChat', 'New support requests are paused right now. Email support@starticks.com and we’ll help.');
     const input = parse(CreateSupportTicketInput, await body(c));
     const open = (await store.listUserSupportTickets(u.id)).filter((t) => t.status !== 'resolved');
     if (open.length >= 10) throw new ApiError(429, 'You have 10 open requests. Reply on an existing one, and we’ll get back to you soon.');

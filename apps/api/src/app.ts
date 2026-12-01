@@ -6,6 +6,13 @@ import { ApiError, body, parse } from './http';
 import {
   AdminEventPatch,
   AdminUserPatch,
+  AdminSetPasswordInput,
+  DEFAULT_FEATURES,
+  FeatureFlagsPatch,
+  PurgeInput,
+  type FeatureFlags,
+  type FeatureId,
+  type PurgeResult,
   BUILTIN_TEMPLATES,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TEMPLATE_ID,
@@ -322,6 +329,35 @@ export function createApp({
     await next();
   });
 
+  // ---------- Feature switches (admin → Settings → Features) ----------
+  let featureCache: { at: number; flags: FeatureFlags } | null = null;
+  const features = async (): Promise<FeatureFlags> => {
+    if (featureCache && now().getTime() - featureCache.at < 15_000) return featureCache.flags;
+    const flags = { ...DEFAULT_FEATURES, ...((await store.getMeta<Partial<FeatureFlags>>('features')) ?? {}) };
+    featureCache = { at: now().getTime(), flags };
+    return flags;
+  };
+  const featureOff = (message: string) => new ApiError(403, message, { feature: 'off' });
+  const requireFeature = async (id: FeatureId, message: string) => {
+    if (!(await features())[id]) throw featureOff(message);
+  };
+
+  /**
+   * Maintenance mode: everyone except admins can browse but not change anything. Sign-in, payment webhooks,
+   * scanning at the door and admin routes keep working.
+   */
+  const MAINTENANCE_OPEN = /^\/api\/(auth\/login|stripe\/webhook|admin\/|organizer\/checkin|ads\/(impressions|clicks)|reports)/;
+  app.use(async (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS' || MAINTENANCE_OPEN.test(c.req.path)) return next();
+    if (c.get('user')?.role === 'admin' || !(await features()).maintenance) return next();
+    return c.json({ error: 'Starticks is undergoing maintenance. Please try again shortly.', issues: { feature: 'maintenance' } }, 503);
+  });
+
+  app.get('/features', async (c) => {
+    c.header('cache-control', 'public, max-age=30');
+    return c.json(await features());
+  });
+
   // Organization context for organizer routes: the user's own organizer account, or one they're a team member of.
   app.use('/organizer/*', async (c, next) => {
     const u = c.get('user');
@@ -479,6 +515,8 @@ export function createApp({
   // ---------- Auth ----------
   app.post('/auth/signup', async (c) => {
     const input = parse(SignupInput, await body(c));
+    await requireFeature('signups', 'New sign-ups are paused right now. Please try again later.');
+    if (input.organizerName) await requireFeature('organizerSignups', 'New organizer accounts are paused right now. Sign up without an organizer name, or try again later.');
     const user: StoredUser = {
       id: newId(),
       name: input.name,
@@ -582,19 +620,28 @@ export function createApp({
     if (!(await verifyPassword(password, u.passwordHash))) throw new ApiError(401, 'Password is incorrect', { password: 'Password is incorrect' });
     if (u.role === 'admin' && (await store.listUsers()).filter((x) => x.role === 'admin' && !x.suspended).length <= 1)
       throw new ApiError(409, 'You are the only admin. Make someone else an admin before deleting your account.');
+    await deleteAccount(u, 'You have');
+    return c.json({ deleted: true });
+  });
+
+  /**
+   * Deletes an account: unsold events, templates, reviews, likes, follows, notifications and the profile.
+   * Orders stay with the organizer as sales records. Refuses while upcoming events with ticket sales exist.
+   */
+  const deleteAccount = async (u: StoredUser, who: string) => {
     const events = await store.listOrganizerEvents(u.id);
     const live = events.filter((e) => e.status === 'published' && Date.parse(e.endsAt) >= now().getTime() && e.tiers.some((t) => t.sold > 0));
     if (live.length)
-      throw new ApiError(409, `You have ${live.length} upcoming event(s) with ticket sales. Cancel them or wait until they end, then delete your account.`);
+      throw new ApiError(409, `${who} ${live.length} upcoming event(s) with ticket sales. Cancel them or wait until they end, then delete the account.`);
     for (const e of events) if (!e.tiers.some((t) => t.sold > 0)) await store.deleteEvent(e.id);
     for (const t of await store.listTemplates(u.id)) await store.deleteTemplate(t.id);
     for (const r of (await store.listAllRatings()).filter((r) => r.userId === u.id)) await store.deleteRating(r.organizerId, u.id);
     await store.deleteUser(u.id);
-    return c.json({ deleted: true });
-  });
+  };
 
   app.post('/me/organizer', async (c) => {
     const u = requireUser(c);
+    await requireFeature('organizerSignups', 'New organizer accounts are paused right now. Please try again later.');
     const { organizerName } = parse(BecomeOrganizerInput, await body(c));
     await store.setOrganizerName(u.id, organizerName);
     return c.json(toUser({ ...u, organizerName }));
@@ -621,6 +668,7 @@ export function createApp({
    */
   let trendingCache: { at: number; events: PublicEvent[]; stats: Record<string, { sold: number; left: number | null }> } | null = null;
   app.get('/events/trending', async (c) => {
+    if (!(await features()).sellingFast) return c.json({ events: [], stats: {} });
     const limit = Math.min(Math.max(Number(c.req.query('limit')) || 6, 1), 12);
     if (!trendingCache || now().getTime() - trendingCache.at > 5 * 60_000) {
       const upcoming = filterEvents(await store.listPublishedEvents(), { limit: 200 }, now());
@@ -798,6 +846,7 @@ export function createApp({
       const totals = computeTotals(tickets.map((t) => t.price), finance, e.currency);
       const paid = totals.total > 0;
       if (paid && !payments) throw new ApiError(400, 'Card payments aren’t available yet. Please try again later.');
+      if (paid) await requireFeature('paidTickets', 'Card payments are paused right now. Free events can still be booked.');
       const order: Order = {
         id: orderId,
         eventId: e.id,
@@ -879,6 +928,7 @@ export function createApp({
 
   /** Guest checkout: no account needed. Orders attach to an existing account with that email, or wait for one. */
   app.post('/orders/guest', async (c) => {
+    await requireFeature('guestCheckout', 'Guest checkout is unavailable right now. Sign in or create an account to get tickets.');
     const input = parse(OrderBody, await body(c));
     const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     if (!(await store.ads.bump(`guestorder:${ip}:${now().toISOString().slice(0, 13)}`, 20, 7200)))
@@ -1347,6 +1397,7 @@ export function createApp({
   };
 
   app.post('/organizer/events/:id/print-batches', async (c) => {
+    await requireFeature('printedTickets', 'Printing tickets is unavailable right now.');
     const { u, e } = await ownedEvent(c, c.req.param('id'));
     const input = parse(PrintBatchInput, await body(c));
     if (e.status !== 'published') throw new ApiError(400, 'Publish the event before printing tickets');
@@ -1553,10 +1604,131 @@ export function createApp({
     if (id === me.id && (patch.role === 'user' || patch.suspended)) throw new ApiError(400, "You can't remove your own admin access or suspend yourself");
     const target = await store.getUser(id);
     if (!target) throw new ApiError(404, 'User not found');
-    await store.updateUser(id, patch);
+    const { email, ...rest } = patch;
+    if (email && email !== target.email) {
+      try {
+        await store.changeEmail(id, email);
+      } catch (err) {
+        if (err instanceof ConflictError) throw new ApiError(409, 'Another account already uses that email', { email: 'Already in use' });
+        throw err;
+      }
+    }
+    if (Object.keys(rest).length) await store.updateUser(id, rest);
     if (patch.role === 'admin' && target.role !== 'admin')
       await notify(id, 'admin_granted', 'You’re now an admin', 'You can manage Starticks at admin.starticks.com.', 'https://admin.starticks.com', 'admin');
     return c.json(toUser((await store.getUser(id))!));
+  });
+
+  /** Admin: delete someone's account (same rules as self-service deletion). */
+  app.delete('/admin/users/:id', async (c) => {
+    const me = requireAdmin(c);
+    const target = await store.getUser(c.req.param('id'));
+    if (!target) throw new ApiError(404, 'User not found');
+    if (target.id === me.id) throw new ApiError(400, 'Use Account → Delete account to delete your own account');
+    if (target.role === 'admin') throw new ApiError(400, 'Remove their admin access first');
+    await deleteAccount(target, 'This account has');
+    console.info('admin deleted account', target.id, 'by', me.email);
+    return c.json({ deleted: true });
+  });
+
+  /** Admin: set a new password (signs the person out everywhere by default) or email them a reset code. */
+  app.post('/admin/users/:id/password', async (c) => {
+    const me = requireAdmin(c);
+    const target = await store.getUser(c.req.param('id'));
+    if (!target) throw new ApiError(404, 'User not found');
+    const input = parse(AdminSetPasswordInput, await body(c));
+    if ('sendResetEmail' in input) {
+      const t = now().getTime();
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      await store.putMeta<ResetState>(resetKey(target.id), { hash: otpHash(target.id, code), expiresAt: t + 15 * 60_000, attempts: 0, sentAt: t, day: now().toISOString().slice(0, 10), sentToday: 1 });
+      await sendEmail(target.email, passwordResetEmail(emailContext, target.name, code));
+      return c.json({ sent: true });
+    }
+    const tokenVersion = input.signOutEverywhere ? (target.tokenVersion ?? 0) + 1 : (target.tokenVersion ?? 0);
+    await store.updateUser(target.id, { passwordHash: await hashPassword(input.password), tokenVersion });
+    console.info('admin set password', target.id, 'by', me.email);
+    return c.json({ updated: true, signedOut: input.signOutEverywhere });
+  });
+
+  /** Admin: feature switches. */
+  app.get('/admin/features', async (c) => {
+    requireAdmin(c);
+    return c.json(await features());
+  });
+  app.put('/admin/features', async (c) => {
+    const me = requireAdmin(c);
+    const patch = parse(FeatureFlagsPatch, await body(c));
+    const next = { ...(await features()), ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) } as FeatureFlags;
+    await store.putMeta('features', next);
+    featureCache = { at: now().getTime(), flags: next };
+    console.info('features updated by', me.email, patch);
+    return c.json(next);
+  });
+
+  /**
+   * Admin: data purge. Previews counts unless `confirm` is true. Never touches paid orders, tickets, payouts
+   * or anything needed for accounting.
+   */
+  app.post('/admin/purge', async (c) => {
+    const me = requireAdmin(c);
+    const input = parse(PurgeInput, await body(c));
+    const run = input.confirm;
+    if (run && input.targets.includes('demo') && me.isDemo) throw new ApiError(400, 'Sign in with a real admin account to remove demo data.');
+    const cutoff = now().getTime() - input.olderThanDays * 86_400_000;
+    const older = (iso?: string) => !!iso && Date.parse(iso) < cutoff;
+    const counts: PurgeResult['counts'] = {};
+    const want = new Set(input.targets);
+    const users = await store.listUsers();
+
+    if (want.has('demo')) {
+      const events = await store.listAllEvents();
+      counts.demo = users.filter((u) => u.isDemo).length + events.filter((e) => e.isDemo).length;
+      if (run) await removeDemo(store);
+    }
+    if (want.has('abandonedCheckouts')) {
+      const stale = (await store.listAllOrders()).filter((o) => o.status === 'expired' && older(o.createdAt));
+      counts.abandonedCheckouts = stale.length;
+      if (run) for (const o of stale) await store.deleteOrder(o);
+    }
+    if (want.has('readNotifications')) {
+      let n = 0;
+      for (const u of users) {
+        const old = (await store.listNotifications(u.id, 1000)).filter((x) => x.readAt && older(x.createdAt));
+        n += old.length;
+        if (run && old.length) await store.deleteNotifications(u.id, old);
+      }
+      counts.readNotifications = n;
+    }
+    if (want.has('resolvedSupport')) {
+      const done = (await store.listSupportTickets('resolved')).filter((t) => older(t.updatedAt));
+      counts.resolvedSupport = done.length;
+      if (run) for (const t of done) await store.deleteSupportTicket(t.id);
+    }
+    if (want.has('scanHistory')) {
+      let n = 0;
+      for (const e of (await store.listAllEvents()).filter((e) => older(e.endsAt))) {
+        const scans = await store.listScans(e.id, 100_000);
+        n += scans.length;
+        if (run && scans.length) await store.deleteScans(scans);
+      }
+      counts.scanHistory = n;
+    }
+    if (want.has('unverifiedAccounts')) {
+      const orders = await store.listAllOrders();
+      const buyers = new Set(orders.map((o) => o.userId));
+      const organizers = new Set((await store.listAllEvents()).map((e) => e.organizerId));
+      const stale = [];
+      for (const u of users) {
+        if (u.emailVerified || u.role === 'admin' || u.isDemo || !older(u.createdAt) || buyers.has(u.id) || organizers.has(u.id)) continue;
+        if ((await store.listUserMemberships(u.id)).length) continue;
+        stale.push(u);
+      }
+      counts.unverifiedAccounts = stale.length;
+      if (run) for (const u of stale) await store.deleteUser(u.id);
+    }
+    if (run) console.info('data purge by', me.email, input.targets, input.olderThanDays, counts);
+    const result: PurgeResult = { dryRun: !run, olderThanDays: input.olderThanDays, counts };
+    return c.json(result);
   });
 
   const adminRow = async (e: StoredEvent): Promise<AdminEventRow> => {
@@ -1972,10 +2144,11 @@ export function createApp({
   });
 
   registerTeam(app, { store, now, emailContext, requireUser, requireOrganizer, orgCtx, notify, sendEmail });
+  app.use('/ads/serve', async (c, next) => ((await features()).sponsoredListings ? next() : c.json([], 200, { 'cache-control': 'no-store' })));
   ({ server: adsServer } = registerAds(app, { ads: adsEngine, requireUser, requireOrganizer, requireAdmin }));
   // Local development only: demo ads data + Meta simulation hooks (never registered with live Meta).
   if (graph instanceof MetaFixture && media instanceof MemoryMedia) registerAdsDevTools(app, adsEngine, graph);
-  registerCommunity(app, { store, media, now, realtime, realtimeUrl, emailContext, requireUser, requireOrganizer, requireAdmin, notify, sendEmail, toUser, toPublic });
+  registerCommunity(app, { store, media, now, realtime, realtimeUrl, emailContext, requireUser, requireOrganizer, requireAdmin, notify, sendEmail, toUser, toPublic, requireFeature });
 
   // Local development only: private verification documents (S3 in production).
   if (media instanceof MemoryMedia) {

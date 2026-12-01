@@ -380,4 +380,26 @@ export class MemoryStore implements Store {
   async listScans(eventId: string, limit: number) {
     return this.scans.filter((r) => r.eventId === eventId).reverse().sort((a, b) => b.scannedAt.localeCompare(a.scannedAt)).slice(0, limit).map(clone);
   }
+
+  async deleteSupportTicket(id: string) {
+    this.supportTickets.delete(id);
+    this.supportMessages = this.supportMessages.filter((m) => m.ticketId !== id);
+  }
+  async changeEmail(id: string, email: string) {
+    const u = this.users.get(id);
+    if (!u) return;
+    const owner = this.emails.get(email);
+    if (owner && owner !== id) throw new ConflictError('Email already registered');
+    this.emails.delete(u.email);
+    this.emails.set(email, id);
+    u.email = email;
+  }
+  async deleteNotifications(userId: string, list: AppNotification[]) {
+    const ids = new Set(list.map((n) => n.id));
+    this.notifications = this.notifications.filter((n) => !(n.userId === userId && ids.has(n.id)));
+  }
+  async deleteScans(list: ScanRecord[]) {
+    const ids = new Set(list.map((r) => r.id));
+    this.scans = this.scans.filter((r) => !ids.has(r.id));
+  }
 }
