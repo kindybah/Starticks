@@ -110,3 +110,51 @@ describe('data purge', () => {
     expect((await call('POST', '/admin/purge', { token: late.token, body: { targets: ['demo'] } })).status).toBe(403);
   });
 });
+
+describe('Starticks Ads master switch', () => {
+  it('hides ads and blocks new campaigns when off, but allows pausing', async () => {
+    const a = await admin();
+    const org = await signup('org@example.com', 'Pulse');
+    await call('PUT', '/admin/features', { token: a.token, body: { ads: false } });
+    expect((await call('GET', '/ads/serve?placement=search')).json).toEqual([]);
+    const create = await call('POST', '/organizer/ads/campaigns', { token: org.token, body: {} });
+    expect(create.status).toBe(403);
+    expect(create.json.issues).toMatchObject({ feature: 'off', featureId: 'ads' });
+    expect((await call('POST', '/organizer/ads/campaigns/x/pause', { token: org.token })).status).not.toBe(403);
+    await call('PUT', '/admin/features', { token: a.token, body: { ads: true } });
+    expect((await call('POST', '/organizer/ads/campaigns', { token: org.token, body: {} })).status).not.toBe(403);
+  });
+});
+
+describe('full reset', () => {
+  it('deletes everything except the admin doing it, with a typed confirmation', async () => {
+    const a = await admin();
+    const org = await signup('org@example.com', 'Pulse');
+    const fan = await signup('fan@example.com');
+    const start = new Date(clock.getTime() + 10 * D).toISOString();
+    const e = await call('POST', '/organizer/events', { token: org.token, body: { title: 'Rooftop Jazz', category: 'music', startsAt: start, endsAt: new Date(Date.parse(start) + 3 * 3_600_000).toISOString(), format: 'in_person', venue: { name: 'Hall', city: 'Austin' }, coverUrl: 'https://example.com/a.jpg', tiers: [{ name: 'GA', price: 0, capacity: 50 }] } });
+    await call('POST', `/organizer/events/${e.json.id}/publish`, { token: org.token });
+    await call('POST', '/orders', { token: fan.token, body: { eventId: e.json.id, items: [{ tierId: e.json.tiers[0].id, quantity: 1 }], buyer: { name: 'Fan', email: 'fan@example.com' } } });
+    await call('PUT', '/admin/features', { token: a.token, body: { reviews: false } });
+
+    expect((await call('POST', '/admin/reset', { token: org.token, body: { confirm: 'DELETE EVERYTHING' } })).status).toBe(403);
+    expect((await call('POST', '/admin/reset', { token: a.token, body: { confirm: 'delete' } })).status).toBe(400);
+    const r = await call('POST', '/admin/reset', { token: a.token, body: { confirm: 'DELETE EVERYTHING' } });
+    expect(r.json.done).toBe(true);
+    expect(r.json.deleted).toBeGreaterThan(3);
+    expect((await call('GET', '/events')).json.events).toEqual([]);
+    expect(await store.listAllOrders()).toEqual([]);
+    expect((await store.listUsers()).map((u) => u.email)).toEqual(['admin@example.com']);
+    expect((await login('org@example.com', 'password123')).status).toBe(401);
+    expect((await login('admin@example.com', 'password123')).status).toBe(200);
+    // Settings were deleted too (keepSettings false): the feature switch is back to its default.
+    expect((await call('GET', '/features')).json.reviews).toBe(true);
+  });
+
+  it('keeps settings when asked', async () => {
+    const a = await admin();
+    await call('PUT', '/admin/features', { token: a.token, body: { reviews: false } });
+    await call('POST', '/admin/reset', { token: a.token, body: { confirm: 'DELETE EVERYTHING', keepSettings: true } });
+    expect((await call('GET', '/features')).json.reviews).toBe(false);
+  });
+});

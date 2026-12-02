@@ -458,4 +458,31 @@ export class MemoryStore implements Store {
     const ids = new Set(list.map((r) => r.id));
     this.scans = this.scans.filter((r) => !ids.has(r.id));
   }
+
+  async wipeAll(o: { keepUserId: string; keepSettings: boolean; deadline: number }) {
+    const keep = this.users.get(o.keepUserId);
+    const site = this.site;
+    const meta = new Map(this.meta);
+    let deleted = 0;
+    const self = this as unknown as Record<string, unknown>;
+    for (const k of Object.keys(self)) {
+      const v = self[k];
+      if (v instanceof Map || v instanceof Set) {
+        deleted += v.size;
+        v.clear();
+      } else if (Array.isArray(v)) {
+        deleted += v.length;
+        v.length = 0;
+      }
+    }
+    this.site = o.keepSettings ? site : null;
+    if (o.keepSettings) for (const [k, v] of meta) this.meta.set(k, v);
+    (this as unknown as { ads: MemoryAdsStore }).ads = new MemoryAdsStore();
+    if (keep) {
+      this.users.set(keep.id, keep);
+      this.emails.set(keep.email, keep.id);
+      deleted -= 2;
+    }
+    return { done: true, deleted: Math.max(0, deleted) };
+  }
 }

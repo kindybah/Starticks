@@ -7,6 +7,8 @@ import {
   AdminEventPatch,
   AdminUserPatch,
   AdminSetPasswordInput,
+  FullResetInput,
+  type FullResetResult,
   DEFAULT_FEATURES,
   FeatureFlagsPatch,
   PurgeInput,
@@ -2136,6 +2138,23 @@ export function createApp({
     return c.json({ url: link.url });
   });
 
+  /**
+   * Full reset: deletes ALL app data (users, events, orders, tickets, payouts, ledger, ads, support, notifications,
+   * help articles…) except the admin doing it, so they can still sign in. Settings too unless `keepSettings`.
+   * Never touches Stripe. Works in ~7 s slices: the admin UI calls again while `done` is false.
+   */
+  app.post('/admin/reset', async (c) => {
+    const me = requireAdmin(c);
+    if (me.isDemo) throw new ApiError(400, 'Sign in with your own admin account to reset the app.');
+    const input = parse(FullResetInput, await body(c));
+    console.warn('FULL RESET started by', me.email, 'keepSettings:', input.keepSettings);
+    const r = await store.wipeAll({ keepUserId: me.id, keepSettings: input.keepSettings, deadline: Date.now() + 7000 });
+    featureCache = null;
+    console.warn('FULL RESET slice', r);
+    const result: FullResetResult = r;
+    return c.json(result);
+  });
+
   /** Which Stripe account the site is connected to, and whether it can take live payments (read-only). */
   app.get('/admin/stripe/status', async (c) => {
     requireAdmin(c);
@@ -2339,7 +2358,16 @@ export function createApp({
   });
 
   registerTeam(app, { store, now, emailContext, requireUser, requireOrganizer, orgCtx, notify, sendEmail });
-  app.use('/ads/serve', async (c, next) => ((await features()).sponsoredListings ? next() : c.json([], 200, { 'cache-control': 'no-store' })));
+  app.use('/ads/serve', async (c, next) => {
+    const f = await features();
+    return f.ads && f.sponsoredListings ? next() : c.json([], 200, { 'cache-control': 'no-store' });
+  });
+  // Starticks Ads switched off: no new campaigns, payments or relaunches; organizers can still view, pause or end.
+  app.use('/organizer/ads/*', async (c, next) => {
+    if (c.req.method === 'GET' || /\/(pause|end)$/.test(c.req.path)) return next();
+    await requireFeature('ads', 'Starticks Ads is turned off right now. You can still pause or end running campaigns.');
+    return next();
+  });
   ({ server: adsServer } = registerAds(app, { ads: adsEngine, requireUser, requireOrganizer, requireAdmin }));
   // Local development only: demo ads data + Meta simulation hooks (never registered with live Meta).
   if (graph instanceof MetaFixture && media instanceof MemoryMedia) registerAdsDevTools(app, adsEngine, graph);

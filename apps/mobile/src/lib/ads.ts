@@ -180,7 +180,8 @@ export function filterAccept(f: { price?: string; format?: string }) {
 /** Sponsored units merged into `organic`. Serves once per query; undefined while the organic list is loading. */
 export function useSponsored(query: ServeQuery | null, organic: PublicEvent[] | undefined, accept?: (e: PublicEvent) => boolean): FeedItem[] | undefined {
   // Admins can switch sponsored listings off: then nothing is fetched or merged in.
-  const { sponsoredListings } = useFeatures();
+  const { sponsoredListings: listings, ads } = useFeatures();
+  const sponsoredListings = listings && ads;
   const key = query && sponsoredListings ? JSON.stringify(query) : '';
   const [served, setServed] = useState<{ key: string; units: { unit: SponsoredUnit; event: PublicEvent }[] }>({ key: '', units: [] });
   const ready = organic !== undefined;

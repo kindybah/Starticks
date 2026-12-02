@@ -9,7 +9,7 @@ import { OrgBell, OrgVerifyBanner } from './OrgNotifications';
 import { OrgSwitcher } from './OrgSwitcher';
 import { STATUS_META, StatusDot, useVerificationStatus } from './verification';
 import { t } from '../i18n';
-import { MaintenanceBanner } from '../features';
+import { MaintenanceBanner, useFeatures } from '../features';
 
 type NavItem = { to: string; label: string; icon: IconName; end?: boolean; perm?: OrgPermission[] };
 const NAV: NavItem[] = [
@@ -96,7 +96,9 @@ function FullShell() {
   const { unread } = useSupport();
   const owner = current?.role === 'owner';
   const allowed = (n: NavItem) => !n.perm || can(...n.perm);
-  const marketing = NAV_MARKETING.filter(allowed);
+  const adsOn = useFeatures().ads;
+  // Starticks Ads switched off by an admin: hide Campaigns (existing campaigns stay reachable by direct link to pause/end).
+  const marketing = adsOn ? NAV_MARKETING.filter(allowed) : [];
 
   useEffect(() => {
     setDrawer(false);

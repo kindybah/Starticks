@@ -215,6 +215,11 @@ export interface Store {
   /** Newest first. */
   listScans(eventId: string, limit: number): Promise<ScanRecord[]>;
   deleteScans(scans: ScanRecord[]): Promise<void>;
+  /**
+   * Full reset: deletes every record except the kept admin's sign-in (profile + email), and the settings when asked.
+   * Works in slices until `deadline` (ms epoch); call again while `done` is false.
+   */
+  wipeAll(o: { keepUserId: string; keepSettings: boolean; deadline: number }): Promise<{ done: boolean; deleted: number }>;
 
   // ----- Marketplace payments (ledger, per-event payouts, locks) -----
   /** Inserts the entry unless one with the same id exists. Returns false for a duplicate (idempotent). */

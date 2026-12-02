@@ -434,6 +434,8 @@ export function createClient(opts: {
       features: () => request<import('@starticks/shared').FeatureFlags>('GET', '/admin/features'),
       /** Stripe account the site uses and its activation status (read-only). */
       stripeStatus: () => request<AdminStripeStatus>('GET', '/admin/stripe/status'),
+      /** Full reset slice (call again while `done` is false). */
+      resetEverything: (b: { confirm: string; keepSettings?: boolean }) => request<import('@starticks/shared').FullResetResult>('POST', '/admin/reset', b),
       setFeatures: (patch: Partial<import('@starticks/shared').FeatureFlags>) => request<import('@starticks/shared').FeatureFlags>('PUT', '/admin/features', patch),
       /** Preview (confirm: false) or run a data purge. */
       purge: (b: { targets: import('@starticks/shared').PurgeTarget[]; olderThanDays?: number; confirm?: boolean }) => request<import('@starticks/shared').PurgeResult>('POST', '/admin/purge', b),

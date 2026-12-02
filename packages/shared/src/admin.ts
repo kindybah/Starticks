@@ -143,6 +143,7 @@ export const FEATURES = [
   { id: 'guestCheckout', label: 'Guest checkout', description: 'Buy tickets without an account.', default: true },
   { id: 'paidTickets', label: 'Paid tickets', description: 'Card payments at checkout. When off, only free events can be booked.', default: true },
   { id: 'sellingFast', label: '“Selling fast” popup and section', description: 'Best sellers popup and home section on the website and app.', default: true },
+  { id: 'ads', label: 'Starticks Ads', description: 'Organizers can create and pay for ad campaigns, and ads show on the website and app. Off: no ads anywhere and no new campaigns (running ones can still be paused or ended).', default: true },
   { id: 'sponsoredListings', label: 'Sponsored listings', description: 'Starticks Ads placements in search and discovery.', default: true },
   { id: 'reviews', label: 'Ratings and reviews', description: 'People can rate organizers and post reviews.', default: true },
   { id: 'supportChat', label: 'Support requests', description: 'New in-app support requests (existing ones stay open).', default: true },
@@ -187,4 +188,19 @@ export interface PurgeResult {
   dryRun: boolean;
   olderThanDays: number;
   counts: Partial<Record<PurgeTarget, number>>;
+}
+
+/* ============================================================ Full reset (delete everything) */
+
+/** Typed by the admin to confirm a full reset. */
+export const FULL_RESET_PHRASE = 'DELETE EVERYTHING';
+export const FullResetInput = z.object({
+  confirm: z.literal(FULL_RESET_PHRASE, { message: `Type ${FULL_RESET_PHRASE} to confirm` }),
+  /** Keep site content, fees & tax, feature switches and ad packages (everything else is deleted). */
+  keepSettings: z.boolean().default(false),
+});
+export interface FullResetResult {
+  /** false: more to delete; call again (each call works for a few seconds). */
+  done: boolean;
+  deleted: number;
 }

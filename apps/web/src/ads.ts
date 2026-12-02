@@ -160,7 +160,8 @@ export function mergeSponsored(organic: PublicEvent[], sponsored: { unit: Sponso
  */
 export function useSponsored(query: ServeQuery | null, organic: PublicEvent[] | undefined, accept?: (e: PublicEvent) => boolean): FeedItem[] | undefined {
   // Admins can switch sponsored listings off: then nothing is fetched or merged in.
-  const { sponsoredListings } = useFeatures();
+  const { sponsoredListings: listings, ads } = useFeatures();
+  const sponsoredListings = listings && ads;
   const settled = useFeaturesSettled();
   const key = query && sponsoredListings && settled ? JSON.stringify(query) : '';
   const [served, setServed] = useState<{ key: string; units: { unit: SponsoredUnit; event: PublicEvent }[] }>({ key: '', units: [] });

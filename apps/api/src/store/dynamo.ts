@@ -949,4 +949,24 @@ export class DynamoStore implements Store {
       throw err;
     }
   }
+
+  // ---------------- Full reset ----------------
+  async wipeAll(o: { keepUserId: string; keepSettings: boolean; deadline: number }) {
+    const keepUser = await this.getUser(o.keepUserId);
+    const kept = (pk: string, sk: string) =>
+      (pk === `USER#${o.keepUserId}` && sk === 'PROFILE') ||
+      (!!keepUser && pk === `EMAIL#${keepUser.email}`) ||
+      (o.keepSettings && (pk === 'SITE' || pk.startsWith('META#') || pk.startsWith('ADPKG#')));
+    let deleted = 0;
+    let start: Record<string, unknown> | undefined;
+    do {
+      const r = await this.db.send(new ScanCommand({ TableName: this.table, ProjectionExpression: 'PK, SK', ExclusiveStartKey: start, Limit: 500 }));
+      const doomed = (r.Items ?? []).filter((it) => !kept(String(it.PK), String(it.SK)));
+      await this.batchWrite(doomed.map((it) => ({ DeleteRequest: { Key: { PK: it.PK, SK: it.SK } } })));
+      deleted += doomed.length;
+      start = r.LastEvaluatedKey;
+      if (Date.now() > o.deadline) return { done: false, deleted };
+    } while (start);
+    return { done: true, deleted };
+  }
 }

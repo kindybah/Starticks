@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import type { FeatureId, PurgeResult, PurgeTarget } from '@starticks/shared';
+import { FULL_RESET_PHRASE, type FeatureId, type PurgeResult, type PurgeTarget } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Field, Icon, Input, Skeleton, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
 import { PageHead, useConfirm } from '../components/bits';
@@ -311,8 +311,63 @@ export function Purge() {
           )}
         </section>
       </div>
+      <ResetEverything />
       {confirm.node}
     </div>
+  );
+}
+
+/** Danger zone: delete ALL app data except the signed-in admin (and optionally the settings). Never touches Stripe. */
+function ResetEverything() {
+  const [phrase, setPhrase] = useState('');
+  const [keepSettings, setKeepSettings] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [deleted, setDeleted] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const ready = phrase.trim() === FULL_RESET_PHRASE;
+  const run = async () => {
+    setBusy(true);
+    setError('');
+    let total = 0;
+    try {
+      // The server works in slices of a few seconds; keep going until it reports done.
+      for (let i = 0; i < 500; i++) {
+        const r = await api.admin.resetEverything({ confirm: FULL_RESET_PHRASE, keepSettings });
+        total += r.deleted;
+        setDeleted(total);
+        if (r.done) break;
+      }
+      setPhrase('');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card card--pad panel stack" style={{ '--gap': '14px', borderColor: 'var(--c-danger, #c62a37)' } as React.CSSProperties} aria-labelledby="reset-title">
+      <h3 id="reset-title" style={{ color: 'var(--c-danger, #c62a37)' }}>{t('reset.title')}</h3>
+      <p>{t('reset.body')}</p>
+      <ul className="text-sm" style={{ margin: 0, paddingLeft: 18 }}>
+        <li>{t('reset.deletes')}</li>
+        <li>{t('reset.keeps')}</li>
+        <li>{t('reset.stripe')}</li>
+      </ul>
+      <label className="check">
+        <input type="checkbox" checked={keepSettings} onChange={(e) => setKeepSettings(e.target.checked)} disabled={busy} />
+        <span>{t('reset.keepSettings')}</span>
+      </label>
+      <Field label={t('reset.typeToConfirm', { phrase: FULL_RESET_PHRASE })}>
+        {(p) => <Input {...p} value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" disabled={busy} placeholder={FULL_RESET_PHRASE} />}
+      </Field>
+      {error && <Alert tone="error">{error}</Alert>}
+      {deleted !== null && <Alert tone="info">{busy ? t('reset.progress', { n: num(deleted) }) : t('reset.done', { n: num(deleted) })}</Alert>}
+      <div>
+        <Button variant="danger" onClick={run} disabled={!ready || busy} loading={busy}>
+          {t('reset.button')}
+        </Button>
+      </div>
+    </section>
   );
 }
 
