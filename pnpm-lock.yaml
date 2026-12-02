@@ -230,6 +230,12 @@ importers:
       '@starticks/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@stripe/connect-js':
+        specifier: 3.5.1
+        version: 3.5.1
+      '@stripe/react-connect-js':
+        specifier: 3.5.2
+        version: 3.5.2(@stripe/connect-js@3.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       jsqr:
         specifier: 1.4.0
         version: 1.4.0
@@ -273,6 +279,12 @@ importers:
       '@starticks/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@stripe/react-stripe-js':
+        specifier: 7.1.0
+        version: 7.1.0(@stripe/stripe-js@10.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@stripe/stripe-js':
+        specifier: 10.5.0
+        version: 10.5.0
       qrcode.react:
         specifier: 4.2.0
         version: 4.2.0(react@19.3.1)
@@ -1816,6 +1828,27 @@ packages:
   '@smithy/types@4.20.0':
     resolution: {integrity: sha512-lCA6QG22dPk9ecHbv91jDQZsmtPUjdS1aE2Il6NNPqe7DrYc0dZQi6DhcESk2KYXH2sp5xbAcGdYMZDFnuzA2A==}
     engines: {node: '>=18.0.0'}
+
+  '@stripe/connect-js@3.5.1':
+    resolution: {integrity: sha512-dO1jekavdc8nklD2vemd5Ysu8sAmnjHKNyGQE3nApDs1UsYLplsQSjHgCq8c/3lCVPBvgbR3Me9NOz/Nb78VHw==}
+
+  '@stripe/react-connect-js@3.5.2':
+    resolution: {integrity: sha512-NrAVT4J/zWjyfgfvIMHdUT2tSHoLvGJiUrhygFXTYYNoNK4b8Z9WETA/1xpr1WiDZCzazWl68+mKM638l/dHGQ==}
+    peerDependencies:
+      '@stripe/connect-js': '>=3.5.1'
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@stripe/react-stripe-js@7.1.0':
+    resolution: {integrity: sha512-ehXa04HVJ8j/tPy1hQW9gdgLGY4o1msb7C5Rasd0LpLMiqY9VJIyuLAI6eUUXkeFvgbv6+5kulyNgHoR4FrRfg==}
+    peerDependencies:
+      '@stripe/stripe-js': '>=10.3.0 <11.0.0'
+      react: '>=16.8.0 <20.0.0'
+      react-dom: '>=16.8.0 <20.0.0'
+
+  '@stripe/stripe-js@10.5.0':
+    resolution: {integrity: sha512-gqWxMPhiu7YcrQKFYbHsZr8m0Ws0kgp8Xtts55lzfCpfksnJVy/vVjF/o7H0RI3y5b9ldPi3aRrZWK4j8mpaag==}
+    engines: {node: '>=12.16'}
 
   '@types/aws-lambda@8.10.164':
     resolution: {integrity: sha512-XOnrazWcOd6yWPnR7DxqCBPPYciDjHq+NN8LPwwqBCJNXLyPJgKo47fZpJ113+oyAn9Zti0Cf6H4k6yPcE3WFg==}
@@ -5796,6 +5829,23 @@ snapshots:
   '@smithy/types@4.20.0':
     dependencies:
       tslib: 2.9.1
+
+  '@stripe/connect-js@3.5.1': {}
+
+  '@stripe/react-connect-js@3.5.2(@stripe/connect-js@3.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@stripe/connect-js': 3.5.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  '@stripe/react-stripe-js@7.1.0(@stripe/stripe-js@10.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@stripe/stripe-js': 10.5.0
+      prop-types: 15.8.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  '@stripe/stripe-js@10.5.0': {}
 
   '@types/aws-lambda@8.10.164': {}
 

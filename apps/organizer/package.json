@@ -14,6 +14,8 @@
     "@starticks/client": "workspace:*",
     "@starticks/shared": "workspace:*",
     "@starticks/ui": "workspace:*",
+    "@stripe/connect-js": "3.5.1",
+    "@stripe/react-connect-js": "3.5.2",
     "jsqr": "1.4.0",
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
