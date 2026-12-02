@@ -1761,6 +1761,10 @@ export const en = {
   'purgeTarget.resolvedSupport.description': "Resolved requests and their messages.",
   'purgeTarget.scanHistory': "Door scan history",
   'purgeTarget.scanHistory.description': "Scan logs of events that ended (tickets stay checked in).",
+  'purgeTarget.allOrders': "All orders and tickets",
+  'purgeTarget.allOrders.description': "Every order and ticket, paid or not (including real payments), plus door scan history. Ticket counts on events go back to zero. Stripe isn’t touched.",
+  'purgeTarget.allTransactions': "All transactions",
+  'purgeTarget.allTransactions.description': "Every money record in the admin dashboard: payment ledger, organizer payouts and event payouts, payout audit log and Starticks Ads billing entries. Stripe isn’t touched.",
   'purgeTarget.unverifiedAccounts': "Unverified accounts",
   'purgeTarget.unverifiedAccounts.description': "Accounts that never confirmed their email and have no orders, events or team roles.",
 

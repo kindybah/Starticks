@@ -211,7 +211,14 @@ export function Purge() {
       typeToConfirm: 'PURGE',
       run: async () => {
         try {
-          const r = await api.admin.purge({ ...body(), confirm: true });
+          let r = await api.admin.purge({ ...body(), confirm: true });
+          // Big tables are purged in slices: keep going (adding up the counts) until the server says it's finished.
+          for (let i = 0; r.more && i < 200; i++) {
+            const next = await api.admin.purge({ ...body(), confirm: true });
+            const counts = { ...r.counts };
+            for (const [k, v] of Object.entries(next.counts)) counts[k as PurgeTarget] = (counts[k as PurgeTarget] ?? 0) + (v ?? 0);
+            r = { ...next, counts };
+          }
           setDone(r);
           setPreview(null);
           toast(t('purge.purgedToast', { count: total(r), n: num(total(r)) }));

@@ -969,4 +969,28 @@ export class DynamoStore implements Store {
     } while (start);
     return { done: true, deleted };
   }
+
+  /** Scans the table and deletes (or, dry run, counts) every item `match` selects, until `deadline`. */
+  private async purgeMatching(match: (pk: string, sk: string) => boolean, o: { dryRun: boolean; deadline: number }) {
+    let count = 0;
+    let start: Record<string, unknown> | undefined;
+    do {
+      const r = await this.db.send(new ScanCommand({ TableName: this.table, ProjectionExpression: 'PK, SK', ExclusiveStartKey: start, Limit: 1000 }));
+      const hits = (r.Items ?? []).filter((it) => match(String(it.PK), String(it.SK)));
+      if (!o.dryRun) await this.batchWrite(hits.map((it) => ({ DeleteRequest: { Key: { PK: it.PK, SK: it.SK } } })));
+      count += hits.length;
+      start = r.LastEvaluatedKey;
+      if (Date.now() > o.deadline) return { done: false, count };
+    } while (start);
+    return { done: true, count };
+  }
+  async purgeAllOrders(o: { dryRun: boolean; deadline: number }) {
+    return this.purgeMatching((pk) => pk.startsWith('ORDER#') || pk.startsWith('TICKET#') || pk.startsWith('SCANS#'), o);
+  }
+  async purgeAllTransactions(o: { dryRun: boolean; deadline: number }) {
+    return this.purgeMatching(
+      (pk, sk) => pk.startsWith('PLEDGER#') || pk.startsWith('PAYOUT#') || pk.startsWith('EVPAYOUT#') || pk.startsWith('PAUDIT#') || pk.startsWith('ADLKEY#') || (pk.startsWith('ADCMP#') && sk.startsWith('LEDGER#')),
+      o,
+    );
+  }
 }

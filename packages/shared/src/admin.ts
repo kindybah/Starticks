@@ -173,6 +173,8 @@ export const PURGE_TARGETS = [
   { id: 'readNotifications', label: 'Old read notifications', description: 'Notifications people have already read.', usesDays: true },
   { id: 'resolvedSupport', label: 'Resolved support requests', description: 'Resolved requests and their messages.', usesDays: true },
   { id: 'scanHistory', label: 'Door scan history', description: 'Scan logs of events that ended (tickets stay checked in).', usesDays: true },
+  { id: 'allOrders', label: 'All orders and tickets', description: 'Every order and ticket, paid or not (including real payments), plus door scan history. Ticket counts on events go back to zero. Stripe isn’t touched.', usesDays: false },
+  { id: 'allTransactions', label: 'All transactions', description: 'Every money record in the admin dashboard: payment ledger, organizer payouts and event payouts, payout audit log and Starticks Ads billing entries. Stripe isn’t touched.', usesDays: false },
   { id: 'unverifiedAccounts', label: 'Unverified accounts', description: 'Accounts that never confirmed their email and have no orders, events or team roles.', usesDays: true },
 ] as const;
 export type PurgeTarget = (typeof PURGE_TARGETS)[number]['id'];
@@ -188,6 +190,8 @@ export interface PurgeResult {
   dryRun: boolean;
   olderThanDays: number;
   counts: Partial<Record<PurgeTarget, number>>;
+  /** Not finished yet (big table): run the same purge again to continue. */
+  more?: boolean;
 }
 
 /* ============================================================ Full reset (delete everything) */

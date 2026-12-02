@@ -220,6 +220,10 @@ export interface Store {
    * Works in slices until `deadline` (ms epoch); call again while `done` is false.
    */
   wipeAll(o: { keepUserId: string; keepSettings: boolean; deadline: number }): Promise<{ done: boolean; deleted: number }>;
+  /** Purge: every order, ticket and door scan record (counts are returned; with dryRun nothing is deleted). */
+  purgeAllOrders(o: { dryRun: boolean; deadline: number }): Promise<{ done: boolean; count: number }>;
+  /** Purge: payment ledger, payouts, event payouts, payout audit and Starticks Ads ledger entries. */
+  purgeAllTransactions(o: { dryRun: boolean; deadline: number }): Promise<{ done: boolean; count: number }>;
 
   // ----- Marketplace payments (ledger, per-event payouts, locks) -----
   /** Inserts the entry unless one with the same id exists. Returns false for a duplicate (idempotent). */

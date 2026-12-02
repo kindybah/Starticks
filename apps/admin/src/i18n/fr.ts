@@ -1762,6 +1762,10 @@ export const fr: Record<string, string> = {
   'purgeTarget.resolvedSupport.description': "Demandes résolues et leurs messages.",
   'purgeTarget.scanHistory': "Historique des scans",
   'purgeTarget.scanHistory.description': "Journaux de scan des événements terminés (les billets restent validés).",
+  'purgeTarget.allOrders': "Toutes les commandes et tous les billets",
+  'purgeTarget.allOrders.description': "Toutes les commandes et tous les billets, payés ou non (y compris les vrais paiements), ainsi que l’historique des scans. Les compteurs de billets des événements repartent à zéro. Stripe n’est pas modifié.",
+  'purgeTarget.allTransactions': "Toutes les transactions",
+  'purgeTarget.allTransactions.description': "Tous les enregistrements financiers du tableau de bord : écritures de paiement, virements aux organisateurs et par événement, journal d’audit des virements et écritures de facturation Starticks Ads. Stripe n’est pas modifié.",
   'purgeTarget.unverifiedAccounts': "Comptes non vérifiés",
   'purgeTarget.unverifiedAccounts.description': "Comptes qui n’ont jamais confirmé leur e-mail et sans commandes, événements ni rôles d’équipe.",
 

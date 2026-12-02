@@ -1891,6 +1891,24 @@ export function createApp({
       }
       counts.scanHistory = n;
     }
+    // "No exception" purges: may need several calls on a big table (each works for a few seconds).
+    let more = false;
+    const deadline = Date.now() + 6000;
+    if (want.has('allOrders')) {
+      const r = await store.purgeAllOrders({ dryRun: !run, deadline });
+      counts.allOrders = r.count;
+      more ||= !r.done;
+      // Nothing is sold or held any more: every ticket type goes back to zero sold.
+      if (run && r.done)
+        for (const e of await store.listAllEvents())
+          if (e.tiers.some((t) => t.sold !== 0))
+            await store.replaceEvent({ ...e, tiers: e.tiers.map((t) => ({ ...t, sold: 0 })), version: e.version + 1, updatedAt: now().toISOString() }).catch((err) => console.error('reset sold', e.id, err));
+    }
+    if (want.has('allTransactions')) {
+      const r = await store.purgeAllTransactions({ dryRun: !run, deadline });
+      counts.allTransactions = r.count;
+      more ||= !r.done;
+    }
     if (want.has('unverifiedAccounts')) {
       const orders = await store.listAllOrders();
       const buyers = new Set(orders.map((o) => o.userId));
@@ -1905,7 +1923,7 @@ export function createApp({
       if (run) for (const u of stale) await store.deleteUser(u.id);
     }
     if (run) console.info('data purge by', me.email, input.targets, input.olderThanDays, counts);
-    const result: PurgeResult = { dryRun: !run, olderThanDays: input.olderThanDays, counts };
+    const result: PurgeResult = { dryRun: !run, olderThanDays: input.olderThanDays, counts, ...(more ? { more: true } : {}) };
     return c.json(result);
   });
 

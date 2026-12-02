@@ -485,4 +485,26 @@ export class MemoryStore implements Store {
     }
     return { done: true, deleted: Math.max(0, deleted) };
   }
+
+  async purgeAllOrders(o: { dryRun: boolean }) {
+    const count = this.orders.size + this.tickets.size + this.scans.length;
+    if (!o.dryRun) {
+      this.orders.clear();
+      this.tickets.clear();
+      this.scans.length = 0;
+    }
+    return { done: true, count };
+  }
+  async purgeAllTransactions(o: { dryRun: boolean }) {
+    const count = this.ledger.size + this.payouts.length + this.eventPayouts.size + this.audit.length + this.ads.ledger.length;
+    if (!o.dryRun) {
+      this.ledger.clear();
+      this.payouts.length = 0;
+      this.eventPayouts.clear();
+      this.audit.length = 0;
+      this.ads.ledger.length = 0;
+      this.ads.ledgerKeys.clear();
+    }
+    return { done: true, count };
+  }
 }

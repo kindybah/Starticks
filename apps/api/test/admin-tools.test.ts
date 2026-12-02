@@ -158,3 +158,30 @@ describe('full reset', () => {
     expect((await call('GET', '/features')).json.reviews).toBe(false);
   });
 });
+
+describe('purge: all orders and all transactions', () => {
+  it('previews, then deletes every order and ticket and resets sold counts', async () => {
+    const a = await admin();
+    const org = await signup('org@example.com', 'Pulse');
+    const fan = await signup('fan@example.com');
+    const start = new Date(clock.getTime() + 10 * D).toISOString();
+    const e = await call('POST', '/organizer/events', { token: org.token, body: { title: 'Rooftop Jazz', category: 'music', startsAt: start, endsAt: new Date(Date.parse(start) + 3 * 3_600_000).toISOString(), format: 'in_person', venue: { name: 'Hall', city: 'Austin' }, coverUrl: 'https://example.com/a.jpg', tiers: [{ name: 'GA', price: 0, capacity: 50 }] } });
+    await call('POST', `/organizer/events/${e.json.id}/publish`, { token: org.token });
+    await call('POST', '/orders', { token: fan.token, body: { eventId: e.json.id, items: [{ tierId: e.json.tiers[0].id, quantity: 2 }], buyer: { name: 'Fan', email: 'fan@example.com' } } });
+    expect((await store.getEvent(e.json.id))!.tiers[0]!.sold).toBe(2);
+
+    const preview = await call('POST', '/admin/purge', { token: a.token, body: { targets: ['allOrders', 'allTransactions'] } });
+    expect(preview.json.dryRun).toBe(true);
+    expect(preview.json.counts.allOrders).toBe(3); // 1 order + 2 tickets
+    expect(await store.listAllOrders()).toHaveLength(1);
+
+    const run = await call('POST', '/admin/purge', { token: a.token, body: { targets: ['allOrders', 'allTransactions'], confirm: true } });
+    expect(run.json).toMatchObject({ dryRun: false, counts: { allOrders: 3 } });
+    expect(await store.listAllOrders()).toEqual([]);
+    expect(await store.listEventTickets(e.json.id)).toEqual([]);
+    expect((await store.getEvent(e.json.id))!.tiers[0]!.sold).toBe(0);
+    expect((await call('GET', '/me/orders', { token: fan.token })).json).toEqual([]);
+    // Users and events stay.
+    expect((await call('GET', '/events')).json.events).toHaveLength(1);
+  });
+});
