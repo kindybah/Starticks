@@ -2136,6 +2136,19 @@ export function createApp({
     return c.json({ url: link.url });
   });
 
+  /** Which Stripe account the site is connected to, and whether it can take live payments (read-only). */
+  app.get('/admin/stripe/status', async (c) => {
+    requireAdmin(c);
+    const f = await financeSettings();
+    if (!payments) return c.json({ configured: false });
+    try {
+      const account = await payments.platformAccount();
+      return c.json({ configured: true, mode: payments.mode, account, customCheckout: !!payments.publishableKey || payments instanceof FakePayments, automaticTax: !!f.automaticTax, flatTaxRateBps: f.taxRateBps });
+    } catch (err) {
+      return c.json({ configured: true, mode: payments.mode, error: err instanceof Error ? err.message : 'Stripe unreachable' });
+    }
+  });
+
   app.get('/admin/finance/settings', async (c) => {
     requireAdmin(c);
     return c.json(await financeSettings());

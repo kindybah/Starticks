@@ -8,6 +8,7 @@ import { FinanceChart } from '../components/FinanceChart';
 import { Kpi, PageHead, SearchBox, TableSkeleton } from '../components/bits';
 import { dateTime, downloadCsv, money } from '../lib';
 import { t, locale } from '../i18n';
+import { StripeConnection } from './StripeConnection';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -119,6 +120,7 @@ export function FinanceOverview() {
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
       <FinanceHead sub={t('finance.moneyFeesEarnedWhats')} actions={<StripePill mode={s?.stripe.configured ? s.stripe.mode : s ? 'off' : undefined} />} />
+      <StripeConnection />
       {error && (
         <div className="card">
           <EmptyState icon="x" title={t('finance.couldntLoadFinanceData')} body={errorMessage(error)} action={<Button onClick={reload}>{t('common.tryAgain')}</Button>} />

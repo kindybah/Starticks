@@ -432,6 +432,8 @@ export function createClient(opts: {
       /** Set a new password (signs them out everywhere by default) or email them a reset code. */
       setUserPassword: (id: string, b: { password: string; signOutEverywhere?: boolean } | { sendResetEmail: true }) => request<{ updated?: true; signedOut?: boolean; sent?: true }>('POST', `/admin/users/${id}/password`, b),
       features: () => request<import('@starticks/shared').FeatureFlags>('GET', '/admin/features'),
+      /** Stripe account the site uses and its activation status (read-only). */
+      stripeStatus: () => request<AdminStripeStatus>('GET', '/admin/stripe/status'),
       setFeatures: (patch: Partial<import('@starticks/shared').FeatureFlags>) => request<import('@starticks/shared').FeatureFlags>('PUT', '/admin/features', patch),
       /** Preview (confirm: false) or run a data purge. */
       purge: (b: { targets: import('@starticks/shared').PurgeTarget[]; olderThanDays?: number; confirm?: boolean }) => request<import('@starticks/shared').PurgeResult>('POST', '/admin/purge', b),
@@ -612,3 +614,26 @@ export function createClient(opts: {
 }
 
 export type Client = ReturnType<typeof createClient>;
+
+export interface AdminStripeStatus {
+  configured: boolean;
+  mode?: 'test' | 'live';
+  error?: string;
+  customCheckout?: boolean;
+  automaticTax?: boolean;
+  flatTaxRateBps?: number;
+  account?: {
+    id: string;
+    name?: string;
+    email?: string;
+    country?: string;
+    defaultCurrency?: string;
+    chargesEnabled: boolean;
+    payoutsEnabled: boolean;
+    detailsSubmitted: boolean;
+    currentlyDue: string[];
+    pastDue: string[];
+    disabledReason?: string;
+    tax?: { status?: string; headOffice: boolean; registrations: string[]; error?: string };
+  };
+}

@@ -35,6 +35,8 @@ export interface Payments {
   /** Checkout Session with ui_mode 'elements' (custom checkout), Starticks liable for tax. */
   createElementsCheckout(o: ElementsCheckoutInput): Promise<{ id: string; clientSecret: string; expiresAt: number }>;
   retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionView>;
+  /** The platform Stripe account behind the configured key (admin "Stripe connection" panel). Read-only. */
+  platformAccount(): Promise<StripePlatformAccount>;
   /** Stripe Tax Location (type performance) for a venue. Idempotent per venue fingerprint. */
   createTaxLocation(o: { key: string; line1?: string; city?: string; state?: string; postalCode: string; country: string; description?: string }): Promise<{ id: string }>;
   /** A manual, tax-exclusive Stripe Tax Rate for the admin's flat sales-tax rate (used while Stripe Tax is off). */
@@ -125,6 +127,21 @@ export interface StripeEvent {
   /** Connected account the event happened on (Connect endpoint events only). */
   account?: string;
   data: { object: Record<string, any> };
+}
+
+export interface StripePlatformAccount {
+  id: string;
+  name?: string;
+  email?: string;
+  country?: string;
+  defaultCurrency?: string;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+  currentlyDue: string[];
+  pastDue: string[];
+  disabledReason?: string;
+  tax?: { status?: string; headOffice: boolean; registrations: string[]; error?: string };
 }
 
 export class PaymentsError extends Error {
@@ -295,6 +312,30 @@ export class StripePayments implements Payments {
     );
     return { id: s.id, clientSecret: s.client_secret, expiresAt: s.expires_at };
   }
+  async platformAccount(): Promise<StripePlatformAccount> {
+    const a = await this.v2026<any>('GET', '/account');
+    const tax = await this.v2026<any>('GET', '/tax/settings').catch((e: Error) => ({ error: e.message }));
+    const regs = await this.v2026<any>('GET', '/tax/registrations', { limit: 100, status: 'active' }).catch(() => ({ data: [] }));
+    return {
+      id: a.id,
+      name: a.business_profile?.name ?? a.settings?.dashboard?.display_name ?? undefined,
+      email: a.email ?? undefined,
+      country: a.country,
+      defaultCurrency: a.default_currency,
+      chargesEnabled: !!a.charges_enabled,
+      payoutsEnabled: !!a.payouts_enabled,
+      detailsSubmitted: !!a.details_submitted,
+      currentlyDue: a.requirements?.currently_due ?? [],
+      pastDue: a.requirements?.past_due ?? [],
+      disabledReason: a.requirements?.disabled_reason ?? undefined,
+      tax: {
+        status: (tax as any).status,
+        headOffice: !!(tax as any).head_office,
+        registrations: ((regs as any).data ?? []).map((r: any) => (r.country === 'US' ? `US-${r.country_options?.us?.state ?? ''}` : r.country)),
+        error: (tax as any).error,
+      },
+    };
+  }
   async retrieveCheckoutSession(sessionId: string) {
     return sessionView(await this.v2026<Record<string, any>>('GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`));
   }
@@ -464,6 +505,9 @@ export class FakePayments implements Payments {
       client_reference_id: s.input.orderId,
       metadata: { orderId: s.input.orderId, eventId: s.input.eventId, organizerId: s.input.organizerId, flow: 'elements' },
     };
+  }
+  async platformAccount(): Promise<StripePlatformAccount> {
+    return { id: 'acct_fake_platform', name: 'Starticks (local test)', country: 'US', defaultCurrency: 'usd', chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true, currentlyDue: [], pastDue: [], tax: { status: 'active', headOffice: true, registrations: [] } };
   }
   async retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionView> {
     const s = this.elements.get(sessionId);
