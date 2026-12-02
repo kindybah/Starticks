@@ -844,7 +844,7 @@ export function createApp({
 
   app.get('/pricing', async (c) => {
     const f = await financeSettings();
-    const pub: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency, feeFixedByCurrency: f.feeFixedByCurrency ?? {} };
+    const pub: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency, feeFixedByCurrency: f.feeFixedByCurrency ?? {}, automaticTax: !!f.automaticTax };
     return c.json({ ...pub, payments: payments ? payments.mode : 'off' });
   });
 
@@ -1527,7 +1527,7 @@ export function createApp({
     const pinned = settings.featuredEventIds.map((id) => byId.get(id)).filter((e): e is StoredEvent => !!e);
     const flagged = upcoming.filter((e) => e.featured && !settings.featuredEventIds.includes(e.id));
     const f = await financeSettings();
-    const pricing: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency, feeFixedByCurrency: f.feeFixedByCurrency ?? {} };
+    const pricing: PublicPricing = { feePercentBps: f.feePercentBps, feeFixed: f.feeFixed, feeMaxPerTicket: f.feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps: f.taxRateBps, taxLabel: f.taxLabel, taxOnFees: f.taxOnFees, currency: f.currency, feeFixedByCurrency: f.feeFixedByCurrency ?? {}, automaticTax: !!f.automaticTax };
     return c.json({ settings, featured: [...pinned, ...flagged].slice(0, 8).map(toPublic), pricing, payments: payments ? payments.mode : 'off', realtimeUrl: realtimeUrl ?? null });
   });
 

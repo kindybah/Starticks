@@ -803,6 +803,7 @@ export const fr: Record<keyof typeof en, string> = {
   'pay.continue': "Continuer vers le paiement",
   'pay.totalBeforeTax': "Total hors taxes",
   'pay.tierBreakdown': "Billet {price} + frais Starticks {fee} · + taxes au paiement",
+  'pay.tierBreakdownNoTax': "Billet {price} + frais Starticks {fee}",
   'pay.timerLabel': "Places réservées pendant {time}",
   'pay.heldUntil': "Places réservées pendant",
   'pay.holdExpiredShort': "Votre réservation a expiré.",

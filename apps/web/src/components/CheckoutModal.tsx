@@ -15,7 +15,7 @@ import { Alert, Badge, Button, Cover, Field, Icon, Input, Modal, QtyStepper, but
 import { attributionFor, marketingFields, trackPurchase } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { allInUnit, downloadIcs, isAllInCurrency, marketplaceFinance, remaining } from '../lib';
+import { allInUnit, chargesTax, downloadIcs, isAllInCurrency, marketplaceFinance, remaining } from '../lib';
 import { AuthForm } from './AuthForm';
 import { featureMessage, useFeatures } from '../features';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
@@ -431,7 +431,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                   <span>{fees ? formatMoney(fees, event.currency) : t('price.free')}</span>
                 </div>
               )}
-              {usd && subtotal > 0 && (
+              {usd && subtotal > 0 && chargesTax(finance) && (
                 <div className="co-line muted">
                   <span>{t('result.tax')}</span>
                   <em className="pay-pending">{t('pay.taxAtPayment')}</em>
@@ -495,8 +495,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                         </div>
                         <div className="text-xs muted">
                           {finance.feePaidBy === 'buyer'
-                            ? tr('pay.tierBreakdown', { price: formatMoney(t.price, event.currency), fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })
-                            : tr('price.plusTax')}
+                            ? tr(chargesTax(finance) ? 'pay.tierBreakdown' : 'pay.tierBreakdownNoTax', { price: formatMoney(t.price, event.currency), fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })
+                            : chargesTax(finance)
+                              ? tr('price.plusTax')
+                              : ''}
                         </div>
                       </>
                     ) : (

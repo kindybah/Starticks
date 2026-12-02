@@ -117,7 +117,7 @@ export function computeTotals(ticketPrices: number[], f: FinanceSettings | Publi
 }
 
 /** Public, non-sensitive subset shown at checkout. */
-export type PublicPricing = Pick<FinanceSettings, 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'feePaidBy' | 'taxRateBps' | 'taxLabel' | 'taxOnFees' | 'currency'> & { feeFixedByCurrency?: Record<string, number> };
+export type PublicPricing = Pick<FinanceSettings, 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'feePaidBy' | 'taxRateBps' | 'taxLabel' | 'taxOnFees' | 'currency'> & { feeFixedByCurrency?: Record<string, number> } & { /** True when Stripe Tax calculates tax at payment (otherwise only the flat taxRateBps applies). */ automaticTax?: boolean };
 
 /* ------------------------------------------------------------------ Admin finance views */
 

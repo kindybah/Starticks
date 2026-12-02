@@ -11,7 +11,7 @@ import { EventGrid, LikeButton } from '../components/EventCard';
 import { FollowButton, OrgLogo, RatingInline, VerifiedBadge, useFollow } from '../components/Community';
 import { useFeatures } from '../features';
 import { categoryName } from '../i18n';
-import { downloadIcs, eventPriceText, locationText, mapsUrl, refundText } from '../lib';
+import { chargesTax, downloadIcs, eventPriceText, locationText, mapsUrl, refundText } from '../lib';
 import { useFinance } from '../site';
 
 function ShareButton({ event }: { event: PublicEvent }) {
@@ -314,7 +314,7 @@ export function EventPage() {
               {price.text}
               {price.allIn && <span className="price-incl"> {t('price.inclFees')}</span>}
             </div>
-            {price.allIn && <p className="price-tax">{t('price.plusTax')}</p>}
+            {price.allIn && chargesTax(finance) && <p className="price-tax">{t('price.plusTax')}</p>}
             <p className="text-sm muted">{formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}</p>
             <Button size="lg" block disabled={disabled} onClick={() => setOpen(true)}>
               {cta}
@@ -349,7 +349,7 @@ export function EventPage() {
             {price.allIn && <span className="price-incl"> {t('price.inclFees')}</span>}
           </div>
           <div className="text-xs muted">
-            {price.allIn ? `${t('price.plusTax')} · ` : ''}
+            {price.allIn && chargesTax(finance) ? `${t('price.plusTax')} · ` : ''}
             {formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}
           </div>
         </div>

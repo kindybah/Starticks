@@ -801,6 +801,7 @@ export const en = {
   'pay.continue': "Continue to payment",
   'pay.totalBeforeTax': "Total before tax",
   'pay.tierBreakdown': "{price} ticket + {fee} Starticks fee · + tax at checkout",
+  'pay.tierBreakdownNoTax': "{price} ticket + {fee} Starticks fee",
   'pay.timerLabel': "Seats held for {time}",
   'pay.heldUntil': "Seats held for",
   'pay.holdExpiredShort': "Your hold has expired.",

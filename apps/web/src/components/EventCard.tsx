@@ -5,7 +5,7 @@ import { CategoryIcon } from './CategoryIcon';
 import { Cover, Icon, Skeleton, useT } from '@starticks/ui';
 import { impressions, type FeedItem } from '../ads';
 import { useAuth } from '../auth';
-import { eventPriceText, shortLocation } from '../lib';
+import { chargesTax, eventPriceText, shortLocation } from '../lib';
 import { useFinance } from '../site';
 
 export function LikeButton({ eventId, title, large }: { eventId: string; title: string; large?: boolean }) {
@@ -90,7 +90,7 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
           {price.text}
           {price.allIn && <span className="price-incl"> {t('price.inclFees')}</span>}
         </p>
-        {price.allIn && <p className="price-tax">{t('price.plusTax')}</p>}
+        {price.allIn && chargesTax(finance) && <p className="price-tax">{t('price.plusTax')}</p>}
         <p className="ecard__org">
           <Icon name="users" size={14} /> {event.organizerName}
         </p>

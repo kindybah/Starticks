@@ -74,6 +74,9 @@ export const isAllInCurrency = (currency: string) => currency.toUpperCase() === 
 /** Fee settings for USD checkout maths: Stripe Tax replaces the admin's flat tax rate there. */
 export const marketplaceFinance = (f: FinanceSettings): FinanceSettings => ({ ...f, taxRateBps: 0 });
 
+/** Whether checkout adds any sales tax (Stripe Tax on, or an admin flat rate above 0%): drives the "+ tax" notes. */
+export const chargesTax = (f: FinanceSettings & { automaticTax?: boolean }): boolean => !!f.automaticTax || f.taxRateBps > 0;
+
 /** One ticket's all-in price (face value + buyer-paid Starticks fee, no tax), computed exactly like the API. */
 export function allInUnit(price: number, finance: FinanceSettings, currency: string): number {
   return computeTotals([price], marketplaceFinance(finance), currency).total;
