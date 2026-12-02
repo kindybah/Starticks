@@ -12,3 +12,4 @@ export * from './team';
 export * from './themes';
 export * from './i18n';
 export * from './money';
+export * from './marketplace';

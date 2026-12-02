@@ -13,7 +13,7 @@ import {
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 import { normalizeTemplate } from '@starticks/shared';
-import type { ScanRecord, TeamMember } from '@starticks/shared';
+import type { EventPayout, PaymentAuditEntry, PaymentLedgerEntry, ScanRecord, TeamMember } from '@starticks/shared';
 import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
@@ -50,6 +50,10 @@ import { DynamoAdsStore } from './ads-dynamo';
  *  help article  HELP#id            META
  *  team member   ORG#orgId          MEMBER#id     MEMBERUSER#uid / orgId (active only)
  *  ws connection WSCONN#connId      META          USERWS#uid / connectedAt        AGENTWS / connId     (ttl)
+ *  pay ledger    PLEDGER#id         META          PLEDGERORG#orgId / createdAt    PLEDGEREVT#eid / createdAt
+ *  event payout  EVPAYOUT#eid       META                                          ORGEVPAYOUT#orgId / eid
+ *  pay audit     PAUDIT#eid         AUDIT#at#id
+ *  claim / lock  CLAIM#key          CLAIM         (ttl; expiresAt also checked in the condition)
  *
  *  Admin listings (all users / events / orders) use a filtered Scan on `type`; fine at MVP scale.
  */
@@ -338,7 +342,7 @@ export class DynamoStore implements Store {
         sets.push(`#a${n} = :v${n}`);
       }
     };
-    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification', 'adminPermissions', 'theme', 'language', 'blockedOrganizerIds'] as const)
+    for (const k of ['role', 'emailVerified', 'stripeAccountId', 'stripeConnect', 'tokenVersion', 'passwordHash', 'suspended', 'name', 'organizerProfile', 'organizerVerification', 'adminPermissions', 'theme', 'language', 'blockedOrganizerIds'] as const)
       if (patch[k] !== undefined) set(k, patch[k]);
     if (patch.organizerName !== undefined) set('organizerName', patch.organizerName);
     if (patch.profile)
@@ -831,5 +835,118 @@ export class DynamoStore implements Store {
   }
   async deleteScans(list: ScanRecord[]) {
     for (const r of list) await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `SCANS#${r.eventId}`, SK: `SCAN#${r.scannedAt}#${r.id}` } }));
+  }
+
+  // ---------------- Marketplace payments ----------------
+  async putLedgerEntry(e: PaymentLedgerEntry) {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { PK: `PLEDGER#${e.id}`, SK: 'META', type: 'pledger', GSI1PK: `PLEDGERORG#${e.organizerId}`, GSI1SK: e.createdAt, GSI2PK: `PLEDGEREVT#${e.eventId}`, GSI2SK: e.createdAt, ...e },
+          ConditionExpression: 'attribute_not_exists(PK)',
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) return false;
+      throw err;
+    }
+  }
+  async listLedger(f: { organizerId?: string; eventId?: string; from?: string; to?: string } = {}) {
+    const rows = f.eventId
+      ? (await this.queryAll<Record<string, unknown>>({ IndexName: 'GSI2', KeyConditionExpression: 'GSI2PK = :pk', ExpressionAttributeValues: { ':pk': `PLEDGEREVT#${f.eventId}` } })).map((i) => DynamoStore.strip<PaymentLedgerEntry>(i)!)
+      : f.organizerId
+        ? (await this.queryAll<Record<string, unknown>>({ IndexName: 'GSI1', KeyConditionExpression: 'GSI1PK = :pk', ExpressionAttributeValues: { ':pk': `PLEDGERORG#${f.organizerId}` } })).map((i) => DynamoStore.strip<PaymentLedgerEntry>(i)!)
+        : await this.scanType<PaymentLedgerEntry>('pledger');
+    return rows
+      .filter((e) => (!f.organizerId || e.organizerId === f.organizerId) && (!f.from || e.createdAt >= f.from) && (!f.to || e.createdAt < f.to))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  }
+  async getEventPayout(eventId: string) {
+    const r = await this.db.send(new GetCommand({ TableName: this.table, Key: { PK: `EVPAYOUT#${eventId}`, SK: 'META' } }));
+    return DynamoStore.strip<EventPayout>(r.Item);
+  }
+  async putEventPayout(p: EventPayout) {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { PK: `EVPAYOUT#${p.eventId}`, SK: 'META', type: 'evpayout', GSI2PK: `ORGEVPAYOUT#${p.organizerId}`, GSI2SK: p.eventId, ...p },
+          ConditionExpression: p.version === 1 ? 'attribute_not_exists(PK)' : '#v = :prev',
+          ExpressionAttributeNames: p.version === 1 ? undefined : { '#v': 'version' },
+          ExpressionAttributeValues: p.version === 1 ? undefined : { ':prev': p.version - 1 },
+        }),
+      );
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) throw new ConflictError('Payout changed, retry');
+      throw err;
+    }
+  }
+  async listEventPayouts(organizerId?: string) {
+    if (!organizerId) return this.scanType<EventPayout>('evpayout');
+    const items = await this.queryAll<Record<string, unknown>>({ IndexName: 'GSI2', KeyConditionExpression: 'GSI2PK = :pk', ExpressionAttributeValues: { ':pk': `ORGEVPAYOUT#${organizerId}` } });
+    return items.map((i) => DynamoStore.strip<EventPayout>(i)!);
+  }
+  async putPaymentAudit(a: PaymentAuditEntry) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { PK: `PAUDIT#${a.eventId}`, SK: `AUDIT#${a.at}#${a.id}`, type: 'paudit', ...a } }));
+  }
+  async listPaymentAudit(eventId?: string) {
+    const rows = eventId
+      ? (await this.queryAll<Record<string, unknown>>({ KeyConditionExpression: 'PK = :pk AND begins_with(SK, :p)', ExpressionAttributeValues: { ':pk': `PAUDIT#${eventId}`, ':p': 'AUDIT#' } })).map((i) => DynamoStore.strip<PaymentAuditEntry>(i)!)
+      : await this.scanType<PaymentAuditEntry>('paudit');
+    return rows.sort((a, b) => b.at.localeCompare(a.at));
+  }
+  async claim(key: string, ttlSeconds: number) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { PK: `CLAIM#${key}`, SK: 'CLAIM', type: 'claim', expiresAt: nowSec + ttlSeconds, ttl: nowSec + ttlSeconds },
+          // DynamoDB TTL deletes lazily, so an expired claim may still exist: treat it as free.
+          ConditionExpression: 'attribute_not_exists(PK) OR expiresAt < :now',
+          ExpressionAttributeValues: { ':now': nowSec },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) return false;
+      throw err;
+    }
+  }
+  async release(key: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { PK: `CLAIM#${key}`, SK: 'CLAIM' } }));
+  }
+  async reserveInventory(eventId: string, reservations: Reservation[]) {
+    const e = await this.getEvent(eventId);
+    if (!e) throw new SoldOutError('Event not found');
+    const sets: string[] = [];
+    const conds: string[] = [];
+    const values: Record<string, unknown> = { ':one': 1 };
+    reservations.forEach((r, n) => {
+      const idx = e.tiers.findIndex((t) => t.id === r.tierId);
+      const tier = e.tiers[idx];
+      if (!tier) throw new SoldOutError('Unknown ticket type');
+      sets.push(`tiers[${idx}].sold = tiers[${idx}].sold + :q${n}`);
+      conds.push(`tiers[${idx}].id = :id${n} AND tiers[${idx}].sold <= :max${n}`);
+      values[`:q${n}`] = r.quantity;
+      values[`:id${n}`] = r.tierId;
+      values[`:max${n}`] = tier.capacity - r.quantity;
+    });
+    try {
+      await this.db.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { PK: `EVENT#${eventId}`, SK: 'META' },
+          UpdateExpression: `SET ${sets.join(', ')}, version = version + :one`,
+          ConditionExpression: conds.join(' AND '),
+          ExpressionAttributeValues: values,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) throw new SoldOutError('Not enough tickets left');
+      throw err;
+    }
   }
 }

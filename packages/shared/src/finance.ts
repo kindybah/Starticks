@@ -26,11 +26,28 @@ export const FinanceSettingsInput = z.object({
    * (e.g. { GNF: 5000, EUR: 99 }). Currencies not listed pay the percentage fee only.
    */
   feeFixedByCurrency: z.record(z.string().length(3), z.number().int().min(0).max(100_000_000)).default({}),
+  // Marketplace (USD) settings. Optional in the input: omitted keys keep their stored value (older admin
+  // clients PUT the full form without them).
+  /** USD marketplace payouts: an event's net is transferable this many US business days after it ends (default 3). */
+  payoutDelayBusinessDays: z.number().int().min(0).max(30).optional(),
+  /** The payout worker transfers eligible events automatically (default off: admins release each event manually). */
+  autoPayouts: z.boolean().optional(),
+  /** Block new paid USD orders (and publishing paid USD events) until the organizer finishes Stripe onboarding (default off). */
+  requireOnboardingToSell: z.boolean().optional(),
+  /**
+   * Stripe Tax on the custom (Elements) checkout, Starticks liable (default on). Needs the Stripe Tax head office +
+   * registrations configured on the platform account; Stripe rejects the session otherwise.
+   */
+  automaticTax: z.boolean().optional(),
+  /** Stripe tax code for the Starticks service-fee line (null/absent = the account's preset tax code). Ask a tax advisor. */
+  serviceFeeTaxCode: z.string().regex(/^txcd_\d{8}$/).nullable().optional(),
 });
 export type FinanceSettingsInput = z.infer<typeof FinanceSettingsInput>;
 export type FinanceSettings = FinanceSettingsInput & { updatedAt: string; updatedBy?: string };
+/** Settings with every marketplace key filled in (stored values over DEFAULT_FINANCE): what the API works with. */
+export type ResolvedFinanceSettings = FinanceSettings & Required<Pick<FinanceSettingsInput, 'payoutDelayBusinessDays' | 'autoPayouts' | 'requireOnboardingToSell' | 'automaticTax'>>;
 
-export const DEFAULT_FINANCE: FinanceSettings = {
+export const DEFAULT_FINANCE: ResolvedFinanceSettings = {
   feePercentBps: 350,
   feeFixed: 99,
   feeMaxPerTicket: 0,
@@ -42,6 +59,10 @@ export const DEFAULT_FINANCE: FinanceSettings = {
   minPayout: 1000,
   currency: 'USD',
   feeFixedByCurrency: {},
+  payoutDelayBusinessDays: 3,
+  autoPayouts: false,
+  requireOnboardingToSell: false,
+  automaticTax: true,
   updatedAt: '1970-01-01T00:00:00.000Z',
 };
 
@@ -171,6 +192,8 @@ export const RefundInput = z.object({ reason: z.string().trim().max(200).optiona
 export interface OrganizerPayoutView {
   balance: OrganizerBalance;
   payouts: Payout[];
+  /** Stripe Connect onboarding for per-event payouts (USD marketplace flow). */
+  onboarding: import('./marketplace').OnboardingView;
   settings: Pick<FinanceSettings, 'payoutDelayDays' | 'minPayout' | 'feePaidBy' | 'feePercentBps' | 'feeFixed' | 'feeMaxPerTicket' | 'currency'>;
 }
 

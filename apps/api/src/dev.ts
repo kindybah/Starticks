@@ -48,6 +48,7 @@ const app = createApp({
 // Local stand-in for the scheduled ads worker (production: EventBridge every minute).
 setInterval(() => void app.ads.tick().catch((e) => console.error('ads worker', e)), 15_000);
 setInterval(() => void app.sweepExpiredHolds().catch((e) => console.error('hold sweep', e)), 60_000);
+setInterval(() => void app.runPayouts().catch((e) => console.error('payout worker', e)), 60_000);
 
 serve({ fetch: app.fetch, port }, () => {
   console.log(`Starticks API (in-memory, demo data) → http://localhost:${port}/api/health · realtime ws://localhost:${wsPort}`);

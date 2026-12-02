@@ -18,6 +18,7 @@ import type {
   VerificationStatus,
 } from '@starticks/shared';
 import type { ScanRecord } from '@starticks/shared';
+import type { EventPayout, PaymentAuditEntry, PaymentLedgerEntry } from '@starticks/shared';
 
 export interface StoredUser extends UserProfile {
   id: string;
@@ -29,8 +30,10 @@ export interface StoredUser extends UserProfile {
   emailVerified?: boolean;
   suspended?: boolean;
   isDemo?: boolean;
-  /** Stripe Connect Express account that receives payouts. */
+  /** Stripe Connect account that receives payouts. */
   stripeAccountId?: string;
+  /** Last known Connect status (synced on account.updated and on read). */
+  stripeConnect?: import('@starticks/shared').ConnectSnapshot;
   /** Bumped on password reset; tokens carrying an older version are rejected (signs out other devices). */
   tokenVersion?: number;
   organizerProfile?: OrganizerProfile;
@@ -49,6 +52,7 @@ export interface UserPatch {
   role?: UserRole;
   emailVerified?: boolean;
   stripeAccountId?: string;
+  stripeConnect?: import('@starticks/shared').ConnectSnapshot;
   tokenVersion?: number;
   passwordHash?: string;
   suspended?: boolean;
@@ -211,6 +215,27 @@ export interface Store {
   /** Newest first. */
   listScans(eventId: string, limit: number): Promise<ScanRecord[]>;
   deleteScans(scans: ScanRecord[]): Promise<void>;
+
+  // ----- Marketplace payments (ledger, per-event payouts, locks) -----
+  /** Inserts the entry unless one with the same id exists. Returns false for a duplicate (idempotent). */
+  putLedgerEntry(e: PaymentLedgerEntry): Promise<boolean>;
+  /** Oldest first. Filters combine (and). */
+  listLedger(f?: { organizerId?: string; eventId?: string; from?: string; to?: string }): Promise<PaymentLedgerEntry[]>;
+  getEventPayout(eventId: string): Promise<EventPayout | null>;
+  /** Writes `p` only if the stored version is `p.version - 1` (or absent when p.version is 1); ConflictError otherwise. */
+  putEventPayout(p: EventPayout): Promise<void>;
+  listEventPayouts(organizerId?: string): Promise<EventPayout[]>;
+  putPaymentAudit(a: PaymentAuditEntry): Promise<void>;
+  /** Newest first. */
+  listPaymentAudit(eventId?: string): Promise<PaymentAuditEntry[]>;
+  /**
+   * Records `key` for `ttlSeconds` unless already recorded (and unexpired). Returns false if it was already there.
+   * Used for webhook event dedupe and short-lived locks.
+   */
+  claim(key: string, ttlSeconds: number): Promise<boolean>;
+  release(key: string): Promise<void>;
+  /** Atomically re-reserves seats (late payment after a hold expired). SoldOutError when they're gone. */
+  reserveInventory(eventId: string, reservations: Reservation[]): Promise<void>;
 
   /** Small key/value records (e.g. the demo-seed marker). */
   getMeta<T>(key: string): Promise<T | null>;

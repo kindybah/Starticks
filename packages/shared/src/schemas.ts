@@ -54,6 +54,10 @@ export const Venue = z.object({
   address: z.string().trim().max(200).default(''),
   city: z.string().trim().min(1).max(80),
   country: z.string().trim().max(80).default(''),
+  /** State / region (US: two-letter state code). Used for sales tax on tickets. */
+  region: z.string().trim().max(80).optional(),
+  /** Postal code. Required by Stripe Tax for US venues (tickets are taxed where the event happens). */
+  postalCode: z.string().trim().max(20).optional(),
 });
 export type Venue = z.infer<typeof Venue>;
 
@@ -139,6 +143,8 @@ export interface EventRecord extends Omit<EventInput, 'tiers'> {
   isDemo?: boolean;
   /** When followers were notified (first publish only). */
   announcedAt?: string;
+  /** Server-only: Stripe Tax Location (performance) for the venue, and the venue fingerprint it was created for. */
+  taxLocation?: { id: string; key: string };
   createdAt: string;
   updatedAt: string;
 }
@@ -238,6 +244,18 @@ export interface Order {
   guest?: boolean;
   /** Server-only: hash of the guest's order access token. */
   guestTokenHash?: string;
+  /** How the order is paid (absent on orders from before the custom checkout = hosted, or free). */
+  paymentFlow?: import('./marketplace').PaymentFlow;
+  /** Organizer at the time of purchase (marketplace ledger key). */
+  organizerId?: string;
+  /** Fee rules applied to this order. */
+  feePolicy?: import('./marketplace').FeePolicySnapshot;
+  /** What Stripe must charge before tax (subtotal + buyer fees), verified at fulfilment. */
+  expectedAmount?: number;
+  /** Why the order was refunded. */
+  refundReason?: import('./marketplace').RefundReason;
+  /** A payment arrived that didn't match the order (amount/currency/session): needs admin review, not fulfilled. */
+  paymentIssue?: { reason: 'amount_mismatch' | 'currency_mismatch' | 'session_mismatch'; detail: string; at: string };
   createdAt: string;
 }
 

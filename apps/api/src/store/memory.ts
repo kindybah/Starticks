@@ -1,5 +1,5 @@
 import { normalizeTemplate } from '@starticks/shared';
-import type { ScanRecord, TeamMember } from '@starticks/shared';
+import type { EventPayout, PaymentAuditEntry, PaymentLedgerEntry, ScanRecord, TeamMember } from '@starticks/shared';
 import type { AppNotification, HelpArticle, Order, OrganizerRating, OrganizerVerification, Payout, SiteSettings, SupportMessage, SupportTicket, Ticket, TicketTemplate, VerificationStatus } from '@starticks/shared';
 import {
   ConflictError,
@@ -39,6 +39,61 @@ export class MemoryStore implements Store {
   private help = new Map<string, HelpArticle>();
   private sockets = new Map<string, SocketConnection>();
   private team = new Map<string, TeamMember>(); // `${orgId}#${id}`
+  private ledger = new Map<string, PaymentLedgerEntry>();
+  private eventPayouts = new Map<string, EventPayout>();
+  private audit: PaymentAuditEntry[] = [];
+  private claims = new Map<string, number>(); // key → expiry (ms)
+  /** Test hook: the clock used for claim expiry. */
+  clock: () => number = () => Date.now();
+
+  async putLedgerEntry(e: PaymentLedgerEntry) {
+    if (this.ledger.has(e.id)) return false;
+    this.ledger.set(e.id, clone(e));
+    return true;
+  }
+  async listLedger(f: { organizerId?: string; eventId?: string; from?: string; to?: string } = {}) {
+    return [...this.ledger.values()]
+      .filter((e) => (!f.organizerId || e.organizerId === f.organizerId) && (!f.eventId || e.eventId === f.eventId) && (!f.from || e.createdAt >= f.from) && (!f.to || e.createdAt < f.to))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      .map(clone);
+  }
+  async getEventPayout(eventId: string) {
+    const p = this.eventPayouts.get(eventId);
+    return p ? clone(p) : null;
+  }
+  async putEventPayout(p: EventPayout) {
+    const cur = this.eventPayouts.get(p.eventId);
+    if ((cur?.version ?? 0) !== p.version - 1) throw new ConflictError('Payout changed, retry');
+    this.eventPayouts.set(p.eventId, clone(p));
+  }
+  async listEventPayouts(organizerId?: string) {
+    return [...this.eventPayouts.values()].filter((p) => !organizerId || p.organizerId === organizerId).map(clone);
+  }
+  async putPaymentAudit(a: PaymentAuditEntry) {
+    this.audit.push(clone(a));
+  }
+  async listPaymentAudit(eventId?: string) {
+    return this.audit.filter((a) => !eventId || a.eventId === eventId).sort((a, b) => b.at.localeCompare(a.at)).map(clone);
+  }
+  async claim(key: string, ttlSeconds: number) {
+    const exp = this.claims.get(key);
+    if (exp !== undefined && exp > this.clock()) return false;
+    this.claims.set(key, this.clock() + ttlSeconds * 1000);
+    return true;
+  }
+  async release(key: string) {
+    this.claims.delete(key);
+  }
+  async reserveInventory(eventId: string, reservations: Reservation[]) {
+    const cur = this.events.get(eventId);
+    if (!cur) throw new SoldOutError('Event not found');
+    for (const r of reservations) {
+      const t = cur.tiers.find((x) => x.id === r.tierId);
+      if (!t || t.sold + r.quantity > t.capacity) throw new SoldOutError('Not enough tickets left');
+    }
+    for (const r of reservations) cur.tiers.find((x) => x.id === r.tierId)!.sold += r.quantity;
+    cur.version += 1;
+  }
 
   async createUser(u: StoredUser) {
     if (this.emails.has(u.email)) throw new ConflictError('Email already registered');
@@ -162,6 +217,7 @@ export class MemoryStore implements Store {
     if (patch.role !== undefined) u.role = patch.role;
     if (patch.emailVerified !== undefined) u.emailVerified = patch.emailVerified;
     if (patch.stripeAccountId !== undefined) u.stripeAccountId = patch.stripeAccountId;
+    if (patch.stripeConnect !== undefined) u.stripeConnect = clone(patch.stripeConnect);
     if (patch.tokenVersion !== undefined) u.tokenVersion = patch.tokenVersion;
     if (patch.passwordHash !== undefined) u.passwordHash = patch.passwordHash;
     if (patch.suspended !== undefined) u.suspended = patch.suspended;

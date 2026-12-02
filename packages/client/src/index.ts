@@ -73,6 +73,15 @@ import type {
   PrintBatch,
   TeamMember,
   InvitableRole,
+  AccountSessionResult,
+  AdminPayoutEventRow,
+  CheckoutSessionInput,
+  CheckoutSessionResult,
+  EventPayoutStatus,
+  OrderPaymentStatus,
+  OrganizerEarnings,
+  PaymentAuditEntry,
+  PaymentLedgerEntry,
 } from '@starticks/shared';
 
 export interface CampaignRow {
@@ -197,6 +206,20 @@ export function createClient(opts: {
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     return requestWith<T>(method, path, body);
+  }
+  /** GET returning text (CSV exports). */
+  async function requestText(path: string): Promise<string> {
+    let res: Response;
+    try {
+      res = await fetch(base + path, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    } catch {
+      throw new ApiError(0, 'Can’t reach Starticks. Check your connection and try again.');
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.issues ?? {}, data);
+    }
+    return res.text();
   }
   async function requestWith<T>(method: string, path: string, body?: unknown, viewerId?: string): Promise<T> {
     let res: Response;
@@ -336,6 +359,16 @@ export function createClient(opts: {
     /** Abandon a pending checkout and release the held seats. */
     cancelOrder: (id: string) => request<{ status: string }>('POST', `/me/orders/${id}/cancel`),
     pricing: () => request<PublicPricing & { payments: 'test' | 'live' | 'off' }>('GET', '/pricing'),
+    /**
+     * Custom checkout (USD events): creates the order + seat hold and a Stripe Checkout Session (ui_mode elements).
+     * `paymentFlow: 'elements'` → initialise Stripe.js Checkout with `clientSecret`; `'hosted'` → redirect to `checkoutUrl`;
+     * `'free'` → done. Works signed in or as a guest (keep `guestToken`). See docs/STRIPE_API_CONTRACT.md.
+     */
+    createCheckoutSession: (b: CheckoutSessionInput) => request<CheckoutSessionResult>('POST', '/checkout/sessions', b),
+    /** Return page: poll until `status` is paid / expired / refunded. Guests pass their guestToken. */
+    orderStatus: (id: string, guestToken?: string) => request<OrderPaymentStatus>('GET', `/orders/${encodeURIComponent(id)}/status${qs({ token: guestToken })}`),
+    /** Local development only (no Stripe key): pretend the buyer paid; Stripe Tax is simulated as `tax`. */
+    devSimulatePayment: (orderId: string, tax = 0) => request<{ result: string; status: OrderPaymentStatus }>('POST', `/dev/checkout/${encodeURIComponent(orderId)}/simulate`, { tax }),
     /** Always resolves the same way (doesn't reveal whether the email has an account). */
     forgotPassword: (email: string) => request<{ sent: boolean }>('POST', '/auth/forgot', { email }),
     /** Resets the password with the emailed code and signs in on this device (other devices are signed out). */
@@ -415,6 +448,16 @@ export function createClient(opts: {
       payouts: () => request<Payout[]>('GET', '/admin/payouts'),
       createPayout: (b: { organizerId: string; amount: number; currency?: string; note?: string }) => request<Payout>('POST', '/admin/payouts', b),
       refundOrder: (id: string, reason?: string) => request<OrderWithEvent>('POST', `/admin/orders/${id}/refund`, { reason }),
+      /** Marketplace (USD) per-event payouts. */
+      payoutEvents: (q: { status?: EventPayoutStatus; organizerId?: string; eventId?: string } = {}) => request<AdminPayoutEventRow[]>('GET', `/admin/payouts/events${qs(q)}`),
+      holdEventPayout: (eventId: string, reason: string) => request<AdminPayoutEventRow>('POST', `/admin/payouts/events/${encodeURIComponent(eventId)}/hold`, { reason }),
+      /** Removes a hold and transfers now if the event is eligible (the manual release when autoPayouts is off). */
+      releaseEventPayout: (eventId: string, reason: string) => request<AdminPayoutEventRow>('POST', `/admin/payouts/events/${encodeURIComponent(eventId)}/release`, { reason }),
+      retryEventPayout: (eventId: string, reason: string) => request<AdminPayoutEventRow>('POST', `/admin/payouts/events/${encodeURIComponent(eventId)}/retry`, { reason }),
+      payoutAudit: (eventId?: string) => request<PaymentAuditEntry[]>('GET', `/admin/payouts/audit${qs({ eventId })}`),
+      ledgerAdjustment: (b: { eventId: string; amount: number; reason: string }) => request<PaymentLedgerEntry>('POST', '/admin/ledger/adjustments', b),
+      /** CSV text; `from`/`to` are ISO dates (from inclusive, to exclusive). */
+      ledgerExport: (from?: string, to?: string) => requestText(`/admin/ledger/export${qs({ from, to })}`),
       verifications: (status?: VerificationStatus) => request<VerificationQueueRow[]>('GET', `/admin/verifications${qs({ status })}`),
       verification: (organizerId: string) => request<AdminVerificationDetail>('GET', `/admin/verifications/${organizerId}`),
       decideVerification: (organizerId: string, b: { decision: 'approve'; internalNote?: string } | { decision: 'reject'; reason: string; internalNote?: string }) =>
@@ -538,6 +581,10 @@ export function createClient(opts: {
       payouts: () => request<OrganizerPayoutView>('GET', '/organizer/payouts'),
       /** Returns Stripe's hosted onboarding URL (bank details are entered on Stripe, never on Starticks). */
       connectPayouts: (returnUrl?: string) => request<{ url: string }>('POST', '/organizer/payouts/connect', { returnUrl }),
+      /** Embedded onboarding: a fresh Account Session client secret for Connect.js (`fetchClientSecret`). */
+      payoutsAccountSession: () => request<AccountSessionResult>('POST', '/organizer/payouts/account-session'),
+      /** Per-event earnings and payout status (USD marketplace flow). */
+      earnings: () => request<OrganizerEarnings>('GET', '/organizer/earnings'),
       templates: () => request<{ builtin: TicketTemplate[]; custom: TicketTemplate[] }>('GET', '/organizer/templates'),
       createTemplate: (b: TicketTemplateInput) => request<TicketTemplate>('POST', '/organizer/templates', b),
       updateTemplate: (id: string, b: TicketTemplateInput) => request<TicketTemplate>('PUT', `/organizer/templates/${id}`, b),

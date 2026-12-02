@@ -37,7 +37,11 @@ async function stripe() {
   const key = await secret(process.env.STRIPE_SECRET_ID).catch(() => '');
   if (!/^(sk|rk)_(test|live)_/.test(key)) return undefined;
   const webhook = once(() => secret(process.env.STRIPE_WEBHOOK_SECRET_ID!));
-  return new StripePayments(async () => key, webhook, /_live_/.test(key.slice(0, 8)) ? 'live' : 'test');
+  // Connect endpoint (connected-account events such as account.updated, payout.*) has its own signing secret.
+  const connectWebhook = process.env.STRIPE_CONNECT_WEBHOOK_SECRET_ID ? once(() => secret(process.env.STRIPE_CONNECT_WEBHOOK_SECRET_ID!)) : undefined;
+  // Publishable keys aren't secret: a plain Lambda environment variable.
+  const publishableKey = /^pk_(test|live)_/.test(process.env.STRIPE_PUBLISHABLE_KEY ?? '') ? process.env.STRIPE_PUBLISHABLE_KEY : undefined;
+  return new StripePayments(async () => key, webhook, /_live_/.test(key.slice(0, 8)) ? 'live' : 'test', { publishableKey, connectWebhookSecret: connectWebhook });
 }
 
 const flag = (name: string, def = false) => (process.env[name] ? process.env[name] === 'on' : def);
@@ -103,8 +107,10 @@ export const workerHandler = async () => {
   const r = await app.ads.tick();
   // Every 5 minutes: release seats held by checkouts that were never paid.
   const holds = new Date().getUTCMinutes() % 5 === 0 ? await app.sweepExpiredHolds() : { released: 0 };
-  if (r.ran || holds.released) console.log('worker', JSON.stringify({ ...r, ...holds }));
-  return { ...r, ...holds };
+  // Per-event organizer transfers (self-throttled to one run per ~5 minutes across concurrent workers).
+  const payouts = await app.runPayouts().catch((err) => (console.error('payout worker failed', err), { ran: false, transferred: 0, failed: 0, pending: 0, recovered: 0 }));
+  if (r.ran || holds.released || payouts.transferred || payouts.failed || payouts.recovered) console.log('worker', JSON.stringify({ ...r, ...holds, payouts }));
+  return { ...r, ...holds, payouts };
 };
 
 /** Invoked once per deploy by a CDK Trigger. Idempotent: does nothing if demo data already exists. */
