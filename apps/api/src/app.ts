@@ -337,9 +337,9 @@ export function createApp({
     featureCache = { at: now().getTime(), flags };
     return flags;
   };
-  const featureOff = (message: string) => new ApiError(403, message, { feature: 'off' });
   const requireFeature = async (id: FeatureId, message: string) => {
-    if (!(await features())[id]) throw featureOff(message);
+    // featureId lets apps show their own translated message.
+    if (!(await features())[id]) throw new ApiError(403, message, { feature: 'off', featureId: id });
   };
 
   /**
@@ -354,7 +354,8 @@ export function createApp({
   });
 
   app.get('/features', async (c) => {
-    c.header('cache-control', 'public, max-age=30');
+    // No HTTP caching: switches must take effect as soon as an admin flips them (the server caches 15 s).
+    c.header('cache-control', 'no-store');
     return c.json(await features());
   });
 
