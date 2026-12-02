@@ -471,7 +471,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         </div>
       )}
 
-      {usd && !free && step !== 'done' && <CheckoutSteps step={step} />}
+      {usd && !free && step !== 'done' && (step === 'tickets' || total > 0) && <CheckoutSteps step={step} />}
 
       {step === 'tickets' && (
         <div className="co-grid">

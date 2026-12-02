@@ -301,7 +301,7 @@ export function FinanceEventPayouts() {
         </Alert>
       )}
 
-      <div className="toolbar evp-filters">
+      <div className="evp-filters">
         <SearchBox value={q} onChange={setQ} placeholder={t('evp.search')} label={t('evp.search')} />
         <Select aria-label={t('common.status')} value={status} onChange={(e) => setStatus(e.target.value as EventPayoutStatus | '')}>
           <option value="">{t('evp.allStatuses')}</option>

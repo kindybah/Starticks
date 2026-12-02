@@ -3947,6 +3947,12 @@ kbd {
 .fees__group .switch {
   align-items: flex-start;
 }
+.fees__group .switch__track {
+  flex: none;
+}
+.fees__group .affix__part {
+  white-space: nowrap;
+}
 .switch__hint {
   display: block;
   margin-top: 2px;
@@ -3963,7 +3969,18 @@ kbd {
   font-size: var(--fs-lg);
 }
 .evp-filters {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.evp-table td:first-child {
+  min-width: 180px;
+}
+.evp-filters .searchbox {
+  flex: 1 1 260px;
+  max-width: 420px;
 }
 .evp-filters .input {
   width: auto;
@@ -4001,10 +4018,10 @@ kbd {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  align-items: end;
+  align-items: start;
 }
-.evp-export {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+.evp-export > .btn {
+  justify-self: start;
 }
 @media (max-width: 1100px) {
   .evp-tools {
