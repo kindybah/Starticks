@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app';
 import { Tokens } from './auth';
 import { MemoryMailer } from './email';
-import { FakePayments } from './payments';
+import { FakePayments, StripePayments } from './payments';
 import { MemoryMedia } from './media';
 import { DEMO_ACCOUNTS, DEV_DEMO_PASSWORD, seedDemo } from './seed';
 import { MemoryStore } from './store/memory';
@@ -31,6 +31,15 @@ wss.on('connection', async (socket, req) => {
   });
 });
 
+function realStripe() {
+  const key = process.env.STRIPE_DEV_SECRET_KEY;
+  const pk = process.env.STRIPE_PUBLISHABLE_KEY;
+  if (!key) return new FakePayments(`http://localhost:${port}/api`);
+  if (!/^(sk|rk)_test_/.test(key) || !/^pk_test_/.test(pk ?? '')) throw new Error('Local real-Stripe mode is test-only: use sk_/rk_test_ and pk_test_ keys');
+  console.log('Payments: real Stripe TEST mode');
+  return new StripePayments(async () => key, async () => process.env.STRIPE_DEV_WEBHOOK_SECRET ?? 'whsec_unused_locally', 'test', { publishableKey: pk });
+}
+
 const app = createApp({
   store,
   tokens: new Tokens(process.env.JWT_SECRET ?? 'dev-only-secret-change-me-0123456789abcdef'),
@@ -39,7 +48,9 @@ const app = createApp({
   // Local: emails (incl. verification codes) are printed to this console instead of being sent.
   mailer: new MemoryMailer(true),
   // Local: "Stripe Checkout" is a pretend page served by this API (Pay / Cancel buttons).
-  payments: new FakePayments(`http://localhost:${port}/api`),
+  // Opt-in real Stripe TEST mode (end-to-end checks): STRIPE_DEV_SECRET_KEY=sk_test_… STRIPE_PUBLISHABLE_KEY=pk_test_…
+  // Webhooks don't reach localhost, so orders confirm through the return page's status poll.
+  payments: realStripe(),
   realtimeSender: sender,
   realtimeUrl: `ws://localhost:${wsPort}`,
   emailContext: { site: process.env.SITE_URL ?? 'http://localhost:5173', api: `http://localhost:${port}/api` },
