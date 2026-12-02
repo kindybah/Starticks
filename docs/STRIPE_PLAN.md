@@ -2,6 +2,15 @@
 
 Generated with Stripe's implementation planner (`stripe tools plan`, guide `iguide_61VrfG1AcLzKYXAzx41Eqohi6jSOX`, status **accepted**) on 2026-12-02, then checked against the Stripe agent skills (`stripe-best-practices`: payments, connect, tax) and the current Starticks code.
 
+## Stripe account
+
+Starticks runs on the Stripe account **Starticks US** (`acct_1UiH0RRFGZGkIjmQ`, chosen by the owner on 2026-12-02), in **test mode** for phase 1.
+
+- Test: the restricted test secret key is the cloud environment's network secret for `api.stripe.com`; the matching `pk_test_51UiH0RR…` publishable key is still needed.
+- Live (go-live release only): publishable key `pk_live_51UiH0RRFGZGkIjmQqaiczcbKMvl5xLgwX5RwXBXByJVkswlTYeTAr4QwOeQPFhp0dJKK4HoeznVMokNlDCPk9wLm00wDCDB6ip` (public by design). The live secret key in AWS Secrets Manager (`starticks/stripe-secret-key`) and both webhook endpoints must belong to this same account.
+- Earlier keys from other accounts (`acct_1UhHxc…` “Starticks.com”, `acct_1UiH1F…`, `acct_1UXidg…`) are not used.
+- Status (2026-12-02, test mode): Stripe Tax **active** with head office; **no registrations** yet (calculations return `not_collecting`). **Connect not activated** yet (account creation refused).
+
 ## Decisions (confirmed with the owner)
 
 | Decision | Choice | Why |
