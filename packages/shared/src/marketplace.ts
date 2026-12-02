@@ -118,7 +118,7 @@ export type CheckoutSessionResult =
       checkoutUrl: string;
       expiresAt: string;
       /** Why the custom checkout wasn't used (e.g. non-USD event, venue address incomplete for tax). */
-      reason: 'currency' | 'venue_address_incomplete';
+      reason: 'currency' | 'venue_address_incomplete' | 'not_configured';
       summary: CheckoutSummary;
       guestToken?: string;
     }

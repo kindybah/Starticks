@@ -883,12 +883,14 @@ export function createApp({
           tickets.push({ code: newTicketCode(), orderId, eventId: e.id, tierId, tierName: tier.name, holderName: input.buyer.name, holderEmail: input.buyer.email, price: tier.price });
       }
       // The custom checkout is for USD events; Stripe Tax computes tax there (no flat admin tax rate on top).
-      let elements = flow === 'elements' && e.currency.toUpperCase() === MARKETPLACE_CURRENCY;
+      // Real Stripe needs a publishable key for Stripe.js; without one, keep buyers on hosted Checkout (never a dev simulator).
+      const elementsReady = payments instanceof FakePayments || !!payments?.publishableKey;
+      let elements = flow === 'elements' && e.currency.toUpperCase() === MARKETPLACE_CURRENCY && elementsReady;
       const totals = computeTotals(tickets.map((t) => t.price), elements ? { ...finance, taxRateBps: 0 } : finance, e.currency);
       const paid = totals.total > 0;
       if (paid && !payments) throw new ApiError(400, 'Card payments aren’t available yet. Please try again later.');
       if (paid) await requireFeature('paidTickets', 'Card payments are paused right now. Free events can still be booked.');
-      let fallback: 'currency' | 'venue_address_incomplete' = 'currency';
+      let fallback: 'currency' | 'venue_address_incomplete' | 'not_configured' = flow === 'elements' && e.currency.toUpperCase() === MARKETPLACE_CURRENCY && !elementsReady ? 'not_configured' : 'currency';
       let tax: Awaited<ReturnType<typeof market.taxFor>> = null;
       if (paid && elements) {
         if (finance.requireOnboardingToSell) {

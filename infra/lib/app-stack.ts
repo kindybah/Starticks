@@ -134,6 +134,11 @@ export class AppStack extends Stack {
       // Stripe: the key is pasted into Secrets Manager by the owner (test mode = sk_test_…); payments stay off until then.
       STRIPE_SECRET_ID: 'starticks/stripe-secret-key',
       STRIPE_WEBHOOK_SECRET_ID: 'starticks/stripe-webhook-secret',
+      // Connect endpoint (account.updated, payout.*): its own signing secret, created by the owner.
+      STRIPE_CONNECT_WEBHOOK_SECRET_ID: 'starticks/stripe-connect-webhook-secret',
+      // Publishable key for Stripe.js / Connect.js (not secret). Set with `cdk deploy -c stripePublishableKey=pk_test_…`;
+      // empty keeps the custom checkout off (USD events fall back to hosted Checkout).
+      STRIPE_PUBLISHABLE_KEY: (this.node.tryGetContext('stripePublishableKey') as string | undefined) ?? '',
       // New sign-ups confirm their email with a 6-digit code before buying tickets or publishing events.
       EMAIL_VERIFICATION: 'on',
       PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
@@ -171,6 +176,7 @@ export class AppStack extends Stack {
     Secret.fromSecretNameV2(this, 'ResendKey', 'starticks/resend-api-key').grantRead(fn);
     Secret.fromSecretNameV2(this, 'StripeKey', 'starticks/stripe-secret-key').grantRead(fn);
     Secret.fromSecretNameV2(this, 'StripeWebhookSecret', 'starticks/stripe-webhook-secret').grantRead(fn);
+    Secret.fromSecretNameV2(this, 'StripeConnectWebhookSecret', 'starticks/stripe-connect-webhook-secret').grantRead(fn);
     // Meta system-user token: created by the owner in Secrets Manager when Meta is set up (docs/ADS_SETUP.md).
     const metaToken = Secret.fromSecretNameV2(this, 'MetaToken', 'starticks/meta-system-user-token');
     metaToken.grantRead(fn);
@@ -243,7 +249,7 @@ export class AppStack extends Stack {
     table.grantReadWriteData(adsWorker);
     jwtSecret.grantRead(adsWorker);
     demoSecret.grantRead(adsWorker);
-    for (const id of ['starticks/resend-api-key', 'starticks/stripe-secret-key', 'starticks/stripe-webhook-secret', 'starticks/meta-system-user-token'])
+    for (const id of ['starticks/resend-api-key', 'starticks/stripe-secret-key', 'starticks/stripe-webhook-secret', 'starticks/stripe-connect-webhook-secret', 'starticks/meta-system-user-token'])
       Secret.fromSecretNameV2(this, `Worker${id.replace(/\W/g, '')}`, id).grantRead(adsWorker);
     media.grantPut(adsWorker);
     docs.grantPut(adsWorker);
