@@ -62,7 +62,8 @@ export const DEFAULT_FINANCE: ResolvedFinanceSettings = {
   payoutDelayBusinessDays: 3,
   autoPayouts: false,
   requireOnboardingToSell: false,
-  automaticTax: true,
+  // Off until Starticks holds state sales-tax registrations (the admin flat rate applies meanwhile).
+  automaticTax: false,
   updatedAt: '1970-01-01T00:00:00.000Z',
 };
 

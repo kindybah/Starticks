@@ -886,7 +886,8 @@ export function createApp({
       // Real Stripe needs a publishable key for Stripe.js; without one, keep buyers on hosted Checkout (never a dev simulator).
       const elementsReady = payments instanceof FakePayments || !!payments?.publishableKey;
       let elements = flow === 'elements' && e.currency.toUpperCase() === MARKETPLACE_CURRENCY && elementsReady;
-      const totals = computeTotals(tickets.map((t) => t.price), elements ? { ...finance, taxRateBps: 0 } : finance, e.currency);
+      // Stripe Tax on: Stripe computes tax at payment. Off: the admin flat rate applies (charged as a manual Stripe Tax Rate).
+      const totals = computeTotals(tickets.map((t) => t.price), elements && finance.automaticTax ? { ...finance, taxRateBps: 0 } : finance, e.currency);
       const paid = totals.total > 0;
       if (paid && !payments) throw new ApiError(400, 'Card payments aren’t available yet. Please try again later.');
       if (paid) await requireFeature('paidTickets', 'Card payments are paused right now. Free events can still be booked.');

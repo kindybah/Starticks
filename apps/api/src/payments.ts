@@ -37,6 +37,8 @@ export interface Payments {
   retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionView>;
   /** Stripe Tax Location (type performance) for a venue. Idempotent per venue fingerprint. */
   createTaxLocation(o: { key: string; line1?: string; city?: string; state?: string; postalCode: string; country: string; description?: string }): Promise<{ id: string }>;
+  /** A manual, tax-exclusive Stripe Tax Rate for the admin's flat sales-tax rate (used while Stripe Tax is off). */
+  createTaxRate(o: { percentageBps: number; displayName: string }): Promise<{ id: string }>;
   /** Refund with an explicit idempotency key (e.g. refund-late-<orderId>). */
   refundPayment(o: { paymentIntentId: string; amount?: number; idempotencyKey: string; metadata?: Record<string, string> }): Promise<{ id: string }>;
   /** Charge + processing fee of a PaymentIntent (fee absent until Stripe settles the balance transaction). */
@@ -55,7 +57,8 @@ export interface ElementsCheckoutInput {
   eventId: string;
   organizerId: string;
   currency: string;
-  lines: (CheckoutLine & { taxCode?: string; performanceLocation?: string })[];
+  /** taxRateId: a manual Stripe Tax Rate (admin flat rate) applied when Stripe Tax is off. */
+  lines: (CheckoutLine & { taxCode?: string; performanceLocation?: string; taxRateId?: string })[];
   customerEmail: string;
   returnUrl: string;
   expiresAt: Date;
@@ -275,6 +278,7 @@ export class StripePayments implements Payments {
         automatic_tax: o.automaticTax ? { enabled: true, liability: { type: 'self' } } : undefined,
         line_items: o.lines.map((l) => ({
           quantity: l.quantity,
+          tax_rates: !o.automaticTax && l.taxRateId ? [l.taxRateId] : undefined,
           price_data: {
             currency: o.currency.toLowerCase(),
             unit_amount: l.unitAmount,
@@ -293,6 +297,14 @@ export class StripePayments implements Payments {
   }
   async retrieveCheckoutSession(sessionId: string) {
     return sessionView(await this.v2026<Record<string, any>>('GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`));
+  }
+  async createTaxRate(o: { percentageBps: number; displayName: string }) {
+    return this.v2026<{ id: string }>(
+      'POST',
+      '/tax_rates',
+      { display_name: o.displayName.slice(0, 50), percentage: (o.percentageBps / 100).toFixed(4), inclusive: false, description: 'Starticks admin flat sales tax' },
+      `taxrate-${o.percentageBps}-${o.displayName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`,
+    );
   }
   async createTaxLocation(o: { key: string; line1?: string; city?: string; state?: string; postalCode: string; country: string; description?: string }) {
     return this.v2026<{ id: string }>(
@@ -423,7 +435,9 @@ export class FakePayments implements Payments {
   async createElementsCheckout(o: ElementsCheckoutInput) {
     const id = `cs_test_el_${++this.n}`;
     const amountTotal = o.lines.reduce((s, l) => s + l.unitAmount * l.quantity, 0);
-    this.elements.set(id, { input: o, status: 'open', paymentStatus: 'unpaid', amountTotal, amountTax: 0 });
+    // Manual tax rates (admin flat rate): Stripe adds the tax on top of each line.
+    const amountTax = o.automaticTax ? 0 : o.lines.reduce((s, l) => s + (l.taxRateId ? Math.round(l.unitAmount * l.quantity * (this.taxRates.get(l.taxRateId) ?? 0) / 10_000) : 0), 0);
+    this.elements.set(id, { input: o, status: 'open', paymentStatus: 'unpaid', amountTotal: amountTotal + amountTax, amountTax });
     return { id, clientSecret: `${id}_secret_fake`, expiresAt: Math.floor(o.expiresAt.getTime() / 1000) };
   }
   /** Simulates the buyer paying: Stripe adds `tax` on top. Returns the session object a webhook would carry. */
@@ -432,8 +446,10 @@ export class FakePayments implements Payments {
     if (!s) throw new PaymentsError('No such checkout session');
     s.status = 'complete';
     s.paymentStatus = 'paid';
-    s.amountTax = o.tax ?? 0;
-    s.amountTotal = o.amountTotal ?? s.amountTotal + s.amountTax;
+    if (o.tax !== undefined) {
+      s.amountTotal = o.amountTotal ?? s.amountTotal - s.amountTax + o.tax;
+      s.amountTax = o.tax;
+    } else if (o.amountTotal !== undefined) s.amountTotal = o.amountTotal;
     s.paymentIntentId = `pi_${sessionId}`;
     this.paymentIntentMeta.set(s.paymentIntentId, { orderId: s.input.orderId, eventId: s.input.eventId, organizerId: s.input.organizerId });
     return {
@@ -453,6 +469,12 @@ export class FakePayments implements Payments {
     const s = this.elements.get(sessionId);
     if (!s) throw new PaymentsError('No such checkout session');
     return { id: sessionId, status: s.status, paymentStatus: s.paymentStatus, currency: s.input.currency.toUpperCase(), amountTotal: s.amountTotal, amountTax: s.amountTax, paymentIntentId: s.paymentIntentId, orderId: s.input.orderId };
+  }
+  taxRates = new Map<string, number>();
+  async createTaxRate(o: { percentageBps: number }) {
+    const id = `txr_test_${o.percentageBps}`;
+    this.taxRates.set(id, o.percentageBps);
+    return { id };
   }
   async createTaxLocation(o: { key: string; postalCode: string }) {
     const found = this.taxLocations.find((t) => t.key === o.key);

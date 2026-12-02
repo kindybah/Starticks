@@ -31,6 +31,15 @@ const demoPassword = process.env.DEMO_SECRET_ARN ? () => secret(process.env.DEMO
 // Built lazily on the first API request and reused across invocations. Lazy on purpose: the seed
 // handler shares this bundle and must not need the JWT secret (it has no permission to read it).
 let ready: Promise<{ handler: ReturnType<typeof handle>; app: ReturnType<typeof createApp> }> | undefined;
+/** Keys look like sk_live_51<account id without "acct_1">…: compare mode and account. Unknown formats are allowed through. */
+export function sameStripeAccount(secretKey: string, publishableKey: string): boolean {
+  const parse = (k: string) => /^(?:sk|rk|pk)_(test|live)_51([A-Za-z0-9]{14})/.exec(k);
+  const a = parse(secretKey);
+  const b = parse(publishableKey);
+  if (!a || !b) return true;
+  return a[1] === b[1] && a[2] === b[2];
+}
+
 /** Stripe is on only when a real key is stored: sk_/rk_ test keys = test mode (sandbox), live keys = live. Restricted keys need the permissions listed in docs/PAYMENTS.md. */
 async function stripe() {
   if (!process.env.STRIPE_SECRET_ID || !process.env.STRIPE_WEBHOOK_SECRET_ID) return undefined;
@@ -40,7 +49,11 @@ async function stripe() {
   // Connect endpoint (connected-account events such as account.updated, payout.*) has its own signing secret.
   const connectWebhook = process.env.STRIPE_CONNECT_WEBHOOK_SECRET_ID ? once(() => secret(process.env.STRIPE_CONNECT_WEBHOOK_SECRET_ID!)) : undefined;
   // Publishable keys aren't secret: a plain Lambda environment variable.
-  const publishableKey = /^pk_(test|live)_/.test(process.env.STRIPE_PUBLISHABLE_KEY ?? '') ? process.env.STRIPE_PUBLISHABLE_KEY : undefined;
+  const pk = /^pk_(test|live)_/.test(process.env.STRIPE_PUBLISHABLE_KEY ?? '') ? process.env.STRIPE_PUBLISHABLE_KEY : undefined;
+  // Stripe.js only works when the publishable key is from the same account and mode as the secret key. If not, keep
+  // the custom checkout off (USD events use hosted Checkout) instead of showing buyers a broken payment form.
+  const publishableKey = pk && sameStripeAccount(key, pk) ? pk : undefined;
+  if (pk && !publishableKey) console.error('STRIPE_PUBLISHABLE_KEY does not match the secret key (account or test/live mode): custom checkout disabled');
   return new StripePayments(async () => key, webhook, /_live_/.test(key.slice(0, 8)) ? 'live' : 'test', { publishableKey, connectWebhookSecret: connectWebhook });
 }
 

@@ -146,6 +146,16 @@ export function createMarketplace(d: MarketplaceDeps) {
     return { taxCode, performanceLocation: loc.id };
   };
 
+  /** Cached id of the manual Stripe Tax Rate for a flat percentage (Tax Rates are immutable; one per rate + label). */
+  const flatTaxRate = async (bps: number, label: string) => {
+    const key = `stripe-taxrate:${bps}:${label}`;
+    const cached = await store.getMeta<{ id: string }>(key);
+    if (cached?.id) return cached.id;
+    const r = await payments!.createTaxRate({ percentageBps: bps, displayName: label });
+    await store.putMeta(key, { id: r.id });
+    return r.id;
+  };
+
   const startCheckout = async (o: Order, e: StoredEvent, f: FinanceSettings, tax: { taxCode?: string; performanceLocation?: string }, returnUrl: string) => {
     const qty = d.reservationsOf(o);
     const lines = qty.map(({ tierId, quantity }) => {
@@ -153,6 +163,11 @@ export function createMarketplace(d: MarketplaceDeps) {
       return { name: `${e.title} — ${tier.name}`, description: formatDateRange(e.startsAt, e.endsAt, e.timezone), unitAmount: tier.price, quantity, ...tax };
     });
     if (o.fees > 0) lines.push({ name: 'Starticks service fee', description: '', unitAmount: o.fees, quantity: 1, taxCode: f.serviceFeeTaxCode ?? undefined, performanceLocation: undefined });
+    // Stripe Tax off: the admin's flat rate (Admin → Finance → Fees & tax) is charged as a manual Stripe Tax Rate.
+    if (!f.automaticTax && f.taxRateBps > 0) {
+      const taxRateId = await flatTaxRate(f.taxRateBps, f.taxLabel || 'Sales tax');
+      lines.forEach((l, i) => Object.assign(l, i < qty.length || f.taxOnFees ? { taxRateId } : {}));
+    }
     return payments!.createElementsCheckout({
       orderId: o.id,
       eventId: e.id,

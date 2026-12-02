@@ -83,7 +83,7 @@ async function checkout(ev: { id: string; tiers: { id: string }[] }, quantity = 
 }
 
 /** Buyer pays: Stripe completes the session (adding tax) and sends checkout.session.completed. */
-async function pay(orderId: string, tax = 0, opts: { amountTotal?: number } = {}) {
+async function pay(orderId: string, tax?: number, opts: { amountTotal?: number } = {}) {
   const o = (await store.getOrder(orderId))!;
   const sess = payments.completeElements(o.stripeSessionId!, { tax, amountTotal: opts.amountTotal });
   return webhook('checkout.session.completed', sess);
@@ -113,6 +113,11 @@ beforeEach(async () => {
 });
 
 describe('custom checkout (Checkout Sessions, ui_mode elements)', () => {
+  // Stripe Tax is off by default (no registrations yet); these tests cover the Stripe Tax path.
+  beforeEach(async () => {
+    const cur = (await call('GET', '/admin/finance/settings', { token: admin.token })).json;
+    await call('PUT', '/admin/finance/settings', { token: admin.token, body: { ...cur, automaticTax: true } });
+  });
   it('creates the order, hold and session, then fulfils once with the amount check, tax from Stripe and ledger entries', async () => {
     const ev = await publishEvent();
     const r = await checkout(ev, 2);
@@ -430,8 +435,46 @@ describe('finance settings', () => {
     const fees = { feePercentBps: 350, feeFixed: 99, feeMaxPerTicket: 0, feePaidBy: 'buyer', taxRateBps: 0, taxLabel: 'Sales tax', taxOnFees: false, payoutDelayDays: 2, minPayout: 1000, currency: 'USD', feeFixedByCurrency: {} };
     expect((await put({ ...fees, autoPayouts: true, payoutDelayBusinessDays: 5, serviceFeeTaxCode: 'txcd_20030000' })).json).toMatchObject({ autoPayouts: true, payoutDelayBusinessDays: 5 });
     const after = (await put({ ...fees, feePercentBps: 400 })).json;
-    expect(after).toMatchObject({ feePercentBps: 400, autoPayouts: true, payoutDelayBusinessDays: 5, requireOnboardingToSell: false, automaticTax: true, serviceFeeTaxCode: 'txcd_20030000' });
+    expect(after).toMatchObject({ feePercentBps: 400, autoPayouts: true, payoutDelayBusinessDays: 5, requireOnboardingToSell: false, automaticTax: false, serviceFeeTaxCode: 'txcd_20030000' });
     expect((await put({ ...fees, serviceFeeTaxCode: null })).json.serviceFeeTaxCode).toBeUndefined();
     expect((await put({ ...fees, serviceFeeTaxCode: 'general' })).status).toBe(400);
+  });
+});
+
+describe('Stripe key pairing and admin flat tax', () => {
+  it('only pairs keys from the same account and mode', async () => {
+    const { sameStripeAccount } = await import('../src/lambda');
+    const pkLive = 'pk_live_51UiH0RRFGZGkIjmQqaiczcbKMvl5x';
+    expect(sameStripeAccount('sk_live_51UiH0RRFGZGkIjmQabcdef', pkLive)).toBe(true);
+    expect(sameStripeAccount('rk_live_51UiH0RRFGZGkIjmQabcdef', pkLive)).toBe(true);
+    expect(sameStripeAccount('sk_test_51UiH0RRFGZGkIjmQabcdef', pkLive)).toBe(false);
+    expect(sameStripeAccount('sk_live_51UhHxcEqohi6jSOXabcdef', pkLive)).toBe(false);
+  });
+});
+
+describe('admin flat sales tax while Stripe Tax is off', () => {
+  it('charges no tax at 0% and the admin rate (as a manual Stripe Tax Rate) when set', async () => {
+    const ev = await publishEvent();
+    // Default: Stripe Tax off, admin rate 0 → no tax at all.
+    const r0 = await checkout(ev, 1);
+    expect(r0.json.summary).toMatchObject({ expectedAmount: 2000 + r0.json.summary.fees });
+    const o0 = (await store.getOrder(r0.json.orderId))!;
+    const sent0 = payments.elements.get(o0.stripeSessionId!)!.input;
+    expect(sent0.automaticTax).toBe(false);
+    expect(sent0.lines.every((l) => !l.taxRateId)).toBe(true);
+
+    // Admin sets 8.875% (e.g. once the state registration arrives).
+    const cur = (await call('GET', '/admin/finance/settings', { token: admin.token })).json;
+    await call('PUT', '/admin/finance/settings', { token: admin.token, body: { ...cur, taxRateBps: 888, taxLabel: 'NY sales tax' } });
+    const r = await checkout(ev, 2);
+    const o = (await store.getOrder(r.json.orderId))!;
+    const sent = payments.elements.get(o.stripeSessionId!)!.input;
+    expect(sent.lines[0]!.taxRateId).toBe('txr_test_888');
+    expect(sent.lines[1]!.taxRateId).toBeUndefined(); // fee line not taxed unless taxOnFees
+    const paid = await pay(o.id);
+    expect(paid.json.result).toBe('fulfilled');
+    const after = (await store.getOrder(o.id))!;
+    expect(after.status).toBe('paid');
+    expect(after.tax).toBe(Math.round(4000 * 0.0888));
   });
 });

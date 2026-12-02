@@ -3,6 +3,7 @@
   "context": {
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/aws-iam:minimizePolicies": true,
-    "@aws-cdk/core:enablePartitionLiterals": true
+    "@aws-cdk/core:enablePartitionLiterals": true,
+    "stripePublishableKey": "pk_live_51UiH0RRFGZGkIjmQqaiczcbKMvl5xLgwX5RwXBXByJVkswlTYeTAr4QwOeQPFhp0dJKK4HoeznVMokNlDCPk9wLm00wDCDB6ip"
   }
 }
