@@ -60,6 +60,7 @@ const TITLES: Record<string, string> = {
   get '/finance'() { return t('common.finance'); },
   get '/finance/fees'() { return t('shell.feesTax'); },
   get '/finance/payouts'() { return t('shell.payouts'); },
+  get '/finance/event-payouts'() { return t('evp.nav'); },
   get '/content'() { return t('shell.siteContent'); },
   get '/demo'() { return t('shell.demoData'); },
   get '/settings/features'() { return t('shell.features'); },

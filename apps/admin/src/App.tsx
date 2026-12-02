@@ -9,6 +9,7 @@ import { Events } from './pages/Events';
 import { Orders } from './pages/Orders';
 import { Content } from './pages/Content';
 import { FinanceFees, FinanceOverview, FinancePayouts } from './pages/Finance';
+import { FinanceEventPayouts } from './pages/EventPayouts';
 import { Demo } from './pages/Demo';
 import { VerificationQueue, VerificationReview } from './pages/Verifications';
 import { Support } from './pages/Support';
@@ -43,6 +44,7 @@ export function App() {
           <Route path="/finance" element={<FinanceOverview />} />
           <Route path="/finance/fees" element={<FinanceFees />} />
           <Route path="/finance/payouts" element={<FinancePayouts />} />
+          <Route path="/finance/event-payouts" element={<FinanceEventPayouts />} />
           <Route path="/content" element={<Content />} />
           <Route path="/verifications" element={<VerificationQueue />} />
           <Route path="/verifications/:id" element={<VerificationReview />} />

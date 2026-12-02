@@ -2359,3 +2359,175 @@
     padding-right: 14px;
   }
 }
+
+/* ---------- All-in USD prices ---------- */
+.price-incl {
+  font-size: 0.78em;
+  font-weight: 600;
+  color: var(--c-ink-3);
+  white-space: nowrap;
+}
+.price-tax {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--c-ink-3);
+}
+.ticket-panel .price-tax {
+  margin-top: -6px;
+}
+
+/* ---------- Custom checkout (USD): steps and payment ---------- */
+.co-steps {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.co-steps li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 8px;
+  border-bottom: 3px solid var(--c-line);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-ink-3);
+}
+.co-steps li > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.co-steps li.is-current {
+  border-color: var(--c-brand);
+  color: var(--c-ink);
+}
+.co-steps li.is-done {
+  border-color: var(--c-brand-ink);
+  color: var(--c-ink-2);
+}
+.co-steps__n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c-surface-3);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+.co-steps li.is-current .co-steps__n {
+  background: var(--c-brand);
+  color: var(--c-on-brand);
+}
+.co-steps li.is-done .co-steps__n {
+  background: var(--c-brand-soft);
+  color: var(--c-brand-ink);
+}
+.pay > .co-timer {
+  margin: 0 0 16px;
+  border-radius: var(--r-md);
+}
+.pay-pending {
+  font-style: normal;
+  color: var(--c-ink-3);
+}
+.pay-taxnote {
+  margin: 10px 0 0;
+}
+.pay-express--empty {
+  /* Stripe shows no wallet buttons on this device: take no space. */
+  min-height: 0;
+}
+.pay-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--c-ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pay-or::before,
+.pay-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--c-line);
+}
+.pay-element {
+  min-height: 120px;
+}
+.pay-error-anchor:focus {
+  outline: none;
+}
+.pay-error-anchor:empty {
+  display: none;
+}
+.pay-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pay-sim {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--c-warning-line);
+  border-radius: var(--r-md);
+  background: var(--c-warning-soft);
+  color: var(--c-warning);
+}
+.pay-sim svg {
+  flex: none;
+  margin-top: 2px;
+}
+.pay-sim p {
+  margin: 4px 0 0;
+  color: var(--c-ink-2);
+}
+.pay-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 8px;
+  text-align: center;
+}
+.pay-state h3 {
+  font-size: var(--fs-xl);
+}
+.pay-state h3:focus {
+  outline: none;
+}
+.pay-state p {
+  max-width: 46ch;
+}
+@media (max-width: 760px) {
+  /* Phones: the order summary comes first so the buyer sees what they're paying for above the card form. */
+  .pay-grid > .co-summary {
+    order: -1;
+  }
+}
+@media (max-width: 420px) {
+  /* Phones: only the current step keeps its label; the others show their number. */
+  .co-steps li:not(.is-current) {
+    flex: 0 0 auto;
+  }
+  .co-steps li:not(.is-current) > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .co-steps li.is-current {
+    flex: 1 1 auto;
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '@starticks/client';
@@ -15,13 +15,14 @@ import { Alert, Badge, Button, Cover, Field, Icon, Input, Modal, QtyStepper, but
 import { attributionFor, marketingFields, trackPurchase } from '../ads';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { downloadIcs, remaining } from '../lib';
+import { allInUnit, downloadIcs, isAllInCurrency, marketplaceFinance, remaining } from '../lib';
 import { AuthForm } from './AuthForm';
 import { featureMessage, useFeatures } from '../features';
 import { VerifyEmailCard } from '@starticks/ui/notifications';
 import { isUnverified, resendCooldown } from '../lib';
 import { financeFrom, useSite } from '../site';
 import { guestOrderPath, guestReturnUrls, saveGuestOrder } from '../pages/GuestOrder';
+import { ElementsPayment, type ElementsSession } from './ElementsPayment';
 import '../guest.css';
 
 const HOLD_SECONDS = 10 * 60;
@@ -41,7 +42,8 @@ function useCountdown(active: boolean) {
   return left;
 }
 
-type Step = 'tickets' | 'details' | 'done';
+/** `pay` is the USD custom checkout (Stripe Elements); other currencies redirect to Stripe-hosted Checkout from `details`. */
+type Step = 'tickets' | 'details' | 'pay' | 'done';
 /** Signed-out visitors choose between a guest checkout and signing in. */
 type GuestMode = 'choose' | 'guest' | 'auth';
 
@@ -65,6 +67,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
   const [guestMode, setGuestMode] = useState<GuestMode>('choose');
   const [confirmEmail, setConfirmEmail] = useState('');
+  /** USD custom checkout: the order, seat hold and Stripe Checkout Session created by POST /checkout/sessions. */
+  const [session, setSession] = useState<ElementsSession | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const paidRef = useRef(false);
   const navigate = useNavigate();
 
   const site = useSite();
@@ -76,9 +82,11 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const maintenance = features.maintenance;
   const guestAllowed = features.guestCheckout;
   const totalQty = Object.values(qty).reduce((a, b) => a + b, 0);
-  // Same maths the API uses (admin-configured fee %, fixed fee, cap, who pays, tax).
+  /** USD events: Starticks' own checkout; prices are shown all-in (ticket + mandatory fee) and Stripe Tax adds tax. */
+  const usd = isAllInCurrency(event.currency);
+  // Same maths the API uses (admin-configured fee %, fixed fee, cap, who pays, tax; no flat tax on USD orders).
   const prices = tiers.flatMap((t) => Array.from({ length: qty[t.id] ?? 0 }, () => t.price));
-  const totals = computeTotals(prices, finance, event.currency);
+  const totals = computeTotals(prices, usd ? marketplaceFinance(finance) : finance, event.currency);
   // Fee rules for this event's currency (fixed fee/cap apply only to USD unless a per-currency fixed fee is set).
   const feeRules = feesFor(finance, event.currency);
   const { subtotal, fees, tax, total } = totals;
@@ -86,7 +94,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   const paymentsOff = paymentsMode === 'off' && total > 0;
   const blocked = maintenance || tiers.some((tier) => (qty[tier.id] ?? 0) > 0 && tierPaused(tier));
 
-  const holding = open && totalQty > 0 && step !== 'done';
+  // The pay step shows the real hold (the session's expiresAt) itself.
+  // USD seats are only held once the payment step starts; other currencies keep the original countdown.
+  const holding = open && totalQty > 0 && step !== 'done' && step !== 'pay' && !usd;
   const left = useCountdown(holding);
   const expired = holding && left === 0;
 
@@ -97,6 +107,9 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       setNotice('');
       setIssues({});
       setOrder(null);
+      setSession(null);
+      setProcessing(false);
+      paidRef.current = false;
       setGuestMode(features.guestCheckout ? 'choose' : 'auth');
       // Preselect one ticket when there's only a single tier: one less tap.
       const only = tiers.length === 1 ? tiers[0] : undefined;
@@ -105,6 +118,11 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     // Reset only when the modal opens; event refreshes after purchase must not wipe the success step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Each step starts at the top (phones: the modal body is a scrolling sheet).
+  useEffect(() => {
+    if (open) document.querySelector('.modal__body')?.scrollTo({ top: 0 });
+  }, [open, step]);
 
   // Guest checkout switched off while the modal is open: go straight to sign in.
   useEffect(() => {
@@ -131,6 +149,73 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
     return v;
   }
 
+  const items = () =>
+    Object.entries(qty)
+      .filter(([, n]) => n > 0)
+      .map(([tierId, quantity]) => ({ tierId, quantity }));
+
+  /**
+   * USD: create the order + seat hold + Stripe Checkout Session (ui_mode elements), then show the payment step.
+   * The API may still answer `hosted` (e.g. the venue address is incomplete for Stripe Tax): redirect as before.
+   */
+  async function startElementsCheckout(origin: string) {
+    const guest = !user;
+    const back = guest ? `${origin}/checkout/complete?guest=1&order={ORDER_ID}&token={GUEST_TOKEN}` : `${origin}/checkout/complete?order={ORDER_ID}`;
+    const r = await api.createCheckoutSession({
+      eventId: event.id,
+      items: items(),
+      buyer: { name: name.trim(), email: email.trim() },
+      // Stripe returns here after redirect-based payment methods; {CHECKOUT_SESSION_ID} marks the custom checkout.
+      returnUrl: `${back}&session_id={CHECKOUT_SESSION_ID}`,
+      ...(guest ? guestReturnUrls(origin) : { successUrl: `${origin}/checkout/complete?order={ORDER_ID}`, cancelUrl: `${origin}/checkout/cancelled?order={ORDER_ID}` }),
+      attributionClickId: attributionFor(event.id),
+      ...marketingFields(),
+    });
+    if (r.guestToken) saveGuestOrder(r.orderId, r.guestToken);
+    if (r.paymentFlow === 'hosted') {
+      window.location.assign(r.checkoutUrl);
+      await new Promise(() => {}); // keep the button busy while the browser navigates away
+    }
+    if (r.paymentFlow === 'free') {
+      onClose();
+      navigate(r.guestToken ? guestOrderPath(r.orderId, r.guestToken) : `/checkout/complete?order=${encodeURIComponent(r.orderId)}`);
+      return;
+    }
+    if (r.paymentFlow === 'elements') {
+      setSession(r);
+      setStep('pay');
+    }
+  }
+
+  /** Releases the seats held for the custom checkout (best effort: the hold also lapses on its own). */
+  const releaseHold = useCallback((s: ElementsSession) => {
+    const p = s.guestToken ? api.cancelGuestOrder(s.orderId, s.guestToken) : api.cancelOrder(s.orderId);
+    p.catch(() => undefined);
+  }, []);
+
+  /** Paid (or simulated): the confirmation page polls the order status until Stripe's webhook has confirmed it. */
+  const paid = useCallback(() => {
+    if (!session) return;
+    paidRef.current = true;
+    const q = `order=${encodeURIComponent(session.orderId)}&elements=1`;
+    onClose();
+    navigate(session.guestToken ? `/checkout/complete?guest=1&${q}&token=${encodeURIComponent(session.guestToken)}` : `/checkout/complete?${q}`);
+  }, [session, onClose, navigate]);
+
+  /** Back to ticket selection with a fresh hold (expired hold or "start again"). */
+  const restart = useCallback(() => {
+    if (session) releaseHold(session);
+    setSession(null);
+    setError('');
+    setStep('tickets');
+  }, [session, releaseHold]);
+
+  function close() {
+    if (processing) return; // Stripe is confirming: don't drop the page mid-payment
+    if (session && !paidRef.current) releaseHold(session);
+    onClose();
+  }
+
   async function place(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -146,6 +231,13 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
           setBusy(false);
           return;
         }
+      }
+      if (usd && total > 0) {
+        await startElementsCheckout(origin);
+        setBusy(false);
+        return;
+      }
+      if (!user) {
         const o = await api.createGuestOrder({
           eventId: event.id,
           items: Object.entries(qty)
@@ -225,13 +317,30 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
             <Icon name="arrowLeft" size={18} />
           </button>
         )}
+        {step === 'pay' && (
+          <button
+            className="co-back"
+            disabled={processing}
+            onClick={() => {
+              // Going back releases the hold; continuing again creates a fresh one with any changed details.
+              if (session) releaseHold(session);
+              setSession(null);
+              setStep('details');
+            }}
+            aria-label={t('pay.backDetails')}
+          >
+            <Icon name="arrowLeft" size={18} />
+          </button>
+        )}
         <span>
           <span className="co-title__main">
             {step === 'tickets'
               ? free
                 ? t('event.reserve')
                 : t('co.select')
-              : !user && guestMode === 'choose'
+              : step === 'pay'
+                ? t('pay.title')
+                : !user && guestMode === 'choose'
                 ? t('co.how')
                 : !user && guestMode === 'auth'
                   ? t('co.signInOrCreate')
@@ -258,11 +367,11 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         total > 0 && (
           <div className="co-secure">
             <Icon name="shield" size={18} />
-            <span>{t('co.stripe')}</span>
+            <span>{usd ? t('pay.nextStep') : t('co.stripe')}</span>
           </div>
         )
       )}
-      {total > 0 && paymentsMode === 'test' && (
+      {total > 0 && paymentsMode === 'test' && !usd && (
         <p className="co-testmode" role="note">
           <strong>{t('co.testMode')}</strong> — {t('co.testCard1')} <code>4242 4242 4242 4242</code>{t('co.testCard2')}
         </p>
@@ -272,11 +381,11 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
       </p>
       <div className="co-actions">
         <div className="co-actions__total">
-          <span className="text-xs muted">{t('co.total')}</span>
+          <span className="text-xs muted">{usd && total ? t('pay.totalBeforeTax') : t('co.total')}</span>
           <strong>{total ? formatMoney(total, event.currency) : t('price.free')}</strong>
         </div>
         <Button type="submit" size="lg" loading={busy} disabled={paymentsOff || blocked}>
-          {total ? t('co.continuePay') : t('co.register')}
+          {total ? (usd ? t('pay.continue') : t('co.continuePay')) : t('co.register')}
           {total > 0 && !busy && <Icon name="arrowRight" size={18} />}
         </Button>
       </div>
@@ -318,8 +427,14 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                 )
               ) : (
                 <div className="co-line muted">
-                  <span>{t('co.serviceFee')}</span>
+                  <span>{usd ? t('pay.starticksFee') : t('co.serviceFee')}</span>
                   <span>{fees ? formatMoney(fees, event.currency) : t('price.free')}</span>
+                </div>
+              )}
+              {usd && subtotal > 0 && (
+                <div className="co-line muted">
+                  <span>{t('result.tax')}</span>
+                  <em className="pay-pending">{t('pay.taxAtPayment')}</em>
                 </div>
               )}
               {tax > 0 && (
@@ -332,7 +447,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
               )}
             </div>
             <div className="co-line co-line--total">
-              <span>{t('co.total')}</span>
+              <span>{usd && total ? t('pay.totalBeforeTax') : t('co.total')}</span>
               <span>{total ? formatMoney(total, event.currency) : t('price.free')}</span>
             </div>
           </>
@@ -342,7 +457,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={title} width={step === 'done' ? 640 : 920}>
+    <Modal open={open} onClose={close} title={title} width={step === 'done' ? 640 : 920}>
       {holding && (
         <div className={`co-timer${left < 60 ? ' co-timer--urgent' : ''}`} role="timer" aria-live="off">
           <Icon name="clock" size={16} />
@@ -355,6 +470,8 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
           )}
         </div>
       )}
+
+      {usd && !free && step !== 'done' && <CheckoutSteps step={step} />}
 
       {step === 'tickets' && (
         <div className="co-grid">
@@ -371,9 +488,24 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
                 <div key={t.id} className={`tier${n ? ' tier--on' : ''}${rem === 0 || paused ? ' tier--out' : ''}`}>
                   <div className="tier__info">
                     <div className="tier__name">{t.name}</div>
-                    <div className="tier__price">{formatMoney(t.price, event.currency)}</div>
-                    {t.price > 0 && finance.feePaidBy === 'buyer' && (
-                      <div className="text-xs muted">{tr('co.plusFee', { fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })}</div>
+                    {usd && t.price > 0 ? (
+                      <>
+                        <div className="tier__price">
+                          {formatMoney(allInUnit(t.price, finance, event.currency), event.currency)} <span className="price-incl">{tr('price.inclFees')}</span>
+                        </div>
+                        <div className="text-xs muted">
+                          {finance.feePaidBy === 'buyer'
+                            ? tr('pay.tierBreakdown', { price: formatMoney(t.price, event.currency), fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })
+                            : tr('price.plusTax')}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="tier__price">{formatMoney(t.price, event.currency)}</div>
+                        {t.price > 0 && finance.feePaidBy === 'buyer' && (
+                          <div className="text-xs muted">{tr('co.plusFee', { fee: formatMoney(ticketFee(t.price, feeRules), event.currency) })}</div>
+                        )}
+                      </>
                     )}
                     {t.description && <p className="text-sm muted">{t.description}</p>}
                     {paused && rem > 0 ? (
@@ -393,7 +525,7 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
             {totalQty >= MAX_TOTAL && <p className="text-sm muted">{t('co.limit', { n: MAX_TOTAL })}</p>}
             <div className="co-actions">
               <div className="co-actions__total">
-                <span className="text-xs muted">{t('co.total')}</span>
+                <span className="text-xs muted">{usd && total ? t('pay.totalBeforeTax') : t('co.total')}</span>
                 <strong>{totalQty ? (total ? formatMoney(total, event.currency) : t('price.free')) : '—'}</strong>
               </div>
               <Button size="lg" disabled={totalQty === 0 || blocked} onClick={() => setStep('details')}>
@@ -502,6 +634,10 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         </div>
       )}
 
+      {step === 'pay' && session && (
+        <ElementsPayment event={event} session={session} onPaid={paid} onRestart={restart} onProcessing={setProcessing} testMode={paymentsMode === 'test'} />
+      )}
+
       {step === 'done' && order && (
         <div className="stack co-done" style={{ '--gap': '20px' } as React.CSSProperties}>
           <div className="co-done__hero">
@@ -535,5 +671,28 @@ export function CheckoutModal({ event, open, onClose, onPurchased }: { event: Pu
         </div>
       )}
     </Modal>
+  );
+}
+
+/** "Tickets · Details · Payment" progress for the USD checkout. */
+function CheckoutSteps({ step }: { step: Step }) {
+  const { t } = useI18n();
+  const steps: { id: Step; label: string }[] = [
+    { id: 'tickets', label: t('pay.stepTickets') },
+    { id: 'details', label: t('pay.stepDetails') },
+    { id: 'pay', label: t('pay.stepPayment') },
+  ];
+  const at = steps.findIndex((s) => s.id === step);
+  return (
+    <ol className="co-steps" aria-label={t('pay.stepsLabel')}>
+      {steps.map((s, i) => (
+        <li key={s.id} className={i < at ? 'is-done' : i === at ? 'is-current' : undefined} aria-current={i === at ? 'step' : undefined}>
+          <span className="co-steps__n" aria-hidden="true">
+            {i < at ? <Icon name="check" size={14} /> : i + 1}
+          </span>
+          <span>{s.label}</span>
+        </li>
+      ))}
+    </ol>
   );
 }

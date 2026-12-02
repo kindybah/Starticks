@@ -42,3 +42,8 @@ export function useSite() {
 export function financeFrom(pricing?: PublicPricing): FinanceSettings {
   return { ...DEFAULT_FINANCE, ...(pricing ?? {}) };
 }
+
+/** Fee settings for price labels (all-in USD prices); the platform defaults until /site answers. */
+export function useFinance(): FinanceSettings {
+  return financeFrom(useSite().data?.pricing);
+}

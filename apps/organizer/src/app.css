@@ -2075,3 +2075,105 @@ code {
   padding: 0;
   border: 0;
 }
+
+/* ---------- Payouts: Stripe Connect (embedded) and per-event earnings ---------- */
+.payouts-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.payouts-legacy-title {
+  margin-top: 12px;
+}
+.connect .connect__hosted {
+  color: inherit;
+}
+.onboard-reqs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.onboard-reqs ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--fs-sm);
+}
+.stripe-embedded {
+  min-height: 200px;
+}
+.stripe-manage summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 8px 0;
+}
+.earnings__table .num {
+  text-align: right;
+}
+.earnings__table .strong {
+  font-weight: 800;
+}
+.earnings__table tfoot th,
+.earnings__table tfoot td {
+  border-top: 2px solid var(--c-line-strong);
+  font-weight: 700;
+  padding-top: 12px;
+}
+.earnings__table tfoot th {
+  text-align: left;
+}
+.earnings__table abbr {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+.earnings__event {
+  font-weight: 700;
+}
+.earnings__detail {
+  margin-top: 4px;
+  max-width: 28ch;
+}
+.earnings__note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+.earnings__note svg {
+  flex: none;
+  margin-top: 1px;
+}
+.tax-why {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.onboarding-cta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-color: var(--c-warning-line);
+  background: var(--c-warning-soft);
+}
+.onboarding-cta__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--c-yellow);
+  color: var(--c-on-yellow);
+}
+.onboarding-cta__text {
+  flex: 1;
+  min-width: 0;
+}
+.onboarding-cta__text p {
+  margin: 4px 0 0;
+}
+@media (max-width: 600px) {
+  .onboarding-cta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

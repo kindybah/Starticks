@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent } from '@starticks/shared';
+import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent, type RefundReason } from '@starticks/shared';
 import { Button, Icon, Spinner, buttonClass, useT } from '@starticks/ui';
 import { trackPurchase } from '../ads';
 import { api } from '../api';
@@ -9,9 +9,11 @@ import { downloadIcs, shortLocation } from '../lib';
 import { RequireAuth } from './Misc';
 import { TicketQrList } from './Tickets';
 import { GuestOrderPage } from './GuestOrder';
+import { ConfirmingPayment, STATUS_POLL_MS, isElementsReturn, refundCopy } from './checkout-shared';
 
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 60_000;
+
 const APP_RETURN = 'starticks://checkout/complete';
 
 const eventLink = (o: OrderWithEvent) => eventPath({ id: o.event.id, slug: slugify(o.event.title) });
@@ -25,11 +27,12 @@ export function CheckoutComplete() {
   const orderId = params.get('order') ?? '';
   if (params.get('app') === '1') return <AppReturn orderId={orderId} />;
   // Guest checkout: the order is read with its one-time token, so no sign-in is needed.
+  const elements = isElementsReturn(params);
   if (params.get('guest') === '1')
-    return <GuestOrderPage orderId={orderId} urlToken={params.get('token') ?? ''} cancelled={params.get('cancelled') === '1'} />;
+    return <GuestOrderPage orderId={orderId} urlToken={params.get('token') ?? ''} cancelled={params.get('cancelled') === '1'} elements={elements} />;
   return (
     <RequireAuth>
-      <CheckoutStatus orderId={orderId} />
+      <CheckoutStatus orderId={orderId} elements={elements} />
     </RequireAuth>
   );
 }
@@ -55,8 +58,9 @@ function AppReturn({ orderId }: { orderId: string }) {
 }
 
 /** Waits for the Stripe webhook to confirm the order, then shows the tickets. */
-function CheckoutStatus({ orderId }: { orderId: string }) {
+function CheckoutStatus({ orderId, elements }: { orderId: string; elements: boolean }) {
   const [order, setOrder] = useState<OrderWithEvent | null>(null);
+  const [refundReason, setRefundReason] = useState<RefundReason>();
   const [error, setError] = useState('');
   const [timedOut, setTimedOut] = useState(false);
   const started = useRef(Date.now());
@@ -71,13 +75,24 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
+        const late = Date.now() - started.current > POLL_LIMIT_MS;
+        if (elements) {
+          // Custom checkout: wait for the payment status, then load the order (with its tickets) once.
+          const s = await api.orderStatus(orderId);
+          if (!live) return;
+          setRefundReason(s.refundReason);
+          if (s.status === 'pending' && !late) {
+            timer = setTimeout(tick, STATUS_POLL_MS);
+            return;
+          }
+        }
         const o = await api.order(orderId);
         if (!live) return;
         setOrder(o);
         trackPurchase(o);
         if (o.status !== 'pending') return;
-        if (Date.now() - started.current > POLL_LIMIT_MS) return setTimedOut(true);
-        timer = setTimeout(tick, POLL_MS);
+        if (late) return setTimedOut(true);
+        timer = setTimeout(tick, elements ? STATUS_POLL_MS : POLL_MS);
       } catch (err) {
         if (!live) return;
         setError(err instanceof ApiError ? err.message : t('result.loadError'));
@@ -88,7 +103,7 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [orderId]);
+  }, [orderId, elements]);
 
   if (!orderId || error) {
     return (
@@ -103,17 +118,7 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
     );
   }
 
-  if (!order || (order.status === 'pending' && !timedOut)) {
-    return (
-      <div className="container page checkout-result" aria-busy="true">
-        <div className="checkout-result__card">
-          <div className="checkout-result__pulse"><Spinner label={t('result.confirming')} /></div>
-          <h1>{t('result.confirming')}…</h1>
-          <p className="muted">{t('result.fewSeconds')}</p>
-        </div>
-      </div>
-    );
-  }
+  if (!order || (order.status === 'pending' && !timedOut)) return <ConfirmingPayment />;
 
   if (order.status === 'pending') {
     return (
@@ -140,7 +145,7 @@ function CheckoutStatus({ orderId }: { orderId: string }) {
           <h1>{refunded ? t('result.refunded') : t('result.expired')}</h1>
           <p className="muted">
             {refunded
-              ? t('result.refundedBody', { amount: formatMoney(order.refundedAmount ?? order.total, order.currency) })
+              ? refundCopy(refundReason, formatMoney(order.refundedAmount ?? order.total, order.currency), t)
               : t('result.expiredBody')}
           </p>
           <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>{t('result.backToEvent')}</Link>

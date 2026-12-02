@@ -48,3 +48,34 @@ describe('builder country & currency', () => {
     expect(validate(d).currency).toBeUndefined();
   });
 });
+
+describe('builder US sales tax address', () => {
+  const usd = () => {
+    const d = emptyDraft({ country: 'US', currency: 'USD', currencyManual: false });
+    d.venue = { name: 'Mohawk Hall', address: '912 Red River St', city: 'Austin', country: '' };
+    return d;
+  };
+
+  it('requires the state and ZIP for paid USD in-person events', () => {
+    const d = usd();
+    expect(validate(d)['venue.region']).toBeTruthy();
+    expect(validate(d)['venue.postalCode']).toBeTruthy();
+    d.venue.region = 'TX';
+    d.venue.postalCode = '787';
+    expect(validate(d)['venue.region']).toBeUndefined();
+    expect(validate(d)['venue.postalCode']).toBeTruthy();
+    d.venue.postalCode = '78701';
+    expect(validate(d)['venue.postalCode']).toBeUndefined();
+    const p = toPayload(d);
+    expect([p.venue?.region, p.venue?.postalCode, p.country]).toEqual(['TX', '78701', 'US']);
+  });
+
+  it('needs a US venue for paid USD tickets, but not for free or online events', () => {
+    const d = { ...usd(), country: 'CA' };
+    expect(validate(d).country).toBeTruthy();
+    d.tiers[0]!.free = true;
+    expect(validate(d).country).toBeUndefined();
+    expect(validate(d)['venue.postalCode']).toBeUndefined();
+    expect(validate({ ...usd(), format: 'online', onlineUrl: 'https://example.com/live' })['venue.region']).toBeUndefined();
+  });
+});

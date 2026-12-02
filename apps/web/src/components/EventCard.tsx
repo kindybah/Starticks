@@ -5,7 +5,8 @@ import { CategoryIcon } from './CategoryIcon';
 import { Cover, Icon, Skeleton, useT } from '@starticks/ui';
 import { impressions, type FeedItem } from '../ads';
 import { useAuth } from '../auth';
-import { priceText, shortLocation } from '../lib';
+import { eventPriceText, shortLocation } from '../lib';
+import { useFinance } from '../site';
 
 export function LikeButton({ eventId, title, large }: { eventId: string; title: string; large?: boolean }) {
   const { likes, toggleLike } = useAuth();
@@ -52,6 +53,8 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
   }, [token]);
 
   const free = event.maxPrice === 0;
+  const finance = useFinance();
+  const price = eventPriceText(event, finance, t);
   const low = event.tiers.reduce((s, t) => s + Math.max(0, t.capacity - t.sold), 0);
   const title = sponsored?.creative.headline || event.title;
   const cover = sponsored?.creative.imageUrl || event.coverUrl;
@@ -83,7 +86,11 @@ export function EventCard({ event, sponsored }: { event: PublicEvent; sponsored?
         )}
         <p className="ecard__date">{formatCardDate(event.startsAt, event.timezone)}</p>
         <p className="ecard__meta">{shortLocation(event, t)}</p>
-        <p className={`ecard__price${free ? ' ecard__price--free' : ''}`}>{priceText(event.minPrice, event.maxPrice, event.currency, t)}</p>
+        <p className={`ecard__price${free ? ' ecard__price--free' : ''}`}>
+          {price.text}
+          {price.allIn && <span className="price-incl"> {t('price.inclFees')}</span>}
+        </p>
+        {price.allIn && <p className="price-tax">{t('price.plusTax')}</p>}
         <p className="ecard__org">
           <Icon name="users" size={14} /> {event.organizerName}
         </p>

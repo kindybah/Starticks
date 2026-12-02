@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent } from '@starticks/shared';
+import { eventPath, formatDateRange, formatMoney, slugify, type OrderWithEvent, type RefundReason } from '@starticks/shared';
 import { Button, Icon, Spinner, buttonClass, useT } from '@starticks/ui';
 import { trackPurchase } from '../ads';
 import { api } from '../api';
@@ -9,6 +9,7 @@ import { useAuth } from '../auth';
 import { PrintTicketsButton } from '../components/PrintTickets';
 import { downloadIcs, shortLocation } from '../lib';
 import { TicketQrList } from './Tickets';
+import { ConfirmingPayment, STATUS_POLL_MS, refundCopy } from './checkout-shared';
 import '../guest.css';
 
 const POLL_MS = 1500;
@@ -66,7 +67,7 @@ function ResultCard({ icon, tone, title, children }: { icon: 'check' | 'clock' |
  * Confirmation page for guest orders: loads the order with its one-time access token, polls while Stripe confirms,
  * releases the hold when the buyer cancelled on Stripe, and shows the tickets once paid.
  */
-export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: string; urlToken: string; cancelled: boolean }) {
+export function GuestOrderPage({ orderId, urlToken, cancelled, elements = false }: { orderId: string; urlToken: string; cancelled: boolean; elements?: boolean }) {
   const navigate = useNavigate();
   const t = useT();
   const [token] = useState(() => urlToken || loadGuestToken(orderId));
@@ -74,15 +75,16 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
   const [error, setError] = useState('');
   const [timedOut, setTimedOut] = useState(false);
   const [cancelDone, setCancelDone] = useState(!cancelled);
+  const [refundReason, setRefundReason] = useState<RefundReason>();
   const started = useRef(Date.now());
 
   // Keep the token out of the address bar (history, shared screenshots) once it's safely stored for refreshes.
   useEffect(() => {
     if (!urlToken || !orderId) return;
     if (saveGuestOrder(orderId, urlToken)) {
-      navigate(`/checkout/complete?guest=1&order=${encodeURIComponent(orderId)}${cancelled ? '&cancelled=1' : ''}`, { replace: true });
+      navigate(`/checkout/complete?guest=1&order=${encodeURIComponent(orderId)}${cancelled ? '&cancelled=1' : ''}${elements ? '&elements=1' : ''}`, { replace: true });
     }
-  }, [urlToken, orderId, cancelled, navigate]);
+  }, [urlToken, orderId, cancelled, elements, navigate]);
 
   useEffect(() => {
     if (!orderId || !token) return;
@@ -90,13 +92,24 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
+        const late = Date.now() - started.current > POLL_LIMIT_MS;
+        if (elements && !cancelled) {
+          // Custom checkout: poll the payment status (it asks Stripe if the webhook is late), then load the order once.
+          const s = await api.orderStatus(orderId, token);
+          if (!live) return;
+          setRefundReason(s.refundReason);
+          if (s.status === 'pending' && !late) {
+            timer = setTimeout(tick, STATUS_POLL_MS);
+            return;
+          }
+        }
         const o = await api.guestOrder(orderId, token);
         if (!live) return;
         setOrder(o);
         trackPurchase(o);
         if (o.status !== 'pending') return;
-        if (Date.now() - started.current > POLL_LIMIT_MS) return setTimedOut(true);
-        timer = setTimeout(tick, POLL_MS);
+        if (late) return setTimedOut(true);
+        timer = setTimeout(tick, elements ? STATUS_POLL_MS : POLL_MS);
       } catch (err) {
         if (live) setError(err instanceof ApiError ? err.message : t('result.loadError'));
       }
@@ -117,7 +130,7 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
       live = false;
       clearTimeout(timer);
     };
-  }, [orderId, token, cancelled]);
+  }, [orderId, token, cancelled, elements]);
 
   if (!orderId || !token || error) {
     return (
@@ -133,6 +146,8 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
     );
   }
 
+  if (elements && !cancelled && !order) return <ConfirmingPayment />;
+
   if (!cancelDone || !order) {
     return (
       <div className="container page checkout-result" aria-busy="true">
@@ -144,17 +159,7 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
     );
   }
 
-  if (order.status === 'pending' && !timedOut) {
-    return (
-      <div className="container page checkout-result" aria-busy="true">
-        <div className="checkout-result__card">
-          <div className="checkout-result__pulse"><Spinner label={t('result.confirming')} /></div>
-          <h1>{t('result.confirming')}…</h1>
-          <p className="muted">{t('result.fewSeconds')}</p>
-        </div>
-      </div>
-    );
-  }
+  if (order.status === 'pending' && !timedOut) return <ConfirmingPayment />;
 
   if (order.status === 'pending') {
     return (
@@ -189,7 +194,7 @@ export function GuestOrderPage({ orderId, urlToken, cancelled }: { orderId: stri
   if (order.status === 'refunded') {
     return (
       <ResultCard icon="arrowLeft" tone="warn" title={t('result.refunded')}>
-        <p className="muted">{t('result.refundedBody', { amount: formatMoney(order.refundedAmount ?? order.total, order.currency) })}</p>
+        <p className="muted">{refundCopy(refundReason, formatMoney(order.refundedAmount ?? order.total, order.currency), t)}</p>
         <Link to={eventLink(order)} className={buttonClass('primary', 'lg')}>{t('result.backToEvent')}</Link>
       </ResultCard>
     );

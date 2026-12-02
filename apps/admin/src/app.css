@@ -3942,3 +3942,81 @@ kbd {
   background: transparent;
   color: var(--c-ink-3);
 }
+
+/* ---------- Finance: marketplace settings and event payouts ---------- */
+.fees__group .switch {
+  align-items: flex-start;
+}
+.switch__hint {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+}
+.evp-section .section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.evp-section .section__head h2 {
+  font-size: var(--fs-lg);
+}
+.evp-filters {
+  flex-wrap: wrap;
+}
+.evp-filters .input {
+  width: auto;
+  min-width: 180px;
+}
+.evp-table .tnum {
+  font-variant-numeric: tabular-nums;
+}
+.evp-table tfoot th,
+.evp-table tfoot td {
+  border-top: 2px solid var(--c-line-strong);
+  font-weight: 700;
+  text-align: left;
+}
+.evp-table tfoot td.num {
+  text-align: right;
+}
+.evp-why {
+  max-width: 30ch;
+  margin-top: 4px;
+}
+.evp-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.evp-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.evp-adjust,
+.evp-export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.evp-export {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+@media (max-width: 1100px) {
+  .evp-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hide-md {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .evp-adjust,
+  .evp-export {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

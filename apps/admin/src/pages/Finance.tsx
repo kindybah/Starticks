@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { CURRENCIES, computeTotals, currencyInfo, feesFor, minorToInput, ticketFee, toMinor, type FinanceSettings, type FinanceSettingsInput, type OrganizerBalance, type Payout } from '@starticks/shared';
+import { CURRENCIES, DEFAULT_FINANCE, computeTotals, currencyInfo, feesFor, minorToInput, ticketFee, toMinor, type FinanceSettings, type FinanceSettingsInput, type OrganizerBalance, type Payout } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Field, Icon, Input, Modal, QtyStepper, Select, Skeleton, Textarea, useAsync, useToast } from '@starticks/ui';
 import { api, errorMessage } from '../api';
 import { FinanceChart } from '../components/FinanceChart';
@@ -23,7 +23,7 @@ const PLATFORM = 'USD';
 const currencyOption = (code: string) => `${code} · ${currencyInfo(code).name}`;
 const pct = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
 
-function FinanceNav() {
+export function FinanceNav() {
   return (
     <nav className="subnav" aria-label={t('finance.financeSections')}>
       <NavLink to="/finance" end className="subnav__link">
@@ -35,11 +35,14 @@ function FinanceNav() {
       <NavLink to="/finance/payouts" className="subnav__link">
         <Icon name="dollar" size={16} /> {' '}{t('finance.payouts')}
       </NavLink>
+      <NavLink to="/finance/event-payouts" className="subnav__link">
+        <Icon name="calendar" size={16} /> {' '}{t('evp.nav')}
+      </NavLink>
     </nav>
   );
 }
 
-function FinanceHead({ sub, actions }: { sub: ReactNode; actions?: ReactNode }) {
+export function FinanceHead({ sub, actions }: { sub: ReactNode; actions?: ReactNode }) {
   return (
     <>
       <PageHead title={t('common.finance')} sub={sub} actions={actions} />
@@ -212,6 +215,13 @@ interface FeeForm {
   minPayout: string;
   /** Fixed fee per ticket for events priced in other currencies (amount typed in that currency). */
   fixedByCurrency: { currency: string; amount: string }[];
+  // Marketplace (USD custom checkout): per-event payouts and Stripe Tax.
+  payoutDelayBusinessDays: string;
+  autoPayouts: boolean;
+  requireOnboardingToSell: boolean;
+  automaticTax: boolean;
+  /** txcd_ + 8 digits; empty = the Stripe account's preset tax code. */
+  serviceFeeTaxCode: string;
 }
 
 const toForm = (s: FinanceSettings): FeeForm => ({
@@ -227,6 +237,11 @@ const toForm = (s: FinanceSettings): FeeForm => ({
   fixedByCurrency: Object.entries(s.feeFixedByCurrency ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([currency, n]) => ({ currency, amount: minorToInput(n, currency) })),
+  payoutDelayBusinessDays: String(s.payoutDelayBusinessDays ?? DEFAULT_FINANCE.payoutDelayBusinessDays),
+  autoPayouts: s.autoPayouts ?? DEFAULT_FINANCE.autoPayouts,
+  requireOnboardingToSell: s.requireOnboardingToSell ?? DEFAULT_FINANCE.requireOnboardingToSell,
+  automaticTax: s.automaticTax ?? DEFAULT_FINANCE.automaticTax,
+  serviceFeeTaxCode: s.serviceFeeTaxCode ?? '',
 });
 
 /** Client-side check mirroring the API schema, keyed like the API's issues. */
@@ -238,6 +253,10 @@ function fromForm(f: FeeForm): { value: FinanceSettingsInput | null; errors: Rec
   const taxRateBps = f.taxRate.trim() === '' ? 0 : parseBps(f.taxRate);
   const payoutDelayDays = /^\d+$/.test(f.payoutDelayDays.trim()) ? Number(f.payoutDelayDays) : NaN;
   const minPayout = parseCents(f.minPayout);
+  const payoutDelayBusinessDays = /^\d+$/.test(f.payoutDelayBusinessDays.trim()) ? Number(f.payoutDelayBusinessDays) : NaN;
+  const serviceFeeTaxCode = f.serviceFeeTaxCode.trim();
+  if (!(payoutDelayBusinessDays >= 0 && payoutDelayBusinessDays <= 30)) errors.payoutDelayBusinessDays = t('fin2.enterBusinessDays');
+  if (serviceFeeTaxCode && !/^txcd_\d{8}$/.test(serviceFeeTaxCode)) errors.serviceFeeTaxCode = t('fin2.taxCodeFormat');
   if (!(feePercentBps >= 0 && feePercentBps <= 5000)) errors.feePercentBps = t('finance.enterPercentage050');
   if (!(feeFixed >= 0 && feeFixed <= 10_000)) errors.feeFixed = t('finance.enterAmount0100');
   if (!(feeMaxPerTicket >= 0 && feeMaxPerTicket <= 100_000)) errors.feeMaxPerTicket = t('finance.enterAmountUp1');
@@ -258,7 +277,25 @@ function fromForm(f: FeeForm): { value: FinanceSettingsInput | null; errors: Rec
   const blocking = Object.keys(errors).filter((k) => !(k === 'feeMaxPerTicket' && feeMaxPerTicket >= 0 && feeMaxPerTicket <= 100_000));
   if (blocking.length) return { value: null, errors };
   return {
-    value: { feePercentBps, feeFixed, feeMaxPerTicket, feePaidBy: f.feePaidBy, taxRateBps, taxLabel: f.taxLabel.trim(), taxOnFees: f.taxOnFees, payoutDelayDays, minPayout, currency: 'USD', feeFixedByCurrency },
+    value: {
+      feePercentBps,
+      feeFixed,
+      feeMaxPerTicket,
+      feePaidBy: f.feePaidBy,
+      taxRateBps,
+      taxLabel: f.taxLabel.trim(),
+      taxOnFees: f.taxOnFees,
+      payoutDelayDays,
+      minPayout,
+      currency: 'USD',
+      feeFixedByCurrency,
+      payoutDelayBusinessDays,
+      autoPayouts: f.autoPayouts,
+      requireOnboardingToSell: f.requireOnboardingToSell,
+      automaticTax: f.automaticTax,
+      // null clears the stored code (the account's preset applies).
+      serviceFeeTaxCode: serviceFeeTaxCode || null,
+    },
     errors,
   };
 }
@@ -536,6 +573,59 @@ export function FinanceFees() {
                       <Input {...p} inputMode="decimal" value={form.minPayout} onChange={(e) => set('minPayout', e.target.value)} />
                     </Prefixed>
                   )}
+                </Field>
+              </div>
+            </fieldset>
+            <fieldset className="fees__group">
+              <legend>
+                <h3>{t('fin2.marketTitle')}</h3>
+                <p className="muted text-sm">{t('fin2.marketSub')}</p>
+              </legend>
+              <div className="fees__row">
+                <Field label={t('fin2.delay')} error={err('payoutDelayBusinessDays')} hint={t('fin2.delayHint')}>
+                  {(p) => (
+                    <Prefixed suffix={t('fin2.businessDays')}>
+                      <Input {...p} inputMode="numeric" value={form.payoutDelayBusinessDays} onChange={(e) => set('payoutDelayBusinessDays', e.target.value)} />
+                    </Prefixed>
+                  )}
+                </Field>
+              </div>
+              <label className="switch">
+                <input type="checkbox" checked={form.autoPayouts} onChange={(e) => set('autoPayouts', e.target.checked)} />
+                <span className="switch__track" aria-hidden="true" />
+                <span>
+                  <strong>{t('fin2.autoPayouts')}</strong>
+                  <span className="muted text-xs switch__hint">{t('fin2.autoPayoutsHint')}</span>
+                </span>
+              </label>
+              {form.autoPayouts && <Alert tone="warning">{t('fin2.autoPayoutsWarn')}</Alert>}
+              <label className="switch">
+                <input type="checkbox" checked={form.requireOnboardingToSell} onChange={(e) => set('requireOnboardingToSell', e.target.checked)} />
+                <span className="switch__track" aria-hidden="true" />
+                <span>
+                  <strong>{t('fin2.requireOnboarding')}</strong>
+                  <span className="muted text-xs switch__hint">{t('fin2.requireOnboardingHint')}</span>
+                </span>
+              </label>
+            </fieldset>
+
+            <fieldset className="fees__group">
+              <legend>
+                <h3>{t('fin2.taxTitle')}</h3>
+                <p className="muted text-sm">{t('fin2.taxSub')}</p>
+              </legend>
+              <label className="switch">
+                <input type="checkbox" checked={form.automaticTax} onChange={(e) => set('automaticTax', e.target.checked)} />
+                <span className="switch__track" aria-hidden="true" />
+                <span>
+                  <strong>{t('fin2.automaticTax')}</strong>
+                  <span className="muted text-xs switch__hint">{t('fin2.automaticTaxHint')}</span>
+                </span>
+              </label>
+              <Alert tone="warning">{form.automaticTax ? t('fin2.automaticTaxWarn') : t('fin2.automaticTaxOffWarn')}</Alert>
+              <div className="fees__row">
+                <Field label={t('fin2.feeTaxCode')} optional error={err('serviceFeeTaxCode')} hint={t('fin2.feeTaxCodeHint')}>
+                  {(p) => <Input {...p} placeholder="txcd_10000000" spellCheck={false} value={form.serviceFeeTaxCode} onChange={(e) => set('serviceFeeTaxCode', e.target.value.trim())} />}
                 </Field>
               </div>
             </fieldset>

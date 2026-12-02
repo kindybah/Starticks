@@ -23,6 +23,8 @@ import {
   defaultPrice,
   emptyDraft,
   fromEvent,
+  needsUsTaxAddress,
+  US_STATE_CODES,
   newEventDefaults,
   newTier,
   pricePlaceholder,
@@ -68,6 +70,8 @@ export function Builder() {
   /** Maintenance mode: the API refuses event changes, so saving and publishing wait until it's over. */
   const maint = features.maintenance;
   const [errorWarn, setErrorWarn] = useState(false);
+  /** Publishing refused: the admin requires Stripe onboarding before paid USD tickets go on sale. */
+  const [onboardingNeeded, setOnboardingNeeded] = useState(false);
   usePageHeader({ title: id || event ? tr('builder.editEvent') : tr('common.createEvent'), back: { to: '/events', label: tr('common.events') }, hideCreate: true });
 
   useEffect(() => {
@@ -173,6 +177,7 @@ export function Builder() {
       return;
     }
     setBusy('publish');
+    setOnboardingNeeded(false);
     const e = await save();
     if (e) {
       const attempt = async () => {
@@ -194,6 +199,9 @@ export function Builder() {
           } catch (err2) {
             if (!gate.check(err2)) setError(featureMessage(err2) ?? (err2 instanceof ApiError ? err2.message : tr('builder.couldntPublish')));
           }
+        } else if (err instanceof ApiError && err.issues?.code === 'organizer_onboarding_required') {
+          // Admin requires Stripe onboarding before paid USD events can go live: point to the Payouts page.
+          setOnboardingNeeded(true);
         } else if (!gate.check(err)) {
           const paused = featureMessage(err);
           setErrorWarn(!!paused);
@@ -265,6 +273,20 @@ export function Builder() {
           </div>
         )}
         {error && <Alert tone={errorWarn ? 'warning' : 'error'}>{error}</Alert>}
+        {onboardingNeeded && (
+          <div className="card onboarding-cta" role="alert">
+            <span className="onboarding-cta__icon" aria-hidden="true">
+              <Icon name="dollar" size={22} />
+            </span>
+            <div className="onboarding-cta__text">
+              <strong>{tr('onboard.publishBlockedTitle')}</strong>
+              <p className="text-sm muted">{tr('onboard.publishBlockedBody')}</p>
+            </div>
+            <Link to="/payouts" className={buttonClass('primary')}>
+              {tr('onboard.setUpPayouts')}
+            </Link>
+          </div>
+        )}
 
         {step === 'basics' && (
           <Panel title={tr('builder.basics')} sub={tr('builder.nameEventTellPeople')}>
@@ -340,6 +362,40 @@ export function Builder() {
                   </Field>
                   {countryField}
                 </div>
+                {(draft.country === 'US' || needsUsTaxAddress(draft)) && (
+                  <div className="stack" style={{ '--gap': '8px' } as CSSProperties}>
+                    <div className="grid2">
+                      <Field label={tr('tax.state')} optional={!needsUsTaxAddress(draft)} error={issues['venue.region']}>
+                        {(p) => (
+                          <Select {...p} autoComplete="address-level1" value={draft.venue.region ?? ''} onChange={(e) => update({ venue: { ...draft.venue, region: e.target.value } })}>
+                            <option value="">{tr('tax.chooseStatePlaceholder')}</option>
+                            {US_STATE_CODES.map(([code, name]) => (
+                              <option key={code} value={code}>
+                                {name} ({code})
+                              </option>
+                            ))}
+                          </Select>
+                        )}
+                      </Field>
+                      <Field label={tr('tax.zip')} optional={!needsUsTaxAddress(draft)} error={issues['venue.postalCode']}>
+                        {(p) => (
+                          <Input
+                            {...p}
+                            autoComplete="postal-code"
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="10001"
+                            value={draft.venue.postalCode ?? ''}
+                            onChange={(e) => update({ venue: { ...draft.venue, postalCode: e.target.value.replace(/[^0-9-]/g, '') } })}
+                          />
+                        )}
+                      </Field>
+                    </div>
+                    <p className="text-xs muted tax-why">
+                      <Icon name="help" size={14} /> {tr('tax.why')}
+                    </p>
+                  </div>
+                )}
               </div>
             ) : (
               <>

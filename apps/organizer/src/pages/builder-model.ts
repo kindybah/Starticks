@@ -46,7 +46,8 @@ export interface Draft {
   end: string;
   timezone: string;
   format: 'in_person' | 'online';
-  venue: { name: string; address: string; city: string; country: string };
+  /** `region` (US state code) and `postalCode` let Stripe Tax tax tickets where a US event happens. */
+  venue: { name: string; address: string; city: string; country: string; region?: string; postalCode?: string };
   onlineUrl: string;
   /** ISO 3166-1 alpha-2, or '' when not chosen (older events). The source of truth for `venue.country`. */
   country: string;
@@ -125,6 +126,30 @@ export function isoToWall(iso: string, tz: string): string {
   if (Number.isNaN(ms)) return '';
   return new Date(ms + tzOffsetMs(ms, tz)).toISOString().slice(0, 16);
 }
+
+/* ---------- US sales tax (Stripe Tax) ---------- */
+
+/** US states, DC and Puerto Rico: two-letter code → name. Stripe Tax needs the venue's state and ZIP code. */
+export const US_STATE_CODES: [string, string][] = [
+  ['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'],
+  ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'],
+  ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'],
+  ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'],
+  ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'],
+  ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'],
+  ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'],
+  ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['PR', 'Puerto Rico'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'],
+  ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'],
+  ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming'],
+];
+export const US_ZIP_RE = /^\d{5}(-\d{4})?$/;
+
+/**
+ * In-person events selling USD tickets are taxed where they happen (Stripe Tax performance location), so they need a
+ * US venue with its state and ZIP code. Free events and other currencies don't.
+ */
+export const needsUsTaxAddress = (d: Pick<Draft, 'format' | 'currency' | 'tiers'>) =>
+  d.format === 'in_person' && d.currency.toUpperCase() === 'USD' && d.tiers.some((x) => !x.free);
 
 /* ---------- Country & currency ---------- */
 
@@ -217,7 +242,7 @@ export function emptyDraft(defaults: { country: string; currency: string; curren
     end: `${day}T22:00`,
     timezone: localTz(),
     format: 'in_person',
-    venue: { name: '', address: '', city: '', country: '' },
+    venue: { name: '', address: '', city: '', country: '', region: '', postalCode: '' },
     onlineUrl: '',
     country: defaults.country,
     currency: defaults.currency,
@@ -241,7 +266,7 @@ export function fromEvent(e: PublicEvent): Draft {
     end: isoToWall(e.endsAt, e.timezone),
     timezone: e.timezone,
     format: e.format,
-    venue: { name: e.venue?.name ?? '', address: e.venue?.address ?? '', city: e.venue?.city ?? '', country: e.venue?.country ?? '' },
+    venue: { name: e.venue?.name ?? '', address: e.venue?.address ?? '', city: e.venue?.city ?? '', country: e.venue?.country ?? '', region: e.venue?.region ?? '', postalCode: e.venue?.postalCode ?? '' },
     onlineUrl: e.onlineUrl ?? '',
     country,
     currency: e.currency,
@@ -286,6 +311,8 @@ export function toPayload(d: Draft) {
             ...d.venue,
             name: d.venue.name.trim(),
             city: d.venue.city.trim(),
+            region: d.venue.region?.trim().toUpperCase() || undefined,
+            postalCode: d.venue.postalCode?.trim() || undefined,
             // The picker is the source of truth; the stored text is the English name (kept for older readers).
             country: d.country ? (countryInfo(d.country)?.name ?? d.venue.country) : d.venue.country.trim(),
           }
@@ -342,6 +369,13 @@ export function validate(d: Draft): Record<string, string> {
     delete out.venue;
   }
   if (d.format === 'online' && !d.onlineUrl.trim()) out.onlineUrl ??= 'Add the link attendees will use to join';
+  if (needsUsTaxAddress(d)) {
+    if (d.country !== 'US') out.country ??= t('tax.usdNeedsUs');
+    const region = d.venue.region?.trim().toUpperCase() ?? '';
+    if (!US_STATE_CODES.some(([c]) => c === region)) out['venue.region'] ??= t('tax.chooseState');
+    const zip = d.venue.postalCode?.trim() ?? '';
+    if (!US_ZIP_RE.test(zip)) out['venue.postalCode'] ??= zip ? t('tax.zipInvalid') : t('tax.zipRequired');
+  }
   // Checked here too: zod only runs the schema-level refinements once every field parses.
   if (!isStripeCurrency(d.currency) && d.tiers.some((x) => !x.free)) out.currency ??= t('money.noCardPaymentsError', { currency: d.currency });
   return out;

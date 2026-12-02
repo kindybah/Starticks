@@ -11,7 +11,8 @@ import { EventGrid, LikeButton } from '../components/EventCard';
 import { FollowButton, OrgLogo, RatingInline, VerifiedBadge, useFollow } from '../components/Community';
 import { useFeatures } from '../features';
 import { categoryName } from '../i18n';
-import { downloadIcs, locationText, mapsUrl, priceText, refundText } from '../lib';
+import { downloadIcs, eventPriceText, locationText, mapsUrl, refundText } from '../lib';
+import { useFinance } from '../site';
 
 function ShareButton({ event }: { event: PublicEvent }) {
   const toast = useToast();
@@ -163,6 +164,7 @@ export function EventPage() {
 
   const related = useSponsored(id ? { placement: 'related', eventId: id } : null, res.data?.related);
   const features = useFeatures();
+  const finance = useFinance();
 
   if (res.loading && !res.data) return <PageSpinner />;
   if (res.error || !res.data)
@@ -184,6 +186,8 @@ export function EventPage() {
   const { event: e } = res.data;
   const chip = dateChip(e.startsAt, e.timezone, locale);
   const free = e.maxPrice === 0;
+  // USD: the all-in price (ticket + mandatory Starticks fee); tax is added at checkout.
+  const price = eventPriceText(e, finance, t);
   const ended = Date.parse(e.endsAt) < Date.now();
   // Admin switches: maintenance pauses all purchases; with paid tickets off only free tiers can be booked.
   const paused = !ended && !e.soldOut && (features.maintenance || (!features.paidTickets && e.minPrice > 0));
@@ -306,7 +310,11 @@ export function EventPage() {
 
         <aside className="ev-side">
           <div className="ticket-panel card card--raised">
-            <div className="ticket-panel__price">{priceText(e.minPrice, e.maxPrice, e.currency, t)}</div>
+            <div className="ticket-panel__price">
+              {price.text}
+              {price.allIn && <span className="price-incl"> {t('price.inclFees')}</span>}
+            </div>
+            {price.allIn && <p className="price-tax">{t('price.plusTax')}</p>}
             <p className="text-sm muted">{formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}</p>
             <Button size="lg" block disabled={disabled} onClick={() => setOpen(true)}>
               {cta}
@@ -336,8 +344,14 @@ export function EventPage() {
 
       <div className="mobile-cta">
         <div>
-          <div className="mobile-cta__price">{priceText(e.minPrice, e.maxPrice, e.currency, t)}</div>
-          <div className="text-xs muted">{formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}</div>
+          <div className="mobile-cta__price">
+            {price.text}
+            {price.allIn && <span className="price-incl"> {t('price.inclFees')}</span>}
+          </div>
+          <div className="text-xs muted">
+            {price.allIn ? `${t('price.plusTax')} · ` : ''}
+            {formatDateRange(e.startsAt, e.endsAt, e.timezone).split(' · ')[0]}
+          </div>
         </div>
         <Button size="lg" disabled={disabled} onClick={() => setOpen(true)}>
           {cta}

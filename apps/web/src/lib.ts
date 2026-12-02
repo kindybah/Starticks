@@ -1,6 +1,6 @@
 import { ApiError } from '@starticks/client';
-import type { PublicEvent, TFunction } from '@starticks/shared';
-import { eventPath, formatMoney, priceLabel } from '@starticks/shared';
+import type { FinanceSettings, PublicEvent, TFunction } from '@starticks/shared';
+import { computeTotals, eventPath, formatMoney, priceLabel } from '@starticks/shared';
 
 type CalEvent = Pick<PublicEvent, 'id' | 'title' | 'startsAt' | 'endsAt' | 'format' | 'venue' | 'onlineUrl'> & { summary?: string };
 
@@ -61,6 +61,32 @@ export function remaining(t: { capacity: number; sold: number }) {
 export function priceText(min: number, max: number, currency: string, t: TFunction): string {
   if (min === 0 && max > 0) return t('price.freeTo', { max: formatMoney(max, currency) });
   return priceLabel(min, max, currency);
+}
+
+/**
+ * USD events use Starticks' own checkout (Stripe Elements + Stripe Tax). Their advertised prices are "all-in": the
+ * ticket plus the mandatory Starticks fee when the buyer pays it (US live-event ticket pricing rules). Tax is added
+ * at checkout by Stripe, so it is never part of the advertised price.
+ */
+export const MARKETPLACE_CURRENCY = 'USD';
+export const isAllInCurrency = (currency: string) => currency.toUpperCase() === MARKETPLACE_CURRENCY;
+
+/** Fee settings for USD checkout maths: Stripe Tax replaces the admin's flat tax rate there. */
+export const marketplaceFinance = (f: FinanceSettings): FinanceSettings => ({ ...f, taxRateBps: 0 });
+
+/** One ticket's all-in price (face value + buyer-paid Starticks fee, no tax), computed exactly like the API. */
+export function allInUnit(price: number, finance: FinanceSettings, currency: string): number {
+  return computeTotals([price], marketplaceFinance(finance), currency).total;
+}
+
+/**
+ * Price label for an event: all-in for USD events with paid tickets, unchanged otherwise. `allIn` tells the caller
+ * to show the "incl. fees" / "+ tax at checkout" notes.
+ */
+export function eventPriceText(e: Pick<PublicEvent, 'minPrice' | 'maxPrice' | 'currency'>, finance: FinanceSettings, t: TFunction): { text: string; allIn: boolean } {
+  if (!isAllInCurrency(e.currency) || e.maxPrice === 0) return { text: priceText(e.minPrice, e.maxPrice, e.currency, t), allIn: false };
+  const min = e.minPrice === 0 ? 0 : allInUnit(e.minPrice, finance, e.currency);
+  return { text: priceText(min, allInUnit(e.maxPrice, finance, e.currency), e.currency, t), allIn: true };
 }
 
 /** True when the API refused because the account's email isn't confirmed yet. */

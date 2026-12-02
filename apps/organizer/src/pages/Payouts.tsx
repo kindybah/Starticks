@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@starticks/client';
-import { currencyName, formatAmount, formatMoney, ticketFee, type CurrencyBalance, type OrganizerBalance, type Payout } from '@starticks/shared';
+import { currencyName, formatAmount, formatMoney, ticketFee, type CurrencyBalance, type Payout } from '@starticks/shared';
 import { Alert, Badge, Button, EmptyState, Icon, Skeleton, useAsync, useToast } from '@starticks/ui';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -9,66 +9,11 @@ import { usePageHeader } from '../components/Shell';
 import { Kpi } from '../components/bits';
 import { isUnverified, shortDate, shortDateTime } from '../lib';
 import { t, locale, currentLanguage } from '../i18n';
+import { EarningsSection, StripeBanner, StripeEmbedded, StripeSetupCard, useConnect } from './payouts-stripe';
 
 /** Balances and payouts in their own currency's decimals ($0 rather than "Free"). */
 const money = (amount: number, currency = 'USD') => formatAmount(amount, currency);
 const pct = (bps: number) => `${(bps / 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}%`;
-
-function ConnectCard({ status, disabled, onConnect, busy, error }: { status: OrganizerBalance['connect']['status']; disabled: boolean; onConnect: () => void; busy: boolean; error: string }) {
-  if (status === 'active')
-    return (
-      <section className="card connect connect--active" aria-labelledby="connect-title">
-        <span className="connect__icon connect__icon--ok" aria-hidden="true">
-          <Icon name="check" size={22} />
-        </span>
-        <div className="connect__text">
-          <Badge tone="success" dot>
-            {t('payouts.payoutsEnabled')}
-          </Badge>
-          <h2 id="connect-title">{t('payouts.bankAccountConnected')}</h2>
-          <p className="muted text-sm">{t('payouts.payoutsGoBankAccount')}</p>
-        </div>
-      </section>
-    );
-  const pending = status === 'onboarding' || status === 'restricted';
-  return (
-    <section className={`card connect ${pending ? 'connect--pending' : ''}`} aria-labelledby="connect-title">
-      <span className="connect__icon" aria-hidden="true">
-        <Icon name={pending ? 'clock' : 'shield'} size={22} />
-      </span>
-      <div className="connect__text">
-        {status === 'onboarding' && (
-          <Badge tone="warning" dot>
-            {t('payouts.setupIncomplete')}
-          </Badge>
-        )}
-        {status === 'restricted' && (
-          <Badge tone="danger" dot>
-            {t('payouts.actionNeeded')}
-          </Badge>
-        )}
-        <h2 id="connect-title">{pending ? t('payouts.finishSettingUpPayouts') : t('payouts.getPaidTicketSales')}</h2>
-        <p className="muted text-sm">
-          {status === 'restricted'
-            ? t('payouts.stripeNeedsBitMore')
-            : pending
-              ? t('payouts.startedConnectingBankAccount')
-              : t('payouts.starticksSendsEarningsThrough')}
-        </p>
-        {error && <Alert tone="error">{error}</Alert>}
-        <div className="connect__actions">
-          <Button variant={pending ? 'primary' : 'accent'} size="lg" loading={busy} disabled={disabled} onClick={onConnect}>
-            {pending ? t('payouts.finishSetup') : t('payouts.connectBankAccountStripe')}
-            {!busy && <Icon name="arrowRight" size={18} />}
-          </Button>
-          <span className="connect__secure text-xs muted">
-            <Icon name="shield" size={14} /> {t('payouts.securedStripe')}
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 function PayoutRow({ p }: { p: Payout }) {
   const manual = p.method === 'manual';
@@ -113,6 +58,14 @@ export function PayoutsPage() {
   const { requireVerified } = useAuth();
   const [params, setParams] = useSearchParams();
   const { data, error, loading, reload } = useAsync(() => Promise.all([api.organizer.payouts(), api.pricing()]), []);
+  // Per-event earnings for USD card sales (custom checkout), paid by transfer to the organizer's Stripe account.
+  const earnings = useAsync(() => api.organizer.earnings(), []);
+  const reloadAll = useCallback(() => {
+    reload();
+    earnings.reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reload, earnings.reload]);
+  const connectState = useConnect(data?.[0]?.onboarding, reloadAll);
   const [busy, setBusy] = useState(false);
   const [connectError, setConnectError] = useState('');
   const handled = useRef(false);
@@ -127,8 +80,8 @@ export function PayoutsPage() {
     if (connected) toast(t('payouts.thanksWereCheckingDetails'));
     if (refresh) toast(t('payouts.stripeLinkExpiredPick'), 'info');
     setParams({}, { replace: true });
-    reload();
-  }, [params, setParams, toast, reload]);
+    reloadAll();
+  }, [params, setParams, toast, reloadAll]);
 
   async function connect() {
     setConnectError('');
@@ -157,8 +110,29 @@ export function PayoutsPage() {
   const paymentsOff = pricing?.payments === 'off';
   const sampleFee = pricing ? ticketFee(2500, pricing) : 0;
 
+  const onboarding = view?.onboarding;
   return (
     <div className="stack" style={{ '--gap': '20px' } as React.CSSProperties}>
+      {connectState.instance && <StripeBanner instance={connectState.instance} />}
+      {paymentsOff && <Alert>{t('payouts.paidTicketsPayoutsArent')}</Alert>}
+      {onboarding ? (
+        <StripeSetupCard
+          onboarding={onboarding}
+          phase={connectState.phase}
+          error={connectState.error}
+          disabled={paymentsOff}
+          onStart={() => void connectState.start()}
+          onHosted={connect}
+          hostedBusy={busy}
+          hostedError={connectError}
+        />
+      ) : (
+        <Skeleton h={220} r={16} />
+      )}
+      {connectState.instance && onboarding && <StripeEmbedded instance={connectState.instance} onboarding={onboarding} onChanged={reloadAll} />}
+      <EarningsSection data={earnings.data ?? undefined} loading={earnings.loading} error={earnings.error} onRetry={earnings.reload} />
+
+      <h2 className="h3 payouts-legacy-title">{t('earnings.otherBalances')}</h2>
       <div className="kpis kpis--3">
         {!b ? (
           Array.from({ length: 3 }, (_, i) => (
@@ -179,15 +153,7 @@ export function PayoutsPage() {
 
       {b?.otherCurrencies && b.otherCurrencies.length > 0 && <OtherBalances list={b.otherCurrencies} />}
 
-      {paymentsOff && <Alert>{t('payouts.paidTicketsPayoutsArent')}</Alert>}
-
-      <div className="payouts-grid">
-        {b ? (
-          <ConnectCard status={b.connect.status} disabled={paymentsOff} busy={busy} error={connectError} onConnect={connect} />
-        ) : (
-          <Skeleton h={220} r={16} />
-        )}
-
+      <div className="payouts-grid payouts-grid--single">
         <section className="card section howpaid" aria-labelledby="howpaid-title">
           <h2 id="howpaid-title" className="h3">
             {t('payouts.howGetPaid')}
