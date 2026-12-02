@@ -5,7 +5,7 @@ import { ResendMailer } from './email';
 import { StripePayments } from './payments';
 import { Tokens } from './auth';
 import { S3Media } from './media';
-import { seedDemo } from './seed';
+import { removeDemo, seedDemo } from './seed';
 import { ApiGatewaySender, handleSocket } from './realtime';
 import { HttpGraphTransport } from './ads/meta';
 import { createHmac } from 'node:crypto';
@@ -126,10 +126,20 @@ export const workerHandler = async () => {
   return { ...r, ...holds, payouts };
 };
 
-/** Invoked once per deploy by a CDK Trigger. Idempotent: does nothing if demo data already exists. */
+/**
+ * Invoked once per deploy by a CDK Trigger. Demo data is opt-in (`DEMO_DATA=on`, CDK context `demoData`).
+ * When it's off (the default), any demo-flagged records left in the table are removed, and real data is untouched.
+ * When it's on, seeding is idempotent and never re-creates demo data an admin removed.
+ */
 export const seedHandler = async () => {
+  const store = new DynamoStore(env('TABLE_NAME'));
+  if (process.env.DEMO_DATA !== 'on') {
+    const removed = await removeDemo(store);
+    console.log('demo data off; removed', JSON.stringify(removed));
+    return { seeded: false, removed };
+  }
   if (!demoPassword) return { seeded: false, reason: 'DEMO_SECRET_ARN not set' };
-  const result = await seedDemo(new DynamoStore(env('TABLE_NAME')), { password: await demoPassword() });
+  const result = await seedDemo(store, { password: await demoPassword(), auto: true });
   console.log('demo seed', JSON.stringify(result));
   return result;
 };

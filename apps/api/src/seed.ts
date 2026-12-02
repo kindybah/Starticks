@@ -46,6 +46,8 @@ export const DEMO_ACCOUNTS = {
 export const DEV_DEMO_PASSWORD = 'starticks-demo';
 
 const MARKER = 'demo-seed';
+/** Written when an admin removes demo data, so automatic (deploy-time) seeding never brings it back. */
+const REMOVED = 'demo-removed';
 export const DEMO_SEED_VERSION = 3;
 
 interface Marker {
@@ -66,8 +68,13 @@ const accounts = (): DemoSeedResult['accounts'] => [
  * Creates demo accounts, events, orders and a custom ticket template, all flagged `isDemo`.
  * Idempotent: a marker record makes repeat calls no-ops unless `force` (which removes old demo data first).
  */
-export async function seedDemo(store: Store, opts: { password: string; now?: Date; force?: boolean }): Promise<DemoSeedResult> {
+export async function seedDemo(store: Store, opts: { password: string; now?: Date; force?: boolean; auto?: boolean }): Promise<DemoSeedResult> {
   const now = opts.now ?? new Date();
+  if (opts.auto && (await store.getMeta(REMOVED))) {
+    // An admin removed the demo data: automatic seeding must respect that. Only an explicit admin seed brings it back.
+    return { seeded: false, users: 0, events: 0, orders: 0, accounts: [] };
+  }
+  if (!opts.auto) await store.deleteMeta(REMOVED);
   const existing = await store.getMeta<Marker>(MARKER);
   if (existing && !opts.force && existing.version < 3) {
     // Additive upgrade for databases seeded before profiles/verification/ratings existed.
@@ -212,6 +219,7 @@ export async function removeDemo(store: Store) {
     await store.deleteUser(u.id);
   }
   await store.deleteMeta(MARKER);
+  await store.putMeta(REMOVED, { at: new Date().toISOString() });
   return { users: users.length, events: events.length, orders };
 }
 

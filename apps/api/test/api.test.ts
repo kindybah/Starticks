@@ -203,6 +203,14 @@ describe('admin, CMS, templates and demo data', () => {
     const left = (await call('GET', '/admin/events', { token: realOrg })).json;
     expect(left).toHaveLength(1);
     expect(left[0].isDemo).toBe(false);
+
+    // A deploy's automatic seed must not bring removed demo data back; an explicit admin seed still can.
+    const auto = await seedDemo(store, { password: 'demo-pass-123', auto: true });
+    expect(auto.seeded).toBe(false);
+    expect((await store.listAllEvents()).filter((e) => e.isDemo)).toHaveLength(0);
+    expect((await seedDemo(store, { password: 'demo-pass-123' })).seeded).toBe(true);
+    expect((await seedDemo(store, { password: 'demo-pass-123', auto: true })).seeded).toBe(false);
+    expect((await store.listAllEvents()).filter((e) => e.isDemo).length).toBe(first.events);
   });
 
   it('protects admin routes and lets admins suspend users', async () => {

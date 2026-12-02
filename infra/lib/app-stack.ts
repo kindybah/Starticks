@@ -181,7 +181,8 @@ export class AppStack extends Stack {
     const metaToken = Secret.fromSecretNameV2(this, 'MetaToken', 'starticks/meta-system-user-token');
     metaToken.grantRead(fn);
 
-    // One-time demo seed on deploy (idempotent: a marker record makes re-runs no-ops).
+    // Runs on each deploy. Demo data is opt-in: `-c demoData=on` seeds it (once, never over an admin's removal);
+    // otherwise any demo-flagged records are removed so production only shows real events.
     const seedFn = new Function(this, 'SeedFn', {
       runtime: Runtime.NODEJS_22_X,
       architecture: Architecture.ARM_64,
@@ -190,7 +191,11 @@ export class AppStack extends Stack {
       memorySize: 512,
       timeout: Duration.minutes(5),
       logGroup: new LogGroup(this, 'SeedLogs', { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
-      environment: { TABLE_NAME: table.tableName, DEMO_SECRET_ARN: demoSecret.secretArn },
+      environment: {
+        TABLE_NAME: table.tableName,
+        DEMO_SECRET_ARN: demoSecret.secretArn,
+        DEMO_DATA: this.node.tryGetContext('demoData') === 'on' ? 'on' : 'off',
+      },
     });
     table.grantReadWriteData(seedFn);
     demoSecret.grantRead(seedFn);
