@@ -211,8 +211,8 @@ module.exports = [
   },
   {
     id: 34, date: '2027-03-13', time: '12:00', type: 'photos', audience: 'Attendees', media: feb('stpatricks'),
-    en: 'St. Patrick’s Day is Wednesday 🍀 Parties, live music and pub nights are already on Starticks. Find yours and get your ticket before it sells out.',
-    fr: 'La Saint-Patrick, c’est mercredi 🍀 Soirées, musique live et pubs sont déjà sur Starticks. Trouvez la vôtre et réservez avant que ce soit complet.',
+    en: 'St. Patrick’s Day is Wednesday 🍀 Looking for a party, live music or a pub night? Search Starticks and keep your ticket on your phone.',
+    fr: 'La Saint-Patrick, c’est mercredi 🍀 Envie d’une soirée, de musique live ou d’un pub ? Cherchez sur Starticks et gardez votre billet dans votre téléphone.',
     tags: '#StPatricksDay #SaintPatrick #NightOut #Starticks',
   },
   {

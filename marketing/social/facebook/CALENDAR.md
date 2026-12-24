@@ -382,9 +382,9 @@ In case you missed it 🎬 Find concerts, nightlife, food and culture near you, 
 ### 34. Sat, Mar 13, 2027, 12:00: Attendees
 
 ```
-St. Patrick’s Day is Wednesday 🍀 Parties, live music and pub nights are already on Starticks. Find yours and get your ticket before it sells out.
+St. Patrick’s Day is Wednesday 🍀 Looking for a party, live music or a pub night? Search Starticks and keep your ticket on your phone.
 
-🇫🇷 La Saint-Patrick, c’est mercredi 🍀 Soirées, musique live et pubs sont déjà sur Starticks. Trouvez la vôtre et réservez avant que ce soit complet.
+🇫🇷 La Saint-Patrick, c’est mercredi 🍀 Envie d’une soirée, de musique live ou d’un pub ? Cherchez sur Starticks et gardez votre billet dans votre téléphone.
 
 #StPatricksDay #SaintPatrick #NightOut #Starticks
 ```
