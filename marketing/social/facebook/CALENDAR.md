@@ -1,9 +1,9 @@
-# Starticks Facebook calendar (4 weeks)
+# Starticks Facebook calendar (8 weeks)
 
-13 posts, about 3 a week. Every caption is in English and then French. Times are New York time.
+25 posts, about 3 a week. Every caption is in English and then French. Times are New York time.
 
-- **Photo posts** carry both the English and the French flyer (2 photos in one post).
-- **Reels** use the 40-second promo videos (vertical 9:16). Post them as a Reel, not a regular video.
+- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–8** use new bilingual graphics (`graphics.cjs`), some as swipeable multi-photo posts.
+- **Videos** are the 40-second promos (weeks 1–4) and 15-second cuts (weeks 5–8), vertical 9:16.
 - **Why these times:** 11:00–12:00 on weekdays catches organizers at work. 19:00 catches people planning their night out.
 - To schedule by hand: Meta Business Suite → Planner → Create post → add media, paste the caption, then click Schedule.
 
@@ -11,17 +11,29 @@
 |---|---|---|---|---|---|
 | 1 | Mon, Dec 28, 2026 | 12:00 | 2 photos | Attendees | flyer-01-discover-en.jpg, flyer-01-discover-fr.jpg |
 | 2 | Wed, Dec 30, 2026 | 19:00 | 2 photos | Attendees | flyer-08-tonight-en.jpg, flyer-08-tonight-fr.jpg |
-| 3 | Sat, Jan 2, 2027 | 12:00 | Reel | Attendees | starticks-attendee-en-40s-9x16.mp4 |
+| 3 | Sat, Jan 2, 2027 | 12:00 | Video | Attendees | starticks-attendee-en-40s-9x16.mp4 |
 | 4 | Tue, Jan 5, 2027 | 11:00 | 2 photos | Organizers | flyer-03-organizers-en.jpg, flyer-03-organizers-fr.jpg |
 | 5 | Thu, Jan 7, 2027 | 19:00 | 2 photos | Attendees | flyer-05-categories-en.jpg, flyer-05-categories-fr.jpg |
-| 6 | Sat, Jan 9, 2027 | 12:00 | Reel | Attendees | starticks-attendee-fr-40s-9x16.mp4 |
-| 7 | Tue, Jan 12, 2027 | 11:00 | Reel | Organizers | starticks-organizer-en-40s-9x16.mp4 |
+| 6 | Sat, Jan 9, 2027 | 12:00 | Video | Attendees | starticks-attendee-fr-40s-9x16.mp4 |
+| 7 | Tue, Jan 12, 2027 | 11:00 | Video | Organizers | starticks-organizer-en-40s-9x16.mp4 |
 | 8 | Thu, Jan 14, 2027 | 19:00 | 2 photos | Attendees | flyer-02-tickets-en.jpg, flyer-02-tickets-fr.jpg |
 | 9 | Sat, Jan 16, 2027 | 12:00 | 2 photos | Everyone | flyer-07-language-en.jpg, flyer-07-language-fr.jpg |
 | 10 | Tue, Jan 19, 2027 | 11:00 | 2 photos | Organizers | flyer-04-scanner-en.jpg, flyer-04-scanner-fr.jpg |
-| 11 | Thu, Jan 21, 2027 | 11:00 | Reel | Organizers | starticks-organizer-fr-40s-9x16.mp4 |
+| 11 | Thu, Jan 21, 2027 | 11:00 | Video | Organizers | starticks-organizer-fr-40s-9x16.mp4 |
 | 12 | Fri, Jan 22, 2027 | 19:00 | 2 photos | Attendees | flyer-06-selling-fast-en.jpg, flyer-06-selling-fast-fr.jpg |
 | 13 | Sat, Jan 23, 2027 | 11:00 | 2 photos | Organizers | flyer-09-host-tools-en.jpg, flyer-09-host-tools-fr.jpg |
+| 14 | Tue, Jan 26, 2027 | 11:00 | 4 photos | Organizers | tips-0.jpg, tips-1.jpg, tips-2.jpg, tips-3.jpg |
+| 15 | Thu, Jan 28, 2027 | 19:00 | 3 photos | Attendees | how-1.jpg, how-2.jpg, how-3.jpg |
+| 16 | Sat, Jan 30, 2027 | 12:00 | 1 photo | Everyone | this-or-that.jpg |
+| 17 | Tue, Feb 2, 2027 | 11:00 | 1 photo | Organizers | scanner.jpg |
+| 18 | Thu, Feb 4, 2027 | 19:00 | 1 photo | Attendees | weekend.jpg |
+| 19 | Sat, Feb 6, 2027 | 12:00 | Video | Attendees | starticks-attendee-en-15s-9x16.mp4 |
+| 20 | Tue, Feb 9, 2027 | 11:00 | 1 photo | Organizers | studio.jpg |
+| 21 | Thu, Feb 11, 2027 | 19:00 | 1 photo | Attendees | valentine.jpg |
+| 22 | Sat, Feb 13, 2027 | 12:00 | 1 photo | Attendees | guest.jpg |
+| 23 | Tue, Feb 16, 2027 | 11:00 | Video | Organizers | starticks-organizer-en-15s-9x16.mp4 |
+| 24 | Thu, Feb 18, 2027 | 19:00 | 1 photo | Attendees | follow.jpg |
+| 25 | Sat, Feb 20, 2027 | 12:00 | Video | Attendees | starticks-attendee-fr-15s-9x16.mp4 |
 
 ## Captions (copy and paste)
 
@@ -153,6 +165,126 @@ Your event. Your tickets. Your way. Design your own tickets, print tickets for t
 🇫🇷 Votre événement. Vos billets. À votre façon. Créez vos propres billets, imprimez des billets pour l’entrée, donnez un rôle à chaque membre de l’équipe et recevez vos versements événement par événement. organizer.starticks.com
 
 #EventOrganizer #Organisateur #Ticketing #Starticks
+```
+
+### 14. Tue, Jan 26, 2027, 11:00: Organizers
+
+```
+3 ways to sell out your next event 👉 Swipe. 1) Publish early, then watch sales live. 2) Design tickets people want to keep. 3) Check guests in fast at the door. All in Starticks: organizer.starticks.com
+
+🇫🇷 3 façons de remplir votre prochain événement 👉 Glissez. 1) Publiez tôt, puis suivez vos ventes en direct. 2) Créez des billets qu’on a envie de garder. 3) Accueillez vos invités vite, à l’entrée. Tout est dans Starticks : organizer.starticks.com
+
+#EventTips #EventOrganizer #Organisateur #Starticks
+```
+
+### 15. Thu, Jan 28, 2027, 19:00: Attendees
+
+```
+How Starticks works, in 3 steps: Find. Book. Go. 🎟️ Search by vibe, date or city, pay securely in a few taps (no account needed), and show your QR ticket at the door.
+
+🇫🇷 Starticks en 3 étapes : Trouvez. Réservez. Sortez. 🎟️ Cherchez par ambiance, date ou ville, payez en quelques gestes (sans compte), et montrez votre billet QR à l’entrée.
+
+#HowItWorks #ThingsToDo #Sorties #Starticks
+```
+
+### 16. Sat, Jan 30, 2027, 12:00: Everyone
+
+```
+Saturday question: concert or dinner? 🎶🍽️ Tell us in the comments.
+
+🇫🇷 La question du samedi : concert ou dîner ? 🎶🍽️ Dites-le-nous en commentaire.
+
+#ThisOrThat #WeekendVibes #Starticks
+```
+
+### 17. Tue, Feb 2, 2027, 11:00: Organizers
+
+```
+Check-in on your phone. Each scan shows valid or already used instantly, keeps a history of every scan, and lets your team work the door with their own role.
+
+🇫🇷 Le contrôle des billets sur votre téléphone. Chaque scan affiche tout de suite valide ou déjà utilisé, garde l’historique de chaque scan, et votre équipe gère l’entrée avec son propre rôle.
+
+#EventTech #CheckIn #Billetterie #Starticks
+```
+
+### 18. Thu, Feb 4, 2027, 19:00: Attendees
+
+```
+This weekend? 🌃 Concerts, parties, food and culture near you. Open Starticks and find your plan.
+
+🇫🇷 Ce week-end ? 🌃 Concerts, soirées, gastronomie et culture près de chez vous. Ouvrez Starticks et trouvez votre sortie.
+
+#WeekendPlans #NightOut #Sorties #Starticks
+```
+
+### 19. Sat, Feb 6, 2027, 12:00: Attendees
+
+```
+Nothing planned tonight? 15 seconds to see how Starticks works 🎶 Free on the App Store.
+
+🇫🇷 Rien de prévu ce soir ? 15 secondes pour découvrir Starticks 🎶 Gratuit sur l’App Store.
+
+#Starticks #NightOut #Concerts
+```
+
+### 20. Tue, Feb 9, 2027, 11:00: Organizers
+
+```
+Tickets that look like your event. Start from a preset in the print studio, make it yours, and print tickets for the door. organizer.starticks.com
+
+🇫🇷 Des billets à l’image de votre événement. Partez d’un modèle dans le studio d’impression, personnalisez-le et imprimez vos billets pour l’entrée. organizer.starticks.com
+
+#TicketDesign #EventOrganizer #Organisateur #Starticks
+```
+
+### 21. Thu, Feb 11, 2027, 19:00: Attendees
+
+```
+Valentine’s Day is Sunday ❤️ Dinners, concerts and shows near you: find your date night on Starticks before it sells out.
+
+🇫🇷 La Saint-Valentin, c’est dimanche ❤️ Dîners, concerts et spectacles près de chez vous : trouvez votre soirée à deux sur Starticks avant que ce soit complet.
+
+#ValentinesDay #DateNight #SaintValentin #Starticks
+```
+
+### 22. Sat, Feb 13, 2027, 12:00: Attendees
+
+```
+No account? No problem. Buy as a guest in a few taps, get one QR code per guest, and find every ticket saved in the app.
+
+🇫🇷 Pas de compte ? Pas de souci. Achetez en invité en quelques gestes, un code QR par invité, et tous vos billets enregistrés dans l’app.
+
+#Tickets #Billets #Starticks
+```
+
+### 23. Tue, Feb 16, 2027, 11:00: Organizers
+
+```
+Hosting an event? Every event in one dashboard, and check-in at the door with the Starticks app. Start selling today: organizer.starticks.com
+
+🇫🇷 Vous organisez un événement ? Tous vos événements dans un tableau de bord, et le contrôle à l’entrée avec l’app Starticks. organizer.starticks.com
+
+#EventOrganizer #Promoter #Starticks
+```
+
+### 24. Thu, Feb 18, 2027, 19:00: Attendees
+
+```
+Follow the organizers you love and never miss their next event. See what’s selling fast and explore ten categories on Starticks.
+
+🇫🇷 Suivez vos organisateurs préférés et ne manquez plus leur prochain événement. Voyez ce qui part vite et explorez dix catégories sur Starticks.
+
+#ThingsToDo #Sorties #Starticks
+```
+
+### 25. Sat, Feb 20, 2027, 12:00: Attendees
+
+```
+Our 15-second promo, en français 🇫🇷
+
+🇫🇷 Rien de prévu ce soir ? Trouvez, réservez, sortez avec Starticks 🎶 Gratuit sur l’App Store.
+
+#Starticks #SortiesDuSoir #Concerts
 ```
 
 ## After posting

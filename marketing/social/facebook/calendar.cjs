@@ -12,14 +12,14 @@ const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { week
 const missing = posts.flatMap((p) => p.media.filter((m) => !fs.existsSync(path.join(dir, m))));
 if (missing.length) { console.error('Missing media:\n' + missing.join('\n')); process.exit(1); }
 
-let md = `# Starticks Facebook calendar (4 weeks)\n\n`;
+let md = `# Starticks Facebook calendar (8 weeks)\n\n`;
 md += `${posts.length} posts, about 3 a week. Every caption is in English and then French. Times are New York time.\n\n`;
-md += `- **Photo posts** carry both the English and the French flyer (2 photos in one post).\n`;
-md += `- **Reels** use the 40-second promo videos (vertical 9:16). Post them as a Reel, not a regular video.\n`;
+md += `- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–8** use new bilingual graphics (\`graphics.cjs\`), some as swipeable multi-photo posts.\n`;
+md += `- **Videos** are the 40-second promos (weeks 1–4) and 15-second cuts (weeks 5–8), vertical 9:16.\n`;
 md += `- **Why these times:** 11:00–12:00 on weekdays catches organizers at work. 19:00 catches people planning their night out.\n`;
 md += `- To schedule by hand: Meta Business Suite → Planner → Create post → add media, paste the caption, then click Schedule.\n\n`;
 md += `| # | Date | Time | Type | For | Media |\n|---|---|---|---|---|---|\n`;
-for (const p of posts) md += `| ${p.id} | ${day(p.date)} | ${p.time} | ${p.type === 'reel' ? 'Reel' : '2 photos'} | ${p.audience} | ${p.media.map((m) => path.basename(m)).join(', ')} |\n`;
+for (const p of posts) md += `| ${p.id} | ${day(p.date)} | ${p.time} | ${p.type === 'reel' ? 'Video' : p.media.length + (p.media.length > 1 ? ' photos' : ' photo')} | ${p.audience} | ${p.media.map((m) => path.basename(m)).join(', ')} |\n`;
 md += `\n## Captions (copy and paste)\n`;
 for (const p of posts) md += `\n### ${p.id}. ${day(p.date)}, ${p.time}: ${p.audience}\n\n\`\`\`\n${caption(p)}\n\`\`\`\n`;
 md += `\n## After posting\n\n- Reply to every comment within a day, in the language it was written in.\n- Pin post 1 to the top of the Page.\n- After 2 weeks, compare reach and clicks: photo against Reel, 11:00 against 19:00, English-led against French-led. Do more of what wins.\n`;

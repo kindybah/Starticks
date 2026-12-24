@@ -1,10 +1,12 @@
-// Facebook Page calendar for Starticks: 4 weeks, bilingual (English first, then French).
+// Facebook Page calendar for Starticks: 8 weeks, bilingual (English first, then French).
 // Times are New York time. `media` paths are relative to marketing/social/facebook/.
 // Run `node marketing/social/facebook/calendar.cjs` to rebuild CALENDAR.md and calendar.csv.
 // Claims stay to what the app does today. No prices, ratings or user counts.
 
 const V = '../../video/out/';
 const img = (n) => [`images/${n}-en.jpg`, `images/${n}-fr.jpg`];
+const feb = (...n) => n.map((x) => `images/feb/${x}.jpg`);
+const V15 = '../../video/out15/';
 
 module.exports = [
   {
@@ -84,5 +86,78 @@ module.exports = [
     en: 'Your event. Your tickets. Your way. Design your own tickets, print tickets for the door, give your team their own roles and get payouts event by event. organizer.starticks.com',
     fr: 'Votre événement. Vos billets. À votre façon. Créez vos propres billets, imprimez des billets pour l’entrée, donnez un rôle à chaque membre de l’équipe et recevez vos versements événement par événement. organizer.starticks.com',
     tags: '#EventOrganizer #Organisateur #Ticketing #Starticks',
+  },
+  // ---- Month 2: new bilingual graphics (graphics.cjs) and 15-second video cuts ----
+  {
+    id: 14, date: '2027-01-26', time: '11:00', type: 'photos', audience: 'Organizers', media: feb('tips-0', 'tips-1', 'tips-2', 'tips-3'),
+    en: '3 ways to sell out your next event 👉 Swipe. 1) Publish early, then watch sales live. 2) Design tickets people want to keep. 3) Check guests in fast at the door. All in Starticks: organizer.starticks.com',
+    fr: '3 façons de remplir votre prochain événement 👉 Glissez. 1) Publiez tôt, puis suivez vos ventes en direct. 2) Créez des billets qu’on a envie de garder. 3) Accueillez vos invités vite, à l’entrée. Tout est dans Starticks : organizer.starticks.com',
+    tags: '#EventTips #EventOrganizer #Organisateur #Starticks',
+  },
+  {
+    id: 15, date: '2027-01-28', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('how-1', 'how-2', 'how-3'),
+    en: 'How Starticks works, in 3 steps: Find. Book. Go. 🎟️ Search by vibe, date or city, pay securely in a few taps (no account needed), and show your QR ticket at the door.',
+    fr: 'Starticks en 3 étapes : Trouvez. Réservez. Sortez. 🎟️ Cherchez par ambiance, date ou ville, payez en quelques gestes (sans compte), et montrez votre billet QR à l’entrée.',
+    tags: '#HowItWorks #ThingsToDo #Sorties #Starticks',
+  },
+  {
+    id: 16, date: '2027-01-30', time: '12:00', type: 'photos', audience: 'Everyone', media: feb('this-or-that'),
+    en: 'Saturday question: concert or dinner? 🎶🍽️ Tell us in the comments.',
+    fr: 'La question du samedi : concert ou dîner ? 🎶🍽️ Dites-le-nous en commentaire.',
+    tags: '#ThisOrThat #WeekendVibes #Starticks',
+  },
+  {
+    id: 17, date: '2027-02-02', time: '11:00', type: 'photos', audience: 'Organizers', media: feb('scanner'),
+    en: 'Check-in on your phone. Each scan shows valid or already used instantly, keeps a history of every scan, and lets your team work the door with their own role.',
+    fr: 'Le contrôle des billets sur votre téléphone. Chaque scan affiche tout de suite valide ou déjà utilisé, garde l’historique de chaque scan, et votre équipe gère l’entrée avec son propre rôle.',
+    tags: '#EventTech #CheckIn #Billetterie #Starticks',
+  },
+  {
+    id: 18, date: '2027-02-04', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('weekend'),
+    en: 'This weekend? 🌃 Concerts, parties, food and culture near you. Open Starticks and find your plan.',
+    fr: 'Ce week-end ? 🌃 Concerts, soirées, gastronomie et culture près de chez vous. Ouvrez Starticks et trouvez votre sortie.',
+    tags: '#WeekendPlans #NightOut #Sorties #Starticks',
+  },
+  {
+    id: 19, date: '2027-02-06', time: '12:00', type: 'reel', audience: 'Attendees', media: [V15 + 'starticks-attendee-en-15s-9x16.mp4'],
+    en: 'Nothing planned tonight? 15 seconds to see how Starticks works 🎶 Free on the App Store.',
+    fr: 'Rien de prévu ce soir ? 15 secondes pour découvrir Starticks 🎶 Gratuit sur l’App Store.',
+    tags: '#Starticks #NightOut #Concerts',
+  },
+  {
+    id: 20, date: '2027-02-09', time: '11:00', type: 'photos', audience: 'Organizers', media: feb('studio'),
+    en: 'Tickets that look like your event. Start from a preset in the print studio, make it yours, and print tickets for the door. organizer.starticks.com',
+    fr: 'Des billets à l’image de votre événement. Partez d’un modèle dans le studio d’impression, personnalisez-le et imprimez vos billets pour l’entrée. organizer.starticks.com',
+    tags: '#TicketDesign #EventOrganizer #Organisateur #Starticks',
+  },
+  {
+    id: 21, date: '2027-02-11', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('valentine'),
+    en: 'Valentine’s Day is Sunday ❤️ Dinners, concerts and shows near you: find your date night on Starticks before it sells out.',
+    fr: 'La Saint-Valentin, c’est dimanche ❤️ Dîners, concerts et spectacles près de chez vous : trouvez votre soirée à deux sur Starticks avant que ce soit complet.',
+    tags: '#ValentinesDay #DateNight #SaintValentin #Starticks',
+  },
+  {
+    id: 22, date: '2027-02-13', time: '12:00', type: 'photos', audience: 'Attendees', media: feb('guest'),
+    en: 'No account? No problem. Buy as a guest in a few taps, get one QR code per guest, and find every ticket saved in the app.',
+    fr: 'Pas de compte ? Pas de souci. Achetez en invité en quelques gestes, un code QR par invité, et tous vos billets enregistrés dans l’app.',
+    tags: '#Tickets #Billets #Starticks',
+  },
+  {
+    id: 23, date: '2027-02-16', time: '11:00', type: 'reel', audience: 'Organizers', media: [V15 + 'starticks-organizer-en-15s-9x16.mp4'],
+    en: 'Hosting an event? Every event in one dashboard, and check-in at the door with the Starticks app. Start selling today: organizer.starticks.com',
+    fr: 'Vous organisez un événement ? Tous vos événements dans un tableau de bord, et le contrôle à l’entrée avec l’app Starticks. organizer.starticks.com',
+    tags: '#EventOrganizer #Promoter #Starticks',
+  },
+  {
+    id: 24, date: '2027-02-18', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('follow'),
+    en: 'Follow the organizers you love and never miss their next event. See what’s selling fast and explore ten categories on Starticks.',
+    fr: 'Suivez vos organisateurs préférés et ne manquez plus leur prochain événement. Voyez ce qui part vite et explorez dix catégories sur Starticks.',
+    tags: '#ThingsToDo #Sorties #Starticks',
+  },
+  {
+    id: 25, date: '2027-02-20', time: '12:00', type: 'reel', audience: 'Attendees', media: [V15 + 'starticks-attendee-fr-15s-9x16.mp4'],
+    en: 'Our 15-second promo, en français 🇫🇷',
+    fr: 'Rien de prévu ce soir ? Trouvez, réservez, sortez avec Starticks 🎶 Gratuit sur l’App Store.',
+    tags: '#Starticks #SortiesDuSoir #Concerts',
   },
 ];
