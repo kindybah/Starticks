@@ -1,6 +1,6 @@
 # Starticks Facebook calendar (12 weeks)
 
-37 posts, about 3 a week. Every caption is in English and then French. Times are New York time.
+45 posts, about 3 a week. Every caption is in English and then French. Times are New York time.
 
 - **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–12** use new bilingual graphics (`graphics.cjs`), some as swipeable multi-photo posts.
 - **Videos** are the 40-second promos (weeks 1–4) and 15-second cuts (weeks 5–8), vertical 9:16.
@@ -12,17 +12,25 @@
 | 1 | Mon, Dec 28, 2026 | 12:00 | 2 photos | Attendees | flyer-01-discover-en.jpg, flyer-01-discover-fr.jpg |
 | 2 | Wed, Dec 30, 2026 | 19:00 | 2 photos | Attendees | flyer-08-tonight-en.jpg, flyer-08-tonight-fr.jpg |
 | 3 | Sat, Jan 2, 2027 | 12:00 | Video | Attendees | starticks-attendee-en-40s-9x16.mp4 |
+| 38 | Mon, Jan 4, 2027 | 10:30 | 1 photo | Organizers | rec-1.jpg |
 | 4 | Tue, Jan 5, 2027 | 11:00 | 2 photos | Organizers | flyer-03-organizers-en.jpg, flyer-03-organizers-fr.jpg |
+| 39 | Wed, Jan 6, 2027 | 10:30 | 1 photo | Organizers | rec-2.jpg |
 | 5 | Thu, Jan 7, 2027 | 19:00 | 2 photos | Attendees | flyer-05-categories-en.jpg, flyer-05-categories-fr.jpg |
 | 6 | Sat, Jan 9, 2027 | 12:00 | Video | Attendees | starticks-attendee-fr-40s-9x16.mp4 |
+| 40 | Mon, Jan 11, 2027 | 10:30 | 1 photo | Organizers | rec-3.jpg |
 | 7 | Tue, Jan 12, 2027 | 11:00 | Video | Organizers | starticks-organizer-en-40s-9x16.mp4 |
+| 41 | Wed, Jan 13, 2027 | 10:30 | 1 photo | Organizers | rec-4.jpg |
 | 8 | Thu, Jan 14, 2027 | 19:00 | 2 photos | Attendees | flyer-02-tickets-en.jpg, flyer-02-tickets-fr.jpg |
 | 9 | Sat, Jan 16, 2027 | 12:00 | 2 photos | Everyone | flyer-07-language-en.jpg, flyer-07-language-fr.jpg |
+| 42 | Mon, Jan 18, 2027 | 10:30 | 1 photo | Organizers | rec-5.jpg |
 | 10 | Tue, Jan 19, 2027 | 11:00 | 2 photos | Organizers | flyer-04-scanner-en.jpg, flyer-04-scanner-fr.jpg |
+| 43 | Wed, Jan 20, 2027 | 10:30 | 1 photo | Organizers | rec-6.jpg |
 | 11 | Thu, Jan 21, 2027 | 11:00 | Video | Organizers | starticks-organizer-fr-40s-9x16.mp4 |
 | 12 | Fri, Jan 22, 2027 | 19:00 | 2 photos | Attendees | flyer-06-selling-fast-en.jpg, flyer-06-selling-fast-fr.jpg |
 | 13 | Sat, Jan 23, 2027 | 11:00 | 2 photos | Organizers | flyer-09-host-tools-en.jpg, flyer-09-host-tools-fr.jpg |
+| 44 | Mon, Jan 25, 2027 | 10:30 | 4 photos | Organizers | rec-faq-1.jpg, rec-faq-2.jpg, rec-faq-3.jpg, rec-faq-4.jpg |
 | 14 | Tue, Jan 26, 2027 | 11:00 | 4 photos | Organizers | tips-0.jpg, tips-1.jpg, tips-2.jpg, tips-3.jpg |
+| 45 | Wed, Jan 27, 2027 | 10:30 | 1 photo | Organizers | rec-8.jpg |
 | 15 | Thu, Jan 28, 2027 | 19:00 | 3 photos | Attendees | how-1.jpg, how-2.jpg, how-3.jpg |
 | 16 | Sat, Jan 30, 2027 | 12:00 | 1 photo | Everyone | this-or-that.jpg |
 | 17 | Tue, Feb 2, 2027 | 11:00 | 1 photo | Organizers | scanner.jpg |
@@ -79,6 +87,16 @@ Nothing planned tonight? 🎶 Find concerts, nightlife, food and culture near yo
 #Starticks #Concerts #Nightlife #LiveMusic
 ```
 
+### 38. Mon, Jan 4, 2027, 10:30: Organizers
+
+```
+We’re looking for organizers in New York and New Jersey 🎤 Concerts, parties, comedy nights, workshops, food pop-ups, community events: if you host it, you can sell it on Starticks. Start at organizer.starticks.com or send us a message.
+
+🇫🇷 Nous cherchons des organisateurs à New York et dans le New Jersey 🎤 Concerts, soirées, humour, ateliers, pop-ups culinaires, événements de quartier : si vous l’organisez, vous pouvez le vendre sur Starticks. Commencez sur organizer.starticks.com ou écrivez-nous.
+
+#NYCEvents #NJEvents #EventOrganizer #Promoter #Organisateur #Starticks
+```
+
 ### 4. Tue, Jan 5, 2027, 11:00: Organizers
 
 ```
@@ -87,6 +105,16 @@ New year, new events. Hosting something in 2027? Create your event in minutes, s
 🇫🇷 Nouvelle année, nouveaux événements. Vous organisez quelque chose en 2027 ? Créez votre événement en quelques minutes, vendez avec le paiement sécurisé Stripe, scannez vos invités avec votre téléphone et soyez payé après chaque événement. 👉 organizer.starticks.com
 
 #EventOrganizer #Promoter #Ticketing #Billetterie #Starticks
+```
+
+### 39. Wed, Jan 6, 2027, 10:30: Organizers
+
+```
+Starticks is made for the people who make nights happen: DJs and promoters, venues and bars, comedy and theatre, food pop-ups, workshops, run clubs, community groups and family events. Tag someone who should be selling tickets here 👇
+
+🇫🇷 Starticks est fait pour celles et ceux qui font vivre nos soirées : DJ et promoteurs, salles et bars, humour et théâtre, pop-ups culinaires, ateliers, clubs de course, associations et sorties en famille. Identifiez quelqu’un qui devrait vendre ses billets ici 👇
+
+#EventOrganizer #DJ #Venue #Comedy #Organisateur #Starticks
 ```
 
 ### 5. Thu, Jan 7, 2027, 19:00: Attendees
@@ -109,6 +137,16 @@ Our promo, en français 🇫🇷 Starticks speaks English and French.
 #Starticks #SortiesDuSoir #Concerts #VieNocturne
 ```
 
+### 40. Mon, Jan 11, 2027, 10:30: Organizers
+
+```
+From idea to on sale in 5 steps: basics, date and location, details, tickets, publish. You see a live preview of your event card as you go. organizer.starticks.com
+
+🇫🇷 De l’idée à la mise en vente en 5 étapes : l’essentiel, date et lieu, détails, billets, publication. Vous voyez l’aperçu de votre événement en direct pendant la création. organizer.starticks.com
+
+#EventPlanning #Ticketing #Billetterie #Starticks
+```
+
 ### 7. Tue, Jan 12, 2027, 11:00: Organizers
 
 ```
@@ -117,6 +155,16 @@ Hosting an event? Create it in minutes, design tickets people keep, watch sales 
 🇫🇷 Vous organisez un événement ? La version française arrive bientôt 🇫🇷 organizer.starticks.com
 
 #EventPlanning #Promoter #Ticketing #Starticks
+```
+
+### 41. Wed, Jan 13, 2027, 10:30: Organizers
+
+```
+Get paid, simply 💸 Buyers pay through secure Stripe checkout, you watch sales as they happen, and each event is paid out to your Stripe account 3 business days after it ends.
+
+🇫🇷 Soyez payé, tout simplement 💸 Vos acheteurs paient via le paiement sécurisé Stripe, vous suivez vos ventes en direct, et chaque événement vous est versé sur votre compte Stripe 3 jours ouvrés après sa fin.
+
+#EventOrganizer #Payouts #Stripe #Organisateur #Starticks
 ```
 
 ### 8. Thu, Jan 14, 2027, 19:00: Attendees
@@ -139,6 +187,16 @@ Your app, your language. Starticks speaks English and French: choose yours the f
 #Bilingue #Bilingual #Francophone #Starticks
 ```
 
+### 42. Mon, Jan 18, 2027, 10:30: Organizers
+
+```
+Two languages, one audience. Your buyers use Starticks in English or French, so your event reaches both communities without a second listing.
+
+🇫🇷 Deux langues, un seul public. Vos acheteurs utilisent Starticks en anglais ou en français : votre événement touche les deux communautés sans deuxième annonce.
+
+#Bilingual #Bilingue #Francophone #EventOrganizer #Starticks
+```
+
 ### 10. Tue, Jan 19, 2027, 11:00: Organizers
 
 ```
@@ -147,6 +205,16 @@ No more paper lists at the door. Scan guests in one by one: an instant result (v
 🇫🇷 Fini les listes papier à l’entrée. Scannez vos invités un par un : résultat immédiat (valide ou déjà utilisé), historique des scans avec chaque numéro de billet, et votre équipe ajoutée à l’accueil.
 
 #EventTech #CheckIn #Organisateur #Starticks
+```
+
+### 43. Wed, Jan 20, 2027, 10:30: Organizers
+
+```
+Your team, your roles. Owner, admin, finance, event manager or door staff: everyone gets their own login and only what their role needs. Door staff can be limited to specific events and just scan.
+
+🇫🇷 Votre équipe, vos rôles. Propriétaire, administrateur, finance, responsable d’événements ou personnel d’accueil : chacun a son propre accès, limité à ce dont il a besoin. Le personnel d’accueil peut être limité à certains événements et ne fait que scanner.
+
+#EventTeam #CheckIn #Organisateur #Starticks
 ```
 
 ### 11. Thu, Jan 21, 2027, 11:00: Organizers
@@ -179,6 +247,16 @@ Your event. Your tickets. Your way. Design your own tickets, print tickets for t
 #EventOrganizer #Organisateur #Ticketing #Starticks
 ```
 
+### 44. Mon, Jan 25, 2027, 10:30: Organizers
+
+```
+Organizer FAQ 👉 Swipe for the 4 questions we hear most: accounts, printed tickets, team scanning and payouts. Got another question? Ask in the comments.
+
+🇫🇷 FAQ organisateurs 👉 Glissez pour les 4 questions qu’on nous pose le plus : comptes, billets imprimés, scan en équipe et versements. Une autre question ? Posez-la en commentaire.
+
+#EventOrganizer #FAQ #Organisateur #Starticks
+```
+
 ### 14. Tue, Jan 26, 2027, 11:00: Organizers
 
 ```
@@ -187,6 +265,16 @@ Your event. Your tickets. Your way. Design your own tickets, print tickets for t
 🇫🇷 3 façons de remplir votre prochain événement 👉 Glissez. 1) Publiez tôt, puis suivez vos ventes en direct. 2) Créez des billets qu’on a envie de garder. 3) Accueillez vos invités vite, à l’entrée. Tout est dans Starticks : organizer.starticks.com
 
 #EventTips #EventOrganizer #Organisateur #Starticks
+```
+
+### 45. Wed, Jan 27, 2027, 10:30: Organizers
+
+```
+Planning something for spring? List it now so people can find it early 🌱 Scan the code or go to organizer.starticks.com. Questions? Send us a message.
+
+🇫🇷 Vous préparez quelque chose pour le printemps ? Publiez-le dès maintenant pour qu’on le trouve tôt 🌱 Scannez le code ou allez sur organizer.starticks.com. Des questions ? Écrivez-nous.
+
+#SpringEvents #NYCEvents #EventOrganizer #Organisateur #Starticks
 ```
 
 ### 15. Thu, Jan 28, 2027, 19:00: Attendees

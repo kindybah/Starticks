@@ -233,4 +233,53 @@ module.exports = [
     fr: 'Bonne Journée internationale de la Francophonie ! Starticks parle français et anglais depuis le premier jour : choisissez votre langue à l’ouverture de l’app.',
     tags: '#Francophonie #JourneeDeLaFrancophonie #Bilingue #Starticks',
   },
-];
+  // ---- Organizer recruitment series (Mon/Wed 10:30, Jan 4 – Jan 27) ----
+  {
+    id: 38, date: '2027-01-04', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-1'),
+    en: 'We’re looking for organizers in New York and New Jersey 🎤 Concerts, parties, comedy nights, workshops, food pop-ups, community events: if you host it, you can sell it on Starticks. Start at organizer.starticks.com or send us a message.',
+    fr: 'Nous cherchons des organisateurs à New York et dans le New Jersey 🎤 Concerts, soirées, humour, ateliers, pop-ups culinaires, événements de quartier : si vous l’organisez, vous pouvez le vendre sur Starticks. Commencez sur organizer.starticks.com ou écrivez-nous.',
+    tags: '#NYCEvents #NJEvents #EventOrganizer #Promoter #Organisateur #Starticks',
+  },
+  {
+    id: 39, date: '2027-01-06', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-2'),
+    en: 'Starticks is made for the people who make nights happen: DJs and promoters, venues and bars, comedy and theatre, food pop-ups, workshops, run clubs, community groups and family events. Tag someone who should be selling tickets here 👇',
+    fr: 'Starticks est fait pour celles et ceux qui font vivre nos soirées : DJ et promoteurs, salles et bars, humour et théâtre, pop-ups culinaires, ateliers, clubs de course, associations et sorties en famille. Identifiez quelqu’un qui devrait vendre ses billets ici 👇',
+    tags: '#EventOrganizer #DJ #Venue #Comedy #Organisateur #Starticks',
+  },
+  {
+    id: 40, date: '2027-01-11', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-3'),
+    en: 'From idea to on sale in 5 steps: basics, date and location, details, tickets, publish. You see a live preview of your event card as you go. organizer.starticks.com',
+    fr: 'De l’idée à la mise en vente en 5 étapes : l’essentiel, date et lieu, détails, billets, publication. Vous voyez l’aperçu de votre événement en direct pendant la création. organizer.starticks.com',
+    tags: '#EventPlanning #Ticketing #Billetterie #Starticks',
+  },
+  {
+    id: 41, date: '2027-01-13', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-4'),
+    en: 'Get paid, simply 💸 Buyers pay through secure Stripe checkout, you watch sales as they happen, and each event is paid out to your Stripe account 3 business days after it ends.',
+    fr: 'Soyez payé, tout simplement 💸 Vos acheteurs paient via le paiement sécurisé Stripe, vous suivez vos ventes en direct, et chaque événement vous est versé sur votre compte Stripe 3 jours ouvrés après sa fin.',
+    tags: '#EventOrganizer #Payouts #Stripe #Organisateur #Starticks',
+  },
+  {
+    id: 42, date: '2027-01-18', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-5'),
+    en: 'Two languages, one audience. Your buyers use Starticks in English or French, so your event reaches both communities without a second listing.',
+    fr: 'Deux langues, un seul public. Vos acheteurs utilisent Starticks en anglais ou en français : votre événement touche les deux communautés sans deuxième annonce.',
+    tags: '#Bilingual #Bilingue #Francophone #EventOrganizer #Starticks',
+  },
+  {
+    id: 43, date: '2027-01-20', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-6'),
+    en: 'Your team, your roles. Owner, admin, finance, event manager or door staff: everyone gets their own login and only what their role needs. Door staff can be limited to specific events and just scan.',
+    fr: 'Votre équipe, vos rôles. Propriétaire, administrateur, finance, responsable d’événements ou personnel d’accueil : chacun a son propre accès, limité à ce dont il a besoin. Le personnel d’accueil peut être limité à certains événements et ne fait que scanner.',
+    tags: '#EventTeam #CheckIn #Organisateur #Starticks',
+  },
+  {
+    id: 44, date: '2027-01-25', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-faq-1', 'rec-faq-2', 'rec-faq-3', 'rec-faq-4'),
+    en: 'Organizer FAQ 👉 Swipe for the 4 questions we hear most: accounts, printed tickets, team scanning and payouts. Got another question? Ask in the comments.',
+    fr: 'FAQ organisateurs 👉 Glissez pour les 4 questions qu’on nous pose le plus : comptes, billets imprimés, scan en équipe et versements. Une autre question ? Posez-la en commentaire.',
+    tags: '#EventOrganizer #FAQ #Organisateur #Starticks',
+  },
+  {
+    id: 45, date: '2027-01-27', time: '10:30', type: 'photos', audience: 'Organizers', media: feb('rec-8'),
+    en: 'Planning something for spring? List it now so people can find it early 🌱 Scan the code or go to organizer.starticks.com. Questions? Send us a message.',
+    fr: 'Vous préparez quelque chose pour le printemps ? Publiez-le dès maintenant pour qu’on le trouve tôt 🌱 Scannez le code ou allez sur organizer.starticks.com. Des questions ? Écrivez-nous.',
+    tags: '#SpringEvents #NYCEvents #EventOrganizer #Organisateur #Starticks',
+  },
+].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));

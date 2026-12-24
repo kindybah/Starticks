@@ -139,8 +139,74 @@ const G = {
       <p style="font-size:44px;font-weight:700;margin-top:30px;opacity:.75">Happy International Francophonie Day.</p>
       <p style="font-size:36px;font-weight:700;margin-top:56px;line-height:1.35">Starticks parle français.<br><span style="opacity:.7">And English, too.</span></p></div>
     <div class="foot" style="color:#000"><span>Français · English</span><span>starticks.com</span></div></div>`, '#FFC32C', '#000'),
+
+  // ---- Organizer recruitment series ----
+  'rec-1': page(`<div style="position:absolute;inset:0;background:url(${f('assets/photos/crowd.jpg')}) center/cover"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.9) 70%)"></div>
+    <div class="c">${logo()}<div style="margin-top:auto;margin-bottom:130px"><div class="eyebrow" style="color:#FFC32C">New York · New Jersey</div>
+      <h1 style="font-size:124px;margin-top:26px">We’re looking for <span style="color:#FFC32C">organizers.</span></h1>
+      <p class="fr" style="font-size:44px;margin-top:22px;opacity:.9">Nous cherchons des organisateurs.</p>
+      <p style="font-size:32px;font-weight:600;margin-top:36px;line-height:1.35">Concerts, parties, comedy, workshops, food, community.<br><span style="opacity:.75">Concerts, soirées, humour, ateliers, gastronomie, communauté.</span></p></div>
+      <div class="foot"><span class="pill">organizer.starticks.com</span></div></div>`),
+  'rec-2': page(`<div class="c" style="background:#FFC32C;color:#000">${logo('#000')}
+    <h1 style="font-size:92px;margin-top:60px">Made for the people who make nights happen.</h1>
+    <p class="fr" style="font-size:36px;margin-top:16px">Pour celles et ceux qui font vivre nos soirées.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:auto;margin-bottom:120px">${[
+      ['music', 'DJs & promoters', 'DJ et promoteurs'], ['nightlife', 'Venues & bars', 'Salles et bars'], ['performing-arts', 'Comedy & theatre', 'Humour et théâtre'], ['food-drink', 'Food pop-ups', 'Pop-ups culinaires'],
+      ['hobbies', 'Workshops', 'Ateliers'], ['sports-fitness', 'Run clubs & classes', 'Clubs de course et cours'], ['community', 'Community groups', 'Associations'], ['family', 'Family events', 'Sorties en famille'],
+    ].map(([i, en, fr]) => `<div style="background:#fff;border-radius:24px;padding:16px 20px;display:flex;gap:16px;align-items:center"><img src="${f('assets/icons/' + i + '.png')}" style="width:72px;height:72px"><div><b style="font-size:28px;display:block;line-height:1.1">${en}</b><span style="font-size:22px;opacity:.65;font-weight:600">${fr}</span></div></div>`).join('')}</div>
+    <div class="foot" style="color:#000"><span>organizer.starticks.com</span></div></div>`, '#FFC32C', '#000'),
+  'rec-3': page(`<div class="c" style="background:#000">${logo()}
+    <div style="margin-top:56px"><div class="eyebrow" style="color:#FFC32C">For organizers · Organisateurs</div>
+    <h1 style="font-size:100px;margin-top:24px">On sale in <span style="color:#FFC32C">5 steps.</span></h1><p class="fr" style="font-size:40px;margin-top:14px">En vente en 5 étapes.</p>
+    <p style="font-size:28px;font-weight:700;margin-top:26px;opacity:.9">Basics · Date & location · Details · Tickets · Publish</p>
+    <p class="fr" style="font-size:24px;margin-top:6px">L’essentiel · Date et lieu · Détails · Billets · Publication</p></div>
+    <div class="shot" style="margin-top:auto;margin-bottom:110px">${img('video/shots/org-en-new.png')}</div>
+    <div class="foot"><span style="color:#FFC32C">organizer.starticks.com</span></div></div>`),
+  'rec-4': page(`<div class="c" style="background:#0D3B2C">${logo()}
+    <div style="margin-top:auto;margin-bottom:auto"><div class="eyebrow" style="color:#00D9C5">Payments · Paiements</div>
+      <h1 style="font-size:120px;margin-top:26px">Get paid, <span style="color:#00D9C5">simply.</span></h1>
+      <p class="fr" style="font-size:44px;margin-top:18px">Soyez payé, tout simplement.</p>
+      <ul style="list-style:none;margin-top:60px">${[
+        ['Secure checkout powered by Stripe', 'Paiement sécurisé par Stripe'],
+        ['A payout for each event, 3 business days after it ends', 'Un versement par événement, 3 jours ouvrés après la fin'],
+        ['Watch your sales as they happen', 'Suivez vos ventes en direct'],
+      ].map(([en, fr]) => `<li style="display:flex;gap:18px;margin-top:30px"><span style="color:#00D9C5;font-size:36px;font-weight:800">✓</span><div><b style="font-size:34px;display:block">${en}</b><span style="font-size:27px;opacity:.7;font-weight:600">${fr}</span></div></li>`).join('')}</ul></div>
+    <div class="foot"><span style="color:#00D9C5">organizer.starticks.com</span></div></div>`, '#0D3B2C'),
+  'rec-5': page(`<div class="c" style="background:#000">${logo()}
+    <div style="margin-top:auto;margin-bottom:auto"><div style="display:inline-flex;background:#1c1c1c;border-radius:999px;padding:10px;gap:8px"><span style="background:#00D9C5;color:#000;font-weight:800;font-size:48px;padding:14px 44px;border-radius:999px">EN</span><span style="background:#FFC32C;color:#000;font-weight:800;font-size:48px;padding:14px 44px;border-radius:999px">FR</span></div>
+      <h1 style="font-size:116px;margin-top:56px">Two languages. <span style="color:#FFC32C">One audience.</span></h1>
+      <p class="fr" style="font-size:44px;margin-top:20px">Deux langues. Un seul public.</p>
+      <p style="font-size:32px;font-weight:600;margin-top:44px;line-height:1.4">Your buyers use Starticks in English or French.<br><span style="opacity:.7">Vos acheteurs utilisent Starticks en anglais ou en français.</span></p></div>
+    <div class="foot"><span style="color:#FFC32C">organizer.starticks.com</span></div></div>`),
+  'rec-6': split('#FFC32C', '#000', 'At the door · À l’entrée', 'Your team, your roles.', 'Votre équipe, vos rôles.', ['Owner, admin and finance', 'Event manager', 'Door staff: scanning only'], 'assets/phones/en-scanner.jpg', '#000'),
+  'rec-faq-1': faq(1, 'Do my buyers need an account?', 'Mes acheteurs doivent-ils créer un compte ?', 'No. They can buy as a guest in a few taps.', 'Non. Ils peuvent acheter en invité, en quelques gestes.'),
+  'rec-faq-2': faq(2, 'Can I print tickets for the door?', 'Puis-je imprimer des billets pour l’entrée ?', 'Yes. Design them in the print studio, then print.', 'Oui. Créez-les dans le studio d’impression, puis imprimez.'),
+  'rec-faq-3': faq(3, 'Can my team scan tickets?', 'Mon équipe peut-elle scanner les billets ?', 'Yes. Give them the door staff role and the Starticks app.', 'Oui. Donnez-leur le rôle « Personnel d’accueil » et l’app Starticks.'),
+  'rec-faq-4': faq(4, 'How do I get paid?', 'Comment suis-je payé ?', 'Through Stripe, with a payout for each event.', 'Par Stripe, avec un versement pour chaque événement.'),
+  'rec-8': page(`<div class="c" style="background:#FFC32C;color:#000">${logo('#000')}
+    <div style="margin-top:80px"><h1 style="font-size:128px">List your spring event.</h1>
+    <p class="fr" style="font-size:46px;margin-top:20px">Publiez votre événement du printemps.</p>
+    <p style="font-size:32px;font-weight:700;margin-top:40px;line-height:1.4">Questions? Send us a message.<br><span style="opacity:.65">${nbsp('Des questions ? Écrivez-nous.')}</span></p></div>
+    <div style="margin-top:auto;margin-bottom:120px;display:flex;align-items:center;gap:40px"><div style="background:#fff;padding:24px;border-radius:28px;width:300px;height:300px">${qrSvg('https://organizer.starticks.com')}</div>
+      <div><b style="font-size:40px;display:block">Scan to start selling</b><span style="font-size:30px;font-weight:600;opacity:.7">Scannez pour commencer à vendre</span><p style="font-size:30px;font-weight:800;margin-top:20px">organizer.starticks.com</p></div></div>
+    <div class="foot" style="color:#000"><span>New York · New Jersey</span></div></div>`, '#FFC32C', '#000'),
 };
 
+function faq(n, q, qFr, a, aFr) {
+  return page(`<div class="c" style="background:#000">${logo()}
+    <div class="eyebrow" style="color:#FFC32C;margin-top:70px">Organizer FAQ · FAQ organisateurs</div>
+    <h1 style="font-size:100px;margin-top:30px">${q}</h1><p class="fr" style="font-size:40px;margin-top:18px">${nbsp(qFr)}</p>
+    <div style="margin-top:auto;margin-bottom:130px;background:#FFC32C;color:#000;border-radius:36px;padding:44px 48px"><b style="font-size:46px;display:block;line-height:1.15">${a}</b><span style="font-size:32px;font-weight:600;opacity:.7;display:block;margin-top:14px">${nbsp(aFr)}</span></div>
+    <div class="foot"><span style="color:#FFC32C">organizer.starticks.com</span><span style="opacity:.6">${n}/4</span></div></div>`);
+}
+function qrSvg(url) {
+  const QR = require(path.join(M, '../apps/api/node_modules/qrcode'));
+  const m = QR.create(url, { errorCorrectionLevel: 'M' }).modules, n = m.size;
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m.data[y * n + x]) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n} ${n}" width="100%" height="100%" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+}
 function catCover(en, fr, foot) {
   const icons = ['music', 'nightlife', 'food-drink', 'performing-arts', 'sports-fitness', 'family', 'community', 'hobbies', 'business', 'tech'];
   return page(`<div class="c" style="background:#FFC32C;color:#000">${logo('#000')}
