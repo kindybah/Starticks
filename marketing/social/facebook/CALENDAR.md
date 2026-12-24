@@ -21,7 +21,7 @@
 | 10 | Tue, Jan 19, 2027 | 11:00 | 2 photos | Organizers | flyer-04-scanner-en.jpg, flyer-04-scanner-fr.jpg |
 | 11 | Thu, Jan 21, 2027 | 11:00 | Reel | Organizers | starticks-organizer-fr-40s-9x16.mp4 |
 | 12 | Fri, Jan 22, 2027 | 19:00 | 2 photos | Attendees | flyer-06-selling-fast-en.jpg, flyer-06-selling-fast-fr.jpg |
-| 13 | Sun, Jan 24, 2027 | 11:00 | 2 photos | Organizers | flyer-09-host-tools-en.jpg, flyer-09-host-tools-fr.jpg |
+| 13 | Sat, Jan 23, 2027 | 11:00 | 2 photos | Organizers | flyer-09-host-tools-en.jpg, flyer-09-host-tools-fr.jpg |
 
 ## Captions (copy and paste)
 
@@ -145,7 +145,7 @@ Selling fast 🔥 See what’s selling fast near you this weekend, before it sel
 #WeekendPlans #SellingFast #Sorties #Starticks
 ```
 
-### 13. Sun, Jan 24, 2027, 11:00: Organizers
+### 13. Sat, Jan 23, 2027, 11:00: Organizers
 
 ```
 Your event. Your tickets. Your way. Design your own tickets, print tickets for the door, give your team their own roles and get payouts event by event. organizer.starticks.com

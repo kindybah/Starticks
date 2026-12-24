@@ -80,7 +80,7 @@ module.exports = [
     tags: '#WeekendPlans #SellingFast #Sorties #Starticks',
   },
   {
-    id: 13, date: '2027-01-24', time: '11:00', type: 'photos', audience: 'Organizers', media: img('flyer-09-host-tools'),
+    id: 13, date: '2027-01-23', time: '11:00', type: 'photos', audience: 'Organizers', media: img('flyer-09-host-tools'),
     en: 'Your event. Your tickets. Your way. Design your own tickets, print tickets for the door, give your team their own roles and get payouts event by event. organizer.starticks.com',
     fr: 'Votre événement. Vos billets. À votre façon. Créez vos propres billets, imprimez des billets pour l’entrée, donnez un rôle à chaque membre de l’équipe et recevez vos versements événement par événement. organizer.starticks.com',
     tags: '#EventOrganizer #Organisateur #Ticketing #Starticks',
