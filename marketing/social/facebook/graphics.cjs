@@ -88,8 +88,81 @@ const G = {
   'guest': split('#FFC32C', '#000', 'Attend · Sortir', 'No account? No problem.', 'Pas de compte ? Pas de souci.', ['Buy as a guest in a few taps', 'One QR code per guest', 'Tickets saved in the app'], 'assets/phones/en-ticket.jpg', '#000'),
   // 24: follow organizers
   'follow': split('#000', '#fff', 'Discover · Découvrir', 'Follow the organizers you love.', 'Suivez vos organisateurs préférés.', ['Never miss their next event', 'See what’s selling fast', 'Ten categories to explore'], 'assets/phones/en-event.jpg', '#FFC32C'),
+
+  // ---- Month 3 ----
+  'spring-org': page(`<div style="position:absolute;inset:0;background:url(${f('assets/photos/confetti.jpg')}) center/cover"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.88))"></div>
+    <div class="c">${logo()}<div style="margin-top:auto;margin-bottom:120px"><div class="eyebrow" style="color:#FFC32C">For organizers · Organisateurs</div>
+      <h1 style="font-size:116px;margin-top:26px">Spring events sell <span style="color:#FFC32C">early.</span></h1>
+      <p class="fr" style="font-size:44px;margin-top:22px;opacity:.9">Les événements du printemps se vendent tôt.</p>
+      <p style="font-size:34px;font-weight:600;margin-top:40px;line-height:1.35">Publish yours today.<br><span style="opacity:.75">Publiez le vôtre dès aujourd’hui.</span></p></div>
+      <div class="foot"><span class="pill">organizer.starticks.com</span></div></div>`),
+  'cat-a-0': catCover('What’s your vibe?', 'C’est quoi votre ambiance ?', 'Ten categories on Starticks · Dix catégories sur Starticks'),
+  'cat-a-1': cat('music', 'Music', 'Musique', 'Concerts, DJ sets, live bands.', 'Concerts, DJ sets, groupes live.', 1),
+  'cat-a-2': cat('nightlife', 'Nightlife', 'Vie nocturne', 'Clubs, rooftops, parties.', 'Clubs, rooftops, soirées.', 2),
+  'cat-a-3': cat('food-drink', 'Food & drink', 'Gastronomie', 'Tastings, dinners, food festivals.', 'Dégustations, dîners, festivals culinaires.', 3),
+  'cat-a-4': cat('performing-arts', 'Performing arts', 'Spectacles', 'Comedy, theatre, dance.', 'Humour, théâtre, danse.', 4),
+  'cat-b-1': cat('sports-fitness', 'Sports & fitness', 'Sport', 'Runs, classes, games.', 'Courses, cours, matchs.', 1),
+  'cat-b-2': cat('family', 'Family', 'Famille', 'Days out for all ages.', 'Des sorties pour tous les âges.', 2),
+  'cat-b-3': cat('community', 'Community', 'Communauté', 'Markets, meetups, causes.', 'Marchés, rencontres, associations.', 3),
+  'cat-b-4': cat('hobbies', 'Hobbies', 'Loisirs', 'Workshops, paint & sip, crafts.', 'Ateliers, peinture, création.', 4),
+  'fill-blank': page(`<div class="c" style="background:#000">${logo()}
+    <div style="margin-top:auto;margin-bottom:auto"><h1 style="font-size:104px">My perfect Friday night is <span style="display:inline-block;width:420px;border-bottom:12px solid #FFC32C;transform:translateY(-14px)"></span></h1>
+    <p class="fr" style="font-size:46px;margin-top:40px">Mon vendredi soir idéal, c’est ______.</p></div>
+    <div class="foot"><span style="color:#FFC32C">Finish the sentence in the comments · Complétez en commentaire</span></div></div>`),
+  'attendees': tipShot('Know exactly who’s coming.', 'Sachez exactement qui vient.', 'Tickets sold, check-ins and every guest in one list.', 'Billets vendus, entrées et chaque invité dans une seule liste.', 'video/shots/org-en-attendees.png'),
+  'group': page(`<div style="position:absolute;inset:0;background:url(${f('assets/photos/crowd.jpg')}) center/cover"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.88))"></div>
+    <div class="c">${logo()}<div style="margin-top:auto;margin-bottom:120px">
+      <h1 style="font-size:128px">Going with <span style="color:#FFC32C">friends?</span></h1>
+      <p class="fr" style="font-size:48px;margin-top:20px;opacity:.9">${nbsp('Vous sortez entre amis ?')}</p>
+      <p style="font-size:34px;font-weight:600;margin-top:40px;line-height:1.35">One order. One QR code per guest.<br><span style="opacity:.75">Une commande. Un code QR par invité.</span></p></div>
+      <div class="foot"><span class="pill">starticks.com</span></div></div>`),
+  'stpatricks': page(`<div class="c" style="background:#0B5D3B">${logo()}
+    <div style="margin-top:auto;margin-bottom:120px"><div class="eyebrow" style="color:#9BE7B4">Wednesday, March 17 · Mercredi 17 mars</div>
+      <h1 style="font-size:132px;margin-top:26px">St. Patrick’s <span style="color:#FFC32C">week.</span></h1>
+      <p class="fr" style="font-size:46px;margin-top:22px;opacity:.9">La semaine de la Saint-Patrick.</p>
+      <p style="font-size:34px;font-weight:600;margin-top:40px;line-height:1.35">Parties, live music and pub nights near you.<br><span style="opacity:.75">Soirées, musique live et pubs près de chez vous.</span></p></div>
+    <div style="position:absolute;right:-120px;top:120px;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle,#1E8A57,transparent 70%)"></div>
+    <div class="foot"><span class="pill">Open Starticks · Ouvrez Starticks</span></div></div>`, '#0B5D3B'),
+  'orders': tipShot('Every order in one place.', 'Toutes vos commandes au même endroit.', 'Search buyers and export to CSV anytime.', 'Cherchez un acheteur et exportez en CSV quand vous voulez.', 'video/shots/org-en-orders.png'),
+  'spring-att': page(`<div style="position:absolute;inset:0;background:url(${f('assets/photos/food.jpg')}) center/cover"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.85))"></div>
+    <div class="c">${logo()}<div style="margin-top:auto;margin-bottom:120px"><div class="eyebrow" style="color:#FFC32C">March 20 · 20 mars</div>
+      <h1 style="font-size:128px;margin-top:26px">First weekend of <span style="color:#FFC32C">spring.</span></h1>
+      <p class="fr" style="font-size:46px;margin-top:22px;opacity:.9">Premier week-end du printemps.</p>
+      <p style="font-size:34px;font-weight:600;margin-top:40px;line-height:1.35">Where are you going?<br><span style="opacity:.75">${nbsp('Vous allez où ?')}</span></p></div>
+      <div class="foot"><span class="pill">starticks.com</span></div></div>`),
+  'francophonie': page(`<div class="c" style="background:#FFC32C;color:#000">${logo('#000')}
+    <div style="margin-top:auto;margin-bottom:auto"><div class="eyebrow" style="color:#000">20 mars · March 20</div>
+      <h1 style="font-size:128px;margin-top:28px">${nbsp('Bonne Journée de la Francophonie !')}</h1>
+      <p style="font-size:44px;font-weight:700;margin-top:30px;opacity:.75">Happy International Francophonie Day.</p>
+      <p style="font-size:36px;font-weight:700;margin-top:56px;line-height:1.35">Starticks parle français.<br><span style="opacity:.7">And English, too.</span></p></div>
+    <div class="foot" style="color:#000"><span>Français · English</span><span>starticks.com</span></div></div>`, '#FFC32C', '#000'),
 };
 
+function catCover(en, fr, foot) {
+  const icons = ['music', 'nightlife', 'food-drink', 'performing-arts', 'sports-fitness', 'family', 'community', 'hobbies', 'business', 'tech'];
+  return page(`<div class="c" style="background:#FFC32C;color:#000">${logo('#000')}
+    <h1 style="font-size:130px;margin-top:110px">${en}</h1><p class="fr" style="font-size:46px;margin-top:16px">${nbsp(fr)}</p>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:28px;margin-top:auto;margin-bottom:150px">${icons.map((i) => `<div style="background:#fff;border-radius:32px;aspect-ratio:1;display:flex;align-items:center;justify-content:center"><img src="${f('assets/icons/' + i + '.png')}" style="width:74%"></div>`).join('')}</div>
+    <div class="foot" style="color:#000"><span>${foot}</span><span>Swipe · Glissez →</span></div></div>`, '#FFC32C', '#000');
+}
+function cat(icon, en, fr, sub, subFr, n) {
+  return page(`<div class="c" style="background:#000">${logo()}
+    <div style="margin:auto auto 0;width:560px;height:560px;border-radius:120px;background:#FFC32C;display:flex;align-items:center;justify-content:center"><img src="${f('assets/icons/' + icon + '.png')}" style="width:76%"></div>
+    <h1 style="font-size:104px;margin-top:70px;text-align:center">${en}</h1><p class="fr" style="font-size:46px;margin-top:8px;text-align:center">${fr}</p>
+    <p style="font-size:34px;font-weight:700;margin-top:34px;text-align:center">${sub}</p><p class="fr" style="font-size:30px;margin-top:8px;text-align:center;margin-bottom:auto">${nbsp(subFr)}</p>
+    <div class="foot"><span style="color:#FFC32C">starticks.com</span><span style="opacity:.6">${n}/4</span></div></div>`);
+}
+function tipShot(en, fr, sub, subFr, shot) {
+  return page(`<div class="c" style="background:#000">${logo()}
+    <div style="margin-top:60px"><div class="eyebrow" style="color:#FFC32C">For organizers · Organisateurs</div>
+    <h1 style="font-size:88px;margin-top:24px">${en}</h1><p class="fr" style="font-size:38px;margin-top:16px">${nbsp(fr)}</p>
+    <p style="font-size:30px;font-weight:700;margin-top:26px;opacity:.9">${sub}</p><p class="fr" style="font-size:26px;margin-top:6px">${nbsp(subFr)}</p></div>
+    <div class="shot" style="margin-top:auto;margin-bottom:110px">${img(shot)}</div>
+    <div class="foot"><span style="color:#FFC32C">organizer.starticks.com</span></div></div>`);
+}
 function img(p) { return `<img src="${f(p)}">`; }
 function tip(n, en, fr, shot) {
   return page(`<div class="c" style="background:#000">${logo()}

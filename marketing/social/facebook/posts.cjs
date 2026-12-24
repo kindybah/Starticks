@@ -1,4 +1,4 @@
-// Facebook Page calendar for Starticks: 8 weeks, bilingual (English first, then French).
+// Facebook Page calendar for Starticks: 12 weeks, bilingual (English first, then French).
 // Times are New York time. `media` paths are relative to marketing/social/facebook/.
 // Run `node marketing/social/facebook/calendar.cjs` to rebuild CALENDAR.md and calendar.csv.
 // Claims stay to what the app does today. No prices, ratings or user counts.
@@ -159,5 +159,78 @@ module.exports = [
     en: 'Our 15-second promo, en français 🇫🇷',
     fr: 'Rien de prévu ce soir ? Trouvez, réservez, sortez avec Starticks 🎶 Gratuit sur l’App Store.',
     tags: '#Starticks #SortiesDuSoir #Concerts',
+  },
+  // ---- Month 3: categories, organizer tools, St. Patrick's, spring, Francophonie Day ----
+  {
+    id: 26, date: '2027-02-23', time: '11:00', type: 'photos', audience: 'Organizers', media: feb('spring-org'),
+    en: 'Spring events sell early 🌱 If you’re planning something for March, April or May, publish it now so people can save the date and buy early. organizer.starticks.com',
+    fr: 'Les événements du printemps se vendent tôt 🌱 Vous préparez quelque chose pour mars, avril ou mai ? Publiez-le maintenant pour que le public réserve tôt. organizer.starticks.com',
+    tags: '#EventOrganizer #SpringEvents #Organisateur #Starticks',
+  },
+  {
+    id: 27, date: '2027-02-25', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('cat-a-0', 'cat-a-1', 'cat-a-2', 'cat-a-3', 'cat-a-4'),
+    en: 'What’s your vibe? 👉 Swipe through four of our ten categories: music, nightlife, food & drink and performing arts. Which one is you?',
+    fr: 'C’est quoi votre ambiance ? 👉 Glissez pour voir quatre de nos dix catégories : musique, vie nocturne, gastronomie et spectacles. Laquelle vous ressemble ?',
+    tags: '#ThingsToDo #Music #Nightlife #Sorties #Starticks',
+  },
+  {
+    id: 28, date: '2027-02-27', time: '12:00', type: 'photos', audience: 'Everyone', media: feb('fill-blank'),
+    en: 'Finish the sentence: my perfect Friday night is ______ 👇',
+    fr: 'Complétez la phrase : mon vendredi soir idéal, c’est ______ 👇',
+    tags: '#FridayNight #WeekendVibes #Starticks',
+  },
+  {
+    id: 29, date: '2027-03-02', time: '11:00', type: 'photos', audience: 'Organizers', media: feb('attendees'),
+    en: 'Know exactly who’s coming. Tickets sold, check-ins and remaining capacity at a glance, plus every guest in one searchable list you can export.',
+    fr: 'Sachez exactement qui vient. Billets vendus, entrées et places restantes en un coup d’œil, et chaque invité dans une liste consultable et exportable.',
+    tags: '#EventManagement #GuestList #Organisateur #Starticks',
+  },
+  {
+    id: 30, date: '2027-03-04', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('cat-b-1', 'cat-b-2', 'cat-b-3', 'cat-b-4'),
+    en: 'More ways to go out 👉 Swipe: sports & fitness, family days out, community events and hobby workshops. All on Starticks.',
+    fr: 'Encore plus de sorties 👉 Glissez : sport, sorties en famille, événements de quartier et ateliers loisirs. Tout est sur Starticks.',
+    tags: '#ThingsToDo #FamilyFun #Workshops #Sorties #Starticks',
+  },
+  {
+    id: 31, date: '2027-03-06', time: '12:00', type: 'photos', audience: 'Attendees', media: feb('group'),
+    en: 'Going with friends? Buy all the tickets in one order and everyone gets their own QR code at the door. No forwarding screenshots.',
+    fr: 'Vous sortez entre amis ? Achetez tous les billets en une seule commande et chacun a son propre code QR à l’entrée. Fini les captures d’écran.',
+    tags: '#NightOut #Friends #Sorties #Starticks',
+  },
+  {
+    id: 32, date: '2027-03-09', time: '11:00', type: 'reel', audience: 'Organizers', media: [V15 + 'starticks-organizer-fr-15s-9x16.mp4'],
+    en: 'Hosting an event? Our 15-second organizer promo, en français 🇫🇷 organizer.starticks.com',
+    fr: 'Vous organisez un événement ? Tous vos événements dans un tableau de bord, et le contrôle à l’entrée avec l’app Starticks. Commencez à vendre aujourd’hui : organizer.starticks.com',
+    tags: '#Organisateur #Événementiel #Billetterie #Starticks',
+  },
+  {
+    id: 33, date: '2027-03-11', time: '19:00', type: 'reel', audience: 'Attendees', media: [V + 'starticks-attendee-en-40s-9x16.mp4'],
+    en: 'In case you missed it 🎬 Find concerts, nightlife, food and culture near you, and get tickets in a few taps. Free on the App Store.',
+    fr: 'Au cas où vous l’auriez manqué 🎬 Concerts, soirées, gastronomie et culture près de chez vous, en quelques gestes. Gratuit sur l’App Store.',
+    tags: '#Starticks #NightOut #Concerts',
+  },
+  {
+    id: 34, date: '2027-03-13', time: '12:00', type: 'photos', audience: 'Attendees', media: feb('stpatricks'),
+    en: 'St. Patrick’s Day is Wednesday 🍀 Parties, live music and pub nights are already on Starticks. Find yours and get your ticket before it sells out.',
+    fr: 'La Saint-Patrick, c’est mercredi 🍀 Soirées, musique live et pubs sont déjà sur Starticks. Trouvez la vôtre et réservez avant que ce soit complet.',
+    tags: '#StPatricksDay #SaintPatrick #NightOut #Starticks',
+  },
+  {
+    id: 35, date: '2027-03-16', time: '11:00', type: 'photos', audience: 'Organizers', media: feb('orders'),
+    en: 'Every order in one place. Search any buyer, see what they bought, and export everything to CSV whenever you need it.',
+    fr: 'Toutes vos commandes au même endroit. Cherchez un acheteur, voyez ce qu’il a acheté, et exportez tout en CSV quand vous en avez besoin.',
+    tags: '#EventOrganizer #Organisateur #Ticketing #Starticks',
+  },
+  {
+    id: 36, date: '2027-03-18', time: '19:00', type: 'photos', audience: 'Attendees', media: feb('spring-att'),
+    en: 'Spring starts Saturday 🌷 First weekend of the season: where are you going? Dinners, concerts and shows near you on Starticks.',
+    fr: 'Le printemps commence samedi 🌷 Premier week-end de la saison : vous allez où ? Dîners, concerts et spectacles près de chez vous sur Starticks.',
+    tags: '#Spring #WeekendPlans #Printemps #Starticks',
+  },
+  {
+    id: 37, date: '2027-03-20', time: '12:00', type: 'photos', audience: 'Everyone', media: feb('francophonie'),
+    en: 'Happy International Francophonie Day! Starticks was built in English and French from day one: choose your language when you open the app.',
+    fr: 'Bonne Journée internationale de la Francophonie ! Starticks parle français et anglais depuis le premier jour : choisissez votre langue à l’ouverture de l’app.',
+    tags: '#Francophonie #JourneeDeLaFrancophonie #Bilingue #Starticks',
   },
 ];

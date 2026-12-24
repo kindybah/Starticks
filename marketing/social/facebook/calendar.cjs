@@ -12,9 +12,9 @@ const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { week
 const missing = posts.flatMap((p) => p.media.filter((m) => !fs.existsSync(path.join(dir, m))));
 if (missing.length) { console.error('Missing media:\n' + missing.join('\n')); process.exit(1); }
 
-let md = `# Starticks Facebook calendar (8 weeks)\n\n`;
+let md = `# Starticks Facebook calendar (12 weeks)\n\n`;
 md += `${posts.length} posts, about 3 a week. Every caption is in English and then French. Times are New York time.\n\n`;
-md += `- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–8** use new bilingual graphics (\`graphics.cjs\`), some as swipeable multi-photo posts.\n`;
+md += `- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–12** use new bilingual graphics (\`graphics.cjs\`), some as swipeable multi-photo posts.\n`;
 md += `- **Videos** are the 40-second promos (weeks 1–4) and 15-second cuts (weeks 5–8), vertical 9:16.\n`;
 md += `- **Why these times:** 11:00–12:00 on weekdays catches organizers at work. 19:00 catches people planning their night out.\n`;
 md += `- To schedule by hand: Meta Business Suite → Planner → Create post → add media, paste the caption, then click Schedule.\n\n`;

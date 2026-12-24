@@ -1,8 +1,8 @@
-# Starticks Facebook calendar (8 weeks)
+# Starticks Facebook calendar (12 weeks)
 
-25 posts, about 3 a week. Every caption is in English and then French. Times are New York time.
+37 posts, about 3 a week. Every caption is in English and then French. Times are New York time.
 
-- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–8** use new bilingual graphics (`graphics.cjs`), some as swipeable multi-photo posts.
+- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–12** use new bilingual graphics (`graphics.cjs`), some as swipeable multi-photo posts.
 - **Videos** are the 40-second promos (weeks 1–4) and 15-second cuts (weeks 5–8), vertical 9:16.
 - **Why these times:** 11:00–12:00 on weekdays catches organizers at work. 19:00 catches people planning their night out.
 - To schedule by hand: Meta Business Suite → Planner → Create post → add media, paste the caption, then click Schedule.
@@ -34,6 +34,18 @@
 | 23 | Tue, Feb 16, 2027 | 11:00 | Video | Organizers | starticks-organizer-en-15s-9x16.mp4 |
 | 24 | Thu, Feb 18, 2027 | 19:00 | 1 photo | Attendees | follow.jpg |
 | 25 | Sat, Feb 20, 2027 | 12:00 | Video | Attendees | starticks-attendee-fr-15s-9x16.mp4 |
+| 26 | Tue, Feb 23, 2027 | 11:00 | 1 photo | Organizers | spring-org.jpg |
+| 27 | Thu, Feb 25, 2027 | 19:00 | 5 photos | Attendees | cat-a-0.jpg, cat-a-1.jpg, cat-a-2.jpg, cat-a-3.jpg, cat-a-4.jpg |
+| 28 | Sat, Feb 27, 2027 | 12:00 | 1 photo | Everyone | fill-blank.jpg |
+| 29 | Tue, Mar 2, 2027 | 11:00 | 1 photo | Organizers | attendees.jpg |
+| 30 | Thu, Mar 4, 2027 | 19:00 | 4 photos | Attendees | cat-b-1.jpg, cat-b-2.jpg, cat-b-3.jpg, cat-b-4.jpg |
+| 31 | Sat, Mar 6, 2027 | 12:00 | 1 photo | Attendees | group.jpg |
+| 32 | Tue, Mar 9, 2027 | 11:00 | Video | Organizers | starticks-organizer-fr-15s-9x16.mp4 |
+| 33 | Thu, Mar 11, 2027 | 19:00 | Video | Attendees | starticks-attendee-en-40s-9x16.mp4 |
+| 34 | Sat, Mar 13, 2027 | 12:00 | 1 photo | Attendees | stpatricks.jpg |
+| 35 | Tue, Mar 16, 2027 | 11:00 | 1 photo | Organizers | orders.jpg |
+| 36 | Thu, Mar 18, 2027 | 19:00 | 1 photo | Attendees | spring-att.jpg |
+| 37 | Sat, Mar 20, 2027 | 12:00 | 1 photo | Everyone | francophonie.jpg |
 
 ## Captions (copy and paste)
 
@@ -285,6 +297,126 @@ Our 15-second promo, en français 🇫🇷
 🇫🇷 Rien de prévu ce soir ? Trouvez, réservez, sortez avec Starticks 🎶 Gratuit sur l’App Store.
 
 #Starticks #SortiesDuSoir #Concerts
+```
+
+### 26. Tue, Feb 23, 2027, 11:00: Organizers
+
+```
+Spring events sell early 🌱 If you’re planning something for March, April or May, publish it now so people can save the date and buy early. organizer.starticks.com
+
+🇫🇷 Les événements du printemps se vendent tôt 🌱 Vous préparez quelque chose pour mars, avril ou mai ? Publiez-le maintenant pour que le public réserve tôt. organizer.starticks.com
+
+#EventOrganizer #SpringEvents #Organisateur #Starticks
+```
+
+### 27. Thu, Feb 25, 2027, 19:00: Attendees
+
+```
+What’s your vibe? 👉 Swipe through four of our ten categories: music, nightlife, food & drink and performing arts. Which one is you?
+
+🇫🇷 C’est quoi votre ambiance ? 👉 Glissez pour voir quatre de nos dix catégories : musique, vie nocturne, gastronomie et spectacles. Laquelle vous ressemble ?
+
+#ThingsToDo #Music #Nightlife #Sorties #Starticks
+```
+
+### 28. Sat, Feb 27, 2027, 12:00: Everyone
+
+```
+Finish the sentence: my perfect Friday night is ______ 👇
+
+🇫🇷 Complétez la phrase : mon vendredi soir idéal, c’est ______ 👇
+
+#FridayNight #WeekendVibes #Starticks
+```
+
+### 29. Tue, Mar 2, 2027, 11:00: Organizers
+
+```
+Know exactly who’s coming. Tickets sold, check-ins and remaining capacity at a glance, plus every guest in one searchable list you can export.
+
+🇫🇷 Sachez exactement qui vient. Billets vendus, entrées et places restantes en un coup d’œil, et chaque invité dans une liste consultable et exportable.
+
+#EventManagement #GuestList #Organisateur #Starticks
+```
+
+### 30. Thu, Mar 4, 2027, 19:00: Attendees
+
+```
+More ways to go out 👉 Swipe: sports & fitness, family days out, community events and hobby workshops. All on Starticks.
+
+🇫🇷 Encore plus de sorties 👉 Glissez : sport, sorties en famille, événements de quartier et ateliers loisirs. Tout est sur Starticks.
+
+#ThingsToDo #FamilyFun #Workshops #Sorties #Starticks
+```
+
+### 31. Sat, Mar 6, 2027, 12:00: Attendees
+
+```
+Going with friends? Buy all the tickets in one order and everyone gets their own QR code at the door. No forwarding screenshots.
+
+🇫🇷 Vous sortez entre amis ? Achetez tous les billets en une seule commande et chacun a son propre code QR à l’entrée. Fini les captures d’écran.
+
+#NightOut #Friends #Sorties #Starticks
+```
+
+### 32. Tue, Mar 9, 2027, 11:00: Organizers
+
+```
+Hosting an event? Our 15-second organizer promo, en français 🇫🇷 organizer.starticks.com
+
+🇫🇷 Vous organisez un événement ? Tous vos événements dans un tableau de bord, et le contrôle à l’entrée avec l’app Starticks. Commencez à vendre aujourd’hui : organizer.starticks.com
+
+#Organisateur #Événementiel #Billetterie #Starticks
+```
+
+### 33. Thu, Mar 11, 2027, 19:00: Attendees
+
+```
+In case you missed it 🎬 Find concerts, nightlife, food and culture near you, and get tickets in a few taps. Free on the App Store.
+
+🇫🇷 Au cas où vous l’auriez manqué 🎬 Concerts, soirées, gastronomie et culture près de chez vous, en quelques gestes. Gratuit sur l’App Store.
+
+#Starticks #NightOut #Concerts
+```
+
+### 34. Sat, Mar 13, 2027, 12:00: Attendees
+
+```
+St. Patrick’s Day is Wednesday 🍀 Parties, live music and pub nights are already on Starticks. Find yours and get your ticket before it sells out.
+
+🇫🇷 La Saint-Patrick, c’est mercredi 🍀 Soirées, musique live et pubs sont déjà sur Starticks. Trouvez la vôtre et réservez avant que ce soit complet.
+
+#StPatricksDay #SaintPatrick #NightOut #Starticks
+```
+
+### 35. Tue, Mar 16, 2027, 11:00: Organizers
+
+```
+Every order in one place. Search any buyer, see what they bought, and export everything to CSV whenever you need it.
+
+🇫🇷 Toutes vos commandes au même endroit. Cherchez un acheteur, voyez ce qu’il a acheté, et exportez tout en CSV quand vous en avez besoin.
+
+#EventOrganizer #Organisateur #Ticketing #Starticks
+```
+
+### 36. Thu, Mar 18, 2027, 19:00: Attendees
+
+```
+Spring starts Saturday 🌷 First weekend of the season: where are you going? Dinners, concerts and shows near you on Starticks.
+
+🇫🇷 Le printemps commence samedi 🌷 Premier week-end de la saison : vous allez où ? Dîners, concerts et spectacles près de chez vous sur Starticks.
+
+#Spring #WeekendPlans #Printemps #Starticks
+```
+
+### 37. Sat, Mar 20, 2027, 12:00: Everyone
+
+```
+Happy International Francophonie Day! Starticks was built in English and French from day one: choose your language when you open the app.
+
+🇫🇷 Bonne Journée internationale de la Francophonie ! Starticks parle français et anglais depuis le premier jour : choisissez votre langue à l’ouverture de l’app.
+
+#Francophonie #JourneeDeLaFrancophonie #Bilingue #Starticks
 ```
 
 ## After posting
