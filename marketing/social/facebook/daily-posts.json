@@ -1,0 +1,642 @@
+[
+ {
+  "id": 46,
+  "date": "2026-12-29",
+  "time": "11:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-2027.jpg"
+  ],
+  "en": "What’s the first event on your 2027 list? A concert, a comedy night, a food festival? Tell us below 👇",
+  "fr": "Quel est le premier événement de votre liste 2027 ? Un concert, une soirée humour, un festival culinaire ? Dites-le-nous en commentaire 👇",
+  "tags": "#NYCEvents #NJEvents #2027 #Starticks"
+ },
+ {
+  "id": 47,
+  "date": "2026-12-31",
+  "time": "15:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-nye.jpg"
+  ],
+  "en": "Happy New Year from all of us at Starticks 🎆 Thank you for being here from the start. See you out there in 2027.",
+  "fr": "Bonne année de la part de toute l’équipe Starticks 🎆 Merci d’être là depuis le début. On se voit dehors en 2027.",
+  "tags": "#HappyNewYear #BonneAnnée #Starticks"
+ },
+ {
+  "id": 48,
+  "date": "2027-01-01",
+  "time": "12:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-resolution.jpg"
+  ],
+  "en": "Resolution for 2027: go out more. It’s the easiest one to keep. Browse what’s on at starticks.com or in the Starticks app.",
+  "fr": "Résolution 2027 : sortir plus. C’est la plus facile à tenir. Découvrez les sorties sur starticks.com ou dans l’app Starticks.",
+  "tags": "#NewYear #NouvelAn #NYCEvents #Starticks"
+ },
+ {
+  "id": 49,
+  "date": "2027-01-03",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-calendar.jpg"
+  ],
+  "en": "Found something you like? On starticks.com, add the event to your calendar in one click. It works with any calendar app.",
+  "fr": "Vous avez trouvé une sortie ? Sur starticks.com, ajoutez l’événement à votre agenda en un clic. Ça marche avec toutes les applis d’agenda.",
+  "tags": "#Tips #Astuce #Starticks"
+ },
+ {
+  "id": 50,
+  "date": "2027-01-08",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-friday.jpg"
+  ],
+  "en": "Friday night: in or out? Vote in the comments 👇",
+  "fr": "Vendredi soir : on sort ou on reste ? Votez en commentaire 👇",
+  "tags": "#FridayNight #VendrediSoir #NYC #Starticks"
+ },
+ {
+  "id": 51,
+  "date": "2027-01-10",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-offline.jpg"
+  ],
+  "en": "Bad signal at the venue? Open your tickets in the Starticks app once, and your QR code still works at the door without a connection.",
+  "fr": "Pas de réseau dans la salle ? Ouvrez vos billets une fois dans l’app Starticks, et votre QR code fonctionne à l’entrée même sans connexion.",
+  "tags": "#Tips #Astuce #Tickets #Billets #Starticks"
+ },
+ {
+  "id": 52,
+  "date": "2027-01-15",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-share.jpg"
+  ],
+  "en": "Going out this weekend? Share the event with your group chat in one tap. Everyone gets their own ticket and QR code.",
+  "fr": "Vous sortez ce week-end ? Partagez l’événement avec votre groupe en un geste. Chacun a son billet et son QR code.",
+  "tags": "#WeekendPlans #SortiesNYC #Starticks"
+ },
+ {
+  "id": 53,
+  "date": "2027-01-17",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-emoji.jpg"
+  ],
+  "en": "Describe your perfect weekend in three emoji. Go 👇",
+  "fr": "Décrivez votre week-end idéal en trois emoji. À vous 👇",
+  "tags": "#Weekend #WeekEnd #Starticks"
+ },
+ {
+  "id": 54,
+  "date": "2027-01-24",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-refund.jpg"
+  ],
+  "en": "Good to know: every event page on Starticks shows the organizer’s refund policy. Give it a quick read before you buy.",
+  "fr": "Bon à savoir : chaque page d’événement sur Starticks affiche la politique de remboursement de l’organisateur. Lisez-la avant d’acheter.",
+  "tags": "#Tips #BonASavoir #Starticks"
+ },
+ {
+  "id": 55,
+  "date": "2027-01-29",
+  "time": "18:00",
+  "type": "reel",
+  "audience": "Attendees",
+  "media": [
+   "../../video/out/starticks-attendee-fr-40s-9x16.mp4"
+  ],
+  "en": "Weekend’s here 🎬 Our promo in French, for the francophones in New York and New Jersey. Find your plans on Starticks.",
+  "fr": "Le week-end est là 🎬 Notre vidéo en français, pour les francophones de New York et du New Jersey. Trouvez vos sorties sur Starticks.",
+  "tags": "#Francophone #NYC #SortiesNYC #Starticks"
+ },
+ {
+  "id": 56,
+  "date": "2027-01-31",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-rate.jpg"
+  ],
+  "en": "Had a great night? Rate the organizer in the Starticks app. Your stars help other people choose, and organizers see your feedback.",
+  "fr": "Vous avez passé une super soirée ? Notez l’organisateur dans l’app Starticks. Vos étoiles aident les autres à choisir, et les organisateurs voient vos avis.",
+  "tags": "#Reviews #Avis #Starticks"
+ },
+ {
+  "id": 57,
+  "date": "2027-02-01",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-bhm.jpg"
+  ],
+  "en": "February is Black History Month. We celebrate the artists, promoters and communities who shape nightlife and culture in New York, New Jersey and beyond. Hosting an event this month? List it on Starticks.",
+  "fr": "Février, c’est le Mois de l’histoire des Noirs. Hommage aux artistes, promoteurs et communautés qui font vivre la culture à New York, dans le New Jersey et ailleurs. Vous organisez un événement ce mois-ci ? Publiez-le sur Starticks.",
+  "tags": "#BlackHistoryMonth #BHM #NYC #Starticks"
+ },
+ {
+  "id": 58,
+  "date": "2027-02-03",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-countries.jpg"
+  ],
+  "en": "Hosting outside the US, or selling to buyers abroad? On Starticks you choose the country and currency for each event when you create it.",
+  "fr": "Vous organisez hors des États-Unis, ou vendez à l’étranger ? Sur Starticks, vous choisissez le pays et la devise de chaque événement à sa création.",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 59,
+  "date": "2027-02-05",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-concert.jpg"
+  ],
+  "en": "What was your first concert? Be honest 😄",
+  "fr": "Quel a été votre premier concert ? Soyez honnêtes 😄",
+  "tags": "#Music #Musique #Concert #Starticks"
+ },
+ {
+  "id": 60,
+  "date": "2027-02-07",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-saved.jpg"
+  ],
+  "en": "Not ready to buy yet? Save the event in the Starticks app and find it later in your profile.",
+  "fr": "Pas encore prêt à acheter ? Enregistrez l’événement dans l’app Starticks et retrouvez-le plus tard dans votre profil.",
+  "tags": "#Tips #Astuce #Starticks"
+ },
+ {
+  "id": 61,
+  "date": "2027-02-08",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-reviews.jpg"
+  ],
+  "en": "After the show, see what your guests thought. Ratings and reviews for your events live in one place in your organizer dashboard. organizer.starticks.com",
+  "fr": "Après l’événement, découvrez l’avis de vos invités. Les notes et avis de vos événements sont réunis dans votre tableau de bord. organizer.starticks.com",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 62,
+  "date": "2027-02-10",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-edit.jpg"
+  ],
+  "en": "Venue changed? New lineup? Update your event page anytime, even after it’s on sale. organizer.starticks.com",
+  "fr": "La salle a changé ? Nouvelle programmation ? Modifiez votre page à tout moment, même après la mise en vente. organizer.starticks.com",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 63,
+  "date": "2027-02-12",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-date.jpg"
+  ],
+  "en": "Valentine’s weekend ❤️ Comedy, dinner or live music: what’s the best date night?",
+  "fr": "Week-end de la Saint-Valentin ❤️ Humour, dîner ou concert : c’est quoi, la soirée en amoureux idéale ?",
+  "tags": "#ValentinesDay #SaintValentin #DateNight #Starticks"
+ },
+ {
+  "id": 64,
+  "date": "2027-02-14",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-love.jpg"
+  ],
+  "en": "Happy Valentine’s Day ❤️ However you celebrate tonight, we hope it’s a good one.",
+  "fr": "Joyeuse Saint-Valentin ❤️ Quelle que soit votre façon de fêter ça, passez une belle soirée.",
+  "tags": "#ValentinesDay #SaintValentin #Starticks"
+ },
+ {
+  "id": 65,
+  "date": "2027-02-15",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-payouts.jpg"
+  ],
+  "en": "Track every payout from your organizer dashboard: what’s been paid and what’s coming next. organizer.starticks.com",
+  "fr": "Suivez chaque versement depuis votre tableau de bord : ce qui est versé et ce qui arrive. organizer.starticks.com",
+  "tags": "#EventOrganizer #Payouts #Organisateur #Starticks"
+ },
+ {
+  "id": 66,
+  "date": "2027-02-17",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-events.jpg"
+  ],
+  "en": "Drafts, events on sale and past events, all in one dashboard. Running several events? You’ll always know where each one stands. organizer.starticks.com",
+  "fr": "Brouillons, événements en vente et passés, dans un seul tableau de bord. Plusieurs événements ? Vous savez toujours où chacun en est. organizer.starticks.com",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 67,
+  "date": "2027-02-19",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-crew.jpg"
+  ],
+  "en": "Who’s your going-out crew? Tag them below 👇",
+  "fr": "Qui est votre bande de sortie ? Identifiez-les en commentaire 👇",
+  "tags": "#Friends #Amis #WeekendPlans #Starticks"
+ },
+ {
+  "id": 68,
+  "date": "2027-02-21",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-language.jpg"
+  ],
+  "en": "English or French, your call. Pick your language when you first open Starticks, and change it anytime in settings. The whole app follows.",
+  "fr": "Anglais ou français, à vous de choisir. Choisissez votre langue à la première ouverture de Starticks, et changez-la quand vous voulez dans les réglages. Toute l’app suit.",
+  "tags": "#Bilingual #Bilingue #Francophone #Starticks"
+ },
+ {
+  "id": 69,
+  "date": "2027-02-22",
+  "time": "10:30",
+  "type": "reel",
+  "audience": "Organizers",
+  "media": [
+   "../../video/out/starticks-organizer-en-40s-9x16.mp4"
+  ],
+  "en": "Planning an event this spring? Here’s how Starticks works for organizers, in 40 seconds 🎬 Start at organizer.starticks.com",
+  "fr": "Vous préparez un événement ce printemps ? Voici Starticks pour les organisateurs, en 40 secondes 🎬 Commencez sur organizer.starticks.com",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 70,
+  "date": "2027-02-24",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-print.jpg"
+  ],
+  "en": "Selling at the door too? Print batches of tickets from your dashboard, each with its own QR code that scans like any other ticket.",
+  "fr": "Vous vendez aussi à l’entrée ? Imprimez des lots de billets depuis votre tableau de bord, chacun avec son propre QR code, scanné comme les autres.",
+  "tags": "#EventOrganizer #Tickets #Billetterie #Starticks"
+ },
+ {
+  "id": 71,
+  "date": "2027-02-26",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-genre.jpg"
+  ],
+  "en": "Pick one for tonight: jazz, hip-hop, afrobeats or house? 🎶",
+  "fr": "Pour ce soir, vous choisissez quoi : jazz, hip-hop, afrobeats ou house ? 🎶",
+  "tags": "#Music #Musique #NYCNightlife #Starticks"
+ },
+ {
+  "id": 72,
+  "date": "2027-02-28",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-search.jpg"
+  ],
+  "en": "Search by vibe: filter by category, pick a date and browse by city. Your next plan is a few taps away in the Starticks app.",
+  "fr": "Cherchez par ambiance : filtrez par catégorie, choisissez une date et une ville. Votre prochaine sortie est à quelques gestes dans l’app Starticks.",
+  "tags": "#Tips #Astuce #NYCEvents #Starticks"
+ },
+ {
+  "id": 73,
+  "date": "2027-03-01",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-whm.jpg"
+  ],
+  "en": "March is Women’s History Month. To the women who build stages, scenes and communities: thank you. Hosting an event this month? List it on Starticks.",
+  "fr": "Mars, c’est le Mois de l’histoire des femmes. Merci aux femmes qui créent des scènes et des communautés. Vous organisez un événement ce mois-ci ? Publiez-le sur Starticks.",
+  "tags": "#WomensHistoryMonth #NYC #Starticks"
+ },
+ {
+  "id": 74,
+  "date": "2027-03-03",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-checkin.jpg"
+  ],
+  "en": "No scanner? No problem. Check guests in with your phone’s camera, right in the browser at organizer.starticks.com, or in the Starticks app.",
+  "fr": "Pas de scanner ? Pas de souci. Contrôlez les entrées avec l’appareil photo de votre téléphone, directement sur organizer.starticks.com ou dans l’app Starticks.",
+  "tags": "#EventOrganizer #CheckIn #Organisateur #Starticks"
+ },
+ {
+  "id": 75,
+  "date": "2027-03-05",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-spring.jpg"
+  ],
+  "en": "Spring is almost here 🌷 What’s the first event you’ll go to this season?",
+  "fr": "Le printemps arrive 🌷 Quel sera votre premier événement de la saison ?",
+  "tags": "#Spring #Printemps #NYCEvents #Starticks"
+ },
+ {
+  "id": 76,
+  "date": "2027-03-07",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-trending.jpg"
+  ],
+  "en": "See what’s selling fast. Trending events are right on the Starticks home screen, so you can grab tickets before they’re gone.",
+  "fr": "Voyez ce qui part vite. Les événements tendance sont sur l’accueil de Starticks, pour prendre vos billets avant qu’il n’y en ait plus.",
+  "tags": "#Trending #Tendances #NYCEvents #Starticks"
+ },
+ {
+  "id": 77,
+  "date": "2027-03-08",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-iwd.jpg"
+  ],
+  "en": "Happy International Women’s Day 💛 Here’s to every woman on stage, behind the bar, at the door and running the show.",
+  "fr": "Bonne Journée internationale des droits des femmes 💛 À toutes les femmes sur scène, au bar, à l’entrée et aux commandes.",
+  "tags": "#IWD #InternationalWomensDay #8mars #Starticks"
+ },
+ {
+  "id": 78,
+  "date": "2027-03-10",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-sold-0.jpg",
+   "images/feb/d-sold-1.jpg",
+   "images/feb/d-sold-2.jpg",
+   "images/feb/d-sold-3.jpg"
+  ],
+  "en": "3 habits of sold-out events 👉 Swipe for the tips: publish early, use a great cover photo and share your link everywhere.",
+  "fr": "3 habitudes des événements complets 👉 Glissez pour les conseils : publiez tôt, choisissez une belle photo et partagez votre lien partout.",
+  "tags": "#EventOrganizer #EventTips #Organisateur #Starticks"
+ },
+ {
+  "id": 79,
+  "date": "2027-03-12",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-roof.jpg"
+  ],
+  "en": "Rooftop or dance floor? Choose wisely 👇",
+  "fr": "Rooftop ou piste de danse ? Choisissez bien 👇",
+  "tags": "#NYCNightlife #Rooftop #Starticks"
+ },
+ {
+  "id": 80,
+  "date": "2027-03-14",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-dst.jpg"
+  ],
+  "en": "Clocks spring forward today ⏰ More daylight, more plans. What are you doing with the extra evening light?",
+  "fr": "On avance l’heure aujourd’hui ⏰ Plus de soleil, plus de sorties. Que faites-vous de ces soirées plus longues ?",
+  "tags": "#DaylightSaving #Spring #Printemps #Starticks"
+ },
+ {
+  "id": 81,
+  "date": "2027-03-15",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-april.jpg"
+  ],
+  "en": "Planning something for April? List it now so people have time to find it and plan around it. organizer.starticks.com",
+  "fr": "Vous préparez quelque chose en avril ? Publiez-le maintenant pour laisser au public le temps de le trouver. organizer.starticks.com",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 82,
+  "date": "2027-03-17",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-checklist.jpg"
+  ],
+  "en": "Event day door checklist ✅ Starticks app on your phone, door staff invited to your team, printed tickets if you sell at the door, and your guest list exported just in case. Happy St. Patrick’s Day to everyone hosting tonight 🍀",
+  "fr": "La liste du jour J ✅ L’app Starticks sur votre téléphone, le personnel d’accueil invité dans votre équipe, des billets imprimés si vous vendez sur place, et votre liste d’invités exportée au cas où. Joyeuse Saint-Patrick à tous ceux qui organisent ce soir 🍀",
+  "tags": "#EventOrganizer #EventDay #Organisateur #Starticks"
+ },
+ {
+  "id": 83,
+  "date": "2027-03-19",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-mood.jpg"
+  ],
+  "en": "Pick tonight’s mood: chill, loud or fancy?",
+  "fr": "Choisissez l’ambiance de ce soir : tranquille, festive ou chic ?",
+  "tags": "#FridayNight #VendrediSoir #Starticks"
+ },
+ {
+  "id": 84,
+  "date": "2027-03-21",
+  "time": "13:00",
+  "type": "reel",
+  "audience": "Attendees",
+  "media": [
+   "../../video/out15/starticks-attendee-en-15s-9x16.mp4"
+  ],
+  "en": "First weekend of spring 🌷 Find concerts, nightlife, food and more on Starticks, in English or French.",
+  "fr": "Premier week-end du printemps 🌷 Concerts, soirées, gastronomie et plus encore sur Starticks, en anglais ou en français.",
+  "tags": "#Spring #Printemps #NYCEvents #Starticks"
+ },
+ {
+  "id": 85,
+  "date": "2027-03-22",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-first.jpg"
+  ],
+  "en": "Thinking about hosting your first event? It doesn’t need to be big. A workshop, a small show, a pop-up: start small and start now. organizer.starticks.com",
+  "fr": "Vous pensez organiser votre premier événement ? Pas besoin qu’il soit grand. Un atelier, un petit spectacle, un pop-up : commencez petit, commencez maintenant. organizer.starticks.com",
+  "tags": "#EventOrganizer #FirstEvent #Organisateur #Starticks"
+ },
+ {
+  "id": 86,
+  "date": "2027-03-23",
+  "time": "11:00",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-tiers.jpg"
+  ],
+  "en": "Early bird, general, VIP: create several ticket types for one event, each with its own price and capacity. You can also set a limit per order.",
+  "fr": "Prévente, standard, VIP : créez plusieurs types de billets pour un même événement, chacun avec son prix et sa jauge. Vous pouvez aussi limiter le nombre par commande.",
+  "tags": "#EventOrganizer #Ticketing #Billetterie #Starticks"
+ },
+ {
+  "id": 87,
+  "date": "2027-03-24",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-preview.jpg"
+  ],
+  "en": "See it before you publish. While you build your event on Starticks, a live preview shows exactly how your event card will look to buyers.",
+  "fr": "Voyez-le avant de publier. Pendant la création sur Starticks, un aperçu en direct montre votre événement tel que les acheteurs le verront.",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 88,
+  "date": "2027-03-25",
+  "time": "19:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-hood.jpg"
+  ],
+  "en": "Brooklyn, Manhattan, Jersey City or Newark: where’s your go-to night out? 👇",
+  "fr": "Brooklyn, Manhattan, Jersey City ou Newark : où sortez-vous le plus ? 👇",
+  "tags": "#NYC #NJ #Brooklyn #JerseyCity #Starticks"
+ },
+ {
+  "id": 89,
+  "date": "2027-03-26",
+  "time": "18:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-weekend.jpg"
+  ],
+  "en": "Weekend loading… Find your plans on starticks.com or in the Starticks app.",
+  "fr": "Le week-end arrive… Trouvez vos sorties sur starticks.com ou dans l’app Starticks.",
+  "tags": "#WeekendPlans #SortiesNYC #Starticks"
+ },
+ {
+  "id": 90,
+  "date": "2027-03-27",
+  "time": "12:00",
+  "type": "photos",
+  "audience": "Attendees",
+  "media": [
+   "images/feb/d-directions.jpg"
+  ],
+  "en": "Find the venue fast: every event page shows the address, with directions in one tap.",
+  "fr": "Trouvez la salle rapidement : chaque page d’événement affiche l’adresse, avec l’itinéraire en un geste.",
+  "tags": "#Tips #Astuce #Starticks"
+ },
+ {
+  "id": 91,
+  "date": "2027-03-28",
+  "time": "13:00",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-best.jpg"
+  ],
+  "en": "What’s the best event you went to this month? Give them a shout-out below 👇",
+  "fr": "Quel est le meilleur événement de votre mois ? Faites-leur un clin d’œil en commentaire 👇",
+  "tags": "#NYCEvents #NJEvents #Starticks"
+ },
+ {
+  "id": 92,
+  "date": "2027-03-29",
+  "time": "10:30",
+  "type": "reel",
+  "audience": "Organizers",
+  "media": [
+   "../../video/out15/starticks-organizer-en-15s-9x16.mp4"
+  ],
+  "en": "Create your event, sell tickets and scan guests in at the door, all with Starticks 🎬 organizer.starticks.com",
+  "fr": "Créez votre événement, vendez vos billets et scannez les entrées, tout avec Starticks 🎬 organizer.starticks.com",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 93,
+  "date": "2027-03-30",
+  "time": "11:00",
+  "type": "photos",
+  "audience": "Organizers",
+  "media": [
+   "images/feb/d-ask-org.jpg"
+  ],
+  "en": "Thinking about selling tickets on Starticks? Ask us anything in the comments and we’ll answer.",
+  "fr": "Vous pensez vendre vos billets sur Starticks ? Posez-nous vos questions en commentaire, on vous répond.",
+  "tags": "#EventOrganizer #Organisateur #Starticks"
+ },
+ {
+  "id": 94,
+  "date": "2027-03-31",
+  "time": "10:30",
+  "type": "photos",
+  "audience": "Everyone",
+  "media": [
+   "images/feb/d-ask-spring.jpg"
+  ],
+  "en": "Last day of March 🌷 What’s on your calendar for April? Organizers: there’s still time to list your event.",
+  "fr": "Dernier jour de mars 🌷 Qu’avez-vous prévu en avril ? Organisateurs : il est encore temps de publier votre événement.",
+  "tags": "#April #Avril #NYCEvents #Starticks"
+ }
+]

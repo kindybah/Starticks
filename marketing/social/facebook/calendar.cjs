@@ -13,7 +13,7 @@ const missing = posts.flatMap((p) => p.media.filter((m) => !fs.existsSync(path.j
 if (missing.length) { console.error('Missing media:\n' + missing.join('\n')); process.exit(1); }
 
 let md = `# Starticks Facebook calendar (12 weeks)\n\n`;
-md += `${posts.length} posts, about 3 a week. Every caption is in English and then French. Times are New York time.\n\n`;
+md += `${posts.length} posts, one a day. Every caption is in English and then French. Times are New York time.\n\n`;
 md += `- **Weeks 1–4** use the flyers: each photo post carries the English and the French version. **Weeks 5–12** use new bilingual graphics (\`graphics.cjs\`), some as swipeable multi-photo posts.\n`;
 md += `- **Videos** are the 40-second promos (weeks 1–4) and 15-second cuts (weeks 5–8), vertical 9:16.\n`;
 md += `- **Why these times:** 11:00–12:00 on weekdays catches organizers at work. 19:00 catches people planning their night out.\n`;

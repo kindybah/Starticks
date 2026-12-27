@@ -191,8 +191,87 @@ const G = {
     <div style="margin-top:auto;margin-bottom:120px;display:flex;align-items:center;gap:40px"><div style="background:#fff;padding:24px;border-radius:28px;width:300px;height:300px">${qrSvg('https://organizer.starticks.com')}</div>
       <div><b style="font-size:40px;display:block">Scan to start selling</b><span style="font-size:30px;font-weight:600;opacity:.7">Scannez pour commencer à vendre</span><p style="font-size:30px;font-weight:800;margin-top:20px">organizer.starticks.com</p></div></div>
     <div class="foot" style="color:#000"><span>New York · New Jersey</span></div></div>`, '#FFC32C', '#000'),
+
+  // ---- Daily posts (Dec 29 – Mar 31) ----
+  'd-ask-2027': ask('Your turn · À vous', 'What’s the first event on your 2027 list?', 'Quel est le premier événement de votre liste 2027 ?', '#FFC32C', '#000'),
+  'd-nye': photo('confetti.jpg', 'Dec 31 · 31 déc.', 'Happy New Year.', 'Bonne année.', 'See you out there in 2027.', 'On se voit dehors en 2027.', '#FFC32C'),
+  'd-resolution': ask('2027', 'Resolution: go out more.', 'Résolution : sortir plus.', '#000', '#fff', '#FFC32C'),
+  'd-calendar': split('#FFC32C', '#000', 'Tip · Astuce', 'Add it to your calendar.', 'Ajoutez-le à votre agenda.', ['One click on starticks.com', 'Works with any calendar app', 'Never double-book again'], 'assets/phones/en-event.jpg', '#000'),
+  'd-ask-friday': ask('Friday · Vendredi', 'Friday night: in or out?', 'Vendredi soir : on sort ou on reste ?', '#00D9C5', '#000'),
+  'd-offline': split('#000', '#fff', 'Tip · Astuce', 'Your ticket works offline.', 'Votre billet marche hors ligne.', ['Open your tickets once', 'No signal needed at the door', 'One QR code per guest'], 'assets/phones/en-ticket.jpg', '#FFC32C'),
+  'd-share': split('#0D3B2C', '#fff', 'Tip · Astuce', 'Going? Bring the crew.', 'Vous y allez ? Emmenez la bande.', ['Share any event in one tap', 'Send it to the group chat', 'Everyone gets their own ticket'], 'assets/phones/en-event.jpg', '#00D9C5'),
+  'd-ask-emoji': ask('Your turn · À vous', 'Your perfect weekend, in three emoji.', 'Votre week-end idéal, en trois emoji.', '#FFC32C', '#000'),
+  'd-refund': split('#FFC32C', '#000', 'Good to know · Bon à savoir', 'Check the refund policy first.', 'Lisez la politique de remboursement.', ['Shown on every event page', 'Set by the organizer', 'Read it before you buy'], 'assets/phones/en-event.jpg', '#000'),
+  'd-rate': split('#000', '#fff', 'After the show · Après', 'Loved it? Rate the organizer.', 'Vous avez aimé ? Notez l’organisateur.', ['Tap a star to rate', 'Help others choose', 'Organizers see your feedback'], 'assets/phones/en-event.jpg', '#FFC32C'),
+  'd-bhm': ask('February · Février', 'Black History Month.', 'Mois de l’histoire des Noirs.', '#000', '#fff', '#FFC32C', 'Celebrating the artists, promoters and communities who shape our nights.', 'Hommage aux artistes, promoteurs et communautés qui font nos soirées.'),
+  'd-countries': list('For organizers · Organisateurs', 'Any country. Any currency.', 'Tous les pays. Toutes les devises.', [['Choose the country for each event', 'Choisissez le pays de chaque événement'], ['Sell in the currency your buyers use', 'Vendez dans la devise de vos acheteurs'], ['Set it when you create the event', 'Réglez-le à la création']], '#0D3B2C', '#fff', '#00D9C5'),
+  'd-ask-concert': ask('Your turn · À vous', 'What was your first concert?', 'Quel a été votre premier concert ?', '#00D9C5', '#000'),
+  'd-saved': split('#00D9C5', '#000', 'Tip · Astuce', 'Save it for later.', 'Gardez-le pour plus tard.', ['Save events you like', 'Find them in your profile', 'Decide when you’re ready'], 'assets/phones/en-home.jpg', '#000'),
+  'd-reviews': tipShot('See what your guests thought.', 'Découvrez l’avis de vos invités.', 'Ratings and reviews for your events, in one place.', 'Les notes et avis de vos événements, au même endroit.', 'video/shots/org-en-reviews.png'),
+  'd-edit': tipShot('Update your event anytime.', 'Modifiez votre événement à tout moment.', 'Change the details after it’s live.', 'Changez les détails même après publication.', 'video/shots/org-en-edit.png'),
+  'd-ask-date': ask('Date night · En amoureux', 'Comedy, dinner or live music?', 'Humour, dîner ou concert ?', '#FFC32C', '#000', '#000', 'What’s the best date night?', 'C’est quoi, la soirée en amoureux idéale ?'),
+  'd-love': photo('lights.jpg', 'Feb 14 · 14 févr.', 'Happy Valentine’s Day.', 'Joyeuse Saint-Valentin.', 'However you celebrate tonight.', 'Quelle que soit votre façon de fêter ça.', '#FFC32C'),
+  'd-payouts': tipShot('Track every payout.', 'Suivez chaque versement.', 'See what’s been paid and what’s coming next.', 'Voyez ce qui est versé et ce qui arrive.', 'video/shots/org-en-payouts.png'),
+  'd-events': tipShot('All your events, one dashboard.', 'Tous vos événements, un seul tableau de bord.', 'Drafts, live and past events side by side.', 'Brouillons, en vente et passés, côte à côte.', 'video/shots/org-en-events.png'),
+  'd-ask-crew': ask('Weekend · Week-end', 'Who’s your going-out crew?', 'Qui est votre bande de sortie ?', '#000', '#fff', '#FFC32C', 'Tag them below.', 'Identifiez-les en commentaire.'),
+  'd-language': split('#000', '#fff', 'Tip · Astuce', 'English or French. Your call.', 'Anglais ou français. À vous de choisir.', ['Pick your language at first launch', 'Change it anytime in settings', 'The whole app follows'], 'assets/phones/fr-home.jpg', '#00D9C5'),
+  'd-print': tipShot('Print tickets for the door.', 'Imprimez des billets pour l’entrée.', 'Print batches of tickets, each with its own QR code.', 'Imprimez des lots de billets, chacun avec son QR code.', 'video/shots/org-en-print.png'),
+  'd-ask-genre': ask('Pick one · Choisissez', 'Jazz, hip-hop, afrobeats or house?', 'Jazz, hip-hop, afrobeats ou house ?', '#00D9C5', '#000'),
+  'd-search': split('#FFC32C', '#000', 'Tip · Astuce', 'Search by vibe.', 'Cherchez par ambiance.', ['Filter by category', 'Pick a date', 'Browse by city'], 'assets/phones/en-search.jpg', '#000'),
+  'd-whm': ask('March · Mars', 'Women’s History Month.', 'Mois de l’histoire des femmes.', '#000', '#fff', '#00D9C5', 'To the women who build stages, scenes and communities.', 'Aux femmes qui créent des scènes et des communautés.'),
+  'd-checkin': tipShot('Scan from any phone.', 'Scannez depuis n’importe quel téléphone.', 'Check guests in with your camera, right in the browser.', 'Contrôlez les entrées avec l’appareil photo, dans le navigateur.', 'video/shots/org-en-checkin.png'),
+  'd-ask-spring': ask('Spring · Printemps', 'First event you’ll go to this spring?', 'Votre premier événement du printemps ?', '#FFC32C', '#000'),
+  'd-trending': split('#0D3B2C', '#fff', 'Discover · Découvrir', 'See what’s selling fast.', 'Voyez ce qui part vite.', ['Trending events on the home screen', 'Selling fast alerts', 'Get yours before they’re gone'], 'assets/phones/en-home.jpg', '#00D9C5'),
+  'd-iwd': ask('March 8 · 8 mars', 'International Women’s Day.', 'Journée internationale des droits des femmes.', '#FFC32C', '#000', '#000', 'Here’s to every woman on stage, behind the bar and at the door.', 'À toutes les femmes sur scène, au bar et à l’entrée.'),
+  'd-sold-0': list('For organizers · Organisateurs', '3 habits of sold-out events.', '3 habitudes des événements complets.', [['Publish early', 'Publiez tôt'], ['Use a great cover photo', 'Choisissez une belle photo'], ['Share your link everywhere', 'Partagez votre lien partout']], '#FFC32C', '#000', '#000', 'Swipe · Glissez →'),
+  'd-sold-1': step(1, 3, 'Publish early.', 'Publiez tôt.', 'People plan ahead. The sooner it’s live, the more time they have to buy.', 'Les gens s’organisent à l’avance. Plus c’est tôt, plus ils ont le temps d’acheter.'),
+  'd-sold-2': step(2, 3, 'Use a great cover photo.', 'Choisissez une belle photo.', 'It’s the first thing buyers see on the event card.', 'C’est la première chose que voient les acheteurs.'),
+  'd-sold-3': step(3, 3, 'Share your link everywhere.', 'Partagez votre lien partout.', 'Stories, group chats, flyers, your bio. Every share counts.', 'Stories, groupes, flyers, votre bio. Chaque partage compte.'),
+  'd-ask-roof': ask('Pick one · Choisissez', 'Rooftop or dance floor?', 'Rooftop ou piste de danse ?', '#000', '#fff', '#FFC32C'),
+  'd-dst': ask('March 14 · 14 mars', 'More daylight. More plans.', 'Plus de soleil. Plus de sorties.', '#00D9C5', '#000', '#000', 'Clocks spring forward today.', 'On avance l’heure aujourd’hui.'),
+  'd-april': photo('confetti.jpg', 'For organizers · Organisateurs', 'April events: list them now.', 'Événements d’avril : publiez-les maintenant.', 'Give people time to find you.', 'Laissez au public le temps de vous trouver.', '#FFC32C'),
+  'd-checklist': list('Event day · Jour J', 'Your door checklist.', 'Votre liste pour l’entrée.', [['Starticks app on your phone', 'L’app Starticks sur votre téléphone'], ['Door staff invited to your team', 'Le personnel d’accueil invité'], ['Printed tickets, if you sell at the door', 'Billets imprimés, si vous en vendez sur place'], ['Guest list exported, just in case', 'Liste des invités exportée, au cas où']], '#000', '#fff', '#FFC32C'),
+  'd-ask-mood': ask('Tonight · Ce soir', 'Chill, loud or fancy?', 'Tranquille, festif ou chic ?', '#FFC32C', '#000', '#000', 'Pick tonight’s mood.', 'Choisissez l’ambiance de ce soir.'),
+  'd-first': ask('For organizers · Organisateurs', 'Your first event doesn’t need to be big.', 'Votre premier événement n’a pas besoin d’être grand.', '#0D3B2C', '#fff', '#00D9C5', 'Start small. Start now.', 'Commencez petit. Commencez maintenant.'),
+  'd-tiers': list('For organizers · Organisateurs', 'Early bird, general, VIP.', 'Prévente, standard, VIP.', [['Several ticket types per event', 'Plusieurs types de billets par événement'], ['A price and capacity for each', 'Un prix et une jauge pour chacun'], ['A limit per order, if you want one', 'Une limite par commande, si besoin']], '#FFC32C', '#000', '#000'),
+  'd-preview': ask('For organizers · Organisateurs', 'See it before you publish.', 'Voyez-le avant de publier.', '#000', '#fff', '#FFC32C', 'A live preview of your event card while you build it.', 'Un aperçu en direct de votre événement pendant la création.'),
+  'd-ask-hood': ask('Your turn · À vous', 'Brooklyn, Manhattan, Jersey City or Newark?', 'Brooklyn, Manhattan, Jersey City ou Newark ?', '#00D9C5', '#000', '#000', 'Where’s your go-to night out?', 'Où sortez-vous le plus ?'),
+  'd-weekend': photo('crowd.jpg', 'Weekend · Week-end', 'Weekend loading.', 'Le week-end arrive.', 'Find your plans on Starticks.', 'Trouvez vos sorties sur Starticks.', '#FFC32C'),
+  'd-directions': split('#000', '#fff', 'Tip · Astuce', 'Find the venue fast.', 'Trouvez la salle rapidement.', ['The address on every event page', 'Directions in one tap', 'Add it to your calendar'], 'assets/phones/en-event.jpg', '#FFC32C'),
+  'd-ask-best': ask('Your turn · À vous', 'Best event you went to this month?', 'Le meilleur événement de votre mois ?', '#FFC32C', '#000'),
+  'd-ask-org': ask('For organizers · Organisateurs', 'Questions about selling tickets?', 'Des questions sur la vente de billets ?', '#000', '#fff', '#FFC32C', 'Ask us in the comments.', 'Posez-les en commentaire.'),
 };
 
+function ask(eyebrow, en, fr, bg, color, accent, sub = '', subFr = '') {
+  accent = accent || color;
+  return page(`<div class="c" style="background:${bg};color:${color}">${logo(color, '#000')}
+    <div style="margin-top:auto;margin-bottom:auto"><div class="eyebrow" style="color:${accent}">${eyebrow}</div>
+    <h1 style="font-size:118px;margin-top:30px">${en}</h1><p class="fr" style="font-size:48px;margin-top:22px">${nbsp(fr)}</p>
+    ${sub ? `<p style="font-size:36px;font-weight:700;margin-top:48px;line-height:1.3">${sub}</p><p class="fr" style="font-size:31px;margin-top:10px">${nbsp(subFr)}</p>` : ''}</div>
+    <div class="foot"><span style="color:${accent}">starticks.com</span></div></div>`, bg, color);
+}
+function photo(file, eyebrow, en, fr, sub, subFr, accent) {
+  return page(`<div style="position:absolute;inset:0;background:url(${f('assets/photos/' + file)}) center/cover"></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.88) 72%)"></div>
+    <div class="c">${logo()}<div style="margin-top:auto;margin-bottom:130px"><div class="eyebrow" style="color:${accent}">${eyebrow}</div>
+      <h1 style="font-size:120px;margin-top:26px">${en}</h1><p class="fr" style="font-size:48px;margin-top:18px">${nbsp(fr)}</p>
+      <p style="font-size:34px;font-weight:700;margin-top:34px">${sub}</p><p class="fr" style="font-size:30px;margin-top:8px">${nbsp(subFr)}</p></div>
+      <div class="foot"><span class="pill">starticks.com</span></div></div>`);
+}
+function list(eyebrow, en, fr, items, bg, color, accent, foot = '') {
+  return page(`<div class="c" style="background:${bg};color:${color}">${logo(color, '#000')}
+    <div style="margin-top:auto;margin-bottom:auto"><div class="eyebrow" style="color:${accent}">${eyebrow}</div>
+    <h1 style="font-size:104px;margin-top:28px">${en}</h1><p class="fr" style="font-size:44px;margin-top:18px">${nbsp(fr)}</p>
+    <ul style="list-style:none;margin-top:56px">${items.map(([a, b]) => `<li style="display:flex;gap:20px;margin-top:30px"><span style="color:${accent};font-size:38px;font-weight:800">✓</span><div><b style="font-size:36px;display:block">${a}</b><span style="font-size:28px;opacity:.7;font-weight:600">${nbsp(b)}</span></div></li>`).join('')}</ul></div>
+    <div class="foot"><span style="color:${accent}">starticks.com</span><span>${foot}</span></div></div>`, bg, color);
+}
+function step(n, total, en, fr, sub, subFr) {
+  return page(`<div class="c" style="background:#000">${logo()}
+    <div style="margin-top:auto;margin-bottom:auto"><div class="num" style="color:#FFC32C;font-size:220px">${n}</div>
+    <h1 style="font-size:110px;margin-top:40px">${en}</h1><p class="fr" style="font-size:46px;margin-top:18px">${nbsp(fr)}</p>
+    <p style="font-size:36px;font-weight:700;margin-top:48px;line-height:1.35">${sub}</p><p class="fr" style="font-size:30px;margin-top:12px">${nbsp(subFr)}</p></div>
+    <div class="foot"><span style="color:#FFC32C">organizer.starticks.com</span><span style="opacity:.6">${n}/${total}</span></div></div>`);
+}
 function faq(n, q, qFr, a, aFr) {
   return page(`<div class="c" style="background:#000">${logo()}
     <div class="eyebrow" style="color:#FFC32C;margin-top:70px">Organizer FAQ · FAQ organisateurs</div>

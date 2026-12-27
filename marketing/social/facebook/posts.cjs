@@ -282,4 +282,6 @@ module.exports = [
     fr: 'Vous préparez quelque chose pour le printemps ? Publiez-le dès maintenant pour qu’on le trouve tôt 🌱 Scannez le code ou allez sur organizer.starticks.com. Des questions ? Écrivez-nous.',
     tags: '#SpringEvents #NYCEvents #EventOrganizer #Organisateur #Starticks',
   },
+  // ---- Daily posts: one per day through Mar 31 ----
+  ...require('./daily-posts.json'),
 ].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
