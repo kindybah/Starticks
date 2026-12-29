@@ -35,6 +35,11 @@ export interface Payments {
   /** Checkout Session with ui_mode 'elements' (custom checkout), Starticks liable for tax. */
   createElementsCheckout(o: ElementsCheckoutInput): Promise<{ id: string; clientSecret: string; expiresAt: number }>;
   retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionView>;
+  /** PaymentIntent for the app's native Payment Sheet (Apple Pay / Google Pay / card). `amount` already includes `tax`. */
+  createPaymentIntent(o: PaymentIntentInput): Promise<{ id: string; clientSecret: string }>;
+  retrievePaymentIntent(id: string): Promise<PaymentIntentView>;
+  /** Cancels an unpaid PaymentIntent (already canceled / succeeded is not an error). */
+  cancelPaymentIntent(id: string): Promise<void>;
   /** The platform Stripe account behind the configured key (admin "Stripe connection" panel). Read-only. */
   platformAccount(): Promise<StripePlatformAccount>;
   /** Stripe Tax Location (type performance) for a venue. Idempotent per venue fingerprint. */
@@ -66,6 +71,33 @@ export interface ElementsCheckoutInput {
   expiresAt: Date;
   automaticTax: boolean;
   transferGroup: string;
+}
+
+export interface PaymentIntentInput {
+  orderId: string;
+  eventId: string;
+  organizerId: string;
+  currency: string;
+  /** Total to charge (subtotal + fees + flat tax), minor units. */
+  amount: number;
+  /** Tax included in `amount` (stored in metadata so fulfilment can check the pre-tax amount). */
+  tax: number;
+  customerEmail: string;
+  description: string;
+  transferGroup: string;
+}
+
+export interface PaymentIntentView {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
+  orderId?: string;
+  tax: number;
+}
+
+export function paymentIntentView(obj: Record<string, any>): PaymentIntentView {
+  return { id: obj.id, status: obj.status, amount: Number(obj.amount ?? 0), currency: String(obj.currency ?? '').toUpperCase(), orderId: obj.metadata?.orderId ?? undefined, tax: Number(obj.metadata?.tax ?? 0) };
 }
 
 /** The parts of a Checkout Session fulfilment needs (normalised from the API object or a webhook payload). */
@@ -336,6 +368,29 @@ export class StripePayments implements Payments {
       },
     };
   }
+  async createPaymentIntent(o: PaymentIntentInput) {
+    const pi = await this.v2026<{ id: string; client_secret: string }>(
+      'POST',
+      '/payment_intents',
+      {
+        amount: o.amount,
+        currency: o.currency.toLowerCase(),
+        automatic_payment_methods: { enabled: true },
+        receipt_email: o.customerEmail,
+        description: o.description,
+        transfer_group: o.transferGroup,
+        metadata: { orderId: o.orderId, eventId: o.eventId, organizerId: o.organizerId, flow: 'payment_intent', tax: String(o.tax) },
+      },
+      `payment-sheet-${o.orderId}`,
+    );
+    return { id: pi.id, clientSecret: pi.client_secret };
+  }
+  async retrievePaymentIntent(id: string) {
+    return paymentIntentView(await this.v2026<Record<string, any>>('GET', `/payment_intents/${encodeURIComponent(id)}`));
+  }
+  async cancelPaymentIntent(id: string) {
+    await this.v2026('POST', `/payment_intents/${encodeURIComponent(id)}/cancel`).catch(() => undefined); // already canceled/succeeded is fine
+  }
   async retrieveCheckoutSession(sessionId: string) {
     return sessionView(await this.v2026<Record<string, any>>('GET', `/checkout/sessions/${encodeURIComponent(sessionId)}`));
   }
@@ -508,6 +563,37 @@ export class FakePayments implements Payments {
   }
   async platformAccount(): Promise<StripePlatformAccount> {
     return { id: 'acct_fake_platform', name: 'Starticks (local test)', country: 'US', defaultCurrency: 'usd', chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true, currentlyDue: [], pastDue: [], tax: { status: 'active', headOffice: true, registrations: [] } };
+  }
+  intents = new Map<string, { input: PaymentIntentInput; status: string }>();
+  /** Next createPaymentIntent call fails (e.g. a restricted key without PaymentIntents write). */
+  failPaymentIntent = false;
+  async createPaymentIntent(o: PaymentIntentInput) {
+    if (this.failPaymentIntent) {
+      this.failPaymentIntent = false;
+      throw new PaymentsError('The provided key does not have the required permissions');
+    }
+    const id = `pi_test_sheet_${++this.n}`;
+    this.intents.set(id, { input: o, status: 'requires_payment_method' });
+    return { id, clientSecret: `${id}_secret_fake` };
+  }
+  async retrievePaymentIntent(id: string): Promise<PaymentIntentView> {
+    const p = this.intents.get(id);
+    if (!p) throw new PaymentsError('No such payment intent');
+    return { id, status: p.status, amount: p.input.amount, currency: p.input.currency.toUpperCase(), orderId: p.input.orderId, tax: p.input.tax };
+  }
+  async cancelPaymentIntent(id: string) {
+    const p = this.intents.get(id);
+    if (p && p.status !== 'succeeded') p.status = 'canceled';
+  }
+  /** Simulates the buyer paying in the Payment Sheet. Returns the PaymentIntent object a webhook would carry. */
+  completePaymentIntent(id: string, o: { amount?: number } = {}) {
+    const p = this.intents.get(id);
+    if (!p) throw new PaymentsError('No such payment intent');
+    p.status = 'succeeded';
+    if (o.amount !== undefined) p.input = { ...p.input, amount: o.amount };
+    const meta = { orderId: p.input.orderId, eventId: p.input.eventId, organizerId: p.input.organizerId, flow: 'payment_intent', tax: String(p.input.tax) };
+    this.paymentIntentMeta.set(id, meta);
+    return { id, object: 'payment_intent', status: 'succeeded', amount: p.input.amount, currency: p.input.currency.toLowerCase(), metadata: meta };
   }
   async retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionView> {
     const s = this.elements.get(sessionId);

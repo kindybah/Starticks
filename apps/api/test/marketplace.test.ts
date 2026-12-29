@@ -478,3 +478,90 @@ describe('admin flat sales tax while Stripe Tax is off', () => {
     expect(after.tax).toBe(Math.round(4000 * 0.0888));
   });
 });
+
+describe('app Payment Sheet (PaymentIntent, Apple Pay / Google Pay / card)', () => {
+  async function sheet(ev: { id: string; tiers: { id: string }[] }, quantity = 2, token: string | null = buyer.token) {
+    return call('POST', '/checkout/payment-sheet', { token: token ?? undefined, body: { eventId: ev.id, items: [{ tierId: ev.tiers[0]!.id, quantity }], buyer: { name: 'Buyer One', email: 'buyer@example.com' } } });
+  }
+  async function payIntent(orderId: string, amount?: number) {
+    const o = (await store.getOrder(orderId))!;
+    return webhook('payment_intent.succeeded', payments.completePaymentIntent(o.paymentIntentId!, { amount }));
+  }
+
+  it('holds the seats, creates one PaymentIntent with the transfer group, and fulfils once from the webhook', async () => {
+    const ev = await publishEvent();
+    const r = await sheet(ev, 2);
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ paymentFlow: 'payment_intent', merchantCountry: 'US', simulated: true, tax: 0 });
+    expect(r.json.paymentIntentClientSecret).toMatch(/_secret_/);
+    const o = (await store.getOrder(r.json.orderId))!;
+    expect([o.status, o.paymentFlow]).toEqual(['pending', 'payment_intent']);
+    expect((await store.getEvent(ev.id))!.tiers[0]!.sold).toBe(2); // held
+    const pi = payments.intents.get(o.paymentIntentId!)!.input;
+    expect(pi).toMatchObject({ amount: o.total, currency: 'USD', transferGroup: `event:${ev.id}`, orderId: o.id });
+    expect(r.json.total).toBe(o.total);
+
+    expect((await payIntent(o.id)).json.result).toBe('fulfilled');
+    const paid = (await store.getOrder(o.id))!;
+    expect(paid.status).toBe('paid');
+    expect(paid.tickets).toHaveLength(2);
+    // Duplicate delivery is a no-op.
+    const again = await webhook('payment_intent.succeeded', { id: o.paymentIntentId, object: 'payment_intent', status: 'succeeded', amount: o.total, currency: 'usd', metadata: { orderId: o.id, tax: '0' } });
+    expect(again.json.result).toBe('already_paid');
+  });
+
+  it('includes the admin flat tax in the charged amount', async () => {
+    await setFinance({ taxRateBps: 888, taxLabel: 'NY sales tax' });
+    const ev = await publishEvent();
+    const r = (await sheet(ev, 2)).json;
+    expect(r.tax).toBe(Math.round(4000 * 0.0888));
+    expect(r.total).toBe(r.summary.expectedAmount + r.tax);
+    expect((await payIntent(r.orderId)).json.result).toBe('fulfilled');
+    expect((await store.getOrder(r.orderId))!.tax).toBe(r.tax);
+  });
+
+  it('rejects a payment whose amount does not match', async () => {
+    const ev = await publishEvent();
+    const r = (await sheet(ev, 1)).json;
+    expect((await payIntent(r.orderId, 100)).json.result).toBe('amount_mismatch');
+    expect((await store.getOrder(r.orderId))!.status).toBe('pending');
+  });
+
+  it('confirms from the status poll when the webhook is late, and releases seats on cancel', async () => {
+    const ev = await publishEvent({ capacity: 2 });
+    const r = (await sheet(ev, 1, null)).json; // guest
+    payments.completePaymentIntent((await store.getOrder(r.orderId))!.paymentIntentId!);
+    expect((await call('GET', `/orders/${r.orderId}/status?token=${r.guestToken}`)).json).toMatchObject({ status: 'paid' });
+
+    const c = (await sheet(ev, 1)).json;
+    expect((await call('POST', `/me/orders/${c.orderId}/cancel`, { token: buyer.token })).json.status).toBe('expired');
+    const o = (await store.getOrder(c.orderId))!;
+    expect(payments.intents.get(o.paymentIntentId!)!.status).toBe('canceled');
+    expect((await store.getEvent(ev.id))!.tiers[0]!.sold).toBe(1);
+  });
+
+  it('falls back to hosted Checkout for non-USD events and while Stripe Tax is on', async () => {
+    const eur = await publishEvent({ currency: 'EUR', title: 'Paris Night' });
+    expect((await sheet(eur, 1)).json).toMatchObject({ paymentFlow: 'hosted', reason: 'currency' });
+    await setFinance({ automaticTax: true });
+    const ev = await publishEvent();
+    expect((await sheet(ev, 1)).json).toMatchObject({ paymentFlow: 'hosted', reason: 'automatic_tax' });
+  });
+
+  it('falls back to hosted Checkout when Stripe refuses the PaymentIntent', async () => {
+    const ev = await publishEvent();
+    payments.failPaymentIntent = true;
+    const r = await sheet(ev, 1);
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ paymentFlow: 'hosted', reason: 'not_configured' });
+    const o = (await store.getOrder(r.json.orderId))!;
+    expect([o.paymentFlow, o.status, o.checkoutUrl]).toEqual(['hosted', 'pending', r.json.checkoutUrl]);
+  });
+
+  it('simulates payment locally for the dev app', async () => {
+    const ev = await publishEvent();
+    const r = (await sheet(ev, 1)).json;
+    const s = await call('POST', `/dev/checkout/${r.orderId}/simulate`, { body: {} });
+    expect(s.json.status).toMatchObject({ status: 'paid' });
+  });
+});

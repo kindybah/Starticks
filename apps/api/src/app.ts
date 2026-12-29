@@ -828,7 +828,7 @@ export function createApp({
   /** Releases the seats of an unpaid checkout. Safe to call repeatedly. */
   const expireOrder = async (o: Order): Promise<Order> => {
     if (o.status !== 'pending') return o;
-    if (o.paymentFlow === 'elements') return market.expireOrder(o);
+    if (o.paymentFlow === 'elements' || o.paymentFlow === 'payment_intent') return market.expireOrder(o);
     if (o.stripeSessionId && payments) {
       // The buyer may have paid seconds ago with the webhook still in flight: confirm instead of cancelling.
       const sess = await payments.getCheckout(o.stripeSessionId).catch(() => null);
@@ -860,7 +860,7 @@ export function createApp({
    * checkout (POST /checkout/sessions) for USD events, which falls back to hosted Checkout for other currencies or
    * when Stripe Tax can't locate an in-person venue.
    */
-  const placeOrder = async (c: Context<Env>, buyerId: string, input: PlaceInput, guest = false, flow: 'hosted' | 'elements' = 'hosted') => {
+  const placeOrder = async (c: Context<Env>, buyerId: string, input: PlaceInput, guest = false, flow: 'hosted' | 'elements' | 'sheet' = 'hosted') => {
     const guestToken = guest ? randomBytes(24).toString('hex') : undefined;
     const qty = new Map<string, number>();
     for (const i of input.items) qty.set(i.tierId, (qty.get(i.tierId) ?? 0) + i.quantity);
@@ -887,20 +887,25 @@ export function createApp({
       // The custom checkout is for USD events; Stripe Tax computes tax there (no flat admin tax rate on top).
       // Real Stripe needs a publishable key for Stripe.js; without one, keep buyers on hosted Checkout (never a dev simulator).
       const elementsReady = payments instanceof FakePayments || !!payments?.publishableKey;
-      let elements = flow === 'elements' && e.currency.toUpperCase() === MARKETPLACE_CURRENCY && elementsReady;
+      const usd = e.currency.toUpperCase() === MARKETPLACE_CURRENCY;
+      let elements = flow === 'elements' && usd && elementsReady;
+      // App Payment Sheet: a PaymentIntent with the flat tax included. Stripe Tax needs the Checkout Session, so with
+      // Stripe Tax switched on the app uses hosted Checkout instead.
+      const sheet = flow === 'sheet' && usd && elementsReady && !finance.automaticTax;
       // Stripe Tax on: Stripe computes tax at payment. Off: the admin flat rate applies (charged as a manual Stripe Tax Rate).
       const totals = computeTotals(tickets.map((t) => t.price), elements && finance.automaticTax ? { ...finance, taxRateBps: 0 } : finance, e.currency);
       const paid = totals.total > 0;
       if (paid && !payments) throw new ApiError(400, 'Card payments aren’t available yet. Please try again later.');
       if (paid) await requireFeature('paidTickets', 'Card payments are paused right now. Free events can still be booked.');
-      let fallback: 'currency' | 'venue_address_incomplete' | 'not_configured' = flow === 'elements' && e.currency.toUpperCase() === MARKETPLACE_CURRENCY && !elementsReady ? 'not_configured' : 'currency';
+      let fallback: 'currency' | 'venue_address_incomplete' | 'not_configured' | 'automatic_tax' =
+        flow !== 'hosted' && usd && !elementsReady ? 'not_configured' : flow === 'sheet' && usd && finance.automaticTax ? 'automatic_tax' : 'currency';
       let tax: Awaited<ReturnType<typeof market.taxFor>> = null;
+      if (paid && (elements || sheet) && finance.requireOnboardingToSell) {
+        const org = await store.getUser(e.organizerId);
+        const snap = org ? await market.syncConnect(org, { maxAgeMs: 5 * 60_000 }) : null;
+        if (!snap?.transfersActive) throw new ApiError(403, 'This organizer can’t take card payments yet. Please try again later.', { code: 'organizer_onboarding_required' });
+      }
       if (paid && elements) {
-        if (finance.requireOnboardingToSell) {
-          const org = await store.getUser(e.organizerId);
-          const snap = org ? await market.syncConnect(org, { maxAgeMs: 5 * 60_000 }) : null;
-          if (!snap?.transfersActive) throw new ApiError(403, 'This organizer can’t take card payments yet. Please try again later.', { code: 'organizer_onboarding_required' });
-        }
         tax = await market.taxFor(e, finance);
         if (!tax) {
           console.warn('custom checkout unavailable: venue address incomplete for Stripe Tax', e.id);
@@ -909,9 +914,9 @@ export function createApp({
         }
       }
       if (elements && paid && !tax) elements = false;
-      const flowUsed = !paid ? 'free' : elements ? 'elements' : 'hosted';
-      const holdMs = flowUsed === 'elements' ? ELEMENTS_HOLD_MS : CHECKOUT_HOLD_MS;
-      const order: Order = {
+      const flowUsed = !paid ? 'free' : elements ? 'elements' : sheet ? 'payment_intent' : 'hosted';
+      const holdMs = flowUsed === 'elements' || flowUsed === 'payment_intent' ? ELEMENTS_HOLD_MS : CHECKOUT_HOLD_MS;
+      let order: Order = {
         id: orderId,
         eventId: e.id,
         userId: buyerId,
@@ -936,7 +941,7 @@ export function createApp({
         paymentFlow: flowUsed,
         organizerId: e.organizerId,
         feePolicy: { feePercentBps: finance.feePercentBps, feeFixed: finance.feeFixed, feeMaxPerTicket: finance.feeMaxPerTicket, feePaidBy: finance.feePaidBy },
-        expectedAmount: flowUsed === 'elements' ? totals.subtotal + totals.fees : undefined,
+        expectedAmount: flowUsed === 'elements' || flowUsed === 'payment_intent' ? totals.subtotal + totals.fees : undefined,
         createdAt: now().toISOString(),
       };
       try {
@@ -965,7 +970,7 @@ export function createApp({
         await notify(e.organizerId, 'new_sale', 'New sale 🎉', `${input.buyer.name} registered ${n} ticket${n > 1 ? 's' : ''} for ${e.title}.`, `/events/${e.id}/attendees`, 'organizer');
         await sendEmail(input.buyer.email, orderConfirmationEmail(emailContext, order, e));
         await adsOnPaid(order, { ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(), userAgent: c.req.header('user-agent'), fbc: input.fbc, fbp: input.fbp });
-        if (flow === 'elements') return c.json({ paymentFlow: 'free', orderId, status: 'paid', guestToken } satisfies CheckoutSessionResult, 201);
+        if (flow !== 'hosted') return c.json({ paymentFlow: 'free', orderId, status: 'paid', guestToken } satisfies CheckoutSessionResult, 201);
         const [full] = await withEvent([order]);
         return c.json(guestToken ? { ...full, guestToken } : full, 201);
       }
@@ -996,6 +1001,35 @@ export function createApp({
         }
       }
 
+      if (flowUsed === 'payment_intent') {
+        // App Payment Sheet: the device confirms the PaymentIntent (Apple Pay / Google Pay / card).
+        try {
+          const pi = await market.startPaymentSheet(order, e);
+          await store.updateOrder({ ...order, paymentIntentId: pi.id });
+          const account = payments instanceof FakePayments ? null : await platformCountry();
+          const out: CheckoutSessionResult = {
+            paymentFlow: 'payment_intent',
+            orderId,
+            paymentIntentClientSecret: pi.clientSecret,
+            publishableKey: payments!.publishableKey,
+            expiresAt: order.expiresAt!,
+            merchantCountry: account ?? 'US',
+            total: order.total,
+            tax: order.tax ?? 0,
+            simulated: payments instanceof FakePayments || undefined,
+            summary: summary(),
+            guestToken,
+          };
+          return c.json(out, 201);
+        } catch (err) {
+          // E.g. a restricted key without PaymentIntents write: keep the sale going on hosted Checkout (same totals).
+          console.error('stripe payment sheet failed; falling back to hosted Checkout', err);
+          order = { ...order, paymentFlow: 'hosted', expectedAmount: undefined };
+          await store.updateOrder(order);
+          fallback = 'not_configured';
+        }
+      }
+
       // Stripe Checkout: one line per ticket type, then fees and tax as their own lines so the receipt is clear.
       const lines: CheckoutLine[] = [...qty].map(([tierId, quantity]) => {
         const tier = e.tiers.find((t) => t.id === tierId)!;
@@ -1016,7 +1050,7 @@ export function createApp({
         });
         const pending: Order = { ...order, stripeSessionId: session.id, checkoutUrl: session.url };
         await store.updateOrder(pending);
-        if (flow === 'elements')
+        if (flow !== 'hosted')
           return c.json({ paymentFlow: 'hosted', orderId, checkoutUrl: session.url, expiresAt: order.expiresAt!, reason: fallback, summary: summary(), guestToken } satisfies CheckoutSessionResult, 201);
         const [full] = await withEvent([pending]);
         return c.json(guestToken ? { ...full, guestToken } : full, 201);
@@ -1033,20 +1067,32 @@ export function createApp({
    * Custom checkout (USD): creates the order + seat hold and a Checkout Session (ui_mode elements). Signed-in buyers send
    * their token; guests don't (guest checkout must be switched on). Returns the client secret for Stripe.js.
    */
-  app.post('/checkout/sessions', async (c) => {
+  const checkoutFor = (flow: 'elements' | 'sheet') => async (c: Context<Env>) => {
     const input = parse(CheckoutSessionInput, await body(c));
     const u = c.get('user');
     if (u) {
       requireVerified(u);
-      return placeOrder(c, u.id, input, false, 'elements');
+      return placeOrder(c, u.id, input, false, flow);
     }
     await requireFeature('guestCheckout', 'Guest checkout is unavailable right now. Sign in or create an account to get tickets.');
     const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     if (!(await store.ads.bump(`guestorder:${ip}:${now().toISOString().slice(0, 13)}`, 20, 7200)))
       throw new ApiError(429, 'Too many orders from this network. Try again in an hour, or sign in.');
     const existing = await store.getUserByEmail(input.buyer.email);
-    return placeOrder(c, existing && !existing.suspended ? existing.id : guestUserId(input.buyer.email), input, true, 'elements');
-  });
+    return placeOrder(c, existing && !existing.suspended ? existing.id : guestUserId(input.buyer.email), input, true, flow);
+  };
+  app.post('/checkout/sessions', checkoutFor('elements'));
+  /** App checkout: same order + seat hold, paid with Stripe's native Payment Sheet (Apple Pay / Google Pay / card). */
+  app.post('/checkout/payment-sheet', checkoutFor('sheet'));
+
+  /** Country of the platform Stripe account (Apple Pay merchant country), cached for a day. */
+  let platformCountryCache: { country: string; at: number } | null = null;
+  const platformCountry = async () => {
+    if (platformCountryCache && Date.now() - platformCountryCache.at < 86_400_000) return platformCountryCache.country;
+    const a = await payments!.platformAccount().catch(() => null);
+    if (a?.country) platformCountryCache = { country: a.country, at: Date.now() };
+    return a?.country ?? null;
+  };
 
   /** Order payment status for the return page (owner's token, or ?token= for guests). Asks Stripe if the webhook is late. */
   app.get('/orders/:id/status', async (c) => {
@@ -1065,6 +1111,11 @@ export function createApp({
     const fake = payments;
     app.post('/dev/checkout/:orderId/simulate', async (c) => {
       const o = await store.getOrder(c.req.param('orderId'));
+      if (o?.paymentFlow === 'payment_intent' && o.paymentIntentId) {
+        const pi = fake.completePaymentIntent(o.paymentIntentId);
+        const r = await market.handleEvent({ id: `evt_dev_${o.id}`, type: 'payment_intent.succeeded', data: { object: pi } });
+        return c.json({ result: r.result, status: await market.orderStatus((await store.getOrder(o.id))!) });
+      }
       if (!o?.stripeSessionId || o.paymentFlow !== 'elements') throw new ApiError(404, 'No custom checkout for that order');
       const { tax } = parse(z.object({ tax: z.number().int().min(0).max(1_000_000).default(0) }), await c.req.json().catch(() => ({})));
       const sess = fake.completeElements(o.stripeSessionId, { tax });

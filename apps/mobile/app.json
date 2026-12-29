@@ -3,7 +3,7 @@
     "name": "Starticks",
     "slug": "starticks",
     "scheme": "starticks",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -60,6 +60,13 @@
           "photosPermission": "Starticks uses your photo library so you can choose a profile photo.",
           "cameraPermission": "Starticks uses the camera to scan ticket QR codes at the door.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.starticks.app",
+          "enableGooglePay": true
         }
       ]
     ],

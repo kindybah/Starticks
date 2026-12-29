@@ -365,6 +365,12 @@ export function createClient(opts: {
      * `'free'` → done. Works signed in or as a guest (keep `guestToken`). See docs/STRIPE_API_CONTRACT.md.
      */
     createCheckoutSession: (b: CheckoutSessionInput) => request<CheckoutSessionResult>('POST', '/checkout/sessions', b),
+    /**
+     * App checkout with Stripe's native Payment Sheet (Apple Pay / Google Pay / card): same order + seat hold.
+     * `paymentFlow: 'payment_intent'` → `initPaymentSheet({ paymentIntentClientSecret })`; `'hosted'` → open `checkoutUrl`
+     * (non-USD events, or Stripe Tax switched on); `'free'` → done.
+     */
+    createPaymentSheet: (b: CheckoutSessionInput) => request<CheckoutSessionResult>('POST', '/checkout/payment-sheet', b),
     /** Return page: poll until `status` is paid / expired / refunded. Guests pass their guestToken. */
     orderStatus: (id: string, guestToken?: string) => request<OrderPaymentStatus>('GET', `/orders/${encodeURIComponent(id)}/status${qs({ token: guestToken })}`),
     /** Local development only (no Stripe key): pretend the buyer paid; Stripe Tax is simulated as `tax`. */

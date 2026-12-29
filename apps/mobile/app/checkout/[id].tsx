@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@starticks/client';
-import { computeTotals, DEFAULT_FINANCE, feesFor, formatCardDate, formatMoney, ticketFee, type FinanceSettings, type OrderTotals, type OrderWithEvent, type PublicEvent } from '@starticks/shared';
+import { type CheckoutSessionResult, computeTotals, DEFAULT_FINANCE, feesFor, formatCardDate, formatMoney, ticketFee, type FinanceSettings, type OrderTotals, type OrderWithEvent, type PublicEvent } from '@starticks/shared';
 import { AuthForm } from '../../src/components/AuthForm';
 import { Confetti, SuccessCheck } from '../../src/components/Celebration';
 import { VerifyEmailPanel } from '../../src/components/VerifyEmail';
@@ -14,12 +14,14 @@ import { attributionFor } from '../../src/lib/ads';
 import { useAuth } from '../../src/lib/auth';
 import { featureMessage, useFeatures } from '../../src/lib/features';
 import { CANCEL_URL, payOrder, SUCCESS_URL } from '../../src/lib/checkout';
+import { paymentSheetAvailable, presentSheet } from '../../src/lib/paymentSheet';
 import { useAsync } from '../../src/lib/hooks';
 import { useT } from '../../src/lib/i18n';
 import { FadeIn, haptic, PopIn, useResponsive } from '../../src/lib/motion';
 import { colors, radius, space } from '../../src/lib/theme';
 
 const HOLD_SECONDS = 10 * 60;
+const SHEET_NATIVE = paymentSheetAvailable();
 const MAX_PER_ORDER = 10;
 type Step = 'select' | 'details' | 'paying' | 'done';
 
@@ -132,6 +134,9 @@ export default function Checkout() {
   const feeRules = useMemo(() => feesFor(finance, e?.currency), [finance, e?.currency]);
   const paid = totals.total > 0;
   const paymentsOff = paid && payments === 'off';
+  // Native Payment Sheet (Apple Pay / card) in builds that include it, for USD events while Stripe Tax is off; otherwise
+  // hosted Checkout. The server makes the final call and can still answer with hosted Checkout.
+  const sheetReady = paid && SHEET_NATIVE && e?.currency.toUpperCase() === 'USD' && !finance.automaticTax;
   // Admin switches: with paid tickets off only free tiers can be picked; maintenance pauses every purchase.
   const tierPaused = (price: number) => price > 0 && !features.paidTickets;
   const maint = features.maintenance;
@@ -173,12 +178,76 @@ export default function Checkout() {
     else setInfo(t('checkout.cancelled'));
   }
 
+  /**
+   * Native Stripe Payment Sheet (Apple Pay / card). The seats are already held; the sheet confirms the PaymentIntent on the
+   * device and Stripe's webhook issues the tickets, so after the sheet closes we wait for the order to turn paid.
+   */
+  async function paySheet(r: Extract<CheckoutSessionResult, { paymentFlow: 'payment_intent' }>) {
+    const held = await api.order(r.orderId).catch(() => undefined);
+    if (held) setOrder(held);
+    setStep('paying');
+    let failure: string | undefined;
+    if (r.simulated) await api.devSimulatePayment(r.orderId).catch(() => undefined);
+    else if (!r.publishableKey) failure = t('checkout.startFailed');
+    else {
+      const out = await presentSheet({ orderId: r.orderId, publishableKey: r.publishableKey, paymentIntentClientSecret: r.paymentIntentClientSecret, merchantCountry: r.merchantCountry, currency: r.summary.currency, buyer: { name: name.trim(), email: email.trim() } });
+      if (out.status === 'failed') failure = out.message;
+      else if (out.status === 'cancelled') failure = '';
+    }
+    if (failure === undefined) {
+      // Paid on the device: the status endpoint also asks Stripe directly if the webhook is late.
+      const deadline = Date.now() + 25_000;
+      while (Date.now() < deadline) {
+        const st = await api.orderStatus(r.orderId).catch(() => undefined);
+        if (st && st.status !== 'pending') break;
+        await new Promise((ok) => setTimeout(ok, 1500));
+      }
+      const o = await api.order(r.orderId).catch(() => undefined);
+      if (o?.status === 'paid') {
+        haptic.success();
+        return finish(o);
+      }
+      if (!o || o.status === 'pending') return setInfo(t('checkout.confirming')); // never cancel a possibly-paid order
+    } else {
+      // Closed or failed before paying: release the seats (the API keeps an order paid if a payment raced this).
+      await api.cancelOrder(r.orderId).catch(() => undefined);
+      const o = await api.order(r.orderId).catch(() => undefined);
+      if (o?.status === 'paid') return finish(o);
+    }
+    haptic.warning();
+    setOrder(undefined);
+    setStep('details');
+    res.reload();
+    if (failure) setError(failure);
+    else if (failure === '') setInfo(t('checkout.cancelled'));
+    else setError(t('checkout.expired'));
+  }
+
   async function placeOrder() {
     setBusy(true);
     setError(undefined);
     setInfo(undefined);
     setIssues({});
     try {
+      if (paid && sheetReady) {
+        const r = await api.createPaymentSheet({
+          eventId: e!.id,
+          items: Object.entries(qty)
+            .filter(([, n]) => n > 0)
+            .map(([tierId, quantity]) => ({ tierId, quantity })),
+          buyer: { name: name.trim(), email: email.trim() },
+          attributionClickId: await attributionFor(e!.id),
+          // Used only when the event can't use the sheet (non-USD, or Stripe Tax on) and falls back to hosted Checkout.
+          successUrl: SUCCESS_URL,
+          cancelUrl: CANCEL_URL,
+        });
+        if (r.paymentFlow === 'payment_intent') return await paySheet(r);
+        const o = await api.order(r.orderId);
+        if (o.status === 'paid') finish(o);
+        else if (o.status === 'pending' && o.checkoutUrl) await pay(o);
+        else setError(t('checkout.startFailed'));
+        return;
+      }
       const o = await api.createOrder({
         eventId: e!.id,
         items: Object.entries(qty)
@@ -337,7 +406,7 @@ export default function Checkout() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Ionicons name="lock-closed" size={14} color={colors.ink3} />
                       <Text variant="caption" color={colors.ink3} style={{ flex: 1 }}>
-                        {t('checkout.stripe')}
+                        {sheetReady ? t(Platform.OS === 'ios' ? 'checkout.sheetIos' : 'checkout.sheet') : t('checkout.stripe')}
                       </Text>
                     </View>
                     {payments === 'test' ? (
@@ -357,7 +426,7 @@ export default function Checkout() {
                 {t('checkout.waiting')}
               </Text>
               <Text color={colors.ink3} style={{ textAlign: 'center' }}>
-                {t('checkout.finishPaying', { amount: money(order.total) })}
+                {t(sheetReady ? 'checkout.finishPayingSheet' : 'checkout.finishPaying', { amount: money(order.total) })}
               </Text>
               {payments === 'test' ? (
                 <Text variant="caption" color={colors.ink3} style={{ textAlign: 'center' }}>

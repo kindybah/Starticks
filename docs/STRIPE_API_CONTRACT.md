@@ -88,6 +88,30 @@ refunded automatically (buyer is notified and emailed). Show that message. Ticke
 
 ---
 
+## 1b. Checkout (iOS / Android app, native Payment Sheet)
+
+`POST /checkout/payment-sheet` takes the same body as `POST /checkout/sessions` and holds the seats the same way. USD events
+with Stripe Tax off get `paymentFlow: 'payment_intent'`:
+
+```ts
+{ paymentFlow: 'payment_intent', orderId, paymentIntentClientSecret, publishableKey, expiresAt,
+  merchantCountry /* Apple Pay / Google Pay merchantCountryCode */, total /* = summary.expectedAmount + tax */, tax,
+  summary, simulated?, guestToken? }
+```
+
+- One PaymentIntent per order: `amount` = subtotal + fees + the admin flat tax, `transfer_group` `event:<eventId>`,
+  `metadata.orderId` / `tax`, `automatic_payment_methods` on (Apple Pay, Google Pay, cards). Idempotency key
+  `payment-sheet-<orderId>`.
+- The app calls `initStripe` + `initPaymentSheet({ paymentIntentClientSecret, applePay: { merchantCountryCode } })` and
+  `presentPaymentSheet()`; closing the sheet cancels the order (`POST /me/orders/:id/cancel` cancels the PaymentIntent and
+  releases the seats).
+- Fulfilment: `payment_intent.succeeded` (or the `GET /orders/:id/status` poll, which asks Stripe) runs the same
+  fulfilment as web orders (amount check against `expectedAmount` + tax, late-payment refund, ledger, per-event payouts).
+- Falls back to `paymentFlow: 'hosted'` (with `checkoutUrl`) for non-USD events (`reason: 'currency'`), while Stripe Tax is
+  on (`'automatic_tax'`: Stripe Tax needs a Checkout Session), or when Stripe refuses the PaymentIntent (`'not_configured'`).
+- Apple Pay needs the Apple merchant ID `merchant.com.starticks.app` and the Apple Pay certificate from Stripe
+  (Dashboard → Settings → Payment methods → Apple Pay → iOS certificates).
+
 ## 2. Organizer: payouts and onboarding (`apps/organizer`, `finance` permission)
 
 ### `POST /api/organizer/payouts/account-session` · client `organizer.payoutsAccountSession()`
@@ -228,7 +252,7 @@ hosted orders.
 | `STRIPE_PUBLISHABLE_KEY` | plain Lambda env var | **new**; `pk_test_…`/`pk_live_…`, returned to clients. Needs adding to `infra/lib/app-stack.ts` |
 
 See `apps/api/.env.stripe.example`. Restricted key permissions needed (in addition to `docs/PAYMENTS.md`): Checkout Sessions
-write, PaymentIntents read, Charges/Balance transactions read, Refunds write, Tax calculations & **Tax locations write**, Connect
+write, **PaymentIntents write** (app Payment Sheet; without it the app falls back to hosted Checkout), Charges/Balance transactions read, Refunds write, Tax calculations & **Tax locations write**, Connect
 **Accounts write** (`connected_account_write`), **Account Sessions write**, **Transfers write** (`transfer_write`), Events read.
 
 ## 7. Webhook events to subscribe
@@ -237,7 +261,7 @@ Platform endpoint `https://starticks.com/api/stripe/webhook`:
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
 `checkout.session.expired`, `charge.refunded`, `charge.updated` (Stripe fee once the balance transaction settles),
 `charge.dispute.created`, `charge.dispute.closed`, `transfer.created`, `transfer.updated`, `transfer.reversed`,
-`payment_intent.succeeded` (phase 3 mobile).
+`payment_intent.succeeded` and `payment_intent.canceled` (app Payment Sheet; the status poll also confirms if these are late).
 
 Connect endpoint (same URL, "Events on connected accounts", its own signing secret): `account.updated`, `payout.paid`,
 `payout.failed`.

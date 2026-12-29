@@ -118,7 +118,27 @@ export type CheckoutSessionResult =
       checkoutUrl: string;
       expiresAt: string;
       /** Why the custom checkout wasn't used (e.g. non-USD event, venue address incomplete for tax). */
-      reason: 'currency' | 'venue_address_incomplete' | 'not_configured';
+      reason: 'currency' | 'venue_address_incomplete' | 'not_configured' | 'automatic_tax';
+      summary: CheckoutSummary;
+      guestToken?: string;
+    }
+  | {
+      /** Native Stripe Payment Sheet (iOS/Android app): Apple Pay / Google Pay / card, confirmed on the device. */
+      paymentFlow: 'payment_intent';
+      orderId: string;
+      /** Pass to `initPaymentSheet({ paymentIntentClientSecret })`. */
+      paymentIntentClientSecret: string;
+      /** Stripe publishable key for `initStripe` (absent when payments are simulated locally). */
+      publishableKey?: string;
+      /** Seats are held until this time. */
+      expiresAt: string;
+      /** Country of the Starticks Stripe account, for Apple Pay / Google Pay (`merchantCountryCode`). */
+      merchantCountry: string;
+      /** The exact amount the sheet charges (subtotal + fees + flat tax), in minor units. */
+      total: number;
+      tax: number;
+      /** true when payments are simulated locally (no Stripe): call POST /dev/checkout/:orderId/simulate. */
+      simulated?: boolean;
       summary: CheckoutSummary;
       guestToken?: string;
     }

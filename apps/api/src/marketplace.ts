@@ -29,7 +29,7 @@ import {
 import { ApiError, body, parse } from './http';
 import { payoutEmail, refundEmail, type EmailContext, type EmailMessage } from './email';
 import { newId } from './ids';
-import { PaymentsError, accountView, type CheckoutSessionView, type Payments, type StripeEvent } from './payments';
+import { PaymentsError, accountView, paymentIntentView, type CheckoutSessionView, type PaymentIntentView, type Payments, type StripeEvent } from './payments';
 import { ConflictError, SoldOutError, type Reservation, type Store, type StoredEvent, type StoredUser } from './store/types';
 import type { Env } from './app';
 
@@ -182,6 +182,41 @@ export function createMarketplace(d: MarketplaceDeps) {
     });
   };
 
+  /** App Payment Sheet: one PaymentIntent for the whole order (flat tax included; Stripe Tax orders use hosted Checkout). */
+  const startPaymentSheet = async (o: Order, e: StoredEvent) => {
+    const n = o.tickets.length;
+    return payments!.createPaymentIntent({
+      orderId: o.id,
+      eventId: e.id,
+      organizerId: e.organizerId,
+      currency: o.currency,
+      amount: o.total,
+      tax: o.tax ?? 0,
+      customerEmail: o.buyerEmail,
+      description: `${e.title}: ${n} ticket${n > 1 ? 's' : ''}`.slice(0, 300),
+      transferGroup: transferGroup(e.id),
+    });
+  };
+
+  /** A PaymentIntent seen through the same fields fulfilment checks for Checkout Sessions. */
+  const intentAsView = (pi: PaymentIntentView): CheckoutSessionView => ({
+    id: pi.id,
+    status: pi.status === 'succeeded' ? 'complete' : pi.status === 'canceled' ? 'expired' : 'open',
+    paymentStatus: pi.status === 'succeeded' ? 'paid' : 'unpaid',
+    currency: pi.currency,
+    amountTotal: pi.amount,
+    amountTax: pi.tax,
+    paymentIntentId: pi.id,
+    orderId: pi.orderId,
+  });
+  /** The Stripe object that confirms payment for this order: its PaymentIntent (app) or Checkout Session (web). */
+  const paymentRef = (o: Order) => (o.paymentFlow === 'payment_intent' ? o.paymentIntentId : o.stripeSessionId);
+  const stripeView = async (o: Order): Promise<CheckoutSessionView | null> => {
+    if (!payments) return null;
+    if (o.paymentFlow === 'payment_intent') return o.paymentIntentId ? payments.retrievePaymentIntent(o.paymentIntentId).then(intentAsView).catch(() => null) : null;
+    return o.stripeSessionId ? payments.retrieveCheckoutSession(o.stripeSessionId).catch(() => null) : null;
+  };
+
   // ------------------------------------------------------------------ fulfilment
   /**
    * The single fulfilment path for marketplace orders (webhook, return-page poll, hold sweep). Idempotent: a paid order
@@ -194,8 +229,8 @@ export function createMarketplace(d: MarketplaceDeps) {
     try {
       const o = await store.getOrder(view.orderId);
       if (!o || !isMarketplaceOrder(o)) return 'unknown_order';
-      if (o.stripeSessionId !== view.id) {
-        await flagIssue(o, 'session_mismatch', `session ${view.id} ≠ ${o.stripeSessionId}`);
+      if (paymentRef(o) !== view.id) {
+        await flagIssue(o, 'session_mismatch', `session ${view.id} ≠ ${paymentRef(o)}`);
         return 'session_mismatch';
       }
       if (view.paymentStatus !== 'paid') return 'not_paid';
@@ -261,13 +296,16 @@ export function createMarketplace(d: MarketplaceDeps) {
   const expireOrder = async (o: Order): Promise<Order> => {
     if (o.status !== 'pending' || !payments) return o;
     if (o.paymentIssue) return o; // paid with a mismatch: left for an admin, seats stay held
-    if (o.stripeSessionId) {
-      const sess = await payments.retrieveCheckoutSession(o.stripeSessionId).catch(() => null);
+    if (paymentRef(o)) {
+      const sess = await stripeView(o);
       if (sess?.paymentStatus === 'paid') {
         await fulfil(sess, 'sweep');
         return (await store.getOrder(o.id)) ?? o;
       }
-      if (sess?.status === 'open') await payments.expireCheckout(o.stripeSessionId);
+      if (sess?.status === 'open') {
+        if (o.paymentFlow === 'payment_intent') await payments.cancelPaymentIntent(sess.id);
+        else await payments.expireCheckout(sess.id);
+      }
     }
     const fresh = await store.getOrder(o.id);
     if (!fresh || fresh.status !== 'pending') return fresh ?? o;
@@ -281,8 +319,8 @@ export function createMarketplace(d: MarketplaceDeps) {
   const orderStatus = async (o: Order): Promise<OrderPaymentStatus> => {
     let cur = o;
     let checkout: OrderPaymentStatus['checkout'];
-    if (cur.status === 'pending' && isMarketplaceOrder(cur) && cur.stripeSessionId && payments) {
-      const sess = await payments.retrieveCheckoutSession(cur.stripeSessionId).catch(() => null);
+    if (cur.status === 'pending' && isMarketplaceOrder(cur) && paymentRef(cur) && payments) {
+      const sess = await stripeView(cur);
       checkout = sess?.status;
       if (sess?.paymentStatus === 'paid') await fulfil(sess, 'stripe:poll');
       else if (sess?.status === 'expired' || (cur.expiresAt && Date.parse(cur.expiresAt) < now().getTime())) await expireOrder(cur);
@@ -531,10 +569,18 @@ export function createMarketplace(d: MarketplaceDeps) {
         return { handled: true, result };
       }
       case 'payment_intent.succeeded': {
-        // Mobile PaymentSheet (phase 3) fulfils here; web (elements) orders are fulfilled from their Checkout Session.
+        // App Payment Sheet orders are fulfilled here; web (elements) orders are fulfilled from their Checkout Session.
         const o = obj.metadata?.orderId ? await store.getOrder(obj.metadata.orderId as string) : null;
         if (!o || o.paymentFlow !== 'payment_intent') return { handled: !!o && isMarketplaceOrder(o) };
-        return { handled: true, result: 'payment_intent_flow_not_enabled' };
+        const result = await fulfil(intentAsView(paymentIntentView(obj)), 'stripe:webhook');
+        if (result === 'in_progress') throw new Error('fulfilment in progress; retry');
+        return { handled: true, result };
+      }
+      case 'payment_intent.canceled': {
+        const o = obj.metadata?.orderId ? await store.getOrder(obj.metadata.orderId as string) : null;
+        if (!o || o.paymentFlow !== 'payment_intent') return { handled: !!o && isMarketplaceOrder(o) };
+        if (o.paymentIntentId === obj.id) await expireOrder(o);
+        return { handled: true, result: 'expired' };
       }
       case 'charge.updated': {
         const o = obj.metadata?.orderId ? await store.getOrder(obj.metadata.orderId as string) : null;
@@ -727,7 +773,7 @@ export function createMarketplace(d: MarketplaceDeps) {
     return owed;
   };
 
-  return { register, liability, fulfil, expireOrder, orderStatus, handleEvent, runPayouts, payEvent, syncConnect, recordRefund, taxFor, startCheckout };
+  return { register, liability, fulfil, expireOrder, orderStatus, handleEvent, runPayouts, payEvent, syncConnect, recordRefund, taxFor, startCheckout, startPaymentSheet };
 }
 
 export type Marketplace = ReturnType<typeof createMarketplace>;
