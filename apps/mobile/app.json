@@ -68,6 +68,14 @@
           "merchantIdentifier": "merchant.com.starticks.app",
           "enableGooglePay": true
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
       ]
     ],
     "experiments": {
