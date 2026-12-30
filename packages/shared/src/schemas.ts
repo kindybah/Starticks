@@ -238,7 +238,9 @@ export interface Order {
   attributionClickId?: string;
   marketingConsent?: boolean;
   /** 'print' = physical tickets issued by the organizer (no online payment; $0 order, inventory reserved). */
-  source?: 'online' | 'print';
+  source?: 'online' | 'print' | 'partner';
+  /** Sold by a partner (docs/PARTNER_API.md): the partner holds this money, so the Stripe amounts above are zero. */
+  partner?: { id: string; name: string; ref: string; subtotal: number; fees: number; tax: number; total: number };
   print?: { label: string; note?: string; templateId?: string; createdBy: string; voided?: number };
   /** Placed via guest checkout (no account at the time). */
   guest?: boolean;

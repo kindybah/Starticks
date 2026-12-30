@@ -114,6 +114,7 @@ import {
   type Mailer,
 } from './email';
 import { newId, newTicketCode } from './ids';
+import { registerPartner, type PartnerKey } from './partner';
 import { removeDemo, seedDemo } from './seed';
 import { MemoryMedia } from './media';
 import {
@@ -262,6 +263,8 @@ export interface AppDeps {
   organizerVerification?: boolean;
   /** Pushes support messages and notifications over WebSockets. Optional: everything also works by polling. */
   realtimeSender?: RealtimeSender;
+  /** Services allowed to sell tickets for the organizers listed with them (docs/PARTNER_API.md). None = the partner API is off. */
+  partners?: PartnerKey[];
   /** wss:// URL clients connect to (returned by GET /site). */
   realtimeUrl?: string;
   /** Starticks Ads. Defaults: flags off for live charges / Meta / Pixel, Meta served by the in-memory fixture. */
@@ -317,6 +320,7 @@ export function createApp({
   organizerVerification = true,
   realtimeSender,
   realtimeUrl,
+  partners = [],
   ads: adsOpts = {},
 }: AppDeps) {
   const realtime = createRealtime(store, realtimeSender);
@@ -825,9 +829,19 @@ export function createApp({
   });
   market.register(app);
 
+  const partner = registerPartner(app, {
+    store,
+    now,
+    keys: partners,
+    financeSettings: () => financeSettings(),
+    reservationsOf: (o) => reservationsOf(o),
+    notifyOrganizer: (organizerId, title, text, link) => notify(organizerId, 'new_sale', title, text, link, 'organizer'),
+  });
+
   /** Releases the seats of an unpaid checkout. Safe to call repeatedly. */
   const expireOrder = async (o: Order): Promise<Order> => {
     if (o.status !== 'pending') return o;
+    if (o.source === 'partner') return partner.expire(o);
     if (o.paymentFlow === 'elements' || o.paymentFlow === 'payment_intent') return market.expireOrder(o);
     if (o.stripeSessionId && payments) {
       // The buyer may have paid seconds ago with the webhook still in flight: confirm instead of cancelling.
@@ -1253,6 +1267,7 @@ export function createApp({
     await store.updateOrder(refunded);
     await market.recordRefund(o, amount, by);
     await adsServer.refundOrder(o, amount).catch((err) => console.error('ads refund hook failed', err));
+    if (o.source === 'partner') return refunded; // the partner sees it, returns the money and tells the buyer
     const e = await store.getEvent(o.eventId);
     if (e) {
       await notify(o.userId, 'order_refunded', 'Refund issued', `${formatAmount(amount, o.currency)} for ${e.title} is on its way back to you.`, '/tickets');
@@ -2023,7 +2038,7 @@ export function createApp({
         if (patch.status === 'cancelled' && e.status !== 'cancelled') {
           // Tell every ticket holder once (one notification + email per buyer).
           const buyers = new Map<string, { email: string; name: string }>();
-          for (const o of await store.listEventOrders(e.id)) if (o.source !== 'print') buyers.set(o.userId, { email: o.buyerEmail, name: o.buyerName });
+          for (const o of await store.listEventOrders(e.id)) if (o.source !== 'print' && o.source !== 'partner') buyers.set(o.userId, { email: o.buyerEmail, name: o.buyerName });
           for (const [userId, b] of buyers) {
             await notify(userId, 'event_cancelled', 'Event cancelled', `${e.title} has been cancelled. The organizer will contact you about refunds.`, '/tickets');
             await sendEmail(b.email, eventCancelledEmail(emailContext, b.name, e));

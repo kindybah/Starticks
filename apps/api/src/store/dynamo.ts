@@ -199,7 +199,7 @@ export class DynamoStore implements Store {
     return items.map((i) => DynamoStore.strip<StoredEvent>(i)!);
   }
 
-  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts: { writeTickets?: boolean } = {}) {
+  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts: { writeTickets?: boolean; onlyNew?: boolean } = {}) {
     const names: Record<string, string> = {};
     const values: Record<string, unknown> = { ':one': 1 };
     const sets: string[] = [];
@@ -242,6 +242,7 @@ export class DynamoStore implements Store {
                   GSI2SK: order.createdAt,
                   ...order,
                 },
+                ...(opts.onlyNew ? { ConditionExpression: 'attribute_not_exists(PK)' } : {}),
               },
             },
             ...(opts.writeTickets === false ? [] : order.tickets).map((t) => ({
@@ -480,6 +481,23 @@ export class DynamoStore implements Store {
   }
   async updateOrder(order: Order) {
     await this.db.send(new PutCommand({ TableName: this.table, Item: this.orderItem(order) }));
+  }
+  async transitionOrder(order: Order, from: Order['status']) {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: this.orderItem(order),
+          ConditionExpression: '#status = :from',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: { ':from': from },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (err instanceof ConditionalCheckFailedException) return false;
+      throw err;
+    }
   }
   /** Batched writes (25 per request, a few in parallel) so large print runs finish well inside the Lambda timeout. */
   private async batchWrite(requests: Record<string, unknown>[]) {
