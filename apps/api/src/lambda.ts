@@ -3,6 +3,7 @@ import { handle, type LambdaContext, type LambdaEvent } from 'hono/aws-lambda';
 import { createApp } from './app';
 import { ResendMailer } from './email';
 import { StripePayments } from './payments';
+import { readPartnerKeys } from './partner';
 import { Tokens } from './auth';
 import { S3Media } from './media';
 import { removeDemo, seedDemo } from './seed';
@@ -92,6 +93,7 @@ const build = async () => {
     // Realtime support chat + notifications over the API Gateway WebSocket API (same Region).
     realtimeSender: process.env.REALTIME_ENDPOINT ? new ApiGatewaySender(process.env.REALTIME_ENDPOINT) : undefined,
     realtimeUrl: process.env.REALTIME_URL || undefined,
+    partners: readPartnerKeys(process.env.PARTNER_KEYS),
     organizerVerification: process.env.ORGANIZER_VERIFICATION !== 'off',
     demoPassword,
     // Send-only Resend key (restricted to starticks.com), read from Secrets Manager once and cached.

@@ -114,10 +114,12 @@ export interface Store {
    * Atomically reserves inventory and records the order (SoldOutError on oversell). Ticket records are written too
    * unless `writeTickets` is false (paid checkouts write them only once Stripe confirms payment).
    */
-  createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts?: { writeTickets?: boolean }): Promise<void>;
+  createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts?: { writeTickets?: boolean; /** Also fails (SoldOutError) when the order id exists. */ onlyNew?: boolean }): Promise<void>;
   getOrder(id: string): Promise<Order | null>;
   /** Overwrites the stored order (status changes after payment, expiry or refund). */
   updateOrder(order: Order): Promise<void>;
+  /** Saves the order only if its stored status is still `from`. False when someone else changed it first. */
+  transitionOrder(order: Order, from: Order['status']): Promise<boolean>;
   putTickets(tickets: Ticket[]): Promise<void>;
   deleteTickets(codes: string[]): Promise<void>;
   /** Gives held/sold seats back (expired checkout or refund). Never drops a tier below zero. */

@@ -142,9 +142,10 @@ export class MemoryStore implements Store {
       .map(clone);
   }
 
-  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts: { writeTickets?: boolean } = {}) {
+  async createOrder(order: Order, event: StoredEvent, reservations: Reservation[], opts: { writeTickets?: boolean; onlyNew?: boolean } = {}) {
     const cur = this.events.get(event.id);
     if (!cur) throw new SoldOutError('Event not found');
+    if (opts.onlyNew && this.orders.has(order.id)) throw new SoldOutError('This order exists');
     for (const r of reservations) {
       const t = cur.tiers.find((x) => x.id === r.tierId);
       if (!t || t.sold + r.quantity > t.capacity) throw new SoldOutError(`Not enough tickets left`);
@@ -160,6 +161,11 @@ export class MemoryStore implements Store {
   }
   async updateOrder(order: Order) {
     this.orders.set(order.id, clone(order));
+  }
+  async transitionOrder(order: Order, from: Order['status']) {
+    if (this.orders.get(order.id)?.status !== from) return false;
+    this.orders.set(order.id, clone(order));
+    return true;
   }
   async putTickets(tickets: Ticket[]) {
     for (const t of tickets) this.tickets.set(t.code, clone(t));

@@ -139,6 +139,8 @@ export class AppStack extends Stack {
       // Publishable key for Stripe.js / Connect.js (not secret). Set with `cdk deploy -c stripePublishableKey=pk_test_…`;
       // empty keeps the custom checkout off (USD events fall back to hosted Checkout).
       STRIPE_PUBLISHABLE_KEY: (this.node.tryGetContext('stripePublishableKey') as string | undefined) ?? '',
+      // Partner API (docs/PARTNER_API.md). Holds only the SHA-256 of each key, never a key. Empty = off.
+      PARTNER_KEYS: (this.node.tryGetContext('partnerKeys') as string | undefined) ?? '',
       // New sign-ups confirm their email with a 6-digit code before buying tickets or publishing events.
       EMAIL_VERIFICATION: 'on',
       PUBLIC_SITE_URL: domain ? `https://${domain.name}` : '',
